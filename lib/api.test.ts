@@ -1,0 +1,136 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+/**
+ * El único punto de paso hacia la API (R7). Lo que se prueba acá es que la
+ * credencial se adjunta donde corresponde, que no se adjunta donde no, y que
+ * ni el token ni el header `Authorization` se filtran al mensaje de un error.
+ */
+const mocks = vi.hoisted(() => {
+  const almacen = new Map<string, string>();
+  return {
+    almacen,
+    store: {
+      get: (nombre: string) =>
+        almacen.has(nombre) ? { name: nombre, value: almacen.get(nombre)! } : undefined,
+      set: vi.fn(),
+      delete: vi.fn(),
+    },
+  };
+});
+
+vi.mock("next/headers", () => ({ cookies: async () => mocks.store }));
+
+import { apiFetch, ErrorApi } from "./api";
+import { NOMBRE_COOKIE_SESION } from "./sesion";
+
+const base64url = (valor: object) => Buffer.from(JSON.stringify(valor)).toString("base64url");
+
+const TOKEN = `${base64url({ alg: "HS256", typ: "JWT" })}.${base64url({
+  sub: "b5d2cc4e-8c60-42ca-baa5-edd41f0ce7e1",
+  tenant_id: "12b0c291-6d93-44f6-823a-6d30d696fbff",
+  email: "operador@ejemplo.local",
+  tipo: "sesion",
+  exp: Math.floor(Date.now() / 1000) + 3600,
+})}.firma-que-nadie-verifica`;
+
+const fetchFalso = vi.fn();
+
+/** Una respuesta mínima, con `json` espiable para poder afirmar que un 204 no lo llama. */
+function respuesta(status: number, cuerpo: unknown) {
+  return {
+    status,
+    ok: status >= 200 && status < 300,
+    headers: new Headers({ "content-type": "application/json" }),
+    json: vi.fn(async () => cuerpo),
+    text: vi.fn(async () => JSON.stringify(cuerpo)),
+  };
+}
+
+/** El `init` con el que se llamó a `fetch`, tipado para poder mirar los headers. */
+function ultimoInit(): RequestInit {
+  return fetchFalso.mock.calls.at(-1)![1] as RequestInit;
+}
+
+beforeEach(() => {
+  mocks.almacen.clear();
+  fetchFalso.mockReset();
+  process.env.API_URL = "http://localhost:3100/api/v1";
+  vi.stubGlobal("fetch", fetchFalso);
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe("apiFetch", () => {
+  it("adjunta Authorization Bearer con el token de la cookie", async () => {
+    mocks.almacen.set(NOMBRE_COOKIE_SESION, TOKEN);
+    fetchFalso.mockResolvedValue(respuesta(200, { total: 3 }));
+
+    const cuerpo = await apiFetch<{ total: number }>("/operador/tablero");
+
+    expect(cuerpo).toEqual({ total: 3 });
+    expect(fetchFalso.mock.calls[0][0]).toBe("http://localhost:3100/api/v1/operador/tablero");
+    expect(new Headers(ultimoInit().headers).get("authorization")).toBe(`Bearer ${TOKEN}`);
+  });
+
+  it("no adjunta Authorization cuando sinCredencial es true", async () => {
+    // El login: `POST /auth/login` es anónimo. Mandarle el token de una
+    // sesión vieja no serviría de nada y lo pondría en un request que no lo
+    // necesita.
+    mocks.almacen.set(NOMBRE_COOKIE_SESION, TOKEN);
+    fetchFalso.mockResolvedValue(respuesta(200, { token_seleccion: "x", empresas: [] }));
+
+    await apiFetch("/auth/login", {
+      method: "POST",
+      sinCredencial: true,
+      body: JSON.stringify({ email: "a@b.com", password: "x" }),
+    });
+
+    expect(new Headers(ultimoInit().headers).has("authorization")).toBe(false);
+  });
+
+  it("lanza ErrorApi con el status cuando la API responde 4xx", async () => {
+    mocks.almacen.set(NOMBRE_COOKIE_SESION, TOKEN);
+    fetchFalso.mockResolvedValue(respuesta(404, { message: "Not Found", statusCode: 404 }));
+
+    const error = await apiFetch("/operador/tenants").catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(ErrorApi);
+    expect((error as ErrorApi).status).toBe(404);
+    expect((error as ErrorApi).cuerpo).toEqual({ message: "Not Found", statusCode: 404 });
+  });
+
+  it("no mete el token en el mensaje del ErrorApi", async () => {
+    // Global Constraint: ningún secreto en un mensaje de error, un log ni la
+    // salida de un test. `message` es el lugar más fácil de arruinarlo porque
+    // es lo que termina en un stack trace y en la consola del servidor.
+    mocks.almacen.set(NOMBRE_COOKIE_SESION, TOKEN);
+    fetchFalso.mockResolvedValue(respuesta(401, { message: "Unauthorized" }));
+
+    const error = (await apiFetch("/operador/tenants?token=secreto-en-la-url").catch(
+      (e: unknown) => e,
+    )) as ErrorApi;
+
+    expect(error.message).not.toContain(TOKEN);
+    expect(error.message).not.toContain("Bearer");
+    expect(error.message).not.toContain("Authorization");
+    // Ni el query string, que es otro lugar donde un secreto puede viajar.
+    expect(error.message).not.toContain("secreto-en-la-url");
+    expect(String(error.stack)).not.toContain(TOKEN);
+  });
+
+  it("un 204 no intenta parsear el cuerpo", async () => {
+    // `PUT` de credenciales responde 204 sin cuerpo: parsearlo tiraría
+    // "Unexpected end of JSON input" sobre una llamada que salió bien.
+    mocks.almacen.set(NOMBRE_COOKIE_SESION, TOKEN);
+    const sinCuerpo = respuesta(204, null);
+    fetchFalso.mockResolvedValue(sinCuerpo);
+
+    const cuerpo = await apiFetch<void>("/operador/canales/abc/credenciales", { method: "PUT" });
+
+    expect(cuerpo).toBeUndefined();
+    expect(sinCuerpo.json).not.toHaveBeenCalled();
+    expect(sinCuerpo.text).not.toHaveBeenCalled();
+  });
+});
