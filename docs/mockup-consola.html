@@ -1,0 +1,358 @@
+<meta charset="utf-8">
+<title>Conversa — Consola del operador</title>
+<style>
+  :root{
+    --tinta:#0F131C; --panel:#161B27; --panel-2:#1C2231; --borde:#262D3E;
+    --hilo:#E9E4D8; --hilo-2:#8E94A6; --hilo-3:#5C6478;
+    --senal:#E0A32E;
+    --bien:#5A9E78; --atencion:#CF8438; --mal:#C9544F; --quieto:#4A5266;
+    --rail:72px; --max:1280px;
+    --f-display:"Archivo Black","Helvetica Neue",Impact,sans-serif;
+    --f-cuerpo:"Archivo","Segoe UI",Roboto,system-ui,sans-serif;
+    --f-dato:"IBM Plex Mono","SFMono-Regular",Menlo,Consolas,monospace;
+  }
+  :root[data-theme="light"]{
+    --tinta:#F2F0EA; --panel:#FFFFFF; --panel-2:#F7F5EF; --borde:#DFDACE;
+    --hilo:#161B27; --hilo-2:#5C6478; --hilo-3:#8E94A6;
+    --senal:#A9711A;
+    --bien:#3F7A5A; --atencion:#A2641F; --mal:#A33C38; --quieto:#A8AEBE;
+  }
+  @media (prefers-color-scheme: light){
+    :root:not([data-theme="dark"]){
+      --tinta:#F2F0EA; --panel:#FFFFFF; --panel-2:#F7F5EF; --borde:#DFDACE;
+      --hilo:#161B27; --hilo-2:#5C6478; --hilo-3:#8E94A6;
+      --senal:#A9711A;
+      --bien:#3F7A5A; --atencion:#A2641F; --mal:#A33C38; --quieto:#A8AEBE;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--tinta);color:var(--hilo);font-family:var(--f-cuerpo);
+       font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
+  .marco{display:flex;min-height:100vh}
+
+  /* ── El riel: un hilo vertical, el nodo activo encendido ───────────── */
+  .riel{width:var(--rail);flex:0 0 var(--rail);background:var(--panel);
+        border-right:1px solid var(--borde);display:flex;flex-direction:column;
+        align-items:center;padding:18px 0;position:relative;gap:2px}
+  .riel::before{content:"";position:absolute;top:64px;bottom:64px;left:50%;
+        width:1px;background:var(--borde)}
+  .marca{font-family:var(--f-display);font-size:19px;letter-spacing:-.04em;
+        color:var(--senal);margin-bottom:22px;line-height:1}
+  .nodo{position:relative;z-index:1;width:40px;height:40px;border-radius:50%;
+        display:grid;place-items:center;background:var(--panel);cursor:pointer;
+        border:1px solid transparent;color:var(--hilo-3);transition:color .15s}
+  .nodo svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.6}
+  .nodo:hover{color:var(--hilo-2)}
+  .nodo:focus-visible{outline:2px solid var(--senal);outline-offset:2px}
+  .nodo[aria-current="page"]{color:var(--senal);border-color:var(--borde);
+        background:var(--panel-2)}
+  .nodo .glo{position:absolute;inset:-5px;border-radius:50%;
+        box-shadow:0 0 0 1px color-mix(in srgb,var(--senal) 28%,transparent);opacity:0}
+  .nodo[aria-current="page"] .glo{opacity:1}
+  .riel .abajo{margin-top:auto}
+
+  /* ── Lienzo ─────────────────────────────────────────────────────────── */
+  .lienzo{flex:1;min-width:0;padding:30px 34px 60px;max-width:var(--max)}
+  .encabezado{display:flex;align-items:flex-end;justify-content:space-between;
+        gap:20px;flex-wrap:wrap;margin-bottom:26px}
+  h1{font-family:var(--f-display);font-size:30px;letter-spacing:-.035em;margin:0;
+        line-height:1.08;text-wrap:balance}
+  .sub{color:var(--hilo-2);font-size:14px;margin:5px 0 0}
+  .reloj{font-family:var(--f-dato);font-size:12px;color:var(--hilo-3);
+        text-align:right;line-height:1.7}
+
+  .ojo{font-size:11px;text-transform:uppercase;letter-spacing:.13em;
+        color:var(--hilo-3);font-weight:600;margin:0 0 11px}
+
+  /* ── Lo que necesita tu atención ────────────────────────────────────── */
+  .alertas{display:grid;gap:9px;margin-bottom:34px}
+  .alerta{display:grid;grid-template-columns:3px 1fr auto;gap:0 15px;
+        background:var(--panel);border:1px solid var(--borde);border-radius:3px;
+        align-items:center;overflow:hidden}
+  .alerta .franja{background:var(--mal);align-self:stretch}
+  .alerta.media .franja{background:var(--atencion)}
+  .alerta .texto{padding:13px 0}
+  .alerta .titulo{font-weight:600;font-size:14.5px;margin:0}
+  .alerta .detalle{color:var(--hilo-2);font-size:13px;margin:3px 0 0}
+  .alerta .detalle b{color:var(--hilo);font-weight:600}
+  .alerta .accion{padding-right:15px}
+  .btn{font-family:var(--f-cuerpo);font-size:13px;font-weight:600;
+        background:transparent;color:var(--hilo);border:1px solid var(--borde);
+        border-radius:3px;padding:7px 13px;cursor:pointer;white-space:nowrap}
+  .btn:hover{border-color:var(--hilo-3)}
+  .btn:focus-visible{outline:2px solid var(--senal);outline-offset:2px}
+  .btn.fuerte{background:var(--senal);border-color:var(--senal);color:#11141C}
+  :root[data-theme="light"] .btn.fuerte{color:#FFF}
+
+  /* ── Tabla de empresas ──────────────────────────────────────────────── */
+  .caja{background:var(--panel);border:1px solid var(--borde);border-radius:3px;
+        overflow:hidden;margin-bottom:34px}
+  .caja-cab{display:flex;justify-content:space-between;align-items:center;
+        padding:14px 16px;border-bottom:1px solid var(--borde);gap:12px;flex-wrap:wrap}
+  .caja-cab h2{font-family:var(--f-display);font-size:14px;letter-spacing:-.01em;margin:0}
+  .scroll{overflow-x:auto}
+  table{width:100%;border-collapse:collapse;min-width:820px}
+  th{font-size:10.5px;text-transform:uppercase;letter-spacing:.11em;
+        color:var(--hilo-3);font-weight:600;text-align:left;padding:10px 16px;
+        border-bottom:1px solid var(--borde);white-space:nowrap}
+  th.num,td.num{text-align:right;font-variant-numeric:tabular-nums}
+  td{padding:13px 16px;border-bottom:1px solid var(--borde);vertical-align:middle}
+  tr:last-child td{border-bottom:0}
+  tbody tr:hover{background:var(--panel-2)}
+  .empresa{font-weight:600;font-size:14.5px}
+  .ruc{font-family:var(--f-dato);font-size:11.5px;color:var(--hilo-3);margin-top:2px}
+  .mono{font-family:var(--f-dato);font-size:12.5px;font-variant-numeric:tabular-nums}
+
+  .canales{display:flex;gap:5px}
+  .ch{font-family:var(--f-dato);font-size:10px;font-weight:600;padding:2px 5px;
+        border-radius:2px;border:1px solid var(--borde);color:var(--hilo-2);
+        letter-spacing:.04em}
+  .ch.vivo{color:var(--bien);border-color:color-mix(in srgb,var(--bien) 42%,transparent)}
+  .ch.roto{color:var(--mal);border-color:color-mix(in srgb,var(--mal) 55%,transparent);
+        background:color-mix(in srgb,var(--mal) 9%,transparent)}
+
+  /* presupuesto: barra con marca de techo */
+  .presu{min-width:128px}
+  .barra{height:5px;background:var(--borde);border-radius:2px;overflow:hidden;
+        margin-bottom:4px}
+  .barra span{display:block;height:100%;background:var(--bien)}
+  .barra.media span{background:var(--atencion)}
+  .barra.alta span{background:var(--mal)}
+  .presu .cifra{font-family:var(--f-dato);font-size:11.5px;color:var(--hilo-2);
+        font-variant-numeric:tabular-nums}
+
+  /* ── EL HILO: la firma ──────────────────────────────────────────────── */
+  .hilos{display:grid;gap:0}
+  .hilo-fila{display:grid;grid-template-columns:200px 1fr;gap:18px;align-items:center;
+        padding:15px 16px;border-bottom:1px solid var(--borde)}
+  .hilo-fila:last-child{border-bottom:0}
+  .hilo-fila:hover{background:var(--panel-2)}
+  .quien .n{font-weight:600;font-size:13.5px}
+  .quien .q{font-family:var(--f-dato);font-size:11.5px;color:var(--hilo-3);margin-top:2px}
+  .via{position:relative;height:46px}
+  .via svg{width:100%;height:100%;overflow:visible;display:block}
+  .leyenda{display:flex;gap:16px;flex-wrap:wrap;padding:11px 16px;
+        border-top:1px solid var(--borde);background:var(--panel-2)}
+  .leyenda div{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--hilo-2)}
+  .pt{width:7px;height:7px;border-radius:50%;flex:0 0 auto}
+
+  .nota{font-size:12.5px;color:var(--hilo-3);padding:11px 16px;
+        border-top:1px solid var(--borde);line-height:1.55}
+  .nota b{color:var(--hilo-2);font-weight:600}
+
+  .pie{color:var(--hilo-3);font-size:12px;border-top:1px solid var(--borde);
+        padding-top:16px;line-height:1.65}
+
+  @media (max-width:780px){
+    .lienzo{padding:22px 16px 48px}
+    h1{font-size:25px}
+    .hilo-fila{grid-template-columns:1fr;gap:9px}
+    .alerta{grid-template-columns:3px 1fr;}
+    .alerta .accion{grid-column:2;padding:0 15px 13px}
+  }
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+
+<div class="marco">
+  <nav class="riel" aria-label="Secciones">
+    <div class="marca">C</div>
+    <a class="nodo" href="#" aria-current="page" aria-label="Hoy" title="Hoy"><span class="glo"></span>
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg></a>
+    <a class="nodo" href="#" aria-label="Empresas" title="Empresas">
+      <svg viewBox="0 0 24 24"><path d="M4 20V7l7-3 7 3v13"/><path d="M9 20v-5h4v5"/></svg></a>
+    <a class="nodo" href="#" aria-label="Canales" title="Canales">
+      <svg viewBox="0 0 24 24"><path d="M5 12h14"/><circle cx="5" cy="12" r="2"/><circle cx="19" cy="12" r="2"/><path d="M8 7h8M8 17h8"/></svg></a>
+    <a class="nodo" href="#" aria-label="Plantillas" title="Plantillas">
+      <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="1"/><path d="M8 9h8M8 13h5"/></svg></a>
+    <a class="nodo" href="#" aria-label="Consumo" title="Consumo">
+      <svg viewBox="0 0 24 24"><path d="M4 18V9M10 18V5M16 18v-6M22 18H2"/></svg></a>
+    <a class="nodo abajo" href="#" aria-label="Tu cuenta" title="Tu cuenta">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="3.4"/><path d="M5.5 19.5a6.8 6.8 0 0 1 13 0"/></svg></a>
+  </nav>
+
+  <main class="lienzo">
+    <div class="encabezado">
+      <div>
+        <h1>Hoy</h1>
+        <p class="sub">Seis empresas conectadas. Dos necesitan que hagas algo.</p>
+      </div>
+      <div class="reloj">lunes 19 de octubre<br>14:02 — actualizado hace 40 s</div>
+    </div>
+
+    <p class="ojo">Necesita tu atención</p>
+    <div class="alertas">
+      <div class="alerta">
+        <div class="franja"></div>
+        <div class="texto">
+          <p class="titulo">El token de WhatsApp de Ferretería Yrendagüé vence en 4 días</p>
+          <p class="detalle">Cuando venza, deja de salir todo. <b>1.240 mensajes</b> en los últimos 30 días.</p>
+        </div>
+        <div class="accion"><button class="btn fuerte">Renovar token</button></div>
+      </div>
+      <div class="alerta">
+        <div class="franja"></div>
+        <div class="texto">
+          <p class="titulo">Los avisos a Distribuidora Paraná no llegan desde las 09:14</p>
+          <p class="detalle">Su servidor responde <b>500</b>. <b>23 entregas</b> se rindieron tras 5 intentos.</p>
+        </div>
+        <div class="accion"><button class="btn">Ver entregas</button></div>
+      </div>
+      <div class="alerta media">
+        <div class="franja"></div>
+        <div class="texto">
+          <p class="titulo">Óptica Mirador consumió el 86% de su techo mensual</p>
+          <p class="detalle">Al llegar al 100% el bot deja de responder y las conversaciones pasan a un humano. Faltan 11 días para que se reinicie.</p>
+        </div>
+        <div class="accion"><button class="btn">Ampliar techo</button></div>
+      </div>
+    </div>
+
+    <section class="caja">
+      <div class="caja-cab">
+        <h2>Empresas</h2>
+        <button class="btn fuerte">Dar de alta una empresa</button>
+      </div>
+      <div class="scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Empresa</th><th>Canales</th><th class="num">Mensajes (30 d)</th>
+              <th>Techo mensual</th><th class="num">Fallados</th><th>Alta</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><div class="empresa">Ferretería Yrendagüé</div><div class="ruc">RUC 80012345-7</div></td>
+              <td><div class="canales"><span class="ch roto">WA</span><span class="ch vivo">SMS</span></div></td>
+              <td class="num mono">1.240</td>
+              <td><div class="presu"><div class="barra"><span style="width:41%"></span></div>
+                  <div class="cifra">1.240 / 3.000</div></div></td>
+              <td class="num mono">3</td>
+              <td class="mono">02 ago 2026</td>
+            </tr>
+            <tr>
+              <td><div class="empresa">Distribuidora Paraná</div><div class="ruc">RUC 80098765-1</div></td>
+              <td><div class="canales"><span class="ch vivo">WA</span><span class="ch vivo">EMAIL</span></div></td>
+              <td class="num mono">8.903</td>
+              <td><div class="presu"><div class="barra media"><span style="width:74%"></span></div>
+                  <div class="cifra">8.903 / 12.000</div></div></td>
+              <td class="num mono">41</td>
+              <td class="mono">14 jul 2026</td>
+            </tr>
+            <tr>
+              <td><div class="empresa">Óptica Mirador</div><div class="ruc">RUC 80055512-3</div></td>
+              <td><div class="canales"><span class="ch vivo">WA</span></div></td>
+              <td class="num mono">1.724</td>
+              <td><div class="presu"><div class="barra alta"><span style="width:86%"></span></div>
+                  <div class="cifra">1.724 / 2.000</div></div></td>
+              <td class="num mono">0</td>
+              <td class="mono">28 sep 2026</td>
+            </tr>
+            <tr>
+              <td><div class="empresa">Agroservicios del Este</div><div class="ruc">RUC 80077431-9</div></td>
+              <td><div class="canales"><span class="ch vivo">WA</span><span class="ch vivo">SMS</span><span class="ch vivo">EMAIL</span></div></td>
+              <td class="num mono">4.512</td>
+              <td><div class="presu"><div class="barra"><span style="width:30%"></span></div>
+                  <div class="cifra">4.512 / 15.000</div></div></td>
+              <td class="num mono">7</td>
+              <td class="mono">05 jun 2026</td>
+            </tr>
+            <tr>
+              <td><div class="empresa">Farmacia San Blas</div><div class="ruc">RUC 80031200-4</div></td>
+              <td><div class="canales"><span class="ch vivo">WA</span></div></td>
+              <td class="num mono">612</td>
+              <td><div class="presu"><div class="barra"><span style="width:20%"></span></div>
+                  <div class="cifra">612 / 3.000</div></div></td>
+              <td class="num mono">1</td>
+              <td class="mono">11 oct 2026</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="caja">
+      <div class="caja-cab">
+        <h2>Entregas que se rindieron — Distribuidora Paraná</h2>
+        <button class="btn">Reintentar las 23</button>
+      </div>
+      <div class="hilos">
+        <div class="hilo-fila">
+          <div class="quien"><div class="n">Mensaje recibido</div><div class="q">09:14:02</div></div>
+          <div class="via">
+            <svg viewBox="0 0 600 46" preserveAspectRatio="none" role="img"
+                 aria-label="Cinco intentos, todos con error 500, rendida a las 09:17:04">
+              <line x1="4" y1="23" x2="282" y2="23" stroke="var(--mal)" stroke-width="1.4"/>
+              <line x1="282" y1="23" x2="596" y2="23" stroke="var(--mal)" stroke-width="1.4"
+                    stroke-dasharray="3 5" opacity=".45"/>
+              <g fill="var(--mal)">
+                <circle cx="4"   cy="23" r="4"/><circle cx="22"  cy="23" r="4"/>
+                <circle cx="58"  cy="23" r="4"/><circle cx="130" cy="23" r="4"/>
+                <circle cx="282" cy="23" r="4"/>
+              </g>
+              <g fill="var(--hilo-3)" font-family="IBM Plex Mono, monospace" font-size="9.5">
+                <text x="4"   y="40">0s</text><text x="22"  y="40">2s</text>
+                <text x="58"  y="40">6s</text><text x="130" y="40">14s</text>
+                <text x="282" y="40">30s</text>
+              </g>
+              <text x="296" y="27" fill="var(--mal)" font-family="Archivo, sans-serif"
+                    font-size="11" font-weight="600">se rindió · HTTP 500</text>
+            </svg>
+          </div>
+        </div>
+        <div class="hilo-fila">
+          <div class="quien"><div class="n">Acuse de estado</div><div class="q">09:14:38</div></div>
+          <div class="via">
+            <svg viewBox="0 0 600 46" preserveAspectRatio="none" role="img"
+                 aria-label="Cinco intentos, todos agotados por tiempo de espera">
+              <line x1="4" y1="23" x2="282" y2="23" stroke="var(--mal)" stroke-width="1.4"/>
+              <line x1="282" y1="23" x2="596" y2="23" stroke="var(--mal)" stroke-width="1.4"
+                    stroke-dasharray="3 5" opacity=".45"/>
+              <g fill="var(--mal)">
+                <circle cx="4"   cy="23" r="4"/><circle cx="22"  cy="23" r="4"/>
+                <circle cx="58"  cy="23" r="4"/><circle cx="130" cy="23" r="4"/>
+                <circle cx="282" cy="23" r="4"/>
+              </g>
+              <g fill="var(--hilo-3)" font-family="IBM Plex Mono, monospace" font-size="9.5">
+                <text x="4"   y="40">0s</text><text x="22"  y="40">2s</text>
+                <text x="58"  y="40">6s</text><text x="130" y="40">14s</text>
+                <text x="282" y="40">30s</text>
+              </g>
+              <text x="296" y="27" fill="var(--mal)" font-family="Archivo, sans-serif"
+                    font-size="11" font-weight="600">se rindió · sin respuesta en 10 s</text>
+            </svg>
+          </div>
+        </div>
+        <div class="hilo-fila">
+          <div class="quien"><div class="n">Mensaje recibido</div><div class="q">09:21:55</div></div>
+          <div class="via">
+            <svg viewBox="0 0 600 46" preserveAspectRatio="none" role="img"
+                 aria-label="Dos intentos fallidos y el tercero entregado">
+              <line x1="4" y1="23" x2="58" y2="23" stroke="var(--mal)" stroke-width="1.4"/>
+              <line x1="58" y1="23" x2="130" y2="23" stroke="var(--bien)" stroke-width="1.4"/>
+              <g fill="var(--mal)"><circle cx="4" cy="23" r="4"/><circle cx="22" cy="23" r="4"/></g>
+              <circle cx="58" cy="23" r="4" fill="var(--mal)"/>
+              <circle cx="130" cy="23" r="5" fill="var(--bien)"/>
+              <g fill="var(--hilo-3)" font-family="IBM Plex Mono, monospace" font-size="9.5">
+                <text x="4" y="40">0s</text><text x="22" y="40">2s</text>
+                <text x="58" y="40">6s</text><text x="130" y="40">14s</text>
+              </g>
+              <text x="146" y="27" fill="var(--bien)" font-family="Archivo, sans-serif"
+                    font-size="11" font-weight="600">entregada al 3.º intento</text>
+            </svg>
+          </div>
+        </div>
+      </div>
+      <div class="leyenda">
+        <div><span class="pt" style="background:var(--bien)"></span>Entregada</div>
+        <div><span class="pt" style="background:var(--mal)"></span>Intento fallido</div>
+        <div><span class="pt" style="background:var(--quieto)"></span>Todavía no intentado</div>
+      </div>
+      <p class="nota">La separación entre puntos es el tiempo real de espera entre intentos, no un dibujo parejo:
+        <b>2 s, 4 s, 8 s, 16 s</b>. Por eso se ve de un vistazo que el último intento ocurrió medio minuto
+        después del primero — y por qué un cliente que mira su log a los diez segundos cree que nunca le llegó nada.</p>
+    </section>
+
+    <p class="pie">Mockup — datos inventados. Las cifras, los RUC y los nombres de empresa no corresponden a clientes reales.</p>
+  </main>
+</div>

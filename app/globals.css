@@ -1,0 +1,60 @@
+/*
+ * Tokens del sistema de diseño (§7). Los nombres son contrato para las pantallas.
+ * Los tres primeros grupos son los fijados en la Task 1; el último adopta los
+ * nombres que ya usa docs/mockup-consola.html donde no hay equivalente arriba.
+ * Las fuentes (--fuente-display, --fuente-cuerpo, --fuente-datos) las define
+ * next/font en app/layout.tsx.
+ */
+:root {
+  --fondo: #0f131c;
+  --superficie: #161b27;
+  --texto: #e9e4d8;
+  --apagado: #8e94a6;
+  --acento: #e0a32e;
+  --bien: #5a9e78;
+  --atencion: #cf8438;
+  --mal: #c9544f;
+
+  /* Del mockup, sin equivalente arriba */
+  --panel-2: #1c2231;
+  --borde: #262d3e;
+  --hilo-3: #5c6478;
+  --quieto: #4a5266;
+}
+
+/* Tema claro: se redefinen los mismos tokens, no se invierte (§7). */
+@media (prefers-color-scheme: light) {
+  :root {
+    --fondo: #f2f0ea;
+    --superficie: #ffffff;
+    --texto: #161b27;
+    --apagado: #5c6478;
+    --acento: #a9711a;
+    --bien: #3f7a5a;
+    --atencion: #a2641f;
+    --mal: #a33c38;
+
+    --panel-2: #f7f5ef;
+    --borde: #dfdace;
+    --hilo-3: #8e94a6;
+    --quieto: #a8aebe;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  color-scheme: dark light;
+}
+
+body {
+  margin: 0;
+  background-color: var(--fondo);
+  color: var(--texto);
+  font-family: var(--fuente-cuerpo), "Segoe UI", Roboto, system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
