@@ -1,9 +1,25 @@
 /*
  * Tokens del sistema de diseño (§7). Los nombres son contrato para las pantallas.
- * Los tres primeros grupos son los fijados en la Task 1; el último adopta los
- * nombres que ya usa docs/mockup-consola.html donde no hay equivalente arriba.
- * Las fuentes (--fuente-display, --fuente-cuerpo, --fuente-datos) las define
- * next/font en app/layout.tsx.
+ *
+ * MAPA mockup -> consola (docs/mockup-consola.html usa los nombres de la izquierda;
+ * al portar una pantalla, traducir):
+ *   --tinta   -> --fondo
+ *   --panel   -> --superficie
+ *   --hilo    -> --texto
+ *   --hilo-2  -> --apagado
+ *   --senal   -> --acento
+ *   --bien, --atencion, --mal           -> igual
+ *   --panel-2, --borde, --hilo-3, --quieto -> igual (sin equivalente nuevo)
+ *   --f-display -> --fuente-display  (Chivo; el mockup usa Archivo Black, el brief manda Chivo)
+ *   --f-cuerpo  -> --fuente-cuerpo   (Archivo)
+ *   --f-dato    -> --fuente-datos    (IBM Plex Mono: RUC, teléfonos, UUID y wamid se alinean)
+ *   --rail, --max -> igual (layout, abajo)
+ * Las tres fuentes las define next/font en app/layout.tsx, no este archivo.
+ * Nada del mockup quedó sin mapear ni omitido.
+ *
+ * Temas: oscuro por defecto; claro por prefers-color-scheme (guardado con
+ * :not([data-theme="dark"])) o por elección explícita con data-theme="light"|"dark".
+ * El claro redefine los tokens, no invierte (§7).
  */
 :root {
   --fondo: #0f131c;
@@ -14,31 +30,65 @@
   --bien: #5a9e78;
   --atencion: #cf8438;
   --mal: #c9544f;
-
-  /* Del mockup, sin equivalente arriba */
   --panel-2: #1c2231;
   --borde: #262d3e;
   --hilo-3: #5c6478;
   --quieto: #4a5266;
+
+  /* Layout */
+  --rail: 72px;
+  --max: 1280px;
 }
 
-/* Tema claro: se redefinen los mismos tokens, no se invierte (§7). */
+:root[data-theme="light"] {
+  --fondo: #f2f0ea;
+  --superficie: #ffffff;
+  --texto: #161b27;
+  --apagado: #5c6478;
+  /* Desvío deliberado del mockup (#a9711a, 3,64:1 sobre --fondo: no pasa 4,5:1
+     para texto). #8f5f12 da 4,83:1; mismo tono, apenas más oscuro. */
+  --acento: #8f5f12;
+  --bien: #3f7a5a;
+  --atencion: #a2641f;
+  --mal: #a33c38;
+  --panel-2: #f7f5ef;
+  --borde: #dfdace;
+  --hilo-3: #8e94a6;
+  --quieto: #a8aebe;
+}
+
 @media (prefers-color-scheme: light) {
-  :root {
+  :root:not([data-theme="dark"]) {
     --fondo: #f2f0ea;
     --superficie: #ffffff;
     --texto: #161b27;
     --apagado: #5c6478;
-    --acento: #a9711a;
+    /* Desvío deliberado del mockup (#a9711a, 3,64:1 sobre --fondo: no pasa 4,5:1
+       para texto). #8f5f12 da 4,83:1; mismo tono, apenas más oscuro. */
+    --acento: #8f5f12;
     --bien: #3f7a5a;
     --atencion: #a2641f;
     --mal: #a33c38;
-
     --panel-2: #f7f5ef;
     --borde: #dfdace;
     --hilo-3: #8e94a6;
     --quieto: #a8aebe;
   }
+}
+
+:root[data-theme="dark"] {
+  --fondo: #0f131c;
+  --superficie: #161b27;
+  --texto: #e9e4d8;
+  --apagado: #8e94a6;
+  --acento: #e0a32e;
+  --bien: #5a9e78;
+  --atencion: #cf8438;
+  --mal: #c9544f;
+  --panel-2: #1c2231;
+  --borde: #262d3e;
+  --hilo-3: #5c6478;
+  --quieto: #4a5266;
 }
 
 * {
@@ -57,4 +107,16 @@ body {
   font-size: 15px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--acento);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
 }
