@@ -115,3 +115,52 @@
     font-size: 25px;
   }
 }
+
+/* Ruling P2-H: el lienzo mientras la sesión se resuelve (y para siempre sin JavaScript). */
+.cargando {
+  color: var(--apagado);
+  font-size: 14px;
+  margin: 0;
+}
+
+.pista {
+  color: var(--texto);
+  max-width: 52ch;
+  margin: 8px 0 0;
+  visibility: hidden;
+  animation: aparecer 0s 3s forwards;
+}
+
+@keyframes aparecer {
+  to {
+    visibility: visible;
+  }
+}
+
+/* globals.css apaga las animaciones con reduced-motion: sin esto la pista no se vería nunca. */
+@media (prefers-reduced-motion: reduce) {
+  .pista {
+    visibility: visible;
+  }
+}
+
+.falla p {
+  color: var(--apagado);
+  max-width: 56ch;
+}
+
+.reintentar {
+  font-family: var(--fuente-cuerpo), sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  background: transparent;
+  color: var(--texto);
+  border: 1px solid var(--borde);
+  border-radius: 3px;
+  padding: 7px 13px;
+  cursor: pointer;
+}
+
+.reintentar:hover {
+  border-color: var(--hilo-3);
+}
