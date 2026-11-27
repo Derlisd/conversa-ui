@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { NOMBRE_COOKIE_SESION } from "./lib/nombre-cookie";
 
 /**
  * Comodidad de navegación, **no** autorización.
@@ -16,10 +17,10 @@ import type { NextRequest } from "next/server";
  * render y sí mira el `exp`. Esa división es a propósito: el proxy corre
  * antes de resolver la ruta, en un runtime distinto, y no debe compartir
  * módulos con el código de render (ver las limitaciones de Proxy en los docs
- * de Next). Por eso el nombre de la cookie se repite abajo en vez de
- * importarse de `lib/sesion.ts`: importarlo arrastraría `next/headers`.
+ * de Next). De `lib/sesion.ts` no se puede importar nada por eso mismo —
+ * arrastraría `next/headers` —, así que el nombre de la cookie vive en
+ * `lib/nombre-cookie.ts`, que no importa nada y lo pueden compartir los tres.
  */
-const NOMBRE_COOKIE_SESION = process.env.SESION_COOKIE_NOMBRE ?? "conversa_sesion";
 
 export function proxy(request: NextRequest) {
   if (request.cookies.get(NOMBRE_COOKIE_SESION)?.value) {

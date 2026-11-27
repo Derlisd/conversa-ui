@@ -22,13 +22,8 @@ const mocks = vi.hoisted(() => {
 
 vi.mock("next/headers", () => ({ cookies: async () => mocks.store }));
 
-import {
-  adjuntarCredencial,
-  borrarSesion,
-  guardarSesion,
-  leerSesion,
-  NOMBRE_COOKIE_SESION,
-} from "./sesion";
+import { NOMBRE_COOKIE_SESION } from "./nombre-cookie";
+import { adjuntarCredencial, borrarSesion, guardarSesion, leerSesion } from "./sesion";
 
 const base64url = (valor: object) => Buffer.from(JSON.stringify(valor)).toString("base64url");
 
@@ -38,6 +33,18 @@ function tokenDePrueba(
   firma = "firma-que-nadie-verifica",
 ): string {
   return `${base64url({ alg: "HS256", typ: "JWT" })}.${base64url(payload)}.${firma}`;
+}
+
+/**
+ * Igual que `tokenDePrueba`, pero con el payload escrito como JSON crudo.
+ * Hace falta para los casos que `JSON.stringify` no puede expresar: convierte
+ * `Infinity` en `null`, así que un `exp` infinito sólo se puede plantar
+ * escribiendo el JSON a mano — y `JSON.parse` sí lo devuelve como `Infinity`.
+ */
+function tokenConPayloadCrudo(json: string, firma = "firma-que-nadie-verifica"): string {
+  return `${base64url({ alg: "HS256", typ: "JWT" })}.${Buffer.from(json).toString(
+    "base64url",
+  )}.${firma}`;
 }
 
 const PAYLOAD_VIVO = {
@@ -124,6 +131,34 @@ describe("leerSesion", () => {
     for (const [caso, payload] of payloads) {
       mocks.almacen.set(NOMBRE_COOKIE_SESION, tokenDePrueba(payload));
       expect(await leerSesion(), caso).toBeNull();
+    }
+  });
+
+  it("devuelve null cuando el exp no es un instante representable", async () => {
+    // Minor N1, ronda 2. `typeof exp === "number"` acepta `Infinity`, y
+    // `Infinity <= Date.now()` es `false`: el payload pasaba la guarda de tipo
+    // Y el filtro de vencimiento, y salía una sesión **viva** con
+    // `expiraEn = Invalid Date`. Es la trampa de R8 por la última puerta que
+    // quedaba abierta. Un finito enorme hace lo mismo sin ser infinito: se sale
+    // del rango de `Date` y también da Invalid Date. Por eso la guarda es
+    // "¿`expiraEn` es una fecha válida?" y no "¿`exp` es un número?".
+    const claims =
+      `"sub":"${PAYLOAD_VIVO.sub}","email":"${PAYLOAD_VIVO.email}",` +
+      `"tenant_id":"${PAYLOAD_VIVO.tenant_id}"`;
+    const casos: [string, string][] = [
+      ["exp infinito", `{${claims},"exp":1e400}`],
+      ["exp fuera del rango de Date", `{${claims},"exp":1e300}`],
+    ];
+
+    for (const [caso, json] of casos) {
+      mocks.almacen.set(NOMBRE_COOKIE_SESION, tokenConPayloadCrudo(json));
+      expect(await leerSesion(), caso).toBeNull();
+
+      // Y la otra mitad: tampoco se adjunta una credencial cuya sesión no se
+      // puede juzgar.
+      const cabeceras = new Headers();
+      expect(await adjuntarCredencial(cabeceras), caso).toBe(false);
+      expect(cabeceras.has("Authorization"), caso).toBe(false);
     }
   });
 

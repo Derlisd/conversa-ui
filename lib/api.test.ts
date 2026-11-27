@@ -21,7 +21,7 @@ const mocks = vi.hoisted(() => {
 vi.mock("next/headers", () => ({ cookies: async () => mocks.store }));
 
 import { apiFetch, ErrorApi } from "./api";
-import { NOMBRE_COOKIE_SESION } from "./sesion";
+import { NOMBRE_COOKIE_SESION } from "./nombre-cookie";
 
 const base64url = (valor: object) => Buffer.from(JSON.stringify(valor)).toString("base64url");
 
@@ -186,6 +186,26 @@ describe("apiFetch", () => {
     // spread en `apiFetch`).
     await apiFetch("/operador/tablero", { cache: "force-cache" });
     expect(ultimoInit().cache).toBe("force-cache");
+  });
+
+  it("lanza si el llamador manda su propio Authorization sin sinCredencial", async () => {
+    // Minor N3, ronda 2. `apiFetch` pisaba ese header en silencio. Hoy los dos
+    // llamadores que mandan `Authorization` a mano usan `sinCredencial: true` y
+    // son correctos, así que no hay bug — pero un llamador futuro que se olvide
+    // la bandera vería su header evaporarse sin ningún aviso. Pedir las dos
+    // cosas a la vez es un error de programación, no un caso de uso.
+    mocks.almacen.set(NOMBRE_COOKIE_SESION, TOKEN);
+    fetchFalso.mockResolvedValue(respuesta(200, { total: 0 }));
+
+    const error = (await apiFetch("/operador/tablero", {
+      headers: { Authorization: "Bearer el-token-del-llamador" },
+    }).catch((e: unknown) => e)) as Error;
+
+    expect(error).toBeInstanceOf(Error);
+    expect(error.message).toContain("Authorization");
+    // Sin el valor del header en el mensaje: podría ser una credencial.
+    expect(error.message).not.toContain("el-token-del-llamador");
+    expect(fetchFalso, "salió el request con el header pisado").not.toHaveBeenCalled();
   });
 
   it("un 204 no intenta parsear el cuerpo", async () => {

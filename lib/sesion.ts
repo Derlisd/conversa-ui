@@ -4,6 +4,7 @@
 // mensaje que dice por qué, en vez de un fallo en runtime en una pantalla.
 import "server-only";
 import { cookies } from "next/headers";
+import { NOMBRE_COOKIE_SESION } from "./nombre-cookie";
 
 /**
  * La sesión del operador: una cookie `httpOnly` y nada más.
@@ -43,19 +44,17 @@ export type Sesion = {
   expiraEn: Date;
 };
 
-/**
- * Nombre de la cookie. `proxy.ts` repite este valor en vez de importarlo:
- * importar desde acá arrastraría `next/headers` (y `server-only`) al bundle
- * del proxy, que corre antes de que exista un request de render y no lo admite.
- */
-export const NOMBRE_COOKIE_SESION = process.env.SESION_COOKIE_NOMBRE ?? "conversa_sesion";
-
 /** El payload que emite `POST /auth/empresa` (`AuthService.elegirEmpresa`), de lo que nos sirve. */
 type PayloadSesion = {
   sub: string;
   email: string;
   tenant_id: string;
-  exp: number;
+  /**
+   * El `exp` ya convertido en instante, y **garantizado válido**: quien reciba
+   * un `PayloadSesion` no puede toparse con un `Invalid Date`. Por eso el tipo
+   * no guarda el número crudo — ver la tercera guarda de `decodificarPayload`.
+   */
+  expiraEn: Date;
 };
 
 /**
@@ -80,6 +79,13 @@ type PayloadSesion = {
  *   `undefined`. Esa es la trampa de R8 materializada — la consola creería
  *   que hay sesión, mandaría el request, la API responderían 404 en todo, y el
  *   operador vería "no hay ninguna empresa" en vez de volver a entrar.
+ * - **El `exp` tiene que ser un instante representable.** `typeof exp ===
+ *   "number"` acepta `Infinity`, y `Infinity <= Date.now()` también es
+ *   `false`: la misma sesión fantasma por la puerta de al lado. Un finito
+ *   enorme (`1e300`) hace lo mismo sin ser infinito, porque se sale del rango
+ *   de `Date`. Así que la guarda no pregunta nada sobre el número: construye
+ *   la fecha y pregunta si es válida, que es lo que de verdad se necesita, y
+ *   cubre los dos casos con una sola razón.
  */
 function decodificarPayload(token: string): PayloadSesion | null {
   const partes = token.split(".");
@@ -103,11 +109,18 @@ function decodificarPayload(token: string): PayloadSesion | null {
     return null;
   }
 
+  // La guarda que de verdad hace falta, y la única: `Number.isFinite` acá
+  // sería código muerto — sacarlo no pone ningún test en rojo, porque
+  // `new Date(Infinity)` ya es un Invalid Date y cae igual. Esto cubre los dos
+  // casos (infinito, y finito fuera del rango de `Date`) con una sola razón.
+  const expiraEn = new Date(payload.exp * 1000);
+  if (Number.isNaN(expiraEn.getTime())) return null;
+
   return {
     sub: payload.sub,
     email: payload.email,
     tenant_id: payload.tenant_id,
-    exp: payload.exp,
+    expiraEn,
   };
 }
 
@@ -129,7 +142,7 @@ async function sesionCruda(): Promise<{ token: string; payload: PayloadSesion } 
   const payload = decodificarPayload(token);
   if (!payload) return null;
 
-  if (payload.exp * 1000 <= Date.now()) return null;
+  if (payload.expiraEn.getTime() <= Date.now()) return null;
 
   return { token, payload };
 }
@@ -155,7 +168,7 @@ export async function guardarSesion(token: string): Promise<void> {
     throw new Error("El token de sesión no tiene la forma de un JWT con exp: no se guarda.");
   }
 
-  const segundosDeVida = payload.exp - Math.floor(Date.now() / 1000);
+  const segundosDeVida = Math.floor((payload.expiraEn.getTime() - Date.now()) / 1000);
   if (segundosDeVida <= 0) {
     throw new Error("El token de sesión ya está vencido: no se guarda.");
   }
@@ -240,6 +253,6 @@ export async function leerSesion(): Promise<Sesion | null> {
     usuarioId: cruda.payload.sub,
     email: cruda.payload.email,
     tenantId: cruda.payload.tenant_id,
-    expiraEn: new Date(cruda.payload.exp * 1000),
+    expiraEn: cruda.payload.expiraEn,
   };
 }

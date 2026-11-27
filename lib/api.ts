@@ -51,7 +51,9 @@ function urlBase(): string {
  *
  * - `sinCredencial: true` para los endpoints anónimos (`POST /auth/login`) y
  *   para los que llevan otro token en el header puesto por quien llama
- *   (`POST /auth/empresa`, que va con el token de selección).
+ *   (`POST /auth/empresa`, que va con el token de selección). Un
+ *   `Authorization` propio **sin** esa bandera lanza: antes se pisaba en
+ *   silencio.
  * - Sin sesión y sin `sinCredencial` **lanza**, en vez de mandar un request
  *   anónimo. Un request anónimo a la consola de operador devuelve 404, que es
  *   indistinguible de "no existe" (R8): la pantalla terminaría diciendo "no
@@ -70,6 +72,17 @@ export async function apiFetch<T>(
   const cabeceras = new Headers(headers);
 
   if (!sinCredencial) {
+    // Minor N3, ronda 2: pedir las dos cosas a la vez es un error de
+    // programación, y antes el header del llamador se evaporaba en silencio.
+    // El mensaje no incluye el valor, que podría ser una credencial.
+    if (cabeceras.has("Authorization")) {
+      throw new Error(
+        `apiFetch hacia ${ruta.split("?")[0]} recibió un Authorization propio sin sinCredencial. ` +
+          "Las dos cosas juntas no tienen sentido: o la credencial sale de la cookie, o la pone " +
+          "quien llama y avisa con sinCredencial: true.",
+      );
+    }
+
     // `adjuntarCredencial` es lo único que toca el token: acá no hay ninguna
     // variable que lo contenga, sólo un booleano que dice si se pudo.
     const adjuntada = await adjuntarCredencial(cabeceras);

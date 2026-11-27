@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { APIRequestContext } from "@playwright/test";
+// Relativo y no por el alias `@/`: este archivo lo transpila Playwright, no Next.
+import { NOMBRE_COOKIE_SESION } from "../lib/nombre-cookie";
 
 /**
  * La tesis de la Task 2, contra un navegador de verdad: **el token del
@@ -19,7 +21,7 @@ import type { APIRequestContext } from "@playwright/test";
  * `E2E_OPERADOR_PASSWORD` en el entorno del servidor de Next (`.env.local`).
  */
 
-const NOMBRE_COOKIE = "conversa_sesion";
+const NOMBRE_COOKIE = NOMBRE_COOKIE_SESION;
 
 /** Entra de verdad y deja la cookie en el contexto del navegador. */
 async function entrar(request: APIRequestContext) {
