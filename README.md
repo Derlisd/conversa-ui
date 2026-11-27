@@ -12,11 +12,20 @@ tokens de diseño en `app/globals.css`; el mockup visual de referencia está en
 4. Tests unitarios: `pnpm test` (vitest, sólo `lib/`).
 5. Tests e2e: `pnpm exec playwright test`.
 
-`e2e/sesion.spec.ts` entra de verdad contra la API, así que además necesita
+Los e2e entran de verdad contra la API, así que además necesitan
 `E2E_OPERADOR_EMAIL` y `E2E_OPERADOR_PASSWORD` en `.env.local` (las del operador
-que sembró `pnpm seed` en el repo de la API). Sin ellas, el arnés de login
-(`app/pruebas/sesion/route.ts`) responde 404 y el test falla diciéndolo. Ese test
-es el único que prueba que el token no llega al navegador: no se saltea.
+que sembró `pnpm seed` en el repo de la API; `playwright.config.ts` las carga).
+
+- `e2e/global-setup.ts` entra **una vez** por la pantalla `/entrar` y guarda la
+  sesión en `e2e/.auth/operador.json` (ignorado por git: tiene una cookie viva);
+  el resto de los specs arrancan ya dentro. **No se cachea entre corridas**: la
+  aserción de que el token no llega al navegador (`e2e/sesion.spec.ts`, la única
+  que prueba D-C) dejaría de morder.
+- `e2e/entrar.spec.ts` es el único spec que entra por la pantalla; crea sus
+  propias empresas y personas y borra sólo lo suyo.
+- **Presupuesto de throttle:** `POST /auth/login` admite 10 por minuto por IP y
+  una corrida completa gasta 6. Dos corridas seguidas en menos de un minuto dan
+  429; el error lo dice. Esperá un minuto.
 
 ## La sesión
 

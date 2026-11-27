@@ -18,8 +18,8 @@ export default function SinAcceso() {
         </div>
         <h1 className={estilos.titulo}>Tu cuenta no tiene acceso a la consola de operador</h1>
         <p className={estilos.sub}>
-          Tu email y tu contraseña son correctos, pero esta consola es sólo para quien administra el servicio. Si
-          creés que es un error, pedíselo a quien te dio de alta.
+          Esta consola es sólo para quien administra el servicio. Si creés que es un error, pedíselo a quien te dio
+          de alta.
         </p>
         <form action={salir}>
           <button type="submit" className={estilos.boton}>

@@ -1,0 +1,84 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+/**
+ * Los mapeos de `acciones.ts` (status de la API -> mensaje o aviso) son puros:
+ * se prueban acá, mockeando `apiFetch`, sin gastar un solo login del presupuesto
+ * de throttle de la API (los e2e cubren el camino feliz y el 401 del segundo paso).
+ */
+const mocks = vi.hoisted(() => ({ apiFetch: vi.fn(), guardarSesion: vi.fn(), borrarSesion: vi.fn() }));
+
+vi.mock("@/lib/api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/api")>()),
+  apiFetch: mocks.apiFetch,
+}));
+vi.mock("@/lib/sesion", () => ({ guardarSesion: mocks.guardarSesion, borrarSesion: mocks.borrarSesion }));
+vi.mock("next/navigation", () => ({
+  redirect: (destino: string) => {
+    throw new Error(`REDIRECT ${destino}`);
+  },
+}));
+
+import { ErrorApi } from "@/lib/api";
+import { AVISOS } from "./avisos";
+import { elegirEmpresa, entrar } from "./acciones";
+
+const formulario = (campos: Record<string, string>) => {
+  const f = new FormData();
+  for (const [k, v] of Object.entries(campos)) f.set(k, v);
+  return f;
+};
+const credenciales = formulario({ email: "ana@example.com", password: "una-clave" });
+const unaEmpresa = [{ tenant_id: "t1", nombre: "Uno", slug: "uno", rol: "ADMIN" }];
+
+beforeEach(() => vi.clearAllMocks());
+
+describe("entrar: el primer paso", () => {
+  it.each([
+    [401, "El email o la contraseña no son correctos."],
+    [429, "Demasiados intentos seguidos. Esperá un minuto y probá de nuevo."],
+    [500, "No pudimos entrar ahora. Probá de nuevo en un momento."],
+  ])("un %i de la API se muestra con el mensaje propio, sin el cuerpo", async (status, mensaje) => {
+    mocks.apiFetch.mockRejectedValue(new ErrorApi(status, { message: "CUERPO-CRUDO", token: "SECRETO" }, "/auth/login"));
+    const estado = await entrar({}, credenciales);
+    expect(estado.error).toBe(mensaje);
+    expect(JSON.stringify(estado)).not.toMatch(/CUERPO-CRUDO|SECRETO/);
+  });
+
+  it("un error que no es de la API (red caída) da el mensaje genérico, sin su texto", async () => {
+    mocks.apiFetch.mockRejectedValue(new Error("connect ECONNREFUSED 127.0.0.1:3100"));
+    const estado = await entrar({}, credenciales);
+    expect(estado.error).toBe("No pudimos entrar ahora. Probá de nuevo en un momento.");
+  });
+
+  it("con una sola membresía encadena /auth/empresa y, si esa falla con 404, no entra", async () => {
+    mocks.apiFetch
+      .mockResolvedValueOnce({ token_seleccion: "ts", empresas: unaEmpresa })
+      .mockRejectedValueOnce(new ErrorApi(404, null, "/auth/empresa"));
+    const estado = await entrar({}, credenciales);
+    expect(estado.error).toBe(AVISOS["empresa-no-disponible"]);
+    expect(mocks.guardarSesion).not.toHaveBeenCalled();
+  });
+});
+
+describe("elegirEmpresa: el segundo paso", () => {
+  const eleccion = formulario({ token_seleccion: "ts", tenant_id: "t1" });
+
+  it.each([
+    [401, "vencido"],
+    [404, "empresa-no-disponible"],
+    [500, "error"],
+  ])("un %i de /auth/empresa vuelve al primer paso con aviso=%s", async (status, aviso) => {
+    mocks.apiFetch.mockRejectedValue(new ErrorApi(status, null, "/auth/empresa"));
+    await expect(elegirEmpresa(eleccion)).rejects.toThrow(`REDIRECT /entrar?aviso=${aviso}`);
+    expect(mocks.guardarSesion).not.toHaveBeenCalled();
+  });
+
+  it("guarda la sesión y manda a /hoy si es operador, a /sin-acceso si no", async () => {
+    mocks.apiFetch.mockResolvedValue({ access_token: "jwt", usuario: { es_operador: true } });
+    await expect(elegirEmpresa(eleccion)).rejects.toThrow("REDIRECT /hoy");
+    expect(mocks.guardarSesion).toHaveBeenCalledWith("jwt");
+
+    mocks.apiFetch.mockResolvedValue({ access_token: "jwt", usuario: { es_operador: false } });
+    await expect(elegirEmpresa(eleccion)).rejects.toThrow("REDIRECT /sin-acceso");
+  });
+});

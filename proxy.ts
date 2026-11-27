@@ -61,5 +61,7 @@ export const config = {
     "/entregas/:path*",
     "/consumo",
     "/consumo/:path*",
+    "/cuenta",
+    "/cuenta/:path*",
   ],
 };

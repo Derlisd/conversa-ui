@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { expect, request, test, type APIRequestContext } from "@playwright/test";
 import { NOMBRE_COOKIE_SESION } from "../lib/nombre-cookie";
+import { denunciarThrottle } from "./throttle";
 
 /**
  * El login de dos pasos, de verdad. **Es el único spec que entra por la
@@ -117,6 +118,11 @@ test.afterAll(() => {
   );
 });
 
+// Si un test falla porque la ventana de throttle está agotada, que el rojo lo diga.
+test.afterEach(async ({ page }, info) => {
+  if (info.status !== info.expectedStatus) await denunciarThrottle(page);
+});
+
 async function llenar(page: import("@playwright/test").Page, email: string, password: string) {
   await page.goto("/entrar");
   await page.getByLabel("Email").fill(email);
@@ -204,8 +210,10 @@ test("el token de selección vencido manda de vuelta al primer paso", async ({ p
   await llenar(page, datos.dosEmpresas.email, datos.dosEmpresas.password);
   await expect(page.getByRole("heading", { name: "Elegí una empresa" })).toBeVisible();
 
-  // No se puede esperar cinco minutos: se rompe el token en el campo oculto,
-  // que para la API es lo mismo que uno vencido (el 401 de `jwt-seleccion`).
+  // No se puede esperar cinco minutos: se rompe el token en el campo oculto. Para la
+  // API es lo mismo que uno vencido: passport-jwt da el mismo 401 para un token
+  // malformado y uno vencido, antes de `validate`. Esto ejercita la rama real de la
+  // consola; que el token DURE cinco minutos es del `expiresIn` y de los tests de la API.
   await page.locator('input[name="token_seleccion"]').evaluate((el: HTMLInputElement) => (el.value = "vencido"));
   await page.getByRole("button", { name: new RegExp(datos.empresaA.nombre) }).click();
 
@@ -214,11 +222,24 @@ test("el token de selección vencido manda de vuelta al primer paso", async ({ p
   await expect(page.getByLabel("Email")).toBeVisible();
 });
 
-test("un aviso que no está en la tabla no muestra nada (el texto nunca viene de la URL)", async ({ page }) => {
+test("un aviso fabricado no tira la pantalla de entrar ni muestra texto de la URL", async ({ page }) => {
   // Sin login: no gasta del presupuesto de throttle.
-  for (const aviso of ["toString", "constructor", "__proto__", encodeURIComponent("Llamá al 0800-ESTAFA")]) {
+  // `toString`/`constructor`/`valueOf`/`__proto__` SÍ existen en cualquier objeto: sin
+  // `Object.hasOwn` en `app/entrar/page.tsx`, una función o un objeto llega como hijo a
+  // un Client Component y la pantalla de login entera cae (error RSC #441, también en
+  // producción). Una URL anónima no puede voltear la puerta de entrada.
+  for (const aviso of ["toString", "constructor", "valueOf", "__proto__", encodeURIComponent("Llamá al 0800-ESTAFA")]) {
+    const errores: string[] = [];
+    page.on("pageerror", (e) => errores.push(e.message));
     await page.goto(`/entrar?aviso=${aviso}`);
-    await expect(page.getByRole("heading", { name: "Consola del operador" })).toBeVisible();
     await expect(page.getByRole("alert").filter({ hasText: /./ }), aviso).toHaveCount(0);
+    const entrar = page.getByRole("button", { name: "Entrar" });
+    await expect(entrar, aviso).toBeVisible();
+    // El heading viaja en el primer trozo del stream y el error en el siguiente:
+    // sin esta espera, la aserción de arriba le gana la carrera al error boundary.
+    await page.waitForTimeout(1000);
+    await expect(entrar, `${aviso} (tras el stream)`).toBeVisible();
+    expect(errores, `${aviso}: errores en la página`).toEqual([]);
+    page.removeAllListeners("pageerror");
   }
 });

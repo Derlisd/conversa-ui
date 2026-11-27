@@ -1,7 +1,7 @@
 import { defineConfig } from "vitest/config";
 
 /**
- * Vitest corre SÓLO los tests de `lib/`. El `include` por defecto de vitest
+ * Vitest corre SÓLO los tests de `lib/` y de `app/` (acciones puras). El `include` por defecto de vitest
  * (`**\/*.{test,spec}.?(c|m)[jt]s?(x)`) también levanta `e2e/*.spec.ts`, que son
  * specs de Playwright: fuera de su runner fallan al importar `@playwright/test`
  * y el rojo no dice nada sobre el código. Las dos suites son distintas y se
@@ -11,6 +11,7 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   resolve: {
     alias: {
+      "@": new URL(".", import.meta.url).pathname,
       /*
        * `lib/sesion.ts` y `lib/api.ts` importan `server-only`, que no es un
        * paquete instalado: Next lo resuelve en el build a su propia copia
@@ -25,7 +26,7 @@ export default defineConfig({
     },
   },
   test: {
-    include: ["lib/**/*.test.ts"],
+    include: ["lib/**/*.test.ts", "app/**/*.test.ts"],
     environment: "node",
   },
 });

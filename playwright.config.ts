@@ -16,6 +16,8 @@ export default defineConfig({
   reporter: "line",
   // Entra UNA vez (POST /auth/login tiene throttle de 10 por minuto): ver
   // e2e/global-setup.ts. Sólo e2e/entrar.spec.ts entra de verdad.
+  // NO cachear ese login entre corridas: la aserción de D-C de e2e/sesion.spec.ts
+  // dejaría de morder (ver el encabezado de global-setup.ts).
   globalSetup: "./e2e/global-setup.ts",
   use: { baseURL: BASE_URL, storageState: "e2e/.auth/operador.json" },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],

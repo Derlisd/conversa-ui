@@ -88,7 +88,7 @@ test.describe("sin sesión", () => {
   test("una sección de la consola manda a /entrar", async ({ page }) => {
     // `proxy.ts`: comodidad de navegación. No prueba autorización — eso lo hace
     // la API con 404 — prueba que el matcher cubre la sección.
-    for (const seccion of ["/hoy", "/empresas", "/canales", "/entregas", "/consumo"]) {
+    for (const seccion of ["/hoy", "/empresas", "/canales", "/entregas", "/consumo", "/cuenta"]) {
       await page.goto(seccion);
       await expect(page, seccion).toHaveURL(/\/entrar$/);
     }
@@ -128,6 +128,20 @@ test.describe("con sesión", () => {
     await page.goto("/hoy");
     await expect(page).toHaveURL(/\/hoy$/);
     await expect(page.getByRole("navigation", { name: "Secciones" })).toBeVisible();
+  });
+
+  test("/hoy no deja errores en la consola del navegador", async ({ page }) => {
+    // Sin `await connection()` en `sesionCruda` (lib/sesion.ts), Next avisa en dev:
+    // "encountered the unstable value `Date.now()` while prerendering".
+    const errores: string[] = [];
+    page.on("console", (m) => {
+      if (m.type() === "error") errores.push(m.text());
+    });
+    page.on("pageerror", (e) => errores.push(String(e)));
+    await page.goto("/hoy");
+    await expect(page.getByRole("heading", { name: "Hoy" })).toBeVisible();
+    await page.waitForTimeout(1500);
+    expect(errores, "errores en /hoy").toEqual([]);
   });
 
   test("la raíz manda a /hoy", async ({ page }) => {
