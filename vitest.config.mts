@@ -9,6 +9,21 @@ import { defineConfig } from "vitest/config";
  * (navegador de verdad).
  */
 export default defineConfig({
+  resolve: {
+    alias: {
+      /*
+       * `lib/sesion.ts` y `lib/api.ts` importan `server-only`, que no es un
+       * paquete instalado: Next lo resuelve en el build a su propia copia
+       * (`next/dist/compiled/server-only`), y lo hace a propósito con dos
+       * destinos distintos — en una capa de servidor resuelve a un archivo
+       * vacío, y en una de cliente a uno que lanza. Vitest no es Next y no
+       * tiene ese alias, así que acá se apunta a la copia vacía: los
+       * unitarios SON código de servidor. El que prueba de verdad que el
+       * import hace su trabajo es el build (`pnpm build`), no un unitario.
+       */
+      "server-only": "next/dist/compiled/server-only/empty.js",
+    },
+  },
   test: {
     include: ["lib/**/*.test.ts"],
     environment: "node",

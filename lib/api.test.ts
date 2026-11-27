@@ -120,6 +120,74 @@ describe("apiFetch", () => {
     expect(String(error.stack)).not.toContain(TOKEN);
   });
 
+  it("sin sesión lanza y no manda ningún request", async () => {
+    // Important 2, ronda 1. Es el contrato del que depende la Task 3: las
+    // pantallas deciden por la cookie (`leerSesion()`) antes de llamar. Mandar
+    // el request igual, sin credencial, trae un 404 de la API que es
+    // indistinguible de "no existe" (R8), y la pantalla terminaría diciendo
+    // "no hay ninguna empresa" a alguien que tiene que volver a entrar.
+    // El almacén está vacío: no hay cookie.
+    fetchFalso.mockResolvedValue(respuesta(200, { total: 0 }));
+
+    await expect(apiFetch("/operador/tablero")).rejects.toThrow(/sin sesión/);
+    expect(fetchFalso, "salió un request anónimo hacia la API").not.toHaveBeenCalled();
+  });
+
+  it("con la cookie vencida lanza y no manda ningún request", async () => {
+    // El mismo contrato, pero por el camino que de verdad va a pasar en
+    // producción: la cookie está, el token ya murió.
+    mocks.almacen.set(
+      NOMBRE_COOKIE_SESION,
+      `${base64url({ alg: "HS256", typ: "JWT" })}.${base64url({
+        sub: "b5d2cc4e-8c60-42ca-baa5-edd41f0ce7e1",
+        tenant_id: "12b0c291-6d93-44f6-823a-6d30d696fbff",
+        email: "operador@ejemplo.local",
+        tipo: "sesion",
+        exp: Math.floor(Date.now() / 1000) - 60,
+      })}.firma-que-nadie-verifica`,
+    );
+    fetchFalso.mockResolvedValue(respuesta(200, { total: 0 }));
+
+    await expect(apiFetch("/operador/tablero")).rejects.toThrow(/sin sesión/);
+    expect(fetchFalso, "salió un request con un token vencido").not.toHaveBeenCalled();
+  });
+
+  it("el cuerpo de la respuesta no entra en el mensaje del ErrorApi", async () => {
+    // Los cuerpos de error de la API son datos: pueden traer de vuelta algo
+    // que vino del cliente. Mostrarlos tiene que ser una decisión explícita de
+    // quien atrapa el error, con `cuerpo`, y no un accidente de interpolar un
+    // mensaje que después aparece en un log o en una pantalla.
+    mocks.almacen.set(NOMBRE_COOKIE_SESION, TOKEN);
+    const cuerpo = {
+      statusCode: 400,
+      message: "dato-del-cliente-que-no-va-al-mensaje",
+      detalle: ["otro-dato-del-cliente"],
+    };
+    fetchFalso.mockResolvedValue(respuesta(400, cuerpo));
+
+    const error = (await apiFetch("/operador/tenants").catch((e: unknown) => e)) as ErrorApi;
+
+    expect(error.message).not.toContain("dato-del-cliente-que-no-va-al-mensaje");
+    expect(error.message).not.toContain("otro-dato-del-cliente");
+    // Pero sigue estando, aparte, para quien lo quiera mirar.
+    expect(error.cuerpo).toEqual(cuerpo);
+  });
+
+  it("no cachea nada, y quien llama puede decidir otra cosa", async () => {
+    // Es una consola de operación: una lectura cacheada le muestra al operador
+    // un estado que ya no es, y sobre eso toma decisiones.
+    mocks.almacen.set(NOMBRE_COOKIE_SESION, TOKEN);
+    fetchFalso.mockResolvedValue(respuesta(200, { total: 1 }));
+
+    await apiFetch("/operador/tablero");
+    expect(ultimoInit().cache, "el default dejó de ser no-store").toBe("no-store");
+
+    // El `init` de quien llama gana sobre el default (importa el orden del
+    // spread en `apiFetch`).
+    await apiFetch("/operador/tablero", { cache: "force-cache" });
+    expect(ultimoInit().cache).toBe("force-cache");
+  });
+
   it("un 204 no intenta parsear el cuerpo", async () => {
     // `PUT` de credenciales responde 204 sin cuerpo: parsearlo tiraría
     // "Unexpected end of JSON input" sobre una llamada que salió bien.

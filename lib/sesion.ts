@@ -1,3 +1,8 @@
+// Si este módulo aparece en el grafo de un Client Component, el build falla.
+// Es la red de la que depende todo lo de abajo: `next/headers` ya sería un
+// error en el cliente, pero esto lo convierte en un error de build con un
+// mensaje que dice por qué, en vez de un fallo en runtime en una pantalla.
+import "server-only";
 import { cookies } from "next/headers";
 
 /**
@@ -10,16 +15,21 @@ import { cookies } from "next/headers";
  * el JavaScript del navegador, un XSS en cualquier pantalla de la consola se
  * lleva esa sesión entera. Por eso la decisión D-C: el token vive en una
  * cookie `httpOnly` que el navegador manda sola y que `document.cookie` no
- * puede leer, y el único código que la ve es el servidor de Next
- * (`lib/api.ts`). El navegador nunca habla con la API.
+ * puede leer, y el único código que la ve es el servidor de Next.
+ * El navegador nunca habla con la API.
  *
- * ## Cuidado al usar `Sesion`
+ * ## Por qué `Sesion` no tiene el token
  *
- * `Sesion.token` es el JWT en claro. **Nunca** pasar un `Sesion` completo
- * como prop a un Client Component, ni devolverlo desde una Server Action, ni
- * ponerlo en una URL o en un `<input hidden>`: todo eso se serializa y viaja
- * al navegador, que es justo lo que esta cookie existe para evitar. Para la
- * pantalla alcanzan `email`, `usuarioId` y `tenantId`.
+ * Porque mientras exista una expresión cuyo valor sea el JWT, existe algo que
+ * alguien puede pasar como prop a un Client Component o devolver desde una
+ * Server Action — y las dos cosas lo serializan en el payload RSC y lo mandan
+ * al navegador, con lo cual la cookie `httpOnly` no habría servido para nada.
+ * Así que este módulo no exporta el valor: exporta el **acto** de adjuntarlo
+ * (`adjuntarCredencial`). `Sesion` es lo que una pantalla necesita saber de
+ * quién está mirando, y es seguro pasarla para abajo.
+ *
+ * `adjuntarCredencial` es lo único en todo el repo que toca el token, y
+ * `lib/api.ts` es su único llamador.
  *
  * ## Qué NO hace este archivo
  *
@@ -27,7 +37,6 @@ import { cookies } from "next/headers";
  * el `JWT_SECRET`, y ese secreto vive en la API y en ningún otro lado.
  */
 export type Sesion = {
-  token: string;
   usuarioId: string;
   email: string;
   tenantId: string;
@@ -36,8 +45,8 @@ export type Sesion = {
 
 /**
  * Nombre de la cookie. `proxy.ts` repite este valor en vez de importarlo:
- * importar desde acá arrastraría `next/headers` al bundle del proxy, que
- * corre antes de que exista un request de render y no lo admite.
+ * importar desde acá arrastraría `next/headers` (y `server-only`) al bundle
+ * del proxy, que corre antes de que exista un request de render y no lo admite.
  */
 export const NOMBRE_COOKIE_SESION = process.env.SESION_COOKIE_NOMBRE ?? "conversa_sesion";
 
@@ -59,9 +68,18 @@ type PayloadSesion = {
  * pena mandar el request y a quién mostrarle en el riel — ninguna
  * autorización depende de esta función.
  *
- * Devuelve `null` ante cualquier cosa que no tenga la forma esperada: un
- * valor que no es un JWT, base64 inválido, JSON inválido, o un payload sin
- * los campos que necesitamos.
+ * Devuelve `null` ante cualquier cosa que no tenga la forma esperada, y las
+ * dos guardas de abajo son la diferencia entre `null` y una sesión fantasma:
+ *
+ * - **Tres partes.** Un valor de dos partes (un JWT al que le sacaron la
+ *   firma) tiene un payload perfectamente decodificable. Sin esta guarda se
+ *   leería como una sesión válida, y un token sin firma no es un token.
+ * - **Los cuatro claims, con su tipo.** Sin esta guarda, un payload sin `exp`
+ *   produce `new Date(NaN)`, y `NaN <= Date.now()` es `false`: `leerSesion`
+ *   devolvería una sesión **viva** con `expiraEn` inválido y `usuarioId`
+ *   `undefined`. Esa es la trampa de R8 materializada — la consola creería
+ *   que hay sesión, mandaría el request, la API responderían 404 en todo, y el
+ *   operador vería "no hay ninguna empresa" en vez de volver a entrar.
  */
 function decodificarPayload(token: string): PayloadSesion | null {
   const partes = token.split(".");
@@ -91,6 +109,29 @@ function decodificarPayload(token: string): PayloadSesion | null {
     tenant_id: payload.tenant_id,
     exp: payload.exp,
   };
+}
+
+/**
+ * La cookie y su payload, si hay una sesión que vale la pena usar.
+ *
+ * **R8 vive acá, en un solo lugar.** La decisión "esta sesión sirve" (el
+ * `exp`) y la lectura del valor del token salen de la misma función, así que
+ * no pueden derivar: es imposible que `adjuntarCredencial` mande un token que
+ * `leerSesion` ya considera muerto.
+ *
+ * Privada a propósito: devuelve el token, y nada fuera de este archivo lo ve.
+ */
+async function sesionCruda(): Promise<{ token: string; payload: PayloadSesion } | null> {
+  const store = await cookies();
+  const token = store.get(NOMBRE_COOKIE_SESION)?.value;
+  if (!token) return null;
+
+  const payload = decodificarPayload(token);
+  if (!payload) return null;
+
+  if (payload.exp * 1000 <= Date.now()) return null;
+
+  return { token, payload };
 }
 
 /**
@@ -149,7 +190,30 @@ export async function borrarSesion(): Promise<void> {
 }
 
 /**
- * La sesión según la cookie, o `null` si no hay ninguna utilizable.
+ * Pone `Authorization: Bearer <token>` en `cabeceras` si hay una sesión viva,
+ * y devuelve si lo puso. **Es lo único en el repo que toca el token.**
+ *
+ * Exporta el acto, no el valor: no hay ninguna expresión cuyo tipo sea "el
+ * token", así que no hay nada que pasar como prop por descuido. El único
+ * llamador es `apiFetch` (`lib/api.ts`).
+ *
+ * `false` significa "no hay sesión utilizable" — no hay cookie, el valor no es
+ * un JWT con los claims que hacen falta, o ya venció. Quien llama decide qué
+ * hacer; lo que no tiene que hacer es mandar el request igual (ver el `throw`
+ * de `apiFetch`).
+ */
+export async function adjuntarCredencial(cabeceras: Headers): Promise<boolean> {
+  const cruda = await sesionCruda();
+  if (!cruda) return false;
+
+  cabeceras.set("Authorization", `Bearer ${cruda.token}`);
+  return true;
+}
+
+/**
+ * Quién está mirando, según la cookie, o `null` si no hay sesión utilizable.
+ * **No incluye el token** (ver el encabezado del archivo): es seguro pasar
+ * esto para abajo, a un Client Component o al cuerpo de una respuesta.
  *
  * **R8: la sesión se juzga por la cookie, nunca por el status de la
  * respuesta.** En la consola de operador, un token vencido o inválido
@@ -169,21 +233,13 @@ export async function borrarSesion(): Promise<void> {
  * Se puede llamar durante el render (sólo lee).
  */
 export async function leerSesion(): Promise<Sesion | null> {
-  const store = await cookies();
-  const token = store.get(NOMBRE_COOKIE_SESION)?.value;
-  if (!token) return null;
-
-  const payload = decodificarPayload(token);
-  if (!payload) return null;
-
-  const expiraEn = new Date(payload.exp * 1000);
-  if (expiraEn.getTime() <= Date.now()) return null;
+  const cruda = await sesionCruda();
+  if (!cruda) return null;
 
   return {
-    token,
-    usuarioId: payload.sub,
-    email: payload.email,
-    tenantId: payload.tenant_id,
-    expiraEn,
+    usuarioId: cruda.payload.sub,
+    email: cruda.payload.email,
+    tenantId: cruda.payload.tenant_id,
+    expiraEn: new Date(cruda.payload.exp * 1000),
   };
 }

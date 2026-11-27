@@ -1,4 +1,7 @@
-import { leerSesion } from "./sesion";
+// Ver el encabezado de `lib/sesion.ts`: si esto entra en el grafo de un
+// Client Component, el build falla en vez de filtrar la credencial.
+import "server-only";
+import { adjuntarCredencial } from "./sesion";
 
 /**
  * El único punto de paso de la consola hacia la API (R7).
@@ -43,7 +46,8 @@ function urlBase(): string {
 }
 
 /**
- * Llama a la API con la credencial de la cookie de sesión.
+ * Llama a la API con la credencial de la cookie de sesión, que adjunta
+ * `adjuntarCredencial` (`lib/sesion.ts`) — el único lugar que ve el token.
  *
  * - `sinCredencial: true` para los endpoints anónimos (`POST /auth/login`) y
  *   para los que llevan otro token en el header puesto por quien llama
@@ -66,15 +70,16 @@ export async function apiFetch<T>(
   const cabeceras = new Headers(headers);
 
   if (!sinCredencial) {
-    const sesion = await leerSesion();
-    if (!sesion) {
+    // `adjuntarCredencial` es lo único que toca el token: acá no hay ninguna
+    // variable que lo contenga, sólo un booleano que dice si se pudo.
+    const adjuntada = await adjuntarCredencial(cabeceras);
+    if (!adjuntada) {
       throw new Error(
         `apiFetch sin sesión hacia ${ruta.split("?")[0]}: la pantalla tenía que decidir por la cookie ` +
           "(leerSesion() === null => /entrar) antes de llamar a la API. Un request anónimo acá da 404 " +
           "y se lee como “no existe”.",
       );
     }
-    cabeceras.set("Authorization", `Bearer ${sesion.token}`);
   }
 
   if (resto.body !== undefined && !cabeceras.has("Content-Type")) {

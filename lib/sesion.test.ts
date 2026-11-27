@@ -22,7 +22,13 @@ const mocks = vi.hoisted(() => {
 
 vi.mock("next/headers", () => ({ cookies: async () => mocks.store }));
 
-import { borrarSesion, guardarSesion, leerSesion, NOMBRE_COOKIE_SESION } from "./sesion";
+import {
+  adjuntarCredencial,
+  borrarSesion,
+  guardarSesion,
+  leerSesion,
+  NOMBRE_COOKIE_SESION,
+} from "./sesion";
 
 const base64url = (valor: object) => Buffer.from(JSON.stringify(valor)).toString("base64url");
 
@@ -85,11 +91,115 @@ describe("leerSesion", () => {
     expect(sesion!.expiraEn.getTime()).toBe(PAYLOAD_VIVO.exp * 1000);
   });
 
+  it("devuelve null cuando al token le falta la firma", async () => {
+    // Important 1, ronda 1: un valor de DOS partes es un JWT al que le sacaron
+    // la firma, y su payload decodifica perfecto. Sin la guarda de
+    // `partes.length !== 3` se leería como una sesión válida — y un token sin
+    // firma no es un token. La API lo rechazaría con 404, que en la consola es
+    // indistinguible de "no existe" (R8): el operador vería "no hay ninguna
+    // empresa" en vez de volver a entrar.
+    const base64 = (valor: object) => Buffer.from(JSON.stringify(valor)).toString("base64url");
+    const sinFirma = `${base64({ alg: "HS256", typ: "JWT" })}.${base64(PAYLOAD_VIVO)}`;
+    mocks.almacen.set(NOMBRE_COOKIE_SESION, sinFirma);
+
+    expect(await leerSesion()).toBeNull();
+  });
+
+  it("devuelve null cuando el payload no trae los cuatro claims con su tipo", async () => {
+    // Important 1, ronda 1. Sin la validación de claims, un payload sin `exp`
+    // produce `new Date(NaN)`, y `NaN <= Date.now()` es `false`: la sesión
+    // saldría **viva** con `expiraEn` inválido y `usuarioId` `undefined`. Es la
+    // trampa de R8 materializada, y es peor que un null porque la consola
+    // seguiría adelante creyendo que hay con qué.
+    const payloads: [string, Record<string, unknown>][] = [
+      ["vacío", {}],
+      ["sin exp", { sub: PAYLOAD_VIVO.sub, email: PAYLOAD_VIVO.email, tenant_id: PAYLOAD_VIVO.tenant_id }],
+      ["exp como string", { ...PAYLOAD_VIVO, exp: String(PAYLOAD_VIVO.exp) }],
+      ["sin sub", { ...PAYLOAD_VIVO, sub: undefined }],
+      ["sub no string", { ...PAYLOAD_VIVO, sub: 123 }],
+      ["sin tenant_id", { ...PAYLOAD_VIVO, tenant_id: undefined }],
+      ["sin email", { ...PAYLOAD_VIVO, email: undefined }],
+    ];
+
+    for (const [caso, payload] of payloads) {
+      mocks.almacen.set(NOMBRE_COOKIE_SESION, tokenDePrueba(payload));
+      expect(await leerSesion(), caso).toBeNull();
+    }
+  });
+
   it("devuelve null cuando el token no es un JWT", async () => {
     for (const basura of ["no-soy-un-jwt", "a.b", "a.{{{.c", ""]) {
       mocks.almacen.set(NOMBRE_COOKIE_SESION, basura);
       expect(await leerSesion(), basura).toBeNull();
     }
+  });
+});
+
+describe("la Sesion no lleva el token", () => {
+  it("leerSesion devuelve los claims y nada que se parezca al JWT", async () => {
+    // Regresión del Important 3 de la ronda 1. El tipo `Sesion` NO tiene
+    // `token`: mientras exista una expresión cuyo valor sea el JWT, existe algo
+    // que alguien puede pasar como prop a un Client Component o devolver desde
+    // una Server Action, y en los dos casos se serializa y llega al navegador —
+    // con lo cual la cookie httpOnly no habría servido para nada. El acto de
+    // adjuntar la credencial vive en `adjuntarCredencial`, que no devuelve el
+    // valor.
+    const token = tokenDePrueba(PAYLOAD_VIVO);
+    mocks.almacen.set(NOMBRE_COOKIE_SESION, token);
+
+    const sesion = await leerSesion();
+
+    expect(sesion).not.toBeNull();
+    expect(Object.keys(sesion!), "la Sesion volvió a tener token").not.toContain("token");
+    // Y nada derivado tampoco: se afirma sobre un booleano para que un rojo no
+    // imprima el JWT.
+    expect(JSON.stringify(sesion).includes(token), "el JWT se serializa con la Sesion").toBe(
+      false,
+    );
+  });
+});
+
+describe("adjuntarCredencial", () => {
+  it("pone el Authorization Bearer y devuelve true cuando la sesión está viva", async () => {
+    const token = tokenDePrueba(PAYLOAD_VIVO);
+    mocks.almacen.set(NOMBRE_COOKIE_SESION, token);
+    const cabeceras = new Headers();
+
+    expect(await adjuntarCredencial(cabeceras)).toBe(true);
+    expect(cabeceras.get("Authorization")).toBe(`Bearer ${token}`);
+  });
+
+  it("devuelve false y no toca las cabeceras cuando no hay cookie", async () => {
+    const cabeceras = new Headers();
+
+    expect(await adjuntarCredencial(cabeceras)).toBe(false);
+    expect(cabeceras.has("Authorization")).toBe(false);
+  });
+
+  it("devuelve false y no toca las cabeceras cuando el token está mal formado", async () => {
+    // Misma decisión que `leerSesion`, porque sale de la misma función: lo que
+    // no se puede juzgar, no se manda.
+    mocks.almacen.set(NOMBRE_COOKIE_SESION, tokenDePrueba({}));
+    const cabeceras = new Headers();
+
+    expect(await adjuntarCredencial(cabeceras)).toBe(false);
+    expect(cabeceras.has("Authorization")).toBe(false);
+  });
+
+  it("devuelve false y no toca las cabeceras cuando el token ya venció", async () => {
+    // El corazón de R8: la cookie está, el token no sirve. Adjuntarlo igual
+    // produciría un 404 de la API indistinguible de "no existe". La decisión
+    // del `exp` vive en el mismo lugar que la lectura del valor, a propósito:
+    // separarlas deja dos lugares que pueden derivar hasta que se mande un
+    // token que `leerSesion` ya considera muerto.
+    mocks.almacen.set(
+      NOMBRE_COOKIE_SESION,
+      tokenDePrueba({ ...PAYLOAD_VIVO, exp: Math.floor(Date.now() / 1000) - 60 }),
+    );
+    const cabeceras = new Headers();
+
+    expect(await adjuntarCredencial(cabeceras)).toBe(false);
+    expect(cabeceras.has("Authorization")).toBe(false);
   });
 });
 

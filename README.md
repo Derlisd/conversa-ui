@@ -21,10 +21,14 @@ es el único que prueba que el token no llega al navegador: no se saltea.
 ## La sesión
 
 El token del operador vive en una cookie `httpOnly` y nunca llega al JavaScript
-del navegador (decisión D-C). `lib/sesion.ts` la escribe y la lee; `lib/api.ts`
-es el único lugar que la adjunta a un request. Un `Sesion` completo trae el JWT
-en claro: **no** pasarlo como prop a un Client Component ni devolverlo desde una
-Server Action, porque eso lo serializa y lo manda al navegador.
+del navegador (decisión D-C). `lib/sesion.ts` es el único módulo que lo toca, y
+no exporta el valor: exporta el acto de adjuntarlo
+(`adjuntarCredencial(cabeceras)`), cuyo único llamador es `apiFetch`
+(`lib/api.ts`). `leerSesion()` devuelve quién está mirando —`usuarioId`,
+`email`, `tenantId`, `expiraEn`— y **no** el token, así que es seguro pasarla
+para abajo: no existe ninguna expresión cuyo valor sea el JWT y que alguien
+pueda serializar en un payload RSC por descuido. Los dos módulos importan
+`server-only`: si entran en el grafo de un Client Component, el build falla.
 
 El navegador nunca habla con la API: sólo lo hace el servidor de Next. Usar pnpm,
 con versiones exactas (sin `^` ni `~`).
