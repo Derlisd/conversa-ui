@@ -1,8 +1,10 @@
 import { test, expect } from "@playwright/test";
 
-// OJO: la Task 3 convierte `/` en una redirección y MUEVE estas afirmaciones a
-// `/entrar`. Si este test se pone rojo entonces, se mueve, no se borra: es el
-// que prueba que los tokens y las fuentes existen.
+// Ruling P2-A: `/` es una redirección desde la Task 3, así que estas afirmaciones
+// viven en `/entrar`, una pantalla real que usa los tokens. Si este test se pone
+// rojo, se arregla, no se borra: es el único que prueba que el sistema de tokens
+// y las fuentes existen. `/entrar` se mira sin sesión, como la ve quien llega.
+test.use({ storageState: { cookies: [], origins: [] } });
 
 // [token, oscuro, claro]
 const TOKENS: [string, string, string][] = [
@@ -25,8 +27,8 @@ for (const tema of ["dark", "light"] as const) {
   test.describe(`tema ${tema}`, () => {
     test.use({ colorScheme: tema });
 
-    test("la página raíz sirve los tokens y las fuentes", async ({ page }) => {
-      await page.goto("/");
+    test("la pantalla de entrar sirve los tokens y las fuentes", async ({ page }) => {
+      await page.goto("/entrar");
       const raiz = page.locator(":root");
       for (const [token, oscuro, claro] of TOKENS) {
         await expect(raiz, token).toHaveCSS(token, tema === "dark" ? oscuro : claro);
@@ -46,7 +48,7 @@ for (const tema of ["dark", "light"] as const) {
 test.describe("data-theme explícito", () => {
   test.use({ colorScheme: "light" });
   test("data-theme=dark gana a un sistema en claro", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/entrar");
     await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
     await expect(page.locator(":root")).toHaveCSS("--fondo", "#0f131c");
   });
@@ -54,7 +56,7 @@ test.describe("data-theme explícito", () => {
 test.describe("data-theme explícito (2)", () => {
   test.use({ colorScheme: "dark" });
   test("data-theme=light gana a un sistema en oscuro", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/entrar");
     await page.evaluate(() => document.documentElement.setAttribute("data-theme", "light"));
     await expect(page.locator(":root")).toHaveCSS("--fondo", "#f2f0ea");
   });

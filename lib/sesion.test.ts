@@ -21,6 +21,8 @@ const mocks = vi.hoisted(() => {
 });
 
 vi.mock("next/headers", () => ({ cookies: async () => mocks.store }));
+// `connection()` sólo existe dentro de un request de Next (ver `sesionCruda`).
+vi.mock("next/server", () => ({ connection: async () => {} }));
 
 import { NOMBRE_COOKIE_SESION } from "./nombre-cookie";
 import { adjuntarCredencial, borrarSesion, guardarSesion, leerSesion } from "./sesion";

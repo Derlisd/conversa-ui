@@ -1,0 +1,224 @@
+import { randomBytes } from "node:crypto";
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { expect, request, test, type APIRequestContext } from "@playwright/test";
+import { NOMBRE_COOKIE_SESION } from "../lib/nombre-cookie";
+
+/**
+ * El login de dos pasos, de verdad. **Es el único spec que entra por la
+ * pantalla**: cada login cuesta del presupuesto de throttle de la API (10 por
+ * minuto, `@Throttle` de `POST /auth/login`), y el resto de la suite reusa la
+ * sesión de `e2e/global-setup.ts`. Cuenta de logins de este archivo: UNO por
+ * test, cinco en total (+1 del global-setup = 6). Un test nuevo que entre acá
+ * tiene que sumarse a esa cuenta.
+ *
+ * Las personas de los casos "dos empresas" y "sin es_operador" las crea el
+ * propio spec por HTTP, con la sesión del operador (la del global-setup): el
+ * operador sembrado tiene UNA sola membresía y es operador.
+ */
+
+test.use({ storageState: { cookies: [], origins: [] } });
+
+const API = process.env.API_URL ?? "http://localhost:3100/api/v1";
+const SUFIJO = `${Date.now().toString(36)}${randomBytes(2).toString("hex")}`;
+
+// Lo que el spec crea, para borrar SÓLO eso al final.
+const tenantIds: string[] = [];
+const usuarioIds: string[] = [];
+
+type Datos = {
+  empresaA: { id: string; nombre: string };
+  empresaB: { id: string; nombre: string };
+  dosEmpresas: { email: string; password: string };
+  sinOperador: { email: string; password: string };
+};
+let datos: Datos;
+
+/** El JWT del operador, de la sesión del global-setup. Se queda en Node: no entra en ningún mensaje. */
+function tokenDelOperador(): string {
+  const estado = JSON.parse(readFileSync("e2e/.auth/operador.json", "utf8")) as {
+    cookies: { name: string; value: string }[];
+  };
+  const cookie = estado.cookies.find((c) => c.name === NOMBRE_COOKIE_SESION);
+  if (!cookie) throw new Error("e2e/.auth/operador.json no tiene la cookie de sesión: ¿corrió el global-setup?");
+  return cookie.value;
+}
+
+async function post<T>(api: APIRequestContext, ruta: string, cuerpo: object): Promise<T> {
+  const respuesta = await api.post(ruta, { data: cuerpo });
+  // Sin el cuerpo en el mensaje: la alta de persona puede devolver una contraseña.
+  expect(respuesta.status(), `POST ${ruta}`).toBe(201);
+  return (await respuesta.json()) as T;
+}
+
+test.beforeAll(async () => {
+  const api = await request.newContext({
+    baseURL: `${API}/`,
+    extraHTTPHeaders: { Authorization: `Bearer ${tokenDelOperador()}` },
+  });
+  try {
+    const crearEmpresa = async (letra: string) => {
+      const nombre = `E2E Entrar ${letra} ${SUFIJO}`;
+      const { id } = await post<{ id: string }>(api, "operador/empresas", {
+        nombre,
+        slug: `e2e-entrar-${letra.toLowerCase()}-${SUFIJO}`,
+      });
+      tenantIds.push(id);
+      return { id, nombre };
+    };
+    const empresaA = await crearEmpresa("A");
+    const empresaB = await crearEmpresa("B");
+
+    const alta = async (email: string, password: string, tenantId: string) => {
+      const { usuario_id } = await post<{ usuario_id: string }>(api, `operador/empresas/${tenantId}/personas`, {
+        email,
+        password,
+        rol: "ADMIN",
+      });
+      if (!usuarioIds.includes(usuario_id)) usuarioIds.push(usuario_id);
+    };
+
+    const dosEmpresas = { email: `e2e-dos-${SUFIJO}@example.com`, password: randomBytes(12).toString("hex") };
+    // El mismo email en las dos empresas: la misma persona con dos membresías.
+    await alta(dosEmpresas.email, dosEmpresas.password, empresaA.id);
+    await alta(dosEmpresas.email, dosEmpresas.password, empresaB.id);
+
+    const sinOperador = { email: `e2e-sin-${SUFIJO}@example.com`, password: randomBytes(12).toString("hex") };
+    await alta(sinOperador.email, sinOperador.password, empresaA.id);
+
+    datos = { empresaA, empresaB, dosEmpresas, sinOperador };
+  } finally {
+    await api.dispose();
+  }
+});
+
+/**
+ * Borra lo que el spec creó, y sólo eso: los ids salen de las respuestas de la
+ * API, se validan como UUID antes de armar el SQL y el `WHERE` es siempre por
+ * esos ids. La API de operador no tiene baja de empresas ni de personas, así
+ * que se borra directo en el contenedor (`docker exec`, que no lo reinicia).
+ */
+test.afterAll(() => {
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+  if (![...tenantIds, ...usuarioIds].every((id) => uuid.test(id))) {
+    throw new Error("Un id creado por el spec no es un UUID: no se arma ningún DELETE con eso.");
+  }
+  const lista = (ids: string[]) => ids.map((id) => `'${id}'`).join(",") || "NULL";
+  const sql = [
+    `DELETE FROM operador_audit WHERE tenant_objetivo IN (${lista(tenantIds)})`,
+    `DELETE FROM membresias WHERE tenant_id IN (${lista(tenantIds)}) OR usuario_id IN (${lista(usuarioIds)})`,
+    `DELETE FROM usuarios WHERE id IN (${lista(usuarioIds)})`,
+    `DELETE FROM tenants WHERE id IN (${lista(tenantIds)})`,
+  ].join("; ");
+  execFileSync(
+    "docker",
+    ["exec", "conversa-postgres-1", "psql", "-U", "conversa", "-d", "conversa", "-v", "ON_ERROR_STOP=1", "-c", sql],
+    { stdio: "pipe" },
+  );
+});
+
+async function llenar(page: import("@playwright/test").Page, email: string, password: string) {
+  await page.goto("/entrar");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Contraseña").fill(password);
+  await page.getByRole("button", { name: "Entrar" }).click();
+}
+
+/** El `tenant_id` del JWT de la sesión del contexto. Se decodifica en Node, no en la página. */
+async function tenantDeLaSesion(context: import("@playwright/test").BrowserContext): Promise<string> {
+  const cookie = (await context.cookies()).find((c) => c.name === NOMBRE_COOKIE_SESION);
+  expect(cookie, "no quedó cookie de sesión").toBeDefined();
+  return JSON.parse(Buffer.from(cookie!.value.split(".")[1], "base64url").toString("utf8")).tenant_id;
+}
+
+test("con email y contraseña del operador entra y llega a Hoy", async ({ page }) => {
+  const email = process.env.E2E_OPERADOR_EMAIL;
+  const password = process.env.E2E_OPERADOR_PASSWORD;
+  test.skip(!email || !password, "faltan E2E_OPERADOR_EMAIL / E2E_OPERADOR_PASSWORD");
+
+  await llenar(page, email!, password!);
+  // Una sola membresía: entra directo, sin pantalla de elegir (§11.2).
+  await expect(page).toHaveURL(/\/hoy$/);
+  await expect(page.getByRole("heading", { name: "Hoy" })).toBeVisible();
+
+  // El riel: cinco secciones, y Plantillas NO (anti-objetivo §5).
+  const riel = page.getByRole("navigation", { name: "Secciones" });
+  for (const nombre of ["Hoy", "Empresas", "Canales", "Consumo", "Tu cuenta"]) {
+    await expect(riel.getByRole("link", { name: nombre })).toBeVisible();
+  }
+  await expect(riel.getByRole("link")).toHaveCount(5);
+  await expect(riel.getByRole("link", { name: "Hoy" })).toHaveAttribute("aria-current", "page");
+});
+
+test("con contraseña equivocada muestra el error y no navega", async ({ page }) => {
+  await llenar(page, datos.dosEmpresas.email, `${datos.dosEmpresas.password}-mala`);
+
+  // El `alert` del route announcer de Next también existe: se acota por el texto.
+  const error = page.getByRole("alert").filter({ hasText: "contraseña" });
+  await expect(error).toHaveText("El email o la contraseña no son correctos.");
+  await expect(page).toHaveURL(/\/entrar$/);
+  // Nunca el cuerpo crudo de la API.
+  expect(await error.innerText()).not.toMatch(/statusCode|Unauthorized|Credenciales inválidas|\{/);
+  // El email se conserva; la contraseña no.
+  await expect(page.getByLabel("Email")).toHaveValue(datos.dosEmpresas.email);
+  await expect(page.getByLabel("Contraseña")).toHaveValue("");
+});
+
+test("una persona con dos empresas elige entre las dos", async ({ page, context }) => {
+  await llenar(page, datos.dosEmpresas.email, datos.dosEmpresas.password);
+
+  await expect(page.getByRole("heading", { name: "Elegí una empresa" })).toBeVisible();
+  await expect(page.getByRole("button", { name: new RegExp(datos.empresaA.nombre) })).toBeVisible();
+  await expect(page.getByRole("button", { name: new RegExp(datos.empresaB.nombre) })).toBeVisible();
+  // Todavía no hay sesión: no se entra hasta elegir.
+  expect((await context.cookies()).some((c) => c.name === NOMBRE_COOKIE_SESION)).toBe(false);
+
+  await page.getByRole("button", { name: new RegExp(datos.empresaB.nombre) }).click();
+
+  // No es operadora, así que aterriza en la explicación; lo que importa acá es
+  // que la sesión quedó en la empresa que se eligió, la segunda.
+  await expect(page).toHaveURL(/\/sin-acceso$/);
+  expect(await tenantDeLaSesion(context)).toBe(datos.empresaB.id);
+});
+
+test("una persona sin es_operador entra pero recibe una explicación, no una pantalla vacía", async ({
+  page,
+  context,
+}) => {
+  // Review Focus 2. Una sola membresía: entra directo y cae en la explicación.
+  await llenar(page, datos.sinOperador.email, datos.sinOperador.password);
+
+  await expect(page).toHaveURL(/\/sin-acceso$/);
+  await expect(
+    page.getByRole("heading", { name: "Tu cuenta no tiene acceso a la consola de operador" }),
+  ).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Secciones" })).toHaveCount(0);
+
+  // Y ofrece salir: tira la cookie y vuelve al primer paso.
+  await page.getByRole("button", { name: "Salir" }).click();
+  await expect(page).toHaveURL(/\/entrar$/);
+  expect((await context.cookies()).some((c) => c.name === NOMBRE_COOKIE_SESION)).toBe(false);
+});
+
+test("el token de selección vencido manda de vuelta al primer paso", async ({ page }) => {
+  await llenar(page, datos.dosEmpresas.email, datos.dosEmpresas.password);
+  await expect(page.getByRole("heading", { name: "Elegí una empresa" })).toBeVisible();
+
+  // No se puede esperar cinco minutos: se rompe el token en el campo oculto,
+  // que para la API es lo mismo que uno vencido (el 401 de `jwt-seleccion`).
+  await page.locator('input[name="token_seleccion"]').evaluate((el: HTMLInputElement) => (el.value = "vencido"));
+  await page.getByRole("button", { name: new RegExp(datos.empresaA.nombre) }).click();
+
+  await expect(page).toHaveURL(/\/entrar\?aviso=vencido$/);
+  await expect(page.getByRole("alert").filter({ hasText: "venció" })).toBeVisible();
+  await expect(page.getByLabel("Email")).toBeVisible();
+});
+
+test("un aviso que no está en la tabla no muestra nada (el texto nunca viene de la URL)", async ({ page }) => {
+  // Sin login: no gasta del presupuesto de throttle.
+  for (const aviso of ["toString", "constructor", "__proto__", encodeURIComponent("Llamá al 0800-ESTAFA")]) {
+    await page.goto(`/entrar?aviso=${aviso}`);
+    await expect(page.getByRole("heading", { name: "Consola del operador" })).toBeVisible();
+    await expect(page.getByRole("alert").filter({ hasText: /./ }), aviso).toHaveCount(0);
+  }
+});

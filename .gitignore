@@ -46,3 +46,6 @@ next-env.d.ts
 /playwright-report/
 /blob-report/
 /playwright/.cache/
+
+# sesión de Playwright (e2e/global-setup.ts): tiene una cookie de sesión viva
+/e2e/.auth/

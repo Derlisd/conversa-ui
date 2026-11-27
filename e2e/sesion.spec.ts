@@ -1,5 +1,4 @@
 import { expect, test } from "@playwright/test";
-import type { APIRequestContext } from "@playwright/test";
 // Relativo y no por el alias `@/`: este archivo lo transpila Playwright, no Next.
 import { NOMBRE_COOKIE_SESION } from "../lib/nombre-cookie";
 
@@ -11,37 +10,25 @@ import { NOMBRE_COOKIE_SESION } from "../lib/nombre-cookie";
  * mayor alcance del sistema. Si fuera alcanzable desde el navegador, un XSS en
  * cualquier pantalla de la consola se llevaría esa sesión entera.
  *
- * Este test es la verificación por mutación del Step 10: sacarle
- * `httpOnly: true` a `lib/sesion.ts` tiene que ponerlo **rojo**. Si queda
- * verde, el test no sirve. La cookie la escribe `guardarSesion` después de un
- * login real contra la API (ver `app/pruebas/sesion/route.ts`), justamente
- * para que `lib/sesion.ts` esté en el camino.
+ * Este test es la verificación por mutación del Step 10 de la Task 2: sacarle
+ * `httpOnly: true` a `lib/sesion.ts` tiene que ponerlo **rojo**. La cookie de
+ * la sesión la escribió `guardarSesion` después de un login real por la
+ * pantalla `/entrar` (`e2e/global-setup.ts`, que entra una vez y guarda el
+ * estado): el arnés `app/pruebas/sesion` que hacía de login hasta la Task 2
+ * ya no existe, y esta afirmación apunta al camino de verdad.
  *
- * Requiere: la API en `http://localhost:3100`, y `E2E_OPERADOR_EMAIL` +
- * `E2E_OPERADOR_PASSWORD` en el entorno del servidor de Next (`.env.local`).
+ * Requiere: la API en `http://localhost:3100` y las credenciales del operador
+ * en `.env.local`.
  */
 
 const NOMBRE_COOKIE = NOMBRE_COOKIE_SESION;
-
-/** Entra de verdad y deja la cookie en el contexto del navegador. */
-async function entrar(request: APIRequestContext) {
-  const respuesta = await request.post("/pruebas/sesion");
-  expect(
-    respuesta.status(),
-    "El arnés de login respondió " +
-      respuesta.status() +
-      ". 404 = falta E2E_OPERADOR_EMAIL/E2E_OPERADOR_PASSWORD en el entorno del servidor de Next " +
-      "(.env.local); 500 = la API de 3100 no está arriba o devolvió un error. Este test NO se saltea: " +
-      "es el único que prueba que el token no llega al navegador.",
-  ).toBe(204);
-}
+const SIN_SESION = { cookies: [], origins: [] };
 
 test("después de un login real, el navegador no puede alcanzar el token", async ({
   page,
   context,
 }) => {
-  await entrar(page.request);
-
+  // La sesión viene del `storageState` del global-setup: un login real.
   // El runner no es la página: Playwright ve la cookie del contexto aunque el
   // JavaScript de la página no pueda. De acá sale el valor para poder afirmar
   // que no aparece en ningún otro lado.
@@ -54,7 +41,7 @@ test("después de un login real, el navegador no puede alcanzar el token", async
   // mutación del Step 10 (sacar `httpOnly: true` de `lib/sesion.ts`) cortaría
   // en el atributo y esta afirmación, que es la que importa, no llegaría a
   // correr nunca.
-  await page.goto("/");
+  await page.goto("/hoy");
   const cookieDesdeLaPagina = await page.evaluate(() => document.cookie);
   const almacenamiento = await page.evaluate(() => ({
     local: JSON.stringify(Object.entries(localStorage)),
@@ -95,23 +82,56 @@ test("después de un login real, el navegador no puede alcanzar el token", async
   expect(cookie!.path, "path").toBe("/");
 });
 
-test("sin cookie de sesión, una sección de la consola manda a /entrar", async ({ page }) => {
-  // `proxy.ts`: comodidad de navegación. No prueba autorización — eso lo hace
-  // la API con 404 — prueba que el matcher cubre la sección.
-  for (const seccion of ["/hoy", "/empresas", "/canales", "/entregas", "/consumo"]) {
-    await page.goto(seccion);
-    await expect(page, seccion).toHaveURL(/\/entrar$/);
-  }
-  // Y una subruta, que es la otra mitad del matcher.
-  await page.goto("/empresas/12b0c291-6d93-44f6-823a-6d30d696fbff");
-  await expect(page).toHaveURL(/\/entrar$/);
+test.describe("sin sesión", () => {
+  test.use({ storageState: SIN_SESION });
+
+  test("una sección de la consola manda a /entrar", async ({ page }) => {
+    // `proxy.ts`: comodidad de navegación. No prueba autorización — eso lo hace
+    // la API con 404 — prueba que el matcher cubre la sección.
+    for (const seccion of ["/hoy", "/empresas", "/canales", "/entregas", "/consumo"]) {
+      await page.goto(seccion);
+      await expect(page, seccion).toHaveURL(/\/entrar$/);
+    }
+    // Y una subruta, que es la otra mitad del matcher.
+    await page.goto("/empresas/12b0c291-6d93-44f6-823a-6d30d696fbff");
+    await expect(page).toHaveURL(/\/entrar$/);
+  });
+
+  test("la raíz manda a /entrar, con un 307 de verdad", async ({ page, request }) => {
+    // No un 200 con un <meta refresh> (lo que hace un redirect() dentro de un Suspense).
+    const respuesta = await request.get("/", { maxRedirects: 0 });
+    expect(respuesta.status()).toBe(307);
+    expect(respuesta.headers()["location"]).toMatch(/\/entrar$/);
+    await page.goto("/");
+    await expect(page).toHaveURL(/\/entrar$/);
+  });
+
+  test("una cookie que no es un token vivo no sirve: /hoy manda a /entrar (R8)", async ({ page, context, baseURL }) => {
+    // El proxy sólo mira que la cookie exista, así que esto lo deja pasar; la
+    // que decide es `leerSesion()` en el layout de la consola. Un JWT de forma
+    // correcta pero vencido (no es un secreto: está firmado con nada).
+    const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");
+    const vencido = [
+      b64({ alg: "none" }),
+      b64({ sub: "x", email: "x@example.com", tenant_id: "x", exp: 1 }),
+      "firma",
+    ].join(".");
+    await context.addCookies([{ name: NOMBRE_COOKIE, value: vencido, url: baseURL! }]);
+
+    await page.goto("/hoy");
+    await expect(page).toHaveURL(/\/entrar$/);
+  });
 });
 
-test("con cookie de sesión, el proxy deja pasar", async ({ page }) => {
-  await entrar(page.request);
+test.describe("con sesión", () => {
+  test("el proxy deja pasar y la consola dibuja el riel", async ({ page }) => {
+    await page.goto("/hoy");
+    await expect(page).toHaveURL(/\/hoy$/);
+    await expect(page.getByRole("navigation", { name: "Secciones" })).toBeVisible();
+  });
 
-  // `/hoy` todavía no existe (la trae la Task 3): lo que importa es que NO
-  // hubo redirección a `/entrar`. El proxy juzga por la cookie, nada más.
-  await page.goto("/hoy");
-  await expect(page).toHaveURL(/\/hoy$/);
+  test("la raíz manda a /hoy", async ({ page }) => {
+    await page.goto("/");
+    await expect(page).toHaveURL(/\/hoy$/);
+  });
 });

@@ -4,6 +4,7 @@
 // mensaje que dice por qué, en vez de un fallo en runtime en una pantalla.
 import "server-only";
 import { cookies } from "next/headers";
+import { connection } from "next/server";
 import { NOMBRE_COOKIE_SESION } from "./nombre-cookie";
 
 /**
@@ -142,6 +143,13 @@ async function sesionCruda(): Promise<{ token: string; payload: PayloadSesion } 
   const payload = decodificarPayload(token);
   if (!payload) return null;
 
+  // `Date.now()` es un valor inestable: con `cacheComponents`, Next marca como
+  // error leerlo mientras se "prerenderiza" (la validación de dev lo hace
+  // aunque `cookies()` ya haya resuelto: lo trata como dato de prefetch).
+  // `connection()` dice "de acá en adelante, sólo en el request real", que es
+  // verdad: juzgar un `exp` contra la hora de un prerender sería juzgarlo
+  // contra una hora vieja.
+  await connection();
   if (payload.expiraEn.getTime() <= Date.now()) return null;
 
   return { token, payload };

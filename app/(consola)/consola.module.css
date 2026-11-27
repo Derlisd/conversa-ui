@@ -1,0 +1,117 @@
+/* Portado de docs/mockup-consola.html (.marco, .riel, .nodo, .lienzo).
+   Nombres del mockup -> tokens: ver el mapa en app/globals.css. */
+.marco {
+  display: flex;
+  min-height: 100vh;
+}
+
+.riel {
+  width: var(--rail);
+  flex: 0 0 var(--rail);
+  background: var(--superficie);
+  border-right: 1px solid var(--borde);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 18px 0;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  gap: 2px;
+}
+
+.riel::before {
+  content: "";
+  position: absolute;
+  top: 64px;
+  bottom: 64px;
+  left: 50%;
+  width: 1px;
+  background: var(--borde);
+}
+
+.marca {
+  font-family: var(--fuente-display), sans-serif;
+  font-size: 19px;
+  letter-spacing: -0.04em;
+  color: var(--acento);
+  margin-bottom: 22px;
+  line-height: 1;
+}
+
+.nodo {
+  position: relative;
+  z-index: 1;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--superficie);
+  border: 1px solid transparent;
+  color: var(--hilo-3);
+  transition: color 0.15s;
+}
+
+.nodo svg {
+  width: 19px;
+  height: 19px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.6;
+}
+
+.nodo:hover {
+  color: var(--apagado);
+}
+
+.nodo:focus-visible {
+  outline: 2px solid var(--acento);
+  outline-offset: 2px;
+}
+
+.nodo[aria-current="page"] {
+  color: var(--acento);
+  border-color: var(--borde);
+  background: var(--panel-2);
+}
+
+.glo {
+  position: absolute;
+  inset: -5px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--acento) 28%, transparent);
+  opacity: 0;
+}
+
+.nodo[aria-current="page"] .glo {
+  opacity: 1;
+}
+
+.abajo {
+  margin-top: auto;
+}
+
+.lienzo {
+  flex: 1;
+  min-width: 0;
+  padding: 30px 34px 60px;
+  max-width: var(--max);
+}
+
+.lienzo h1 {
+  font-family: var(--fuente-display), sans-serif;
+  font-size: 30px;
+  letter-spacing: -0.035em;
+  margin: 0;
+  line-height: 1.08;
+}
+
+@media (max-width: 780px) {
+  .lienzo {
+    padding: 22px 16px 48px;
+  }
+  .lienzo h1 {
+    font-size: 25px;
+  }
+}
