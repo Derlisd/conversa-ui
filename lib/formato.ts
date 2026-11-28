@@ -54,3 +54,28 @@ const PALABRAS = ["Ninguna", "Una", "Dos", "Tres", "Cuatro", "Cinco", "Seis", "S
 export function cantidadEnPalabras(n: number): string {
   return Number.isInteger(n) && n >= 0 && n < PALABRAS.length ? PALABRAS[n] : formatearNumero(n);
 }
+
+/**
+ * Ruling P2-I: la cifra del techo se mide por MES CALENDARIO (en la zona de
+ * Paraguay), no por 30 días móviles: la pantalla dice "techo mensual" y tiene
+ * que medir eso. Al cruzar de mes, una ventana móvil mezcla dos meses contra la
+ * cuota de uno (falsas alarmas el día 1, alarmas perdidas el 2).
+ * Devuelve el instante (UTC) de las 00:00 del día 1 en Asunción.
+ */
+export function inicioDeMes(ahora: Date): Date {
+  const { anio, mes } = partes(ahora);
+  const nominal = Date.UTC(Number(anio), mes - 1, 1);
+  // Cuánto se adelanta la hora local de Asunción respecto de UTC en ese instante.
+  const local = partes(new Date(nominal));
+  const comoUtc = Date.UTC(Number(local.anio), local.mes - 1, Number(local.dia), Number(local.hora), Number(local.minuto));
+  return new Date(nominal - (comoUtc - nominal));
+}
+
+/** El encabezado de "Hoy": cuántas empresas hay y cuántas (empresas, no alertas) necesitan algo. */
+export function resumenDeHoy(empresas: number, conAlerta: number): string {
+  if (empresas === 0) return "Todavía no hay ninguna empresa dada de alta.";
+  const total = empresas === 1 ? "Una empresa conectada." : `${cantidadEnPalabras(empresas)} empresas conectadas.`;
+  if (conAlerta === 0) return `${total} Ninguna necesita que hagas algo.`;
+  if (conAlerta === 1) return `${total} Una necesita que hagas algo.`;
+  return `${total} ${cantidadEnPalabras(conAlerta)} necesitan que hagas algo.`;
+}

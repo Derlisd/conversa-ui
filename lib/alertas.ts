@@ -57,16 +57,25 @@ export const nombreDeTipo = (tipo: string): string => NOMBRE_TIPO[tipo] ?? tipo;
 
 const entero = (n: number) => new Intl.NumberFormat("es-PY").format(n);
 
-/** El techo ilimitado, igual que `esIlimitado` de la API. */
-export const esIlimitado = (techo: number | null): boolean => techo === null || techo === 0;
-
 /**
  * Porcentaje ENTERO hacia abajo, o `null` si no hay techo. Hacia abajo a
  * propósito: el 79,9% no puede mostrarse como "80%" ni el 99,6% como "100%".
  */
 export function porcentajeDeTecho(enviados: number, techo: number | null): number | null {
-  if (techo === null || esIlimitado(techo)) return null;
+  // `null` o `0`: ilimitado (`esIlimitado` de la API). Se corta ANTES de dividir.
+  if (techo === null || techo === 0) return null;
   return Math.floor((enviados * 100) / techo);
+}
+
+/**
+ * LA ÚNICA fuente de los umbrales de techo (R10). Tanto la alerta como la
+ * barra de la tabla preguntan acá, así que no pueden discrepar; un test lo
+ * recorre de 0 a 150%.
+ */
+export function nivelDeTecho(pct: number): "alta" | "media" | null {
+  if (pct >= UMBRAL_ALTA) return "alta";
+  if (pct >= UMBRAL_MEDIA) return "media";
+  return null;
 }
 
 export function calcularAlertas(filas: FilaTablero[]): Alerta[] {
@@ -74,15 +83,16 @@ export function calcularAlertas(filas: FilaTablero[]): Alerta[] {
 
   for (const f of filas) {
     const pct = porcentajeDeTecho(f.mensajes_enviados, f.techo_mensual);
-    if (pct !== null && pct >= UMBRAL_MEDIA) {
+    const nivel = pct === null ? null : nivelDeTecho(pct);
+    if (pct !== null && nivel !== null) {
       alertas.push({
         clase: "techo",
-        severidad: pct >= UMBRAL_ALTA ? "alta" : "media",
+        severidad: nivel,
         titulo:
-          pct >= UMBRAL_ALTA
+          nivel === "alta"
             ? `${f.nombre} llegó al ${pct}% de su techo mensual`
             : `${f.nombre} consumió el ${pct}% de su techo mensual`,
-        detalle: `${entero(f.mensajes_enviados)} de ${entero(f.techo_mensual as number)} mensajes en el período.`,
+        detalle: `${entero(f.mensajes_enviados)} de ${entero(f.techo_mensual as number)} mensajes este mes.`,
         accion: { texto: "Ampliar techo", href: `/consumo?empresa=${f.id}` },
         empresaId: f.id,
       });

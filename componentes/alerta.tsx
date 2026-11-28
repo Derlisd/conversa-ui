@@ -23,6 +23,8 @@ export function AlertaItem({ alerta, fuerte }: { alerta: Alerta; fuerte: boolean
   );
 }
 
+export const TEXTO_SIN_ALERTAS = "Nada necesita tu atención ahora.";
+
 /**
  * "Necesita tu atención". Sin alertas dice, con palabras, que no hay nada: una
  * sección vacía se lee como si la pantalla no hubiera cargado.
@@ -31,12 +33,12 @@ export function Alertas({ alertas }: { alertas: Alerta[] }) {
   if (alertas.length === 0) {
     return (
       <p className={estilos.vacio} role="status">
-        Nada necesita tu atención ahora.
+        {TEXTO_SIN_ALERTAS}
       </p>
     );
   }
   return (
-    <ul className={estilos.lista} aria-label="Necesita tu atención">
+    <ul className={estilos.lista} aria-labelledby="titulo-alertas">
       {alertas.map((a, i) => (
         <AlertaItem key={`${a.clase}-${a.empresaId}`} alerta={a} fuerte={i === 0 && a.severidad === "alta"} />
       ))}

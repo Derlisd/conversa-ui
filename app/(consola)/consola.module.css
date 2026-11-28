@@ -123,25 +123,14 @@
   margin: 0;
 }
 
-.pista {
+.sinJs {
   color: var(--texto);
   max-width: 52ch;
-  margin: 8px 0 0;
-  visibility: hidden;
-  animation: aparecer 0s 3s forwards;
+  margin: 0;
 }
 
-@keyframes aparecer {
-  to {
-    visibility: visible;
-  }
-}
-
-/* globals.css apaga las animaciones con reduced-motion: sin esto la pista no se vería nunca. */
-@media (prefers-reduced-motion: reduce) {
-  .pista {
-    visibility: visible;
-  }
+.soloConJs {
+  margin: 0;
 }
 
 .falla p {

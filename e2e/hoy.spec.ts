@@ -9,9 +9,10 @@ import { expect, test } from "@playwright/test";
  * crear mensajes ni entregas) y verifica lo que la tesis del diseño promete: los
  * problemas aparecen arriba, **con su botón**, y el botón lleva adonde dice.
  *
- *   A — 43 de 50 mensajes (86% del techo)      -> alerta media "Ampliar techo"
+ *   A — 43 de 50 mensajes (86%), 1 fallado    -> alerta media "Ampliar techo" Y alerta de canal (dos alertas, una empresa)
  *   B — una entrega RENDIDA hoy                -> alerta alta  "Ver entregas"
  *   C — techo 0 (ILIMITADO) con 3 mensajes     -> NINGUNA alerta, dice "sin techo"
+ *   D — un mensaje FALLIDO hoy en su canal     -> alerta alta "Ver canales" y chip roto
  *
  * C es el Review Focus 3 de punta a punta: leer el 0 al revés la pintaría de rojo.
  *
@@ -43,8 +44,9 @@ const empresa = (clave: string) => ({
 const A = empresa("Techo");
 const B = empresa("Entregas");
 const C = empresa("Ilimitada");
+const D = empresa("Canal");
 
-function sembrarEmpresa(e: { id: string; nombre: string; slug: string }, techo: number, mensajes: number) {
+function sembrarEmpresa(e: { id: string; nombre: string; slug: string }, techo: number, mensajes: number, fallidos = 0) {
   creadas.push(e.id); // ANTES de insertar: si el insert falla a medias, el cleanup igual lo busca
   const canal = randomUUID();
   const contacto = randomUUID();
@@ -57,7 +59,7 @@ function sembrarEmpresa(e: { id: string; nombre: string; slug: string }, techo: 
     INSERT INTO contactos (id, tenant_id, telefono_e164) VALUES ('${contacto}', '${e.id}', '+595981${Math.floor(100000 + Math.random() * 899999)}');
     INSERT INTO conversaciones (id, tenant_id, canal_id, contacto_id) VALUES ('${conversacion}', '${e.id}', '${canal}', '${contacto}');
     INSERT INTO mensajes (tenant_id, conversacion_id, direccion, tipo, texto, estado, fecha)
-      SELECT '${e.id}', '${conversacion}', 'SALIENTE', 'TEXTO', 'e2e', 'ENVIADO', now() FROM generate_series(1, ${mensajes});
+      SELECT '${e.id}', '${conversacion}', 'SALIENTE', 'TEXTO', 'e2e', CASE WHEN n <= ${fallidos} THEN 'FALLIDO' ELSE 'ENVIADO' END::mensaje_estado, now() FROM generate_series(1, ${mensajes}) AS n;
     COMMIT;`);
 }
 
@@ -93,10 +95,11 @@ function limpiar() {
 }
 
 test.beforeAll(() => {
-  sembrarEmpresa(A, 50, 43);
+  sembrarEmpresa(A, 50, 43, 1); // 43 en total, uno fallado: techo Y canal, dos alertas de UNA empresa
   sembrarEmpresa(B, 0, 0);
   sembrarEntregaRendida(B.id);
   sembrarEmpresa(C, 0, 3);
+  sembrarEmpresa(D, 0, 1, 1);
 });
 test.afterAll(() => limpiar());
 
@@ -109,7 +112,7 @@ async function abrirHoy(page: import("@playwright/test").Page) {
 
 test("el techo al 86% avisa, con su botón, y el botón navega a donde dice", async ({ page }) => {
   await abrirHoy(page);
-  const alerta = page.getByRole("listitem").filter({ hasText: A.nombre });
+  const alerta = page.getByRole("listitem").filter({ hasText: A.nombre }).filter({ hasText: "techo mensual" });
   await expect(alerta).toHaveCount(1);
   await expect(alerta).toContainText("consumió el 86% de su techo mensual");
   await expect(alerta).toContainText("43 de 50");
@@ -130,12 +133,48 @@ test("una entrega rendida avisa, con su botón, y el botón navega a donde dice"
   await expect(page).toHaveURL(new RegExp(`/empresas/${B.id}/entregas$`));
 });
 
-test("el encabezado dice cuántas empresas necesitan algo, y lo grave sale antes que lo medio", async ({ page }) => {
+test("un canal con un mensaje fallido hoy avisa, con su botón, y su chip se dibuja roto", async ({ page }) => {
   await abrirHoy(page);
-  await expect(page.getByText(/empresas conectadas\. .* que hagas algo\./)).toBeVisible();
+  const alerta = page.getByRole("listitem").filter({ hasText: D.nombre });
+  await expect(alerta).toHaveCount(1);
+  await expect(alerta).toContainText("Un canal de");
+  const boton = alerta.getByRole("link", { name: "Ver canales" });
+  await expect(boton).toHaveAttribute("href", `/empresas/${D.id}/canales`);
+  await boton.click();
+  await expect(page).toHaveURL(new RegExp(`/empresas/${D.id}/canales$`));
+});
+
+test("el chip de un canal fallando está roto y lo dice sin depender del color", async ({ page }) => {
+  await abrirHoy(page);
+  const chip = page.getByRole("row").filter({ hasText: D.nombre }).locator("span[title*='fallando']");
+  await expect(chip).toHaveCount(1);
+  await expect(chip).toContainText("(fallando)");
+  await expect(chip).toContainText("! WA");
+  // y el de una empresa sin canal fallando no lo está
+  await expect(page.getByRole("row").filter({ hasText: C.nombre }).locator("span[title*='fallando']")).toHaveCount(0);
+});
+
+test("el encabezado cuenta empresas, y las que necesitan algo van primero en la tabla", async ({ page }) => {
+  await abrirHoy(page);
+  const sub = await page.locator("h1 + p").innerText();
+  const m = /^(.+) empresas? conectadas?\. (.+) (?:necesita|necesitan) que hagas algo\.$/.exec(sub);
+  expect(m, `encabezado inesperado: ${sub}`).not.toBeNull();
+  const numero = (t: string) => ({ Una: 1, Dos: 2, Tres: 3, Cuatro: 4, Cinco: 5, Seis: 6, Siete: 7, Ocho: 8, Nueve: 9, Diez: 10 })[t] ?? Number(t);
+  // Lo que dice el encabezado se cruza con lo que hay en pantalla: empresas = filas de la tabla;
+  // "necesitan algo" = empresas DISTINTAS en las alertas (una empresa con dos alertas cuenta una vez), no alertas.
+  const hrefs = await page.getByRole("list", { name: "Necesita tu atención" }).getByRole("link").evaluateAll((els) => els.map((e) => e.getAttribute("href") ?? ""));
+  const distintas = new Set(hrefs.map((h) => /[0-9a-f]{8}-[0-9a-f-]{27}/.exec(h)?.[0]));
+  expect(numero(m![1])).toBe((await page.getByRole("row").count()) - 1);
+  expect(numero(m![2])).toBe(distintas.size);
+
+  const filas = await page.getByRole("row").allInnerTexts();
+  const indice = (nombre: string) => filas.findIndex((t) => t.includes(nombre));
+  for (const e of [A, B, D]) expect(indice(e.nombre), `${e.nombre} debería estar en la tabla`).toBeGreaterThan(0);
+  expect(Math.max(indice(A.nombre), indice(B.nombre), indice(D.nombre))).toBeLessThan(indice(C.nombre));
+  expect(hrefs.length).toBeGreaterThanOrEqual(3);
   const titulos = await page.getByRole("list", { name: "Necesita tu atención" }).getByRole("listitem").allInnerTexts();
   const iEntregas = titulos.findIndex((t) => t.includes(B.nombre));
-  const iTecho = titulos.findIndex((t) => t.includes(A.nombre));
+  const iTecho = titulos.findIndex((t) => t.includes(A.nombre) && t.includes("techo mensual"));
   expect(iEntregas, "la alerta de entregas (alta) no apareció").toBeGreaterThanOrEqual(0);
   expect(iTecho, "la alerta de techo (media) no apareció").toBeGreaterThanOrEqual(0);
   expect(iEntregas).toBeLessThan(iTecho);
@@ -183,9 +222,11 @@ test("sin JavaScript el lienzo no queda en blanco: dice por qué (Ruling P2-H)",
     const pagina = await contexto.newPage();
     await pagina.goto(`${baseURL}/hoy`);
     const lienzo = pagina.getByRole("main");
-    await expect(lienzo).toContainText("Cargando…");
-    // La pista nace oculta y aparece a los 3 s por CSS: sin JS nunca se va a llenar el lienzo.
-    await expect(pagina.getByText("necesita JavaScript")).toBeVisible({ timeout: 8_000 });
+    // `locator`, no `getByText`: el <noscript> se renderiza y se ve, pero getByText no lo encuentra.
+    await expect(lienzo.locator("noscript p")).toBeVisible();
+    await expect(lienzo.locator("noscript p")).toContainText("necesita JavaScript");
+    // El "Cargando…" sería mentira (nunca va a terminar): el <noscript> lo esconde.
+    await expect(lienzo.locator("p", { hasText: "Cargando…" })).toBeHidden();
   } finally {
     await contexto.close();
   }

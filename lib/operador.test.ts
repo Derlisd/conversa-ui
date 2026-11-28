@@ -34,9 +34,13 @@ describe("leerTablero", () => {
     await expect(leerTablero()).rejects.toThrow("fetch failed");
   });
 
-  it("pide el tablero sin parámetros y devuelve las filas", async () => {
+  it("P2-I: pide el MES CALENDARIO (desde el día 1 de Asunción hasta ahora), no 30 días móviles", async () => {
     mocks.apiFetch.mockResolvedValue([{ id: "x" }]);
-    await expect(leerTablero()).resolves.toEqual([{ id: "x" }]);
-    expect(mocks.apiFetch).toHaveBeenCalledWith("/operador/tablero");
+    const ahora = new Date("2026-11-28T15:00:00.000Z");
+    await expect(leerTablero(ahora)).resolves.toEqual([{ id: "x" }]);
+    const ruta = new URL(mocks.apiFetch.mock.calls[0][0], "http://x");
+    expect(ruta.pathname).toBe("/operador/tablero");
+    expect(ruta.searchParams.get("desde")).toBe("2026-11-01T03:00:00.000Z");
+    expect(ruta.searchParams.get("hasta")).toBe("2026-11-28T15:00:00.000Z");
   });
 });

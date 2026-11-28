@@ -1,0 +1,47 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import type { FilaTablero } from "@/lib/alertas";
+import { TablaEmpresas } from "./tabla-empresas";
+
+function fila(c: Partial<FilaTablero> = {}): FilaTablero {
+  return {
+    id: "1", nombre: "Uno", slug: "uno", ruc: null, estado: "ACTIVO", creado_en: "2026-08-02T12:00:00.000Z",
+    techo_mensual: null, canales: [], mensajes_enviados: 0, mensajes_fallados: 0, entregas_rendidas: 0, ...c,
+  };
+}
+const render = (f: FilaTablero) => renderToStaticMarkup(<TablaEmpresas filas={[f]} />);
+// CSS modules en vitest: clases estables `<archivo>_<local>_<hash>`.
+const barra = (html: string) => /<div class="([^"]*)" role="meter"/.exec(html)?.[1] ?? "";
+
+describe("TablaEmpresas: la barra de techo usa el umbral de las alertas", () => {
+  it.each([
+    [79, false, false],
+    [80, true, false],
+    [99, true, false],
+    [100, false, true],
+    [130, false, true],
+  ])("al %i%%: media=%s alta=%s", (pct, media, alta) => {
+    const clases = barra(render(fila({ techo_mensual: 100, mensajes_enviados: pct })));
+    expect(clases).toMatch(/barra/);
+    expect(/_media_/.test(clases)).toBe(media);
+    expect(/_alta_/.test(clases)).toBe(alta);
+  });
+
+  it("techo 0 y techo null dicen 'sin techo' y no dibujan barra", () => {
+    for (const techo of [0, null]) {
+      const html = render(fila({ techo_mensual: techo, mensajes_enviados: 500 }));
+      expect(html).toContain("sin techo");
+      expect(html).not.toContain('role="meter"');
+    }
+  });
+
+  it("un canal fallando se dibuja roto y lo dice sin color; uno sano, no", () => {
+    const roto = render(fila({ canales: [{ id: "c", tipo: "WHATSAPP", proveedor: "META_CLOUD", fallando: true }] }));
+    expect(roto).toMatch(/_roto_/);
+    expect(roto).toContain("(fallando)");
+    expect(roto).toContain("! WA");
+    const sano = render(fila({ canales: [{ id: "c", tipo: "WHATSAPP", proveedor: "META_CLOUD", fallando: false }] }));
+    expect(sano).toMatch(/_vivo_/);
+    expect(sano).not.toContain("(fallando)");
+  });
+});

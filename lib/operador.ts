@@ -2,6 +2,7 @@ import "server-only";
 import { redirect } from "next/navigation";
 import { apiFetch, ErrorApi } from "./api";
 import type { FilaTablero } from "./alertas";
+import { inicioDeMes } from "./formato";
 
 /**
  * Ruling P2-G: la consola se entera de que una persona NO es operadora por el
@@ -29,7 +30,15 @@ export async function leerColeccionDeOperador<T>(ruta: string): Promise<T> {
   }
 }
 
-/** Una fila por empresa, todas, sin paginar: las alertas no se pueden calcular sobre una página. */
-export function leerTablero(): Promise<FilaTablero[]> {
-  return leerColeccionDeOperador<FilaTablero[]>("/operador/tablero");
+/**
+ * Una fila por empresa, todas, sin paginar: las alertas no se pueden calcular
+ * sobre una página.
+ *
+ * Ruling P2-I: `desde` = 00:00 del día 1 del mes corriente (Asunción), `hasta` =
+ * ahora. Sólo afecta a `mensajes_enviados`/`mensajes_fallados`; las alertas de
+ * entregas y canal son siempre de 24 h.
+ */
+export function leerTablero(ahora: Date = new Date()): Promise<FilaTablero[]> {
+  const consulta = new URLSearchParams({ desde: inicioDeMes(ahora).toISOString(), hasta: ahora.toISOString() });
+  return leerColeccionDeOperador<FilaTablero[]>(`/operador/tablero?${consulta}`);
 }

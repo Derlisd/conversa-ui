@@ -23,24 +23,26 @@ async function ExigirSesion({ children }: { children: React.ReactNode }) {
  *
  * El `Suspense` de abajo sólo se resuelve con JavaScript: el HTML trae el
  * contenido en un bloque oculto y es un `<script>` inline el que lo cambia por
- * el `fallback`. Sin JS (o antes de que cargue) lo único que se ve es esto, así
- * que tiene que decir algo cierto en ambos casos:
- *   - con JS, "Cargando…" dura un instante y se reemplaza antes de que la pista
- *     aparezca (la pista nace oculta y se muestra a los 3 s, sólo con CSS);
- *   - sin JS, a los 3 s aparece la pista que dice por qué el lienzo no se llena.
- *
- * No es un `<noscript>` a propósito: Chromium con JS apagado por CDP (lo que usa
- * Playwright) no lo renderiza, y un arreglo que no se puede verificar no es uno.
- * La pista por CSS se ve igual en los dos.
+ * el `fallback`. Sin JS lo único que se ve es esto, así que tiene que decir algo
+ * cierto en ambos casos:
+ *   - con JS, "Cargando…" dura un instante y se reemplaza;
+ *   - sin JS, el `<noscript>` esconde el "Cargando…" (mentira: nunca termina) y
+ *     dice por qué el lienzo no se llena.
+ * Verificado con `javaScriptEnabled: false`: el `<noscript>` se renderiza y se ve
+ * (ojo: `getByText` no lo encuentra, `locator("noscript p")` sí).
+ * Nada por temporizador: una pista a los N segundos también le aparecería a
+ * quien tiene JS y carga lento, y le mentiría.
  */
 function Cargando() {
   return (
     <div role="status">
-      <p className={estilos.cargando}>Cargando…</p>
-      <p className={estilos.pista}>
-        ¿No termina de cargar? Esta consola necesita JavaScript para mostrar las pantallas. Activalo en el navegador y
-        recargá la página.
-      </p>
+      <p className={`${estilos.cargando} ${estilos.soloConJs}`}>Cargando…</p>
+      <noscript>
+        <style>{`.${estilos.soloConJs}{display:none}`}</style>
+        <p className={estilos.sinJs}>
+          Esta consola necesita JavaScript para mostrar las pantallas. Activalo en el navegador y recargá la página.
+        </p>
+      </noscript>
     </div>
   );
 }

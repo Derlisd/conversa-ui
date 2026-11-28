@@ -106,7 +106,7 @@ test.afterAll(() => {
   }
   const lista = (ids: string[]) => ids.map((id) => `'${id}'`).join(",") || "NULL";
   const sql = [
-    `DELETE FROM operador_audit WHERE tenant_objetivo IN (${lista(tenantIds)})`,
+    `DELETE FROM operador_audit WHERE tenant_objetivo IN (${lista(tenantIds)}) OR usuario_id IN (${lista(usuarioIds)})`,
     `DELETE FROM membresias WHERE tenant_id IN (${lista(tenantIds)}) OR usuario_id IN (${lista(usuarioIds)})`,
     `DELETE FROM usuarios WHERE id IN (${lista(usuarioIds)})`,
     `DELETE FROM tenants WHERE id IN (${lista(tenantIds)})`,
@@ -199,6 +199,10 @@ test("una persona sin es_operador entra pero recibe una explicación, no una pan
     page.getByRole("heading", { name: "Tu cuenta no tiene acceso a la consola de operador" }),
   ).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Secciones" })).toHaveCount(0);
+
+  // P2-G de verdad: con sesión viva y sin es_operador, escribir /hoy a mano vuelve a la explicación.
+  await page.goto("/hoy");
+  await expect(page).toHaveURL(/\/sin-acceso$/);
 
   // Y ofrece salir: tira la cookie y vuelve al primer paso.
   await page.getByRole("button", { name: "Salir" }).click();

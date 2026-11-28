@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calcularAlertas, type FilaTablero } from "./alertas";
+import { calcularAlertas, nivelDeTecho, porcentajeDeTecho, type FilaTablero } from "./alertas";
 
 /** Una empresa sana: sin techo, sin canales rotos, sin entregas rendidas. */
 function fila(cambios: Partial<FilaTablero> = {}): FilaTablero {
@@ -36,6 +36,29 @@ describe("calcularAlertas: el techo (R10: 80% atención, 100% mal)", () => {
     const [alerta] = calcularAlertas([fila({ techo_mensual: 100, mensajes_enviados: 130 })]);
     expect(alerta.severidad).toBe("alta");
     expect(alerta.titulo).toContain("130%");
+  });
+
+  it.each([
+    [79, null],
+    [80, "media"],
+    [99, "media"],
+    [100, "alta"],
+    [101, "alta"],
+  ])("los bordes: al %i%% la alerta es %s", (pct, esperada) => {
+    const alertas = calcularAlertas([fila({ techo_mensual: 100, mensajes_enviados: pct })]);
+    expect(alertas.map((a) => a.severidad)).toEqual(esperada ? [esperada] : []);
+    expect(nivelDeTecho(pct)).toBe(esperada);
+  });
+
+  it("la barra y la alerta comparten umbral: de 0 a 150% dicen siempre lo mismo", () => {
+    // La tabla pinta la barra con `nivelDeTecho`; la alerta usa el mismo. Si alguien
+    // volviera a escribir literales en una de las dos, esta tabla se separa.
+    for (let pct = 0; pct <= 150; pct++) {
+      const fila1 = fila({ techo_mensual: 100, mensajes_enviados: pct });
+      const alerta = calcularAlertas([fila1])[0];
+      expect(porcentajeDeTecho(pct, 100)).toBe(pct);
+      expect(alerta?.severidad ?? null, `al ${pct}%`).toBe(nivelDeTecho(pct));
+    }
   });
 
   it("al 79% no da ninguna alerta", () => {
