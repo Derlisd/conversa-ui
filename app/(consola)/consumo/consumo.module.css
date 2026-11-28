@@ -1,0 +1,89 @@
+.lista {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 14px;
+}
+
+.tarjeta {
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+  border-radius: 3px;
+  padding: 16px 18px;
+  display: grid;
+  gap: 12px;
+}
+
+.elegida {
+  border-color: var(--acento);
+}
+
+.fila {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.nombre {
+  font-family: var(--fuente-display), sans-serif;
+  font-size: 15px;
+  margin: 0;
+}
+
+.vacia {
+  color: var(--apagado);
+}
+
+.periodos {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.periodo {
+  font-size: 13px;
+  padding: 6px 12px;
+  border: 1px solid var(--borde);
+  border-radius: 3px;
+  color: var(--apagado);
+}
+
+.periodo:hover {
+  border-color: var(--hilo-3);
+  color: var(--texto);
+}
+
+.periodo[aria-current="page"] {
+  border-color: var(--acento);
+  color: var(--texto);
+}
+
+.rango {
+  font-family: var(--fuente-datos), monospace;
+  font-size: 12px;
+  color: var(--hilo-3);
+  font-variant-numeric: tabular-nums;
+  margin: 0;
+}
+
+.nota {
+  color: var(--apagado);
+  font-size: 13.5px;
+  margin: 0 0 22px;
+  max-width: 640px;
+}
+
+.cuenta {
+  display: grid;
+  gap: 14px;
+  max-width: 460px;
+}
+
+.dato {
+  font-family: var(--fuente-datos), monospace;
+  font-size: 15px;
+  margin: 0;
+}

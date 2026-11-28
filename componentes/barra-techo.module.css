@@ -1,0 +1,47 @@
+.bloque {
+  min-width: 220px;
+}
+
+.cifra {
+  font-family: var(--fuente-datos), monospace;
+  font-size: 13px;
+  color: var(--apagado);
+  font-variant-numeric: tabular-nums;
+  margin: 0 0 6px;
+}
+
+.cifra b {
+  color: var(--texto);
+  font-weight: 600;
+}
+
+.pct {
+  color: var(--texto);
+}
+
+.barra {
+  height: 6px;
+  background: var(--borde);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.barra span {
+  display: block;
+  height: 100%;
+  background: var(--bien);
+}
+
+.barra.media span {
+  background: var(--atencion);
+}
+
+.barra.alta span {
+  background: var(--mal);
+}
+
+.ilimitado {
+  font-size: 13px;
+  color: var(--apagado);
+  margin: 0;
+}

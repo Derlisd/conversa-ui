@@ -147,12 +147,12 @@ test("con email y contraseña del operador entra y llega a Hoy", async ({ page }
   await expect(page).toHaveURL(/\/hoy$/);
   await expect(page.getByRole("heading", { name: "Hoy" })).toBeVisible();
 
-  // El riel: cinco secciones, y Plantillas NO (anti-objetivo §5).
+  // El riel: cuatro secciones; ni Plantillas ni Canales (anti-objetivo §5, ruling P2-K).
   const riel = page.getByRole("navigation", { name: "Secciones" });
-  for (const nombre of ["Hoy", "Empresas", "Canales", "Consumo", "Tu cuenta"]) {
+  for (const nombre of ["Hoy", "Empresas", "Consumo", "Tu cuenta"]) {
     await expect(riel.getByRole("link", { name: nombre })).toBeVisible();
   }
-  await expect(riel.getByRole("link")).toHaveCount(5);
+  await expect(riel.getByRole("link")).toHaveCount(4);
   await expect(riel.getByRole("link", { name: "Hoy" })).toHaveAttribute("aria-current", "page");
 });
 

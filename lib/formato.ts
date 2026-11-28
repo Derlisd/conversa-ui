@@ -97,6 +97,21 @@ export function inicioDeMes(ahora: Date): Date {
   return new Date(nominal - (comoUtc - nominal));
 }
 
+export type PeriodoDeConsumo = "actual" | "anterior";
+
+/**
+ * El rango del selector de período de "Consumo", siempre MES CALENDARIO de Asunción (P2-I), con la misma
+ * `inicioDeMes` que usa "Hoy": no hay otra definición de "mes" que la pantalla pueda contradecir.
+ * `actual` va del día 1 hasta `ahora`; `anterior`, del día 1 del mes pasado hasta el último milisegundo
+ * antes del día 1 de este (inclusive: el `lte` de la API lo cuenta).
+ */
+export function rangoDePeriodo(cual: PeriodoDeConsumo, ahora: Date): { desde: Date; hasta: Date } {
+  const esteMes = inicioDeMes(ahora);
+  if (cual === "actual") return { desde: esteMes, hasta: ahora };
+  const hasta = new Date(esteMes.getTime() - 1);
+  return { desde: inicioDeMes(hasta), hasta };
+}
+
 /** El encabezado de "Hoy": cuántas empresas hay y cuántas (empresas, no alertas) necesitan algo. */
 export function resumenDeHoy(empresas: number, conAlerta: number): string {
   if (empresas === 0) return "Todavía no hay ninguna empresa dada de alta.";

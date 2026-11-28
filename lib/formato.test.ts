@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cantidadEnPalabras, formatearDiaLargo, formatearDuracion, formatearFecha, formatearHoraConSegundos, formatearHora, formatearNumero, inicioDeMes, resumenDeHoy } from "./formato";
+import { cantidadEnPalabras, formatearDiaLargo, formatearDuracion, formatearFecha, formatearHoraConSegundos, formatearHora, formatearNumero, inicioDeMes, rangoDePeriodo, resumenDeHoy } from "./formato";
 
 describe("formato", () => {
   it("separa miles como es-PY", () => expect(formatearNumero(1240)).toBe("1.240"));
@@ -59,5 +59,29 @@ describe("resumenDeHoy: cuenta EMPRESAS, no alertas", () => {
   });
   it("hora con segundos, en la zona de Paraguay", () => {
     expect(formatearHoraConSegundos(new Date("2026-10-19T17:02:09.000Z"))).toBe("14:02:09");
+  });
+});
+
+describe("rangoDePeriodo (el selector de Consumo usa meses calendario de Asunción)", () => {
+  const ahora = new Date("2026-11-28T15:00:00.000Z");
+  it("el mes actual va del día 1 (03:00 UTC) hasta ahora", () => {
+    const r = rangoDePeriodo("actual", ahora);
+    expect(r.desde.toISOString()).toBe("2026-11-01T03:00:00.000Z");
+    expect(r.hasta.toISOString()).toBe("2026-11-28T15:00:00.000Z");
+  });
+  it("el mes anterior termina un milisegundo antes del día 1 de este, y empieza el día 1 del anterior", () => {
+    const r = rangoDePeriodo("anterior", ahora);
+    expect(r.desde.toISOString()).toBe("2026-10-01T03:00:00.000Z");
+    expect(r.hasta.toISOString()).toBe("2026-11-01T02:59:59.999Z");
+  });
+  it("cruza el año: enero mira diciembre", () => {
+    const r = rangoDePeriodo("anterior", new Date("2027-01-15T12:00:00.000Z"));
+    expect(r.desde.toISOString()).toBe("2026-12-01T03:00:00.000Z");
+    expect(r.hasta.toISOString()).toBe("2027-01-01T02:59:59.999Z");
+  });
+  it("el día 1 a las 00:30 locales ya es el mes nuevo, y el anterior es el que acaba de cerrar", () => {
+    const r = rangoDePeriodo("anterior", new Date("2026-12-01T03:30:00.000Z"));
+    expect(r.desde.toISOString()).toBe("2026-11-01T03:00:00.000Z");
+    expect(r.hasta.toISOString()).toBe("2026-12-01T02:59:59.999Z");
   });
 });

@@ -130,3 +130,25 @@ export async function leerEntregas(tenantId: string, { estado, pagina }: { estad
     throw error;
   }
 }
+
+/** Respuesta de `GET /operador/empresas/:tenantId/consumo`. `techo_mensual` `null` o `0`: ilimitado. */
+export type Consumo = {
+  enviados: number;
+  techo_mensual: number | null;
+  /** ISO 8601, tal como viaja por JSON. */
+  periodo: { desde: string; hasta: string };
+};
+
+/**
+ * Recurso concreto: un 404 acá es legítimo (empresa que no existe o ajena) y NO manda a `/sin-acceso`.
+ * `enviados` cuenta los SALIENTES del rango **fallados incluidos**, la misma cifra que compara el tablero.
+ */
+export async function leerConsumo(tenantId: string, desde: Date, hasta: Date): Promise<Consumo> {
+  const consulta = new URLSearchParams({ desde: desde.toISOString(), hasta: hasta.toISOString() });
+  try {
+    return await apiFetch<Consumo>(`/operador/empresas/${tenantId}/consumo?${consulta}`);
+  } catch (error) {
+    if (error instanceof ErrorApi && error.status === 404) notFound();
+    throw error;
+  }
+}

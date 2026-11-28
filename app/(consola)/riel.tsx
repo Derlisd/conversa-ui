@@ -9,14 +9,18 @@ import estilos from "./consola.module.css";
  * El riel de navegación, portado de `nav.riel` de `docs/mockup-consola.html`
  * con sus SVG inline y sus `aria-label`.
  *
- * **Cinco secciones: Hoy, Empresas, Canales, Consumo, Tu cuenta.**
+ * **Cuatro secciones: Hoy, Empresas, Consumo, Tu cuenta.**
  *
  * El mockup trae una sexta, **Plantillas**, y NO se porta a propósito: no hay
  * nada en el backend para plantillas de WhatsApp, y el anti-objetivo §5 del
  * diseño prohíbe prometer botones que no hacen nada. Plantillas es su propio
  * proyecto (los mensajes de plantilla de WhatsApp Business, con su aprobación
- * de Meta); cuando exista, vuelve al riel entre Canales y Consumo con el mismo
+ * de Meta); cuando exista, vuelve al riel entre Empresas y Consumo con el mismo
  * SVG del mockup (`rect` 4,4 16x16 + dos líneas de texto).
+ *
+ * **Canales tampoco** (ruling P2-K, mismo criterio): no se promete navegación que no existe. No se construyó una
+ * vista global de canales porque "Hoy" ya es esa vista (todos los canales de todas las empresas, con su estado de
+ * fallo): dos pantallas para lo mismo es peor que una. Los canales de una empresa se entran por Empresas -> fila -> Canales.
  */
 const SECCIONES: { href: string; nombre: string; abajo?: boolean; icono: ReactNode }[] = [
   {
@@ -36,18 +40,6 @@ const SECCIONES: { href: string; nombre: string; abajo?: boolean; icono: ReactNo
       <>
         <path d="M4 20V7l7-3 7 3v13" />
         <path d="M9 20v-5h4v5" />
-      </>
-    ),
-  },
-  {
-    href: "/canales",
-    nombre: "Canales",
-    icono: (
-      <>
-        <path d="M5 12h14" />
-        <circle cx="5" cy="12" r="2" />
-        <circle cx="19" cy="12" r="2" />
-        <path d="M8 7h8M8 17h8" />
       </>
     ),
   },

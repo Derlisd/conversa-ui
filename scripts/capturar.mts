@@ -1,5 +1,5 @@
 /**
- * Rehace `docs/capturas/hoy.png`, `empresas.png`, `empresas-persona.png`, `canales.png` y `entregas.png`: `pnpm captura`.
+ * Rehace `docs/capturas/hoy.png`, `empresas.png`, `empresas-persona.png`, `canales.png`, `entregas.png` y `consumo.png`: `pnpm captura`.
  *
  * Una captura que cuesta trabajo es una captura que se queda vieja, y una vieja
  * miente (ya pasó dos veces en este proyecto). Esto la vuelve un comando:
@@ -42,6 +42,7 @@ const SALIDA_EMPRESAS = "docs/capturas/empresas.png";
 const SALIDA_PERSONA = "docs/capturas/empresas-persona.png";
 const SALIDA_CANALES = "docs/capturas/canales.png";
 const SALIDA_ENTREGAS = "docs/capturas/entregas.png";
+const SALIDA_CONSUMO = "docs/capturas/consumo.png";
 
 async function esperarServidor(servidor: ChildProcess) {
   for (let i = 0; i < 60; i++) {
@@ -103,7 +104,8 @@ try {
   const sufijo = randomUUID().slice(0, 6);
   const demo = (nombre: string, n: number) => nuevaEmpresa(`Demo ${nombre}`, `demo-captura-${sufijo}-${n}`);
   // Empresa cerca del techo (86%), entregas rendidas en 24 h, un canal fallando, y una sana.
-  sembrarEmpresa(creadas, demo("Óptica Mirador", 1), 2000, 1724, 0, { ruc: "80055512-3", diasDeAlta: 60 });
+  const optica = demo("Óptica Mirador", 1);
+  sembrarEmpresa(creadas, optica, 2000, 1724, 0, { ruc: "80055512-3", diasDeAlta: 60 });
   const paraguay = demo("Distribuidora Paraná", 2);
   sembrarEmpresa(creadas, paraguay, 12000, 8903, 0, { ruc: "80098765-1", diasDeAlta: 135 });
   sembrarEntregasDeDemostracion(paraguay.id); // 5 rendidas hoy: la alerta de "Hoy" dice 5 (antes sembraba 23 iguales, sin hilo que mirar)
@@ -182,6 +184,15 @@ try {
     await pagina.addStyleTag({ content: "nextjs-portal{display:none!important}" });
     await pagina.screenshot({ path: SALIDA_ENTREGAS, fullPage: true });
     console.log(`captura: ${SALIDA_ENTREGAS}`);
+
+    // Consumo y techo: se llega como llega la persona desde "Hoy" (`/consumo?empresa=<id>`), con la Óptica (86% del techo) ya elegida.
+    await pagina.goto(`/consumo?empresa=${optica.id}`);
+    await pagina.getByLabel("Techo mensual (mensajes)").locator("visible=true").waitFor();
+    await pagina.addStyleTag({ content: "nextjs-portal{display:none!important}" });
+    // La base de trabajo tiene decenas de empresas: una foto de página entera mediría 7000 px. Se centra la elegida.
+    await pagina.getByRole("listitem", { name: optica.nombre }).evaluate((el) => el.scrollIntoView({ block: "center" }));
+    await pagina.screenshot({ path: SALIDA_CONSUMO });
+    console.log(`captura: ${SALIDA_CONSUMO}`);
   } finally {
     await navegador.close();
   }
