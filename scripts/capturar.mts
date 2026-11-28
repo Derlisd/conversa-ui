@@ -1,0 +1,121 @@
+/**
+ * Rehace `docs/capturas/hoy.png`: `pnpm captura`.
+ *
+ * Una captura que cuesta trabajo es una captura que se queda vieja, y una vieja
+ * miente (ya pasó dos veces en este proyecto). Esto la vuelve un comando:
+ *
+ *   1. siembra datos de demostración que muestran lo que importa —las tres
+ *      alertas: un canal fallando, entregas rendidas en 24 h y una empresa cerca
+ *      del techo— con los mismos helpers que `e2e/hoy.spec.ts` (`e2e/semilla.ts`);
+ *   2. hace un build de PRODUCCIÓN y levanta `next start` (nunca `next dev`: sin
+ *      el indicador de desarrollo ni el overlay), entra por la pantalla de verdad
+ *      y saca la captura en TEMA OSCURO;
+ *   3. limpia lo que sembró, por id, y compara el conteo de filas de antes y de
+ *      después: si no coincide, el script FALLA en vez de asumir que limpió.
+ *
+ * Gasta UN login (`POST /auth/login`: 10 por minuto por IP; una corrida completa
+ * de Playwright gasta 6): no correrlo pegado a una. Necesita la API en
+ * `API_URL` y `E2E_OPERADOR_*` en `.env.local`. Usa el puerto 3010 (no pisa un
+ * `pnpm dev` en el 3000) y escribe en `.next`: parar antes el `pnpm dev`.
+ */
+import { execFileSync, spawn, type ChildProcess } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { chromium } from "@playwright/test";
+import { contarFilas, limpiar, nuevaEmpresa, sembrarEmpresa, sembrarEntregaRendida } from "../e2e/semilla.ts";
+
+try {
+  process.loadEnvFile(".env.local");
+} catch {
+  // el chequeo de abajo dice qué falta
+}
+const email = process.env.E2E_OPERADOR_EMAIL;
+const password = process.env.E2E_OPERADOR_PASSWORD;
+if (!email || !password) throw new Error("Faltan E2E_OPERADOR_EMAIL y E2E_OPERADOR_PASSWORD en .env.local.");
+
+const PUERTO = 3010;
+const URL_BASE = `http://localhost:${PUERTO}`;
+const SALIDA = "docs/capturas/hoy.png";
+
+async function esperarServidor(servidor: ChildProcess) {
+  for (let i = 0; i < 60; i++) {
+    if (servidor.exitCode !== null) throw new Error("`next start` terminó antes de responder (¿puerto 3010 ocupado?).");
+    try {
+      if ((await fetch(`${URL_BASE}/entrar`)).ok) return;
+    } catch {
+      // todavía no escucha
+    }
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  throw new Error("`next start` no respondió en 30 s.");
+}
+
+const antes = contarFilas();
+const creadas: string[] = [];
+let servidor: ChildProcess | undefined;
+let falla: unknown;
+
+try {
+  try {
+    await fetch(URL_BASE);
+    throw new Error(`Ya hay algo escuchando en ${URL_BASE}: no se puede levantar el build de producción.`);
+  } catch (e) {
+    if (e instanceof Error && e.message.startsWith("Ya hay")) throw e;
+  }
+
+  const sufijo = randomUUID().slice(0, 6);
+  const demo = (nombre: string, n: number) => nuevaEmpresa(`Demo ${nombre}`, `demo-captura-${sufijo}-${n}`);
+  // Empresa cerca del techo (86%), entregas rendidas en 24 h, un canal fallando, y una sana.
+  sembrarEmpresa(creadas, demo("Óptica Mirador", 1), 2000, 1724, 0, { ruc: "80055512-3", diasDeAlta: 60 });
+  const paraguay = demo("Distribuidora Paraná", 2);
+  sembrarEmpresa(creadas, paraguay, 12000, 8903, 0, { ruc: "80098765-1", diasDeAlta: 135 });
+  sembrarEntregaRendida(paraguay.id, 23);
+  sembrarEmpresa(creadas, demo("Agroservicios del Este", 3), 0, 4512, 7, { ruc: "80077431-9", diasDeAlta: 175 });
+  sembrarEmpresa(creadas, demo("Farmacia San Blas", 4), 3000, 612, 0, { ruc: "80031200-4", diasDeAlta: 47 });
+
+  console.log("build de producción…");
+  execFileSync("pnpm", ["build"], { stdio: "ignore", timeout: 300_000 });
+  servidor = spawn("pnpm", ["exec", "next", "start", "-p", String(PUERTO)], { stdio: "ignore", detached: true });
+  await esperarServidor(servidor);
+
+  const navegador = await chromium.launch();
+  try {
+    const contexto = await navegador.newContext({ baseURL: URL_BASE, colorScheme: "dark", viewport: { width: 1440, height: 1000 } });
+    const pagina = await contexto.newPage();
+    await pagina.goto("/entrar");
+    await pagina.getByLabel("Email").fill(email);
+    await pagina.getByLabel("Contraseña").fill(password);
+    await pagina.getByRole("button", { name: "Entrar" }).click();
+    await pagina.waitForURL(/\/hoy$/, { timeout: 15_000 });
+    await pagina.getByRole("table").waitFor(); // el stream tiene que terminar
+    await pagina.addStyleTag({ content: "nextjs-portal{display:none!important}" }); // por si algo del dev se coló
+    await pagina.screenshot({ path: SALIDA });
+    console.log(`captura: ${SALIDA}`);
+  } finally {
+    await navegador.close();
+  }
+} catch (e) {
+  falla = e;
+} finally {
+  if (servidor?.pid) {
+    try {
+      process.kill(-servidor.pid); // todo el grupo: pnpm lanza next como hijo
+    } catch {
+      // ya había terminado
+    }
+  }
+  try {
+    limpiar(creadas);
+  } catch (e) {
+    falla ??= e;
+  }
+  const despues = contarFilas();
+  if (antes !== despues) {
+    falla ??= new Error(`el script dejó cambios en la base.\n  antes:   ${antes}\n  después: ${despues}`);
+  } else {
+    console.log(`base intacta: ${despues}`);
+  }
+}
+if (falla) {
+  console.error(falla instanceof Error ? falla.message : falla);
+  process.exit(1);
+}

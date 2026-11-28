@@ -27,6 +27,8 @@ que sembró `pnpm seed` en el repo de la API; `playwright.config.ts` las carga).
   una corrida completa gasta 6. Dos corridas seguidas en menos de un minuto dan
   429; el error lo dice. Esperá un minuto.
 
+- **`pnpm captura`** rehace `docs/capturas/hoy.png` (siembra demo, build de producción, tema oscuro, limpia y verifica que la base quedó igual; gasta 1 login y usa el puerto 3010: parar antes `pnpm dev`, y no correrlo pegado a Playwright). Rehacerla cuando cambie la pantalla.
+
 ## La sesión
 
 El token del operador vive en una cookie `httpOnly` y nunca llega al JavaScript

@@ -1,6 +1,6 @@
-import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
+import { limpiar, nuevaEmpresa, sembrarEmpresa, sembrarEntregaRendida } from "./semilla.ts";
 
 /**
  * La pantalla "Hoy" contra la API y la base de verdad (Task 8).
@@ -26,82 +26,21 @@ import { expect, test } from "@playwright/test";
 const SUFIJO = randomUUID().slice(0, 8);
 const creadas: string[] = [];
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-
-function psql(sql: string): string {
-  return execFileSync(
-    "docker",
-    ["exec", "-i", "conversa-postgres-1", "psql", "-U", "conversa", "-d", "conversa", "-v", "ON_ERROR_STOP=1", "-tA"],
-    { input: sql, encoding: "utf8", timeout: 30_000 },
-  );
-}
-
-const empresa = (clave: string) => ({
-  id: randomUUID(),
-  nombre: `E2E Hoy ${clave} ${SUFIJO}`,
-  slug: `e2e-hoy-${clave.toLowerCase()}-${SUFIJO}`,
-});
+const empresa = (clave: string) =>
+  nuevaEmpresa(`E2E Hoy ${clave} ${SUFIJO}`, `e2e-hoy-${clave.toLowerCase()}-${SUFIJO}`);
 const A = empresa("Techo");
 const B = empresa("Entregas");
 const C = empresa("Ilimitada");
 const D = empresa("Canal");
 
-function sembrarEmpresa(e: { id: string; nombre: string; slug: string }, techo: number, mensajes: number, fallidos = 0) {
-  creadas.push(e.id); // ANTES de insertar: si el insert falla a medias, el cleanup igual lo busca
-  const canal = randomUUID();
-  const contacto = randomUUID();
-  const conversacion = randomUUID();
-  psql(`
-    BEGIN;
-    INSERT INTO tenants (id, nombre, slug, ruc, techo_mensual) VALUES ('${e.id}', '${e.nombre}', '${e.slug}', '80000001-9', ${techo});
-    INSERT INTO canales (id, tenant_id, tipo, proveedor, identificador, credenciales_cifradas)
-      VALUES ('${canal}', '${e.id}', 'WHATSAPP', 'META_CLOUD', 'e2e-hoy-${SUFIJO}-${e.id.slice(0, 4)}', 'no-es-una-credencial');
-    INSERT INTO contactos (id, tenant_id, telefono_e164) VALUES ('${contacto}', '${e.id}', '+595981${Math.floor(100000 + Math.random() * 899999)}');
-    INSERT INTO conversaciones (id, tenant_id, canal_id, contacto_id) VALUES ('${conversacion}', '${e.id}', '${canal}', '${contacto}');
-    INSERT INTO mensajes (tenant_id, conversacion_id, direccion, tipo, texto, estado, fecha)
-      SELECT '${e.id}', '${conversacion}', 'SALIENTE', 'TEXTO', 'e2e', CASE WHEN n <= ${fallidos} THEN 'FALLIDO' ELSE 'ENVIADO' END::mensaje_estado, now() FROM generate_series(1, ${mensajes}) AS n;
-    COMMIT;`);
-}
-
-function sembrarEntregaRendida(tenantId: string) {
-  const webhook = randomUUID();
-  psql(`
-    BEGIN;
-    INSERT INTO webhooks_salientes (id, tenant_id, url, secreto_cifrado, eventos)
-      VALUES ('${webhook}', '${tenantId}', 'http://127.0.0.1:9/e2e-hoy-${SUFIJO}', 'no-es-un-secreto', '{MENSAJE_RECIBIDO}');
-    INSERT INTO webhook_entregas (tenant_id, webhook_id, evento, payload, estado, intentos, ultimo_status)
-      VALUES ('${tenantId}', '${webhook}', 'MENSAJE_RECIBIDO', '{}', 'RENDIDA', 5, 500);
-    COMMIT;`);
-}
-
-function limpiar() {
-  if (creadas.length === 0) return;
-  for (const id of creadas) if (!UUID.test(id)) throw new Error("id de limpieza que no es un UUID");
-  const ids = `ARRAY[${creadas.map((id) => `'${id}'`).join(",")}]::uuid[]`;
-  psql(`
-    BEGIN;
-    DELETE FROM webhook_entrega_intentos WHERE entrega_id IN (SELECT id FROM webhook_entregas WHERE tenant_id = ANY(${ids}));
-    DELETE FROM webhook_entregas WHERE tenant_id = ANY(${ids});
-    DELETE FROM webhooks_salientes WHERE tenant_id = ANY(${ids});
-    DELETE FROM mensajes WHERE tenant_id = ANY(${ids});
-    DELETE FROM conversaciones WHERE tenant_id = ANY(${ids});
-    DELETE FROM contactos WHERE tenant_id = ANY(${ids});
-    DELETE FROM canales WHERE tenant_id = ANY(${ids});
-    DELETE FROM operador_audit WHERE tenant_objetivo = ANY(${ids});
-    DELETE FROM tenants WHERE id = ANY(${ids});
-    COMMIT;`);
-  const quedan = psql(`SELECT count(*) FROM tenants WHERE id = ANY(${ids});`).trim();
-  expect(quedan, "la limpieza dejó empresas de este spec en la base").toBe("0");
-}
-
 test.beforeAll(() => {
-  sembrarEmpresa(A, 50, 43, 1); // 43 en total, uno fallado: techo Y canal, dos alertas de UNA empresa
-  sembrarEmpresa(B, 0, 0);
+  sembrarEmpresa(creadas, A, 50, 43, 1); // 43 en total, uno fallado: techo Y canal, dos alertas de UNA empresa
+  sembrarEmpresa(creadas, B, 0, 0);
   sembrarEntregaRendida(B.id);
-  sembrarEmpresa(C, 0, 3);
-  sembrarEmpresa(D, 0, 1, 1);
+  sembrarEmpresa(creadas, C, 0, 3);
+  sembrarEmpresa(creadas, D, 0, 1, 1);
 });
-test.afterAll(() => limpiar());
+test.afterAll(() => limpiar(creadas));
 
 /** El stream tiene que TERMINAR antes de afirmar nada: el título viaja en el primer trozo y el error llega después. */
 async function abrirHoy(page: import("@playwright/test").Page) {
