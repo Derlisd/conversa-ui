@@ -1,0 +1,32 @@
+/* El chip de un canal: lo comparten "Hoy" y la pantalla de canales, para que fallar se vea igual en las dos. */
+.ch {
+  font-family: var(--fuente-datos), monospace;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 5px;
+  border-radius: 2px;
+  border: 1px solid var(--borde);
+  color: var(--apagado);
+  letter-spacing: 0.04em;
+}
+
+.vivo {
+  color: var(--bien);
+  border-color: color-mix(in srgb, var(--bien) 42%, transparent);
+}
+
+.roto {
+  color: var(--mal);
+  border-color: color-mix(in srgb, var(--mal) 55%, transparent);
+  background: color-mix(in srgb, var(--mal) 9%, transparent);
+}
+
+
+.soloLector {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

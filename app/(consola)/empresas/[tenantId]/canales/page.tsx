@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ChipCanal } from "@/componentes/chip-canal";
 import { formatearFecha } from "@/lib/formato";
-import { leerCanales, leerEmpresas } from "@/lib/operador";
+import { leerCanales, leerEmpresas, leerTablero } from "@/lib/operador";
 import estilos from "../../empresas.module.css";
 import { esProveedor, esTipo, ETIQUETA_TIPO } from "./campos";
 import propios from "./canales.module.css";
@@ -30,6 +31,11 @@ export default async function CanalesDeEmpresa({
   const empresa = (await leerEmpresas()).find((e) => e.id === tenantId);
   if (!empresa) notFound();
   const canales = await leerCanales(empresa.id);
+  // Cuál canal falla lo dice el tablero (`canales[].fallando`), el MISMO dato que dibuja el chip roto en "Hoy" y que
+  // dispara la alerta "Ver canales": se lee acá, fresco, no se arrastra por la URL (que podría quedar vieja o mentir).
+  const fallando = new Set(
+    (await leerTablero()).find((f) => f.id === empresa.id)?.canales.filter((c) => c.fallando).map((c) => c.id),
+  );
 
   return (
     <>
@@ -58,11 +64,15 @@ export default async function CanalesDeEmpresa({
       ) : (
         <ul className={propios.lista} aria-label="Canales">
           {canales.map((c) => (
-            <li key={c.id} className={propios.ficha}>
+            <li key={c.id} className={propios.ficha} data-fallando={fallando.has(c.id) ? "si" : "no"}>
               <div className={propios.cabeza}>
                 <h2>{c.proveedor}</h2>
                 <span className={propios.tipo}>{esTipo(c.tipo) ? ETIQUETA_TIPO[c.tipo] : c.tipo}</span>
+                <ChipCanal tipo={c.tipo} fallando={fallando.has(c.id)} />
               </div>
+              {fallando.has(c.id) ? (
+                <p className={propios.falla}>Este canal tiene mensajes fallidos en las últimas 24 horas.</p>
+              ) : null}
               <dl className={propios.datos}>
                 <div>
                   <dt>Identificador</dt>

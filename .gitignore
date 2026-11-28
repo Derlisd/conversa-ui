@@ -50,3 +50,4 @@ next-env.d.ts
 
 # sesión de Playwright (e2e/global-setup.ts): tiene una cookie de sesión viva
 /e2e/.auth/
+/.next-d-c/

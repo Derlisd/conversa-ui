@@ -1,8 +1,7 @@
-import { nivelDeTecho, nombreDeTipo, porcentajeDeTecho, type FilaTablero } from "@/lib/alertas";
+import { nivelDeTecho, porcentajeDeTecho, type FilaTablero } from "@/lib/alertas";
 import { formatearFecha, formatearNumero } from "@/lib/formato";
+import { ChipCanal } from "./chip-canal";
 import estilos from "./tabla-empresas.module.css";
-
-const ABREVIATURA: Record<string, string> = { WHATSAPP: "WA", SMS: "SMS", EMAIL: "EMAIL", WEBHOOK: "HOOK" };
 
 /**
  * La barra de techo. **Con techo ilimitado (`null` o `0`) dice "sin techo"** y
@@ -79,15 +78,7 @@ export function TablaEmpresas({ filas }: { filas: FilaTablero[] }) {
                     ) : (
                       <div className={estilos.canales}>
                         {f.canales.map((c) => (
-                          <span
-                            key={c.id}
-                            className={`${estilos.ch} ${c.fallando ? estilos.roto : estilos.vivo}`}
-                            title={`${nombreDeTipo(c.tipo)}${c.fallando ? ": fallando en las últimas 24 h" : ""}`}
-                          >
-                            {c.fallando ? "! " : ""}
-                            {ABREVIATURA[c.tipo] ?? c.tipo}
-                            <span className={estilos.soloLector}>{c.fallando ? " (fallando)" : ""}</span>
-                          </span>
+                          <ChipCanal key={c.id} tipo={c.tipo} fallando={c.fallando} />
                         ))}
                       </div>
                     )}

@@ -115,3 +115,9 @@
   overflow-wrap: anywhere;
   user-select: all;
 }
+
+.falla {
+  color: var(--mal);
+  font-size: 13px;
+  margin: 0 0 12px;
+}

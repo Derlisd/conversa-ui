@@ -31,7 +31,9 @@
     ".next/dev/types/**/*.ts",
     "**/*.mts",
     ".next-captura/types/**/*.ts",
-    ".next-captura/dev/types/**/*.ts"
+    ".next-captura/dev/types/**/*.ts",
+    ".next-d-c/types/**/*.ts",
+    ".next-d-c/dev/types/**/*.ts"
   ],
   "exclude": ["node_modules"]
 }
