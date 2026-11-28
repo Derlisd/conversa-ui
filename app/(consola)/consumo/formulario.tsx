@@ -24,13 +24,13 @@ export function FormularioTecho({ tenantId, techo, periodo }: { tenantId: string
           Techo mensual (mensajes)
         </label>
         <input
-          key={String(techo)}
+          key={`${techo}-${estado.valor ?? ""}`}
           id="techo"
           name="techo"
           type="text"
           inputMode="numeric"
           autoComplete="off"
-          defaultValue={techo === null ? "" : String(techo)}
+          defaultValue={estado.valor ?? (techo === null ? "" : String(techo))}
           className={`${estilos.entrada} ${estilos.datos}`}
         />
         <p className={estilos.ayuda}>Vacío o 0 es sin techo. Se guarda y se muestra, pero todavía no corta ningún envío.</p>

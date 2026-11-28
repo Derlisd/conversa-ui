@@ -6,12 +6,25 @@ import { NOMBRE_COOKIE_SESION } from "../lib/nombre-cookie";
 import { crearWebhookReal, idsDeEmpresasPorSlug, limpiar, limpiarPersonas, nuevaEmpresa, psql, restringirDestinos, sembrarEmpresa, sembrarEntrega, sembrarWebhook } from "./semilla.ts";
 
 /**
+ * QUÉ PRUEBA Y QUÉ NO el test de §11.3 (no ampliar el título sin ampliar la prueba):
+ *   PRUEBA: una entrega RENDIDA, producida por el procesador real de la cola (no escrita a mano en ese estado), aparece en "Hoy" como
+ *     alerta con su botón, sin que nadie la busque; y antes de que exista, la alerta no está.
+ *   NO PRUEBA: (a) el evento que dispara una entrega (un mensaje entrante firmado por Meta -> fila de entrega): la entrega se SIEMBRA por SQL
+ *     como CANCELADA y se reintenta por la API; (b) un destino CAÍDO de verdad: acá el destino queda "no permitido", que el procesador rinde
+ *     EN EL ACTO (`entrega.processor.ts`, rama "destino no permitido"), sin POST ni backoff; un 5xx o un timeout pasan por PENDIENTE y
+ *     reintentos con espera hasta agotarlos, y ese camino —el que sufre un cliente real— no se ejercita acá; (c) que la alerta dura 24 h
+ *     (una entrega rendida deja de contar al día: Task 13).
+ * QUÉ NO BARRE el test de §11.4: las respuestas de las Server Actions (alta de empresa, de persona, de canal, techo, reintentos, salir),
+ *   ni la pantalla "Elegí una empresa" (lleva el `token_seleccion` de 5 minutos, por diseño). Tampoco las dos excepciones diseñadas: la
+ *   contraseña inicial del alta de persona (se muestra una vez) y el verify token (se pide con un botón); esas las cubren
+ *   `empresas.spec.ts` y `canales.spec.ts`.
+ *
  * Las verificaciones de §11 del diseño que NO tenían ya un spec propio, contra la consola y la API corriendo (Task 12, Step 6).
  *
  *   1. alta de empresa, persona y canal POR LA PANTALLA, sin tocar la base ni el seed      -> test 1
  *   2. una persona con dos membresías elige; con una sola entra directo                    -> `e2e/entrar.spec.ts` (2 tests)
- *   3. se rompe el webhook de una empresa y "Hoy" lo muestra como alerta sin buscarlo      -> test 2
- *   4. ninguna respuesta de ninguna pantalla contiene un secreto                           -> test 3
+ *   3. una entrega RENDIDA producida por el procesador real aparece como alerta en "Hoy"  -> test 2 (ver abajo QUÉ prueba y QUÉ NO)
+ *   4. ninguna pantalla CON SESIÓN estática contiene un secreto                            -> test 3 (ver abajo lo que NO barre)
  *   5. una persona sin rol de operador recibe 404, no 403                                  -> test 4 (la pantalla: `e2e/entrar.spec.ts`)
  *   6. cada acceso cruzado deja fila de auditoría, incluidos los denegados                 -> test 5
  *
@@ -117,7 +130,7 @@ test("§11.1 — alta de empresa, de persona y de canal por la pantalla, sin toc
 });
 
 // ---------------------------------------------------------------------------------------------------------------------
-test("§11.3 — se rompe a propósito el webhook de una empresa y 'Hoy' lo muestra como alerta sin que nadie lo busque", async ({ page }) => {
+test("§11.3 — una entrega rendida por el procesador real (destino no permitido) aparece como alerta en 'Hoy' sin que nadie la busque", async ({ page }) => {
   sembrarEmpresa(creadas, W, 0, 0);
   const real = await crearWebhookReal(W.id, `https://example.com/verif-${SUFIJO}`);
   const entrega = sembrarEntrega(W.id, real, { estado: "CANCELADA", intentos: 0, haceMs: 5000 });
@@ -133,7 +146,7 @@ test("§11.3 — se rompe a propósito el webhook de una empresa y 'Hoy' lo mues
   await abrirHoy();
   await expect(alertaDeW()).toHaveCount(0);
 
-  // Se rompe: el destino deja de estar permitido y el sistema intenta entregar (reintento real, lo procesa la cola).
+  // Se "rompe" el destino: deja de estar permitido y el reintento lo procesa la cola. Es el camino que rinde EN EL ACTO; un 5xx o un timeout (backoff) NO se ejercita.
   restringirDestinos(W.id, "destino-permitido.example.org");
   const api = await apiConToken(tokenDelOperador());
   try {
@@ -165,7 +178,7 @@ const CENTINELAS = {
 };
 const emailS = `e2e-verif-s-${SUFIJO}@example.com`;
 
-test("§11.4 — ninguna pantalla contiene un secreto: HTML servido, flight de RSC y DOM hidratado", async ({ page, context }) => {
+test("§11.4 — ninguna pantalla estática con sesión contiene un secreto: HTML servido, flight de RSC y DOM hidratado", async ({ page, context }) => {
   sembrarEmpresa(creadas, S, 50, 10);
   const webhook = sembrarWebhook(S.id);
   sembrarEntrega(S.id, webhook, { estado: "RENDIDA", intentos: 5, haceMs: 5000, payload: CENTINELAS.payload, ultimoError: "sembrado", ultimoStatus: 500 });
@@ -282,6 +295,15 @@ test("§11.5 — una persona sin rol de operador recibe 404, no 403, y con el mi
     await anonimo.dispose();
   }
 
+  // Control positivo del PATCH: el operador puede fijar el techo (al valor que ya tiene, sin cambiar nada). Sin esto, un 404 por un verbo o
+  // un cuerpo mal armados pasaría por "denegado".
+  const operadorPatch = await apiConToken(tokenDelOperador());
+  try {
+    const r = await operadorPatch.patch(`operador/empresas/${S.id}/techo`, { data: { techo_mensual: 50 } });
+    expect(r.status(), "control: PATCH techo con el operador").toBe(200);
+  } finally {
+    await operadorPatch.dispose();
+  }
   // Control positivo: las mismas rutas GET con la sesión del OPERADOR dan 200. Sin esto, un 404 por una ruta mal escrita
   // pasaría por "denegado" (la aserción de abajo no distingue una ruta que no existe de un permiso que falta).
   const operadorDeNuevo = await apiConToken(tokenDelOperador());

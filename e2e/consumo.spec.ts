@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { NOMBRE_COOKIE_SESION } from "../lib/nombre-cookie";
 import { limpiar, nuevaEmpresa, psql, sembrarEmpresa } from "./semilla.ts";
 
 /**
@@ -13,7 +14,8 @@ import { limpiar, nuevaEmpresa, psql, sembrarEmpresa } from "./semilla.ts";
  * **Los tests son SERIALES e interdependientes** (A cambia de 100 a 200 a null a 0): correr uno con `-g`
  * da resultados que no significan nada. Se corre el ARCHIVO entero.
  *
- * Hace 0 logins (la sesión es la del `globalSetup`). La limpieza se acota a las cuatro empresas del spec.
+ * Hace 0 logins (la sesión es la del `globalSetup`). La limpieza se acota a las seis empresas del spec.
+ *   Y — 100 de 100 y Z — 130 de 100: el ROJO del techo, afirmado por el color computado.
  */
 
 const SUFIJO = randomUUID().slice(0, 8);
@@ -23,6 +25,8 @@ const A = empresa("Edita");
 const B = empresa("Cero");
 const C = empresa("Nula");
 const P = empresa("Periodo");
+const Y = empresa("Justo"); // 100 de 100: el umbral exacto del rojo
+const Z = empresa("Pasada"); // 130 de 100: pasada del techo
 
 test.describe.configure({ mode: "serial" });
 
@@ -35,6 +39,8 @@ test.beforeAll(() => {
   sembrarEmpresa(creadas, B, 0, 3);
   sembrarEmpresa(creadas, C, 0, 5);
   psql(`UPDATE tenants SET techo_mensual = NULL WHERE id = '${C.id}';`);
+  sembrarEmpresa(creadas, Y, 100, 100);
+  sembrarEmpresa(creadas, Z, 100, 130);
   sembrarEmpresa(creadas, P, 10, 7);
   // 4 de los 7 caen UN MINUTO antes de que empiece el mes: con 30 días móviles contarían como "este mes".
   psql(`UPDATE mensajes SET fecha = ${INICIO_DE_MES_SQL} - interval '1 minute'
@@ -72,6 +78,16 @@ test("muestra consumo y techo de cada empresa, y sin techo no dibuja barra", asy
   const meter = a.getByRole("meter");
   await expect(meter).toHaveAttribute("aria-valuenow", "86");
   expect(await colorDeBarra(a), "86% está en atención").toBe(await colorDeToken(page, "--atencion"));
+
+  // El rojo (>= 100%) se afirma por el COLOR computado, no por el nombre de la clase: una clase `alta` pintada de verde no puede pasar.
+  for (const [e, texto, pct] of [[Y, "100 de 100 mensajes", "100"], [Z, "130 de 100 mensajes", "100"]] as const) {
+    const t = tarjeta(page, e);
+    await expect(t).toContainText(texto);
+    await expect(t.getByRole("meter")).toHaveAttribute("aria-valuenow", pct);
+    expect(await colorDeBarra(t), `${texto}: rojo`).toBe(await colorDeToken(page, "--mal"));
+  }
+  await expect(tarjeta(page, Z)).toContainText("130%");
+  expect(await colorDeBarra(a), "86% sigue en atención, no en rojo").not.toBe(await colorDeToken(page, "--mal"));
 
   for (const sin of [B, C]) {
     const t = tarjeta(page, sin);
@@ -183,23 +199,43 @@ test("un techo negativo se rechaza antes de mandarlo: ni cambia el techo ni lleg
     await a.getByLabel("Techo mensual (mensajes)").fill(malo);
     await a.getByRole("button", { name: "Guardar techo" }).click();
     await expect(a.getByRole("alert"), malo).toContainText(mensaje);
+    // React 19 resetea el formulario al terminar la acción: lo escrito tiene que seguir ahí para corregirlo.
+    await expect(a.getByLabel("Techo mensual (mensajes)"), `${malo}: el campo conserva lo escrito`).toHaveValue(malo);
     await expect(page.getByRole("status").filter({ hasText: "Techo guardado" })).toHaveCount(0);
   }
   expect(escalar(`SELECT techo_mensual FROM tenants WHERE id = '${A.id}';`), "el techo no cambió").toBe(antes);
   expect(parches(), `ningún PATCH llegó a la API (auditoría: ${escalar(`SELECT string_agg(status::text || '@' || creado_en::text, ' | ' ORDER BY creado_en) FROM operador_audit WHERE tenant_objetivo = '${A.id}' AND metodo = 'PATCH';`)})`).toBe(parchesAntes);
 });
 
-test("la pantalla dice que el techo no corta nada todavía, y no lo presenta como un límite activo", async ({ page }) => {
-  // Sin empresa elegida no hay formulario (cuyo texto de ayuda también lo dice): la nota tiene que estar sola, en la pantalla.
+test("la pantalla dice, con estas palabras, que el techo no corta nada todavía", async ({ page }) => {
+  const NOTA = "El techo se guarda y se muestra, pero todavía no corta ningún envío: llegar a él no frena nada.";
+  const AYUDA = "Vacío o 0 es sin techo. Se guarda y se muestra, pero todavía no corta ningún envío.";
+  // Texto COMPLETO y exacto, no una lista de frases prohibidas (una mentira reformulada la esquivaría): si alguien reescribe la nota, este test se lee y se decide.
   await abrir(page, "/consumo");
   await expect(page.getByLabel("Techo mensual (mensajes)")).toHaveCount(0);
-  await expect(page.getByText("todavía no corta ningún envío", { exact: false })).toHaveCount(1);
+  await expect(page.getByText(NOTA, { exact: true })).toHaveCount(1);
+  await expect(page.getByText(AYUDA, { exact: true })).toHaveCount(0);
   await abrir(page, URL_A);
-  await expect(page.getByText("todavía no corta ningún envío", { exact: false })).toHaveCount(2); // la nota y la ayuda del campo
-  const cuerpo = (await page.locator("main").innerText()).toLowerCase();
-  for (const mentira of ["bloquea", "se bloquea", "límite activo", "no podrá enviar", "no podrá mandar", "se frena"]) {
-    expect(cuerpo, mentira).not.toContain(mentira);
-  }
+  await expect(page.getByText(NOTA, { exact: true })).toHaveCount(1);
+  await expect(page.getByText(AYUDA, { exact: true })).toHaveCount(1);
+});
+
+test("una sesión que vence con el formulario abierto manda a /entrar y no guarda nada (R8)", async ({ page, context, baseURL }) => {
+  await abrir(page, URL_A);
+  const a = tarjeta(page, A);
+  const antes = escalar(`SELECT techo_mensual FROM tenants WHERE id = '${A.id}';`);
+  const parchesAntes = escalar(`SELECT count(*) FROM operador_audit WHERE tenant_objetivo = '${A.id}' AND metodo = 'PATCH';`);
+  // La sesión vence mientras la persona trabaja: la cookie sigue ahí (el proxy la deja pasar) pero el `exp` ya pasó.
+  const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");
+  const vencido = [b64({ alg: "none" }), b64({ sub: "x", email: "x@example.com", tenant_id: "x", exp: 1 }), "firma"].join(".");
+  await context.addCookies([{ name: NOMBRE_COOKIE_SESION, value: vencido, url: baseURL! }]);
+
+  await a.getByLabel("Techo mensual (mensajes)").fill("777");
+  await a.getByRole("button", { name: "Guardar techo" }).click();
+  // Sin la guarda, la persona vería "Esa empresa ya no existe." (el 404 indistinguible): un mensaje que miente sobre lo que pasó.
+  await expect(page).toHaveURL(/\/entrar$/);
+  expect(escalar(`SELECT techo_mensual FROM tenants WHERE id = '${A.id}';`), "el techo no cambió").toBe(antes);
+  expect(escalar(`SELECT count(*) FROM operador_audit WHERE tenant_objetivo = '${A.id}' AND metodo = 'PATCH';`), "ningún PATCH salió").toBe(parchesAntes);
 });
 
 test("el selector de período es por mes calendario de Asunción, no por 30 días móviles", async ({ page }) => {
@@ -209,11 +245,17 @@ test("el selector de período es por mes calendario de Asunción, no por 30 día
   await expect(t).toContainText("3 de 10 mensajes");
   await expect(t.getByRole("meter")).toHaveAttribute("aria-valuenow", "30");
   await expect(t).toContainText("se compara con el techo de hoy");
+  // El FIN del rango es hoy (día de Asunción, calculado acá con Intl, no con el código bajo prueba): cambiar `hasta` por `desde` lo delata.
+  const diaDe = (d: Date) => new Intl.DateTimeFormat("en-GB", { timeZone: "America/Asuncion", day: "2-digit" }).format(d);
+  const hoyDia = diaDe(new Date());
+  await expect(t).toContainText(new RegExp(`del 01 \\w{3} \\d{4} al ${hoyDia} \\w{3} \\d{4} \\(hasta ahora\\)`));
 
   await t.getByRole("link", { name: "Mes anterior" }).click();
   await expect(page).toHaveURL(new RegExp(`periodo=anterior`));
   await expect(t.getByRole("link", { name: "Mes anterior" })).toHaveAttribute("aria-current", "page");
   await expect(t).toContainText("4 de 10 mensajes");
+  const finDelAnterior = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1, 3) - 1);
+  await expect(t).toContainText(new RegExp(`del 01 \\w{3} \\d{4} al ${diaDe(finDelAnterior)} \\w{3} \\d{4} · se compara`));
   await expect(t.getByRole("meter")).toHaveAttribute("aria-valuenow", "40");
 
   // Cambiar el techo desde el mes anterior no te saca de ese período.
@@ -227,6 +269,7 @@ test("el selector de período es por mes calendario de Asunción, no por 30 día
 test("nada de lo servido es un secreto ni un 'undefined'", async ({ page }) => {
   const respuesta = await page.goto(URL_A);
   const html = await respuesta!.text();
+  expect(html.includes("Guardar techo") && html.includes(A.nombre), "es la pantalla de consumo de A (marca propia, no el riel)").toBe(true);
   expect(html).not.toMatch(/eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\./); // un JWT
   expect(html).not.toMatch(/password_hash|auth_token|app_secret|smtp_pass|access_token|secreto_cifrado|webhook_verify_token/);
   expect(html).not.toMatch(/NaN|Infinity/);

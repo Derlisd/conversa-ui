@@ -14,7 +14,7 @@ import { leerTecho } from "./techo";
  * - Éxito = redirect a la misma pantalla con `?r=techo`: lo que queda en la URL sobrevive al refresco.
  *   `revalidatePath('/hoy')` porque la alerta de la pantalla principal depende de este número.
  */
-export type EstadoTecho = { error?: string };
+export type EstadoTecho = { error?: string; /** Lo que la persona escribió, para que React 19 (que resetea el formulario al terminar la acción) no se lo borre tras un error. */ valor?: string };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -27,15 +27,16 @@ export async function cambiarTecho(_previo: EstadoTecho, formData: FormData): Pr
   if (!(await leerSesion())) redirect("/entrar");
   const tenantId = texto(formData, "tenant_id");
   if (!UUID.test(tenantId)) return { error: "Esa empresa no existe." };
-  const leido = leerTecho(texto(formData, "techo"));
-  if (!leido.ok) return { error: leido.error };
+  const escrito = texto(formData, "techo");
+  const leido = leerTecho(escrito);
+  if (!leido.ok) return { error: leido.error, valor: escrito };
 
   try {
     await apiFetch(`/operador/empresas/${tenantId}/techo`, { method: "PATCH", body: JSON.stringify({ techo_mensual: leido.valor }) });
   } catch (error) {
-    if (error instanceof ErrorApi && error.status === 404) return { error: "Esa empresa ya no existe." };
-    if (error instanceof ErrorApi && error.status === 400) return { error: "La API rechazó ese techo." };
-    return { error: "No pudimos guardar el techo ahora. Probá de nuevo en un momento." };
+    if (error instanceof ErrorApi && error.status === 404) return { error: "Esa empresa ya no existe.", valor: escrito };
+    if (error instanceof ErrorApi && error.status === 400) return { error: "La API rechazó ese techo.", valor: escrito };
+    return { error: "No pudimos guardar el techo ahora. Probá de nuevo en un momento.", valor: escrito };
   }
   const periodo = texto(formData, "periodo") === "anterior" ? "anterior" : "actual";
   revalidatePath("/hoy");
