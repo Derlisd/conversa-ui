@@ -15,6 +15,7 @@ function fila(cambios: Partial<FilaTablero> = {}): FilaTablero {
     mensajes_enviados: 0,
     mensajes_fallados: 0,
     entregas_rendidas: 0,
+    entregas_rendidas_sin_resolver: 0,
     ...cambios,
   };
 }
@@ -98,7 +99,7 @@ describe("calcularAlertas: el techo (R10: 80% atención, 100% mal)", () => {
 
 describe("calcularAlertas: entregas y canales (últimas 24 h)", () => {
   it("una entrega rendida en 24 h da alerta, con acción hacia las entregas de esa empresa", () => {
-    const f = fila({ entregas_rendidas: 1 });
+    const f = fila({ entregas_rendidas: 1, entregas_rendidas_sin_resolver: 1 });
     const alertas = calcularAlertas([f]);
     expect(alertas).toHaveLength(1);
     expect(alertas[0]).toMatchObject({
@@ -106,6 +107,25 @@ describe("calcularAlertas: entregas y canales (últimas 24 h)", () => {
       severidad: "alta",
       accion: { texto: "Ver entregas", href: `/empresas/${f.id}/entregas` },
     });
+  });
+
+  it("SIN nuevas hoy pero con entregas sin resolver, la alerta sigue estando (el caso que antes vencía a las 24 h)", () => {
+    const f = fila({ entregas_rendidas: 0, entregas_rendidas_sin_resolver: 23 });
+    const alertas = calcularAlertas([f]);
+    expect(alertas).toHaveLength(1);
+    expect(alertas[0]).toMatchObject({ clase: "entregas", severidad: "alta" });
+    expect(alertas[0].detalle).toContain("23 entregas sin resolver, ninguna nueva hoy");
+  });
+
+  it("dice las dos cifras: sin resolver y nuevas hoy", () => {
+    const f = fila({ entregas_rendidas: 4, entregas_rendidas_sin_resolver: 23 });
+    expect(calcularAlertas([f])[0].detalle).toContain("23 entregas sin resolver, 4 se rindieron hoy");
+    const una = fila({ entregas_rendidas: 1, entregas_rendidas_sin_resolver: 1 });
+    expect(calcularAlertas([una])[0].detalle).toContain("1 entrega sin resolver, 1 se rindió hoy");
+  });
+
+  it("sin entregas sin resolver no hay alerta, aunque el contador de hoy dijera algo", () => {
+    expect(calcularAlertas([fila({ entregas_rendidas: 0, entregas_rendidas_sin_resolver: 0 })])).toEqual([]);
   });
 
   it("un canal fallando da alerta, con acción hacia los canales de esa empresa", () => {
@@ -143,6 +163,7 @@ describe("calcularAlertas: la lista", () => {
       techo_mensual: 100,
       mensajes_enviados: 90,
       entregas_rendidas: 4,
+      entregas_rendidas_sin_resolver: 4,
       canales: [{ id: "c1", tipo: "WHATSAPP", proveedor: "META_CLOUD", fallando: true }],
     });
     const alertas = calcularAlertas([f]);
@@ -151,7 +172,7 @@ describe("calcularAlertas: la lista", () => {
 
   it("las alertas altas salen antes que las medias", () => {
     const media = fila({ id: "a", nombre: "Aaa", techo_mensual: 100, mensajes_enviados: 86 });
-    const alta = fila({ id: "z", nombre: "Zzz", entregas_rendidas: 2 });
+    const alta = fila({ id: "z", nombre: "Zzz", entregas_rendidas: 2, entregas_rendidas_sin_resolver: 2 });
     const alertas = calcularAlertas([media, alta]); // la media viene primero en la entrada
     expect(alertas.map((a) => a.severidad)).toEqual(["alta", "media"]);
   });
@@ -162,7 +183,7 @@ describe("calcularAlertas: la lista", () => {
   });
 
   it("cada alerta dice de qué empresa es", () => {
-    const f = fila({ entregas_rendidas: 1 });
+    const f = fila({ entregas_rendidas: 1, entregas_rendidas_sin_resolver: 1 });
     expect(calcularAlertas([f])[0].empresaId).toBe(f.id);
   });
 });

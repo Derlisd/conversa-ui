@@ -160,7 +160,7 @@ test("§11.3 — una entrega rendida por el procesador real (destino no permitid
   // Nadie fue a buscarlo: abre "Hoy" y el problema está arriba, con su botón.
   await abrirHoy();
   await expect(alertaDeW()).toHaveCount(1);
-  await expect(alertaDeW()).toContainText("1 entrega se rindió en las últimas 24 horas");
+  await expect(alertaDeW()).toContainText("1 entrega sin resolver, 1 se rindió hoy");
   const boton = alertaDeW().getByRole("link", { name: "Ver entregas" });
   await expect(boton).toHaveAttribute("href", `/empresas/${W.id}/entregas`);
   await boton.click();
@@ -341,6 +341,9 @@ test("§11.5 — una persona sin rol de operador recibe 404, no 403, y con el mi
 });
 
 // ---------------------------------------------------------------------------------------------------------------------
+// Task 13: la auditoría guarda la RUTA sin query string (el query no agrega nada y es texto del cliente en una tabla de evidencia).
+const sinConsulta = (ruta: string) => ruta.split("?")[0];
+
 test("§11.6 — cada acceso cruzado deja fila de auditoría, los denegados incluidos", async () => {
   const filas = (sql: string) => Number(escalar(sql));
   const total = cruces(S.id).length;
@@ -349,7 +352,7 @@ test("§11.6 — cada acceso cruzado deja fila de auditoría, los denegados incl
   expect(filas(`SELECT count(*) FROM operador_audit WHERE usuario_id = '${usuarioSinOperador}';`), "una fila por cada request denegado de la persona").toBe(total);
   expect(filas(`SELECT count(*) FROM operador_audit WHERE usuario_id = '${usuarioSinOperador}' AND status = 404;`), "todas con status 404").toBe(total);
   for (const { metodo, ruta } of cruces(S.id)) {
-    expect(filas(`SELECT count(*) FROM operador_audit WHERE usuario_id = '${usuarioSinOperador}' AND metodo = '${metodo}' AND ruta = '/api/v1/${ruta}' AND status = 404;`), `${metodo} ${ruta}`).toBe(1);
+    expect(filas(`SELECT count(*) FROM operador_audit WHERE usuario_id = '${usuarioSinOperador}' AND metodo = '${metodo}' AND ruta = '/api/v1/${sinConsulta(ruta)}' AND status = 404;`), `${metodo} ${ruta}`).toBe(1);
   }
 
   // Los permitidos del operador: la fila del guard (status 200) Y la del cruce a la empresa (con tenant_objetivo).
@@ -359,17 +362,17 @@ test("§11.6 — cada acceso cruzado deja fila de auditoría, los denegados incl
   const sobreS = (sql: string) => filas(`SELECT count(*) FROM operador_audit WHERE usuario_id = '${operadorId}' AND ${sql};`);
   try {
     const rutaConsumo = `operador/empresas/${S.id}/consumo?desde=2026-01-01T00:00:00Z&hasta=2026-12-31T00:00:00Z`;
-    const guardAntes = sobreS(`ruta = '/api/v1/${rutaConsumo}' AND tenant_objetivo IS NULL AND status = 200`);
-    const cruceAntes = sobreS(`ruta = '/api/v1/${rutaConsumo}' AND tenant_objetivo = '${S.id}'`);
+    const guardAntes = sobreS(`ruta = '/api/v1/${sinConsulta(rutaConsumo)}' AND tenant_objetivo IS NULL AND status = 200`);
+    const cruceAntes = sobreS(`ruta = '/api/v1/${sinConsulta(rutaConsumo)}' AND tenant_objetivo = '${S.id}'`);
     expect((await api.get(rutaConsumo)).status()).toBe(200);
-    expect(sobreS(`ruta = '/api/v1/${rutaConsumo}' AND tenant_objetivo IS NULL AND status = 200`), "fila del guard").toBe(guardAntes + 1);
-    expect(sobreS(`ruta = '/api/v1/${rutaConsumo}' AND tenant_objetivo = '${S.id}'`), "fila del cruce a la empresa").toBe(cruceAntes + 1);
+    expect(sobreS(`ruta = '/api/v1/${sinConsulta(rutaConsumo)}' AND tenant_objetivo IS NULL AND status = 200`), "fila del guard").toBe(guardAntes + 1);
+    expect(sobreS(`ruta = '/api/v1/${sinConsulta(rutaConsumo)}' AND tenant_objetivo = '${S.id}'`), "fila del cruce a la empresa").toBe(cruceAntes + 1);
 
     // Un cruce del operador a una empresa que NO existe: 404 y también deja fila (denegado por no existir).
     const fantasma = randomUUID();
     const rutaFantasma = `operador/empresas/${fantasma}/consumo?desde=2026-01-01T00:00:00Z&hasta=2026-12-31T00:00:00Z`;
     expect((await api.get(rutaFantasma)).status()).toBe(404);
-    expect(sobreS(`ruta = '/api/v1/${rutaFantasma}'`), "el cruce a una empresa inexistente también deja fila").toBeGreaterThanOrEqual(1);
+    expect(sobreS(`ruta = '/api/v1/${sinConsulta(rutaFantasma)}'`), "el cruce a una empresa inexistente también deja fila").toBeGreaterThanOrEqual(1);
   } finally {
     await api.dispose();
   }

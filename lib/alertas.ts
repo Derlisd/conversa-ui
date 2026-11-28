@@ -6,7 +6,9 @@
  * Tres clases, todas accionables (R9: sin silenciar; el anti-objetivo de fatiga
  * se cubre con tener pocas clases y que cada una tenga un botón):
  *   - `techo`:    80% del techo mensual -> media; 100% -> alta (R10).
- *   - `entregas`: una o más entregas RENDIDAS en las últimas 24 h -> alta.
+ *   - `entregas`: una o más entregas RENDIDAS **sin resolver** (de cualquier antigüedad) -> alta.
+ *     La alerta dura lo que dura el problema: `RENDIDA` ya significa "nadie la reintentó" (reintentar la
+ *     devuelve a PENDIENTE), así que no vence a las 24 h. Las "nuevas hoy" sólo se cuentan en el detalle.
  *   - `canal`:    un canal con mensajes FALLIDOS en las últimas 24 h -> alta.
  *
  * NO hay alerta de "token por vencer" (R2): §9.10 del diseño dice que el
@@ -35,8 +37,10 @@ export type FilaTablero = {
   mensajes_enviados: number;
   /** Subconjunto de `mensajes_enviados`. No se resta. */
   mensajes_fallados: number;
-  /** Siempre de las últimas 24 h, sin importar `desde`/`hasta`. */
+  /** Las que se rindieron en las últimas 24 h ("nuevas hoy"), sin importar `desde`/`hasta`. NO decide la alerta. */
   entregas_rendidas: number;
+  /** RENDIDAS de cualquier antigüedad: nadie las reintentó. Es la cifra que decide la alerta y no vence. */
+  entregas_rendidas_sin_resolver: number;
 };
 
 export type Alerta = {
@@ -98,16 +102,16 @@ export function calcularAlertas(filas: FilaTablero[]): Alerta[] {
       });
     }
 
-    if (f.entregas_rendidas > 0) {
-      const n = f.entregas_rendidas;
+    if (f.entregas_rendidas_sin_resolver > 0) {
+      const sin = f.entregas_rendidas_sin_resolver;
+      const hoy = f.entregas_rendidas;
+      const cifraSin = sin === 1 ? "1 entrega sin resolver" : `${entero(sin)} entregas sin resolver`;
+      const cifraHoy = hoy === 0 ? "ninguna nueva hoy" : hoy === 1 ? "1 se rindió hoy" : `${entero(hoy)} se rindieron hoy`;
       alertas.push({
         clase: "entregas",
         severidad: "alta",
         titulo: `Los avisos a ${f.nombre} no están llegando`,
-        detalle:
-          n === 1
-            ? "1 entrega se rindió en las últimas 24 horas, después de agotar los reintentos."
-            : `${entero(n)} entregas se rindieron en las últimas 24 horas, después de agotar los reintentos.`,
+        detalle: `${cifraSin}, ${cifraHoy}. Ya agotaron los reintentos.`,
         accion: { texto: "Ver entregas", href: `/empresas/${f.id}/entregas` },
         empresaId: f.id,
       });

@@ -12,6 +12,7 @@ import { limpiar, nuevaEmpresa, sembrarEmpresa, sembrarEntregaRendida } from "./
  *   A — 43 de 50 mensajes (86%), 1 fallado    -> alerta media "Ampliar techo" Y alerta de canal (dos alertas, una empresa)
  *   B — una entrega RENDIDA hoy                -> alerta alta  "Ver entregas"
  *   C — techo 0 (ILIMITADO) con 3 mensajes     -> NINGUNA alerta, dice "sin techo"
+ *   H — 3 entregas RENDIDAS hace 7 días, NINGUNA hoy -> la alerta SIGUE (el caso que antes vencía a las 24 h)
  *   D — un mensaje FALLIDO hoy en su canal     -> alerta alta "Ver canales" y chip roto
  *
  * C es el Review Focus 3 de punta a punta: leer el 0 al revés la pintaría de rojo.
@@ -32,6 +33,7 @@ const A = empresa("Techo");
 const B = empresa("Entregas");
 const C = empresa("Ilimitada");
 const D = empresa("Canal");
+const H = empresa("Vieja");
 
 test.beforeAll(() => {
   sembrarEmpresa(creadas, A, 50, 43, 1); // 43 en total, uno fallado: techo Y canal, dos alertas de UNA empresa
@@ -39,6 +41,8 @@ test.beforeAll(() => {
   sembrarEntregaRendida(B.id);
   sembrarEmpresa(creadas, C, 0, 3);
   sembrarEmpresa(creadas, D, 0, 1, 1);
+  sembrarEmpresa(creadas, H, 0, 0);
+  sembrarEntregaRendida(H.id, 3, 7);
 });
 test.afterAll(() => limpiar(creadas));
 
@@ -65,11 +69,21 @@ test("una entrega rendida avisa, con su botón, y el botón navega a donde dice"
   await abrirHoy(page);
   const alerta = page.getByRole("listitem").filter({ hasText: B.nombre });
   await expect(alerta).toHaveCount(1);
-  await expect(alerta).toContainText("1 entrega se rindió");
+  await expect(alerta).toContainText("1 entrega sin resolver, 1 se rindió hoy");
   const boton = alerta.getByRole("link", { name: "Ver entregas" });
   await expect(boton).toHaveAttribute("href", `/empresas/${B.id}/entregas`);
   await boton.click();
   await expect(page).toHaveURL(new RegExp(`/empresas/${B.id}/entregas$`));
+});
+
+test("entregas rendidas hace una semana, ninguna hoy: la alerta SIGUE y dice las dos cifras", async ({ page }) => {
+  await abrirHoy(page);
+  const alerta = page.getByRole("listitem").filter({ hasText: H.nombre });
+  await expect(alerta).toHaveCount(1);
+  await expect(alerta).toContainText("3 entregas sin resolver, ninguna nueva hoy");
+  await expect(alerta.getByRole("link", { name: "Ver entregas" })).toHaveAttribute("href", `/empresas/${H.id}/entregas`);
+  // Y el encabezado no dice "ninguna necesita que hagas algo" con el problema todavía ahí.
+  expect(await page.locator("h1 + p").innerText()).not.toContain("Ninguna necesita");
 });
 
 test("un canal con un mensaje fallido hoy avisa, con su botón, y su chip se dibuja roto", async ({ page }) => {
@@ -108,9 +122,9 @@ test("el encabezado cuenta empresas, y las que necesitan algo van primero en la 
 
   const filas = await page.getByRole("row").allInnerTexts();
   const indice = (nombre: string) => filas.findIndex((t) => t.includes(nombre));
-  for (const e of [A, B, D]) expect(indice(e.nombre), `${e.nombre} debería estar en la tabla`).toBeGreaterThan(0);
-  expect(Math.max(indice(A.nombre), indice(B.nombre), indice(D.nombre))).toBeLessThan(indice(C.nombre));
-  expect(hrefs.length).toBeGreaterThanOrEqual(3);
+  for (const e of [A, B, D, H]) expect(indice(e.nombre), `${e.nombre} debería estar en la tabla`).toBeGreaterThan(0);
+  expect(Math.max(indice(A.nombre), indice(B.nombre), indice(D.nombre), indice(H.nombre))).toBeLessThan(indice(C.nombre));
+  expect(hrefs.length).toBeGreaterThanOrEqual(4);
   const titulos = await page.getByRole("list", { name: "Necesita tu atención" }).getByRole("listitem").allInnerTexts();
   const iEntregas = titulos.findIndex((t) => t.includes(B.nombre));
   const iTecho = titulos.findIndex((t) => t.includes(A.nombre) && t.includes("techo mensual"));

@@ -6,7 +6,7 @@ import { TablaEmpresas } from "./tabla-empresas";
 function fila(c: Partial<FilaTablero> = {}): FilaTablero {
   return {
     id: "1", nombre: "Uno", slug: "uno", ruc: null, estado: "ACTIVO", creado_en: "2026-08-02T12:00:00.000Z",
-    techo_mensual: null, canales: [], mensajes_enviados: 0, mensajes_fallados: 0, entregas_rendidas: 0, ...c,
+    techo_mensual: null, canales: [], mensajes_enviados: 0, mensajes_fallados: 0, entregas_rendidas: 0, entregas_rendidas_sin_resolver: 0, ...c,
   };
 }
 const render = (f: FilaTablero) => renderToStaticMarkup(<TablaEmpresas filas={[f]} />);

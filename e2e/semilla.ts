@@ -63,8 +63,9 @@ export function sembrarEmpresa(
     COMMIT;`);
 }
 
-/** `cantidad` entregas RENDIDAS hoy en un webhook propio de la empresa. */
-export function sembrarEntregaRendida(tenantId: string, cantidad = 1) {
+/** `cantidad` entregas RENDIDAS en un webhook propio de la empresa: de hoy, o de hace `haceDias` días (sin intentos, caen en `creado_en`). */
+export function sembrarEntregaRendida(tenantId: string, cantidad = 1, haceDias = 0) {
+  if (!Number.isInteger(haceDias) || haceDias < 0) throw new Error("haceDias fuera de rango");
   const webhook = randomUUID();
   psql(`
     BEGIN;
@@ -72,6 +73,7 @@ export function sembrarEntregaRendida(tenantId: string, cantidad = 1) {
       VALUES ('${webhook}', '${tenantId}', 'http://127.0.0.1:9/sembrado-${webhook}', 'no-es-un-secreto', '{MENSAJE_RECIBIDO}');
     INSERT INTO webhook_entregas (tenant_id, webhook_id, evento, payload, estado, intentos, ultimo_status)
       SELECT '${tenantId}', '${webhook}', 'MENSAJE_RECIBIDO', '{}', 'RENDIDA', 5, 500 FROM generate_series(1, ${cantidad});
+    ${haceDias > 0 ? `UPDATE webhook_entregas SET creado_en = now() - interval '${haceDias} days' WHERE webhook_id = '${webhook}';` : ""}
     COMMIT;`);
 }
 
