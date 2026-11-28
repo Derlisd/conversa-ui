@@ -39,13 +39,16 @@ const URL_BASE = `http://localhost:${PUERTO}`;
 const ENTORNO = { ...process.env, NEXT_DIST_DIR: DIST };
 // Un JWT: tres tramos base64url, los dos primeros son JSON (`{"…` -> `eyJ`).
 const FORMA_JWT = /eyJ[A-Za-z0-9_-]{6,}\.eyJ[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]{6,}/;
-// TODAS las pantallas de la consola con sesión (las `page.tsx` bajo `app/(consola)/` salvo `/limite`; `/entrar` y
+// TODAS las pantallas de la consola con sesión (las `page.tsx` bajo `app/(consola)/`; `/entrar` y
 // `/sin-acceso` no llevan sesión). Una lista corta es un testigo que da por probada la garantía entera: el revisor metió el token en
 // `/empresas/:id/canales` y la versión de 4 pantallas quedó verde. Las de `:id` usan una empresa REAL de la base
 // (sólo lectura). Cada `identidad` es texto propio de esa pantalla, no del riel: un 404 o un redirect a /entrar
-// daría un barrido verde sobre la pantalla equivocada. `/limite` no lee nada: no entra.
+// daría un barrido verde sobre la pantalla equivocada. `/limite` entra aunque no lea nada: la lista corta que el
+// revisor encontró empezó siendo una lista con una excepción razonable, y una excepción por nombre es como
+// vuelve a quedar corta. Barrer una pantalla de más cuesta un request; dejar una afuera cuesta la garantía.
 const PANTALLAS: { ruta: string; identidad: string[] }[] = [
   { ruta: "/hoy", identidad: ["Necesita tu atención"] },
+  { ruta: "/limite", identidad: ["Demasiadas consultas en este minuto"] },
   { ruta: "/empresas", identidad: ["Las empresas clientes y las personas"] },
   { ruta: "/empresas/nueva", identidad: ["Después vas a poder dar de alta a su primera persona."] },
   { ruta: "/empresas/:id/canales", identidad: ["← Empresas", "Dar de alta un canal"] },
@@ -159,7 +162,7 @@ test("servido: el token de la sesión no viaja en el HTML ni en el payload RSC d
   const empresa = psql("SELECT id FROM tenants WHERE deleted = false ORDER BY creado_en LIMIT 1;").trim();
   expect(empresa).toMatch(/^[0-9a-f]{8}-[0-9a-f-]{27}$/);
   // Una pantalla nueva sin entrada acá deja la garantía sin testigo en ella: el conteo lo hace ruidoso.
-  const paginas = archivos("app/(consola)").filter((f) => f.endsWith("page.tsx") && !f.includes(`${"/"}limite${"/"}`));
+  const paginas = archivos("app/(consola)").filter((f) => f.endsWith("page.tsx"));
   expect(PANTALLAS.length, `PANTALLAS no cubre las ${paginas.length} pantallas de app/(consola)`).toBe(paginas.length);
   for (const { ruta: plantilla, identidad } of PANTALLAS) {
     const ruta = plantilla.replace(":id", empresa);
