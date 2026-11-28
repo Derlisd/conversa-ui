@@ -26,7 +26,7 @@ export default defineConfig({
     },
   },
   test: {
-    include: ["lib/**/*.test.ts", "app/**/*.test.ts", "componentes/**/*.test.{ts,tsx}"],
+    include: ["lib/**/*.test.ts", "app/**/*.test.{ts,tsx}", "componentes/**/*.test.{ts,tsx}"],
     environment: "node",
   },
 });

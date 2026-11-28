@@ -9,6 +9,11 @@ try {
   // Sin .env.local: el global-setup avisa qué falta.
 }
 
+// Segunda capa (nunca la defensa): apaga el snapshot ARIA genérico que Playwright escribe en
+// `test-results/.../error-context.md` al fallar un test. NO apaga el que adjunta un matcher de locator
+// al fallar: de ése se protege `e2e/empresas.spec.ts` no teniendo matchers mientras el secreto está en pantalla.
+process.env.PLAYWRIGHT_NO_COPY_PROMPT ??= "1";
+
 const BASE_URL = process.env.CONSOLA_URL ?? "http://localhost:3000";
 
 export default defineConfig({

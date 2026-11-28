@@ -116,7 +116,8 @@ export function sembrarPersona(emails: string[], email: string, tenantId: string
 /** Los ids de las empresas con EXACTAMENTE estos slugs (igualdad, nunca un patrón): para las que se crean por la pantalla y su id no se conoce de antemano. */
 export function idsDeEmpresasPorSlug(slugs: string[]): string[] {
   if (slugs.length === 0) return [];
-  const lista = slugs.map((s) => `'${s.replace(/[^a-z0-9-]/g, "")}'`).join(",");
+  for (const s of slugs) if (!/^[a-z0-9-]+$/.test(s)) throw new Error("slug de limpieza con caracteres inesperados");
+  const lista = slugs.map((s) => `'${s}'`).join(",");
   return psql(`SELECT id FROM tenants WHERE slug IN (${lista});`).split("\n").map((l) => l.trim()).filter(Boolean);
 }
 
@@ -132,7 +133,8 @@ export function idsDeEmpresasPorSlug(slugs: string[]): string[] {
  */
 export function limpiarPersonas(emails: string[]) {
   if (emails.length === 0) return;
-  const lista = emails.map((e) => `'${e.replace(/[^a-z0-9@._+-]/g, "")}'`).join(",");
+  for (const e of emails) if (!/^[a-z0-9@._+-]+$/.test(e)) throw new Error("email de limpieza con caracteres inesperados");
+  const lista = emails.map((e) => `'${e}'`).join(",");
   const ids = `(SELECT id FROM usuarios WHERE email IN (${lista}))`;
   psql(`
     BEGIN;

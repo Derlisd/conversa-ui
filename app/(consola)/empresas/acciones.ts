@@ -76,10 +76,15 @@ export async function crearEmpresa(_previo: EstadoEmpresa, formData: FormData): 
       body: JSON.stringify({ nombre: valores.nombre, slug: valores.slug, ...(valores.ruc ? { ruc: valores.ruc } : {}) }),
     });
   } catch (error) {
+    // Con sesión viva, un 404 de la colección de operador es "esta persona no tiene acceso" (Ruling P2-G).
+    if (error instanceof ErrorApi && error.status === 404) redirect("/sin-acceso");
     return { valores, error: mensajeDeEmpresa(error) };
   }
 
-  // El tablero ("Hoy") y la lista cambian cuando entra una empresa.
+  // INERTE hoy: las pantallas son dinámicas y `apiFetch` usa `cache: "no-store"`, así que no hay nada cacheado
+  // que invalidar; sacar estas dos líneas no cambia ningún comportamiento observable (verificado mutando: la suite
+  // sigue verde). Se quedan porque el brief de la Task 9 las pide y para el día que algo de Hoy o de Empresas se
+  // cachee. Ningún test las cubre ni puede cubrirlas.
   revalidatePath("/hoy");
   revalidatePath("/empresas");
   redirect(`/empresas/${creada.id}/personas?nueva=1`);
@@ -89,7 +94,6 @@ function mensajeDeEmpresa(error: unknown): string {
   if (error instanceof ErrorApi) {
     if (error.status === 409) return "Ya existe una empresa con ese slug. Elegí otro.";
     if (error.status === 400) return "La API rechazó los datos: revisá el nombre, el slug (minúsculas, números y guiones) y el RUC (hasta 32 caracteres).";
-    if (error.status === 404) redirect("/sin-acceso");
   }
   return "No pudimos dar de alta la empresa ahora. Probá de nuevo en un momento.";
 }
@@ -114,6 +118,10 @@ export async function altaPersona(_previo: EstadoPersona, formData: FormData): P
     return { email, error: mensajeDePersona(error) };
   }
 
+  // INERTE hoy: las pantallas son dinámicas y `apiFetch` usa `cache: "no-store"`, así que no hay nada cacheado
+  // que invalidar; sacar estas dos líneas no cambia ningún comportamiento observable (verificado mutando: la suite
+  // sigue verde). Se quedan porque el brief de la Task 9 las pide y para el día que algo de Hoy o de Empresas se
+  // cachee. Ningún test las cubre ni puede cubrirlas.
   revalidatePath("/hoy");
   revalidatePath("/empresas");
   return {

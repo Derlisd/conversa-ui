@@ -12,10 +12,22 @@ import { idsDeEmpresasPorSlug, limpiar, limpiarPersonas } from "./semilla.ts";
  * borran primero con sus filas de `operador_audit` (FK RESTRICT; ver
  * `limpiarPersonas`).
  *
- * **La contraseña generada es un secreto.** Ningún `expect` de este archivo
- * puede llevarla en su mensaje de fallo (`toMatch`/`toContain` imprimen el valor
- * recibido): todo se afirma sobre booleanos. `test-results/` se revisa al final
- * de la corrida (ver `afterAll`).
+ * **La contraseña generada es un secreto, y elegir matchers prudentes NO alcanza.**
+ * Al terminar un test fallado Playwright fotografía la pantalla (snapshot ARIA ->
+ * `test-results/.../error-context.md`) sin importar qué matcher falló, y además
+ * `toContainText`/`toContain` imprimen el texto recibido. Por eso:
+ *   - lo que hace la pantalla con el secreto (se muestra una vez, Copiar, que se
+ *     oculte) se prueba en `resultado.test.tsx` con una contraseña INVENTADA;
+ *   - el único test de acá que ve el secreto real corre dentro de `try/finally`
+ *     y lo SACA de la pantalla (`about:blank`) pase lo que pase, de modo que el
+ *     snapshot de un fallo es el de una página en blanco; y dentro del `try` no
+ *     hay aserciones sobre un contenedor que incluya el `<code>` del secreto.
+ *
+ * Los tests son SERIALES e interdependientes (comparten `SLUG_A`/`EMAIL_NUEVA`):
+ * correr uno solo con `-g` espera una fila que nunca se creó y da un timeout mudo.
+ *
+ * `limpiarPersonas` (el borrado de `operador_audit` antes de las personas) lo
+ * prueba `e2e/semilla.spec.ts`; las personas de ESTE spec nunca pegan a `/operador`.
  *
  * Hace 0 logins: la sesión es la del `globalSetup`.
  */
@@ -57,10 +69,6 @@ const EMAIL_NUEVA = emailNuevo("nueva");
 test.describe.configure({ mode: "serial" });
 
 test("da de alta una empresa con nombre, slug y ruc", async ({ page }) => {
-  // Pasa por "Hoy" ANTES de dar de alta y vuelve a él navegando por el riel (no con `goto`): el caché
-  // del cliente es lo que `revalidatePath("/hoy")` invalida, y un `goto` lo saltea.
-  await page.goto("/hoy");
-  await expect(page.getByRole("table")).toBeVisible();
   await altaEmpresa(page, NOMBRE_A, SLUG_A, RUC_A);
   // Cae en el alta de su primera persona, ya con el nombre verdadero.
   await expect(page).toHaveURL(/\/empresas\/[0-9a-f-]{36}\/personas\?nueva=1$/);
@@ -75,15 +83,15 @@ test("da de alta una empresa con nombre, slug y ruc", async ({ page }) => {
   const ruc = fila.getByRole("cell").nth(1);
   await expect(ruc).toHaveText(RUC_A);
   const estilo = await ruc.evaluate((el) => ({ f: getComputedStyle(el).fontFamily.toLowerCase(), n: getComputedStyle(el).fontVariantNumeric }));
-  expect(estilo.f).toContain("mono");
+  expect(estilo.f, "RUC en la fuente de datos (IBM Plex Mono), no en el fallback genérico").toContain("plex");
   expect(estilo.n).toContain("tabular-nums");
   const canales = await fila.getByRole("cell").nth(2).evaluate((el) => ({ f: getComputedStyle(el).fontFamily.toLowerCase(), a: getComputedStyle(el).textAlign }));
-  expect(canales.f).toContain("mono");
+  expect(canales.f, "cifra en la fuente de datos").toContain("plex");
   expect(canales.a).toBe("right");
 
-  // revalidatePath("/hoy"): el tablero cambia cuando entra una empresa.
-  await page.getByRole("link", { name: "Hoy", exact: true }).click();
-  await expect(page).toHaveURL(/\/hoy$/);
+  // El tablero la lista. OJO: esto prueba que "Hoy" muestra la empresa nueva, NO la línea
+  // `revalidatePath("/hoy")` de `acciones.ts`, que hoy es inerte (ver el comentario ahí): sacarla no pone nada rojo.
+  await page.goto("/hoy");
   await expect(page.getByRole("table")).toBeVisible();
   await expect(page.getByRole("row").filter({ hasText: NOMBRE_A })).toHaveCount(1);
 });
@@ -111,6 +119,16 @@ async function irAAltaDePersona(page: Page) {
   await expect(page.getByRole("heading", { name: "Dar de alta una persona", level: 1 })).toBeVisible();
 }
 
+/**
+ * Espera a que el panel diga que el secreto ya no está. NO se espera con `waitFor({ state: "detached" })`
+ * sobre el `<code>`: si falla, el call log de Playwright imprime el elemento resuelto, con su texto
+ * (`locator resolved to visible <code>…SECRETO…</code>`), y lo escribe en la terminal y en error-context.md
+ * (lo probó una mutación). Se espera por una señal que NO contiene el secreto.
+ */
+async function esperarQueSeOculte(page: Page) {
+  await page.getByText("ya se mostró y no se puede volver a ver").waitFor({ timeout: 5_000 });
+}
+
 async function enviarPersona(page: Page, email: string, rol: "ADMIN" | "AGENTE") {
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Rol").selectOption(rol);
@@ -119,30 +137,49 @@ async function enviarPersona(page: Page, email: string, rol: "ADMIN" | "AGENTE")
 
 test("da de alta una persona y muestra la contraseña generada UNA vez", async ({ page }) => {
   await irAAltaDePersona(page);
-  await enviarPersona(page, EMAIL_NUEVA, "ADMIN");
+  let password = "";
+  try {
+    await enviarPersona(page, EMAIL_NUEVA, "ADMIN");
 
+    // VENTANA PELIGROSA: el secreto está en pantalla. Acá NO hay aserciones de `expect` sobre locators:
+    // al fallar, un matcher de locator escribe un snapshot ARIA de la página (con el secreto) en
+    // `test-results/.../error-context.md`. `waitFor`/`click`/`innerText` fallan sin ese snapshot.
+    const codigo = page.getByLabel("Contraseña inicial");
+    await codigo.waitFor({ timeout: 10_000 });
+    password = (await codigo.innerText()).trim();
+    await page.getByRole("button", { name: "Ya la guardé" }).click(); // cableado real; la lógica del panel: resultado.test.tsx
+    await esperarQueSeOculte(page);
+  } finally {
+    // Pase lo que pase, nada de lo que siga (ni el snapshot de un fallo) ve la pantalla con el secreto.
+    // Si el try falló con el secreto a la vista, esto también lo saca.
+    await page.goto("about:blank");
+  }
+
+  // El secreto ya no está en pantalla: desde acá se puede afirmar con matchers de locator. Igual, sobre booleanos.
+  expect(/^[A-Za-z0-9_-]{16}$/.test(password), "la contraseña generada tiene la forma esperada (16 caracteres base64url)").toBe(true);
+  await page.goto("/empresas");
+  await irAAltaDePersona(page);
+  await expect(page.getByLabel("Contraseña inicial")).toHaveCount(0);
+  expect((await page.content()).includes(password), "tras volver a la pantalla no queda en la página").toBe(false);
+});
+
+test("tras dar de alta a una persona nueva el panel dice que la contraseña no se vuelve a ver", async ({ page }) => {
+  // Una persona más (nueva), sólo para ver el panel con el secreto ya oculto: se oculta en la misma ventana sin matchers.
+  const email = emailNuevo("segunda");
+  await irAAltaDePersona(page);
+  try {
+    await enviarPersona(page, email, "AGENTE");
+    const codigo = page.getByLabel("Contraseña inicial");
+    await codigo.waitFor({ timeout: 10_000 });
+    await page.getByRole("button", { name: "Ya la guardé" }).click();
+    await esperarQueSeOculte(page);
+  } finally {
+    // (esta vez no hace falta salir de la página: el secreto ya se ocultó; pero si el try falló, se va)
+    if ((await page.getByLabel("Contraseña inicial").count()) > 0) await page.goto("about:blank");
+  }
   const resultado = page.getByRole("region", { name: "Resultado" });
   await expect(resultado).toContainText("Persona nueva");
-  await expect(resultado).toContainText("única vez");
-  await expect(resultado).toContainText("no se va a poder volver a ver");
-  await expect(resultado.getByRole("button", { name: "Copiar" })).toBeVisible();
-
-  const password = (await resultado.getByLabel("Contraseña inicial").innerText()).trim();
-  // Booleanos: un fallo NO puede imprimir la contraseña.
-  expect(/^[A-Za-z0-9_-]{16}$/.test(password), "la contraseña generada tiene la forma esperada (16 caracteres base64url)").toBe(true);
-  expect(page.url().includes(password), "la contraseña no está en la URL").toBe(false);
-
-  // "Ya la guardé" la saca de la pantalla.
-  await resultado.getByRole("button", { name: "Ya la guardé" }).click();
-  await expect(resultado.getByLabel("Contraseña inicial")).toHaveCount(0);
-  expect((await page.content()).includes(password), "tras 'Ya la guardé' no queda en el DOM").toBe(false);
   await expect(resultado).toContainText("no se puede volver a ver");
-
-  // Recargar tampoco la trae de vuelta.
-  await page.reload();
-  await expect(page.getByRole("heading", { name: "Dar de alta una persona", level: 1 })).toBeVisible();
-  await expect(page.getByLabel("Contraseña inicial")).toHaveCount(0);
-  expect((await page.content()).includes(password), "tras recargar no queda en la página").toBe(false);
 });
 
 test("dar de alta a alguien que ya existe avisa que se le agregó la membresía y NO promete rol nuevo", async ({ page }) => {
