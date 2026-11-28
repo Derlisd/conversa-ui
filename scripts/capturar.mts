@@ -106,7 +106,7 @@ try {
   sembrarEmpresa(creadas, demo("Óptica Mirador", 1), 2000, 1724, 0, { ruc: "80055512-3", diasDeAlta: 60 });
   const paraguay = demo("Distribuidora Paraná", 2);
   sembrarEmpresa(creadas, paraguay, 12000, 8903, 0, { ruc: "80098765-1", diasDeAlta: 135 });
-  sembrarEntregasDeDemostracion(paraguay.id); // 6 rendidas hoy: la alerta de "Hoy" dice 6 (antes sembraba 23 iguales, sin hilo que mirar)
+  sembrarEntregasDeDemostracion(paraguay.id); // 5 rendidas hoy: la alerta de "Hoy" dice 5 (antes sembraba 23 iguales, sin hilo que mirar)
   sembrarEmpresa(creadas, demo("Agroservicios del Este", 3), 0, 4512, 7, { ruc: "80077431-9", diasDeAlta: 175 });
   const farmacia = demo("Farmacia San Blas", 4);
   sembrarEmpresa(creadas, farmacia, 3000, 612, 0, { ruc: "80031200-4", diasDeAlta: 47 });

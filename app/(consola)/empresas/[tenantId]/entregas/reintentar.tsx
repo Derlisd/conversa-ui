@@ -47,7 +47,7 @@ export function ReintentarLote({
 }) {
   const [estado, accion, pendiente] = useActionState<EstadoReintento, FormData>(reintentarLote, {});
   const hay = ids.length + omitidas + fueraDePagina;
-  const etiqueta = hay > ids.length ? `Reintentar las primeras ${ids.length} (hay ${hay})` : `Reintentar las ${ids.length}`;
+  const etiqueta = omitidas > 0 ? `Reintentar las primeras ${ids.length} (hay ${hay})` : fueraDePagina > 0 ? `Reintentar las ${ids.length} de esta página (hay ${hay})` : `Reintentar las ${ids.length}`;
   return (
     <form action={accion} className={propios.lote}>
       <input type="hidden" name="tenant_id" value={tenantId} />

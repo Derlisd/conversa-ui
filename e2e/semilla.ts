@@ -104,7 +104,7 @@ export async function crearWebhookReal(tenantId: string, url: string): Promise<s
     body: JSON.stringify({ url, eventos: ["MENSAJE_RECIBIDO"] }),
   });
   // Ni el cuerpo ni la key salen en el mensaje: la respuesta lleva el secreto del webhook en claro.
-  if (r.status !== 201) throw new Error(`la API no creó el webhook de prueba (status ${r.status})`);
+  if (r.status !== 201) throw new Error(`la API no creó el webhook de prueba (status ${r.status}${r.status === 400 ? ": ¿el destino no resuelve? sin red no hay salida hermética" : ""})`);
   const { id } = (await r.json()) as { id: string };
   if (!UUID.test(id)) throw new Error("la API devolvió un id de webhook que no es un UUID");
   return id;

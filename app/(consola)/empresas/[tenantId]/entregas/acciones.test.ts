@@ -125,6 +125,10 @@ describe("reintentar una", () => {
     mocks.apiFetch.mockRejectedValue(new ErrorApi(409, { message: "x" }, "/operador/x"));
     expect((await reintentarUna({}, formulario({ tenant_id: TENANT, entrega_id: id(1) }))).error).toContain("alguien la movió");
   });
+  it("un 503 dice que la cola no responde", async () => {
+    mocks.apiFetch.mockRejectedValue(new ErrorApi(503, null, "/operador/x"));
+    expect((await reintentarUna({}, formulario({ tenant_id: TENANT, entrega_id: id(1) }))).error).toContain("cola de entregas");
+  });
   it("un 404 dice que ya no existe", async () => {
     mocks.apiFetch.mockRejectedValue(new ErrorApi(404, null, "/operador/x"));
     expect((await reintentarUna({}, formulario({ tenant_id: TENANT, entrega_id: id(1) }))).error).toContain("ya no existe");
@@ -136,7 +140,8 @@ describe("textoDeAviso", () => {
     expect(textoDeAviso("lote.23.0.0")).toBe("23 entregas encoladas para reintentar.");
     expect(textoDeAviso("lote.1.2.0")).toContain("1 entrega encolada");
     expect(textoDeAviso("lote.1.2.0")).toContain("2 ya no estaban rendidas");
-    expect(textoDeAviso("lote.100.0.12")).toContain("Quedaron 12 sin mandar");
+    expect(textoDeAviso("lote.100.0.12")).toContain(`Quedaron 12 sin mandar: el tope por pedido es ${TOPE_LOTE}.`);
+    expect(textoDeAviso("lote.100.0.12")).toContain("es 100.");
     expect(textoDeAviso("una")).toContain("Entrega encolada");
   });
   it("cualquier otra cosa en la URL no dibuja nada", () => {

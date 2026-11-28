@@ -128,6 +128,7 @@ describe("Hilo: el aria-label dice lo que el dibujo muestra", () => {
     const e = etiqueta(render([falla(1), falla(3), exito(7)], "ENTREGADA"));
     expect(e).toContain("Tres intentos");
     expect(e).toContain("Entregada en el intento 3");
+    expect(e).toContain("antes: HTTP 500");
     expect(e).toContain("7 s");
   });
 
@@ -250,5 +251,72 @@ describe("Hilo: una pausa larga (reintento a mano horas después) no aplasta lo 
     const h = calcularHilo({ intentos: reintentada, creadoEn: CREADA, estado: "RENDIDA" });
     expect(h.corte!.ms).toBe((DOS_HORAS + 2.9) * 1000);
     expect(h.corte!.x).toBe(h.nodos[6].x);
+  });
+});
+
+describe("Hilo: el umbral de la pausa larga, fijado con literales (no con la constante que vigila)", () => {
+  it("son 10 minutos", () => expect(PAUSA_LARGA_MS).toBe(600_000));
+  const rupturas = (segundosDeHueco: number) => calcularHilo({ intentos: [falla(1), falla(1 + segundosDeHueco)], creadoEn: CREADA, estado: "RENDIDA" }).rupturas.length;
+  it("599 y 600 s entre intentos no son una pausa; 601 s sí", () => {
+    expect(rupturas(599)).toBe(0);
+    expect(rupturas(600)).toBe(0);
+    expect(rupturas(601)).toBe(1);
+  });
+  it("tampoco 20 s ni 1 min lo son, y 1 h sí", () => {
+    expect(rupturas(20)).toBe(0);
+    expect(rupturas(60)).toBe(0);
+    expect(rupturas(3600)).toBe(1);
+  });
+  it("la espera antes del PRIMER intento no se llama 'intento 0'", () => {
+    const e = etiqueta(render([falla(15 * 60 + 1)], "PENDIENTE"));
+    expect(e).toContain("Tardó 15 min 01 s en el primer intento.");
+    expect(e).not.toContain("intento 0");
+  });
+});
+
+describe("Hilo: la cuenta junto al dibujo sale de las mismas filas que el dibujo", () => {
+  const res = (intentos: IntentoDetalle[], estado: EstadoEntrega, contados?: number) => calcularHilo({ intentos, creadoEn: CREADA, estado, contados }).resumen;
+  it("una reintentada a mano: contador 2 y 7 filas dice 7, no 2", () => {
+    const siete = [...CINCO, falla(7200), falla(7202)];
+    expect(res(siete, "RENDIDA", 2)).toBe("7 intentos");
+  });
+  it("con un creado_en inválido cuenta lo que el dibujo muestra", () => {
+    const rota: IntentoDetalle = { status: 500, error: "HTTP 500", creado_en: "no-es-fecha" };
+    const h = calcularHilo({ intentos: [falla(1), rota], creadoEn: CREADA, estado: "RENDIDA", contados: 2 });
+    expect(h.nodos).toHaveLength(1);
+    expect(h.resumen).toBe("1 intento");
+  });
+  it("en el tope dice 50+, y sin filas dice el contador y que no hay registro", () => {
+    expect(res(Array.from({ length: TOPE_INTENTOS }, (_, i) => falla(i + 1)), "RENDIDA", 5)).toBe("50+ intentos");
+    expect(res([], "RENDIDA", 5)).toBe("5 contados, sin registro");
+  });
+});
+
+describe("Hilo: lo que el texto no puede dejar de decir", () => {
+  it("una pendiente con contador pero sin filas no dice 'todavía no se intentó'", () => {
+    const e = etiqueta(render([], "PENDIENTE", { contados: 3 }));
+    expect(e).not.toContain("todavía no se intentó");
+    expect(e).toContain("3 intentos");
+  });
+  it("contador igual a las filas no dice 'de los'", () => {
+    expect(etiqueta(render([falla(1), falla(3)], "RENDIDA", { contados: 2 }))).not.toContain("de los");
+  });
+  it("el caso mixto dice qué falló antes y cómo cerró el último intento", () => {
+    const e = etiqueta(render([falla(1), falla(3, null, "timeout"), falla(9, 502, "HTTP 502")], "RENDIDA"));
+    expect(e).toContain("antes: HTTP 500 y sin respuesta a tiempo; el último falló con HTTP 502");
+    expect(e).toContain("Se rindió: el último intento cerró a los 9 s de recibida.");
+  });
+  it("el veredicto visible lleva el ordinal y el motivo", () => {
+    expect(render([falla(1), falla(3), exito(7)], "ENTREGADA")).toContain("entregada al 3.º intento");
+    expect(render(CINCO, "RENDIDA")).toContain("se rindió · HTTP 500");
+  });
+  it("el tono: rendida vacía en rojo, cancelada en atención", () => {
+    expect(render([], "RENDIDA", { contados: 0 })).toContain('data-tono="mal"');
+    expect(render([], "CANCELADA", { contados: 0 })).toContain('data-tono="atencion"');
+  });
+  it("una fila con fecha inválida no se dibuja ni rompe los demás", () => {
+    const rota: IntentoDetalle = { status: 500, error: "HTTP 500", creado_en: "no-es-fecha" };
+    const { nodos } = calcularHilo({ intentos: [rota, falla(1)], creadoEn: CREADA, estado: "RENDIDA" });
+    expect(nodos).toHaveLength(1);
   });
 });

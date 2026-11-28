@@ -1,3 +1,4 @@
+import { lookup } from "node:dns/promises";
 import { randomUUID } from "node:crypto";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { crearWebhookReal, limpiar, nuevaEmpresa, psql, restringirDestinos, sembrarEmpresa, sembrarEntrega, sembrarRendidasEnBloque, sembrarWebhook } from "./semilla.ts";
@@ -37,6 +38,13 @@ let intentosDeLaRendidaReal: { ms: number }[] = [];
 test.describe.configure({ mode: "serial" });
 
 test.beforeAll(async () => {
+  // El flujo real y los lotes necesitan que la API resuelva `example.com` (valida destinos con DNS real y no hay
+  // salida hermética: rechaza hosts internos, y la allowlist se evalúa después). Sin red, que el fallo se NOMBRE.
+  try {
+    await lookup("example.com");
+  } catch {
+    throw new Error("SIN RED: este spec necesita resolver example.com (la API valida los destinos de webhook con DNS real). No es un fallo del producto.");
+  }
   for (const x of [A, B, C, D]) sembrarEmpresa(creadas, x, 0, 0);
   const real = await crearWebhookReal(A.id, `https://example.com/e2e-${SUFIJO}`);
   const inerte = sembrarWebhook(A.id);
@@ -70,6 +78,14 @@ test.beforeAll(async () => {
     intentos: 5,
     haceMs: 1_200_000,
     detalle: Array.from({ length: 50 }, (_, i) => ({ despuesDeMs: 1000 * (i + 1), status: 500, error: "HTTP 500" })),
+  });
+
+  // La reintentada a mano: el contador se reinició (2) pero las 7 filas siguen. La columna dice 7, como el dibujo.
+  e.reintentada = sembrarEntrega(A.id, inerte, {
+    estado: "RENDIDA",
+    intentos: 2,
+    haceMs: 3 * 3600_000,
+    detalle: [1000, 3000, 7000, 15_000, 31_000, 7_200_000, 7_202_300].map((despuesDeMs) => ({ despuesDeMs, status: 500, error: "HTTP 500" })),
   });
 
   // B: de otra empresa. Nada de lo que se haga desde A puede tocarla.
@@ -117,10 +133,11 @@ test("la lista por defecto son las rendidas, y una sin ningún intento registrad
   await abrir(page, URL_A);
   await expect(page.locator("b", { hasText: A.nombre })).toBeVisible();
   const lista = page.getByRole("region", { name: "Entregas" });
-  // Rendidas: la sin registro y la truncada. Ni la entregada, ni la pendiente, ni la cancelada.
-  await expect(lista.getByRole("listitem")).toHaveCount(2);
+  // Rendidas: la sin registro, la truncada y la reintentada. Ni la entregada, ni la pendiente, ni la cancelada.
+  await expect(lista.getByRole("listitem")).toHaveCount(3);
   await expect(fila(page, e.sinRegistro)).toHaveCount(1);
   await expect(fila(page, e.truncada)).toHaveCount(1);
+  await expect(fila(page, e.reintentada)).toHaveCount(1);
   await expect(fila(page, e.entregada)).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Rendidas" })).toHaveAttribute("aria-current", "page");
 
@@ -134,6 +151,20 @@ test("la lista por defecto son las rendidas, y una sin ningún intento registrad
   await expect(vacia).toContainText("5 contados, sin registro");
   const html = await vacia.innerHTML();
   expect(/NaN|Infinity|undefined/.test(html), "ningún NaN ni Infinity dibujado").toBe(false);
+});
+
+test("una reintentada a mano: la columna dice 7 como el dibujo (no el contador 2), con su ruptura, y la pantalla avisa que cada hilo tiene su escala", async ({ page }) => {
+  await abrir(page, URL_A);
+  const f = fila(page, e.reintentada);
+  await expect(nodos(f)).toHaveCount(7);
+  await expect(f).toContainText("7 intentos");
+  await expect(f).not.toContainText("2 intentos");
+  await expect(f.locator("svg [data-ruptura]")).toHaveCount(1);
+  await expect(f).toContainText("1 h 59 min después");
+  expect(await etiqueta(f)).toContain("Entre el intento 5 y el 6 pasaron 1 h 59 min");
+  // Cada hilo tiene su propia escala: la pantalla lo dice (en el encabezado y en la nota), para que nadie compare largos entre filas.
+  await expect(page.getByText("cada hilo tiene su propia escala: no se comparan largos entre filas")).toBeVisible();
+  await expect(page.getByText("dos filas de igual largo pueden haber durado 31 s y 1 min 23 s")).toBeVisible();
 });
 
 test("una entrega con 50 filas (el tope de la API) no afirma que son todas", async ({ page }) => {
@@ -173,9 +204,9 @@ test("los filtros por estado cambian la lista, y cada estado dice su veredicto",
   expect(await etiqueta(fila(page, e.cancelada))).toContain("cancelada");
 
   await page.getByRole("link", { name: "Todas" }).click();
-  await expect(page.getByRole("region", { name: "Entregas" }).getByRole("listitem")).toHaveCount(5);
+  await expect(page.getByRole("region", { name: "Entregas" }).getByRole("listitem")).toHaveCount(6);
   // Un hilo con nombre accesible por fila, ni uno más ni uno menos.
-  await expect(page.getByRole("region", { name: "Entregas" }).getByRole("img")).toHaveCount(5);
+  await expect(page.getByRole("region", { name: "Entregas" }).getByRole("img")).toHaveCount(6);
 });
 
 test("los nodos están donde cerró cada intento (mono, tabular y con los colores del sistema)", async ({ page }) => {
@@ -206,6 +237,15 @@ test("los nodos están donde cerró cada intento (mono, tabular y con los colore
     expect(s.f.split(",")[0], "primera familia: IBM Plex Mono, no el fallback").toMatch(/plex.?mono/);
     expect(s.n).toContain("tabular-nums");
   }
+  // La cuenta y el id corto, que también son cifras: misma familia y cifras alineadas.
+  for (const texto of ["3 intentos", e.entregada.slice(0, 8)]) {
+    const est = await f.getByText(texto).first().evaluate((el) => ({ f: getComputedStyle(el).fontFamily.toLowerCase().split(",")[0], n: getComputedStyle(el).fontVariantNumeric }));
+    expect(est.f, texto).toMatch(/plex.?mono/);
+    expect(est.n, texto).toContain("tabular-nums");
+  }
+  // Las marcas de tiempo pasan contraste: no usan el token más tenue (--hilo-3, 2,91:1 sobre la superficie).
+  const colorMarca = await marcas.first().evaluate((el) => getComputedStyle(el).color);
+  expect(colorMarca).toBe(await colorDeToken(page, "--apagado"));
   // Los nodos siguen siendo círculos aunque el SVG se estire: tapa redonda y trazo que no escala.
   const nodo = await nodos(f).first().evaluate((el) => ({ cap: getComputedStyle(el).strokeLinecap, ve: getComputedStyle(el).vectorEffect }));
   expect(nodo).toEqual({ cap: "round", ve: "non-scaling-stroke" });
@@ -304,7 +344,7 @@ test("con más de 100 rendidas el botón lo dice y manda sólo las primeras 100"
   await abrir(page, `/empresas/${D.id}/entregas`);
   await expect(page.getByRole("region", { name: "Entregas" }).getByRole("listitem")).toHaveCount(100);
   await expect(page.getByText("Mostrando 1–100 de 105")).toBeVisible();
-  const boton = page.getByRole("button", { name: "Reintentar las primeras 100 (hay 105)" });
+  const boton = page.getByRole("button", { name: "Reintentar las 100 de esta página (hay 105)" });
   await expect(boton).toBeVisible();
   await expect(page.getByRole("link", { name: "Siguientes →" })).toBeVisible();
 
@@ -317,9 +357,11 @@ test("con más de 100 rendidas el botón lo dice y manda sólo las primeras 100"
   // Las 5 que quedaron sin mandar son las 5 más viejas (la lista va de la más nueva a la más vieja) y siguen como estaban.
   expect(Number(escalar(`SELECT count(*) FROM (SELECT ultimo_error FROM webhook_entregas WHERE tenant_id = '${D.id}' ORDER BY creado_en ASC LIMIT 5) t WHERE ultimo_error = 'sembrado';`))).toBe(5);
 
-  // La página 2 las muestra, y el botón de ahí ya no promete de más.
-  await abrir(page, `/empresas/${D.id}/entregas?estado=RENDIDA&pagina=1`);
-  await expect(page.getByText("Mostrando 1–100 de 105")).toBeVisible();
+  // La página 2 muestra las 5 que quedaron, y su botón dice que son 5 de esta página (hay 105), no "las 105".
+  await abrir(page, `/empresas/${D.id}/entregas?estado=RENDIDA&pagina=2`);
+  await expect(page.getByRole("region", { name: "Entregas" }).getByRole("listitem")).toHaveCount(5);
+  await expect(page.getByText("Mostrando 101–105 de 105")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Reintentar las 5 de esta página (hay 105)" })).toBeVisible();
 });
 
 /**
@@ -353,9 +395,10 @@ test("un id de otra empresa da 404 con mensaje propio y no toca nada, ni en una 
   await expect(f.getByRole("button", { name: "Reintentar" })).toBeEnabled();
   const una = await cambiarIdEnElPedido(page, e.truncada, e.ajena);
   await f.getByRole("button", { name: "Reintentar" }).click();
+  // ANTES de esperar la alerta: si el pedido nunca se tocó, el rojo tiene que decir eso y no "alerta no encontrada".
+  await expect.poll(() => una.n, { message: "el pedido salió con el id cambiado" }).toBeGreaterThanOrEqual(1);
   const alerta = f.getByRole("alert");
   await expect(alerta).toBeVisible();
-  expect(una.n, "el pedido salió con el id cambiado").toBeGreaterThanOrEqual(1);
   expect(await alerta.innerText(), "404 con mensaje propio: ni 403 ni confirmar que existe en otra empresa").toBe("Esa entrega ya no existe en esta empresa.");
   expect(estadoDe(e.ajena), "la ajena no se movió").toBe("RENDIDA|sembrado|5");
   expect(rendidasDeA(), "nada de A se movió").toBe(antesA);
@@ -367,8 +410,8 @@ test("un id de otra empresa da 404 con mensaje propio y no toca nada, ni en una 
   await expect(boton).toBeEnabled();
   const lote = await cambiarIdEnElPedido(page, e.sinRegistro, e.ajena);
   await boton.click();
+  await expect.poll(() => lote.n, { message: "el pedido del lote salió con el id cambiado" }).toBeGreaterThanOrEqual(1);
   await expect(page.getByRole("alert").filter({ hasText: "no se reintentó ninguna" })).toBeVisible();
-  expect(lote.n, "el pedido del lote salió con el id cambiado").toBeGreaterThanOrEqual(1);
   expect(estadoDe(e.ajena)).toBe("RENDIDA|sembrado|5");
   expect(rendidasDeA(), "ninguna entrega de A se movió").toBe(antesA);
   await page.unroute("**/*");

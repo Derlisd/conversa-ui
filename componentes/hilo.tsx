@@ -85,6 +85,8 @@ export type Hilo = {
   /** Hay tantos registros como el tope de la API: puede haber más antiguos. */
   truncado: boolean;
   etiqueta: string;
+  /** La cuenta que la fila escribe junto al hilo: SALE DE LAS MISMAS filas que el dibujo (nunca de `intentos`, que se reinicia en cada reintento). */
+  resumen: string;
 };
 
 type Entrada = { intentos: IntentoDetalle[]; creadoEn: string; estado: EstadoEntrega; /** `webhook_entregas.intentos`. */ contados?: number; /** `webhook_entregas.ultimo_error`. */ ultimoError?: string | null };
@@ -115,7 +117,7 @@ export function calcularHilo(entrada: Entrada): Hilo {
   if (filas.length === 0) {
     const { etiqueta, leyenda } = etiquetaSinIntentos(entrada);
     const tono = estado === "RENDIDA" ? "mal" : estado === "CANCELADA" ? "atencion" : "quieto";
-    return { nodos: [], segmentos: [], rupturas: [], corte: null, futuro: null, veredicto: { texto: leyenda, tono, x: 0 }, truncado: false, etiqueta };
+    return { nodos: [], segmentos: [], rupturas: [], corte: null, futuro: null, veredicto: { texto: leyenda, tono, x: 0 }, truncado: false, etiqueta, resumen: `${contados ?? 0} contados, sin registro` };
   }
 
   const ultimoMs = filas[filas.length - 1].ms;
@@ -175,7 +177,8 @@ export function calcularHilo(entrada: Entrada): Hilo {
     }
   })();
 
-  return { nodos, segmentos, rupturas, corte, futuro, veredicto, truncado, etiqueta: etiquetaConIntentos(entrada, nodos, rupturas, truncado, contados) };
+  const resumen = `${truncado ? `${nodos.length}+` : nodos.length} ${nodos.length === 1 ? "intento" : "intentos"}`;
+  return { nodos, segmentos, rupturas, corte, futuro, veredicto, truncado, resumen, etiqueta: etiquetaConIntentos(entrada, nodos, rupturas, truncado, contados) };
 }
 
 function etiquetaConIntentos(entrada: Entrada, nodos: Nodo[], rupturas: Ruptura[], truncado: boolean, contados: number | undefined): string {
@@ -198,7 +201,9 @@ function etiquetaConIntentos(entrada: Entrada, nodos: Nodo[], rupturas: Ruptura[
     if (!ultimo.ok) detalle += `; el último falló ${ultimo.descripcion!.frase}`;
   }
 
-  const pausas = rupturas.map((r) => ` Entre el intento ${r.despuesDeIntento} y el ${r.despuesDeIntento + 1} pasaron ${formatearDuracion(r.ms)}.`).join("");
+  const pausas = rupturas
+    .map((r) => (r.despuesDeIntento === 0 ? ` Tardó ${formatearDuracion(r.ms)} en el primer intento.` : ` Entre el intento ${r.despuesDeIntento} y el ${r.despuesDeIntento + 1} pasaron ${formatearDuracion(r.ms)}.`))
+    .join("");
   const desde = `a los ${dur} de recibida`;
   const cierre = {
     RENDIDA: `Se rindió: el último intento cerró ${desde}.`,

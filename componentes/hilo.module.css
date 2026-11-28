@@ -78,7 +78,8 @@
   font-variant-numeric: tabular-nums;
   font-size: 10.5px;
   line-height: 1;
-  color: var(--hilo-3);
+  /* --apagado y no --hilo-3: las cifras son para lo que existe el hilo y --hilo-3 sobre la superficie da 2,91:1 (AA pide 4,5:1). */
+  color: var(--apagado);
   white-space: nowrap;
 }
 

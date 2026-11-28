@@ -1,26 +1,14 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Hilo, TOPE_INTENTOS } from "@/componentes/hilo";
+import { calcularHilo, Hilo } from "@/componentes/hilo";
 import { formatearFecha, formatearHoraConSegundos, formatearNumero } from "@/lib/formato";
-import { ENTREGAS_POR_PAGINA, leerEmpresas, leerEntregas, type EntregaListada, type EstadoEntrega } from "@/lib/operador";
+import { ENTREGAS_POR_PAGINA, leerEmpresas, leerEntregas, type EstadoEntrega } from "@/lib/operador";
 import estilos from "../../empresas.module.css";
 import { textoDeAviso } from "./aviso";
 import propios from "./entregas.module.css";
 import { ETIQUETA_ESTADO, ETIQUETA_EVENTO, ETIQUETA_FILTRO, FILTROS, filtroValido } from "./filtro";
 import { prepararLote } from "./lote";
 import { ReintentarLote, ReintentarUna } from "./reintentar";
-
-/**
- * Lo que la columna de la izquierda dice de los intentos. Con registros, los que el hilo dibuja (`50+` si hay
- * tantos como el tope de la API): el contador `intentos` de la fila se reinicia en cada reintento a mano, y
- * al lado de un hilo de siete nodos un "2 intentos" se leería como un error. Sin registros, el contador.
- */
-function resumenDeIntentos(f: EntregaListada): string {
-  const n = f.intentos_detalle.length;
-  if (n === 0) return `${f.intentos} contados, sin registro`;
-  const cifra = n >= TOPE_INTENTOS ? `${n}+` : String(n);
-  return `${cifra} ${n === 1 ? "intento" : "intentos"}`;
-}
 
 export const metadata = { title: "Entregas de la empresa — Conversa" };
 
@@ -66,7 +54,7 @@ export default async function EntregasDeEmpresa({
         <div>
           <h1>Entregas</h1>
           <p className={estilos.sub}>
-            de <b>{empresa.nombre}</b> · cada hilo es el tiempo real entre intentos
+            de <b>{empresa.nombre}</b> · cada hilo tiene su propia escala: no se comparan largos entre filas
           </p>
         </div>
         {lote.enviar.length > 0 ? <ReintentarLote tenantId={empresa.id} ids={lote.enviar} omitidas={lote.omitidas} fueraDePagina={filtro === "RENDIDA" ? total - filas.length : 0} filtro={filtro} /> : null}
@@ -115,7 +103,7 @@ export default async function EntregasDeEmpresa({
                       <span className={propios.estado} data-estado={f.estado}>
                         {ETIQUETA_ESTADO[f.estado]}
                       </span>{" "}
-                      · {resumenDeIntentos(f)}
+                      · {calcularHilo({ intentos: f.intentos_detalle, creadoEn: f.creado_en, estado: f.estado, contados: f.intentos }).resumen}
                     </div>
                     <div className={propios.q}>{f.id.slice(0, 8)}</div>
                   </div>
@@ -126,7 +114,7 @@ export default async function EntregasDeEmpresa({
             })}
           </ul>
           <p className={propios.nota}>
-            Cada punto es el <b>cierre</b> de un intento, medido desde que se recibió el evento: incluye lo que tardó el destino en contestar. La separación es tiempo real, no un dibujo parejo.
+            Cada punto es el <b>cierre</b> de un intento, medido desde que se recibió el evento: incluye lo que tardó el destino en contestar. Dentro de una fila la separación es tiempo real, no un dibujo parejo; <b>cada hilo tiene su propia escala</b>, así que dos filas de igual largo pueden haber durado 31 s y 1 min 23 s: el tiempo está escrito bajo cada punto.
           </p>
           {pagina > 1 || hayMas ? (
             <nav aria-label="Páginas" className={propios.paginas}>
