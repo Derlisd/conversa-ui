@@ -27,7 +27,7 @@ que sembró `pnpm seed` en el repo de la API; `playwright.config.ts` las carga).
   una corrida completa gasta 6. Dos corridas seguidas en menos de un minuto dan
   429; el error lo dice. Esperá un minuto.
 
-- **`pnpm captura`** rehace `docs/capturas/hoy.png`, `empresas.png` y `empresas-persona.png` (siembra demo y una persona ya existente, así ninguna captura puede mostrar una contraseña generada; build de producción, tema oscuro, limpia y verifica que la base quedó igual; gasta 1 login y usa el puerto 3010: parar antes `pnpm dev` y, al terminar, `rm -rf .next` y relanzarlo, o dev se queda recompilando; no correrlo pegado a Playwright). Es también lo único que atrapa que el riel necesite `Suspense` en rutas dinámicas: `next dev` no lo avisa, `pnpm build` sí. Rehacerla cuando cambie la pantalla.
+- **`pnpm captura`** rehace `docs/capturas/hoy.png`, `empresas.png`, `empresas-persona.png`, `canales.png` y `entregas.png` (siembra demo y una persona ya existente, así ninguna captura puede mostrar una contraseña generada; build de producción, tema oscuro, limpia y verifica que la base quedó igual; gasta 1 login y usa el puerto 3010: parar antes `pnpm dev` y, al terminar, `rm -rf .next` y relanzarlo, o dev se queda recompilando; no correrlo pegado a Playwright). Es también lo único que atrapa que el riel necesite `Suspense` en rutas dinámicas: `next dev` no lo avisa, `pnpm build` sí. Rehacerla cuando cambie la pantalla.
 
 ## La sesión
 

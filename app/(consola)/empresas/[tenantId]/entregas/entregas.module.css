@@ -1,0 +1,168 @@
+.filtros {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.filtro {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--apagado);
+  border: 1px solid var(--borde);
+  border-radius: 3px;
+  padding: 6px 12px;
+  text-decoration: none;
+}
+
+.filtro:hover {
+  color: var(--texto);
+  border-color: var(--hilo-3);
+}
+
+.activo {
+  color: var(--texto);
+  background: var(--superficie);
+  border-color: var(--acento);
+}
+
+.vacio {
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+  border-radius: 3px;
+  padding: 22px 16px;
+  color: var(--apagado);
+  margin: 0;
+}
+
+.caja {
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.cuenta {
+  margin: 0;
+  padding: 11px 16px;
+  border-bottom: 1px solid var(--borde);
+  font-family: var(--fuente-datos), monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  color: var(--apagado);
+}
+
+.lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.fila {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr) auto;
+  gap: 18px;
+  align-items: center;
+  padding: 15px 16px;
+  border-bottom: 1px solid var(--borde);
+}
+
+.fila:last-child {
+  border-bottom: 0;
+}
+
+.fila:hover {
+  background: var(--panel-2);
+}
+
+.n {
+  font-weight: 600;
+  font-size: 13.5px;
+}
+
+.q {
+  font-family: var(--fuente-datos), monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 11.5px;
+  color: var(--hilo-3);
+  margin-top: 2px;
+}
+
+.estado {
+  font-family: var(--fuente-cuerpo), sans-serif;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 10.5px;
+  color: var(--apagado);
+}
+
+.estado[data-estado="RENDIDA"] {
+  color: var(--mal);
+}
+
+.estado[data-estado="ENTREGADA"] {
+  color: var(--bien);
+}
+
+.estado[data-estado="PENDIENTE"],
+.estado[data-estado="CANCELADA"] {
+  color: var(--atencion);
+}
+
+.accion {
+  min-width: 96px;
+}
+
+.accionFila {
+  display: grid;
+  gap: 6px;
+  justify-items: end;
+}
+
+.lote {
+  display: grid;
+  gap: 8px;
+  justify-items: end;
+}
+
+.error {
+  margin: 0;
+  max-width: 280px;
+  font-size: 12.5px;
+  color: var(--mal);
+}
+
+.nota {
+  font-size: 12.5px;
+  color: var(--hilo-3);
+  padding: 11px 16px;
+  margin: 0;
+  border-top: 1px solid var(--borde);
+  line-height: 1.55;
+}
+
+.nota b {
+  color: var(--apagado);
+  font-weight: 600;
+}
+
+.paginas {
+  display: flex;
+  justify-content: space-between;
+  padding: 11px 16px;
+  border-top: 1px solid var(--borde);
+  font-size: 13px;
+}
+
+@media (max-width: 780px) {
+  .fila {
+    grid-template-columns: 1fr;
+    gap: 9px;
+  }
+
+  .accionFila,
+  .lote {
+    justify-items: start;
+  }
+}

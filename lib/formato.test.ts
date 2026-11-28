@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cantidadEnPalabras, formatearDiaLargo, formatearFecha, formatearHora, formatearNumero, inicioDeMes, resumenDeHoy } from "./formato";
+import { cantidadEnPalabras, formatearDiaLargo, formatearDuracion, formatearFecha, formatearHoraConSegundos, formatearHora, formatearNumero, inicioDeMes, resumenDeHoy } from "./formato";
 
 describe("formato", () => {
   it("separa miles como es-PY", () => expect(formatearNumero(1240)).toBe("1.240"));
@@ -42,5 +42,22 @@ describe("resumenDeHoy: cuenta EMPRESAS, no alertas", () => {
     [38, 3, "38 empresas conectadas. Tres necesitan que hagas algo."],
   ])("%i empresas, %i con alerta", (empresas, conAlerta, texto) => {
     expect(resumenDeHoy(empresas, conAlerta)).toBe(texto);
+  });
+
+  it("duraciones: decimal bajo los 10 s, y cada unidad en su rango", () => {
+    expect(formatearDuracion(400)).toBe("0,4 s");
+    expect(formatearDuracion(2500)).toBe("2,5 s");
+    expect(formatearDuracion(7000)).toBe("7 s");
+    expect(formatearDuracion(0)).toBe("0 s");
+    expect(formatearDuracion(31_000)).toBe("31 s");
+    expect(formatearDuracion(125_000)).toBe("2 min 05 s");
+    expect(formatearDuracion(3 * 3600_000 + 4 * 60_000)).toBe("3 h 04 min");
+    expect(formatearDuracion(2 * 86_400_000 + 3 * 3600_000)).toBe("2 d 3 h");
+  });
+  it("una duración que no es un tiempo da un guion", () => {
+    for (const malo of [-1, Number.NaN, Number.POSITIVE_INFINITY]) expect(formatearDuracion(malo)).toBe("—");
+  });
+  it("hora con segundos, en la zona de Paraguay", () => {
+    expect(formatearHoraConSegundos(new Date("2026-10-19T17:02:09.000Z"))).toBe("14:02:09");
   });
 });

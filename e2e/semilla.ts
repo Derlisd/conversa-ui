@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 
 /**
  * Siembra y limpieza de empresas de prueba para "Hoy", compartida por
@@ -75,6 +75,90 @@ export function sembrarEntregaRendida(tenantId: string, cantidad = 1) {
     COMMIT;`);
 }
 
+/** Un webhook INERTE (su secreto no descifra): para entregas que se siembran ya cerradas y que nadie va a encolar. */
+export function sembrarWebhook(tenantId: string): string {
+  const webhook = randomUUID();
+  psql(`INSERT INTO webhooks_salientes (id, tenant_id, url, secreto_cifrado, eventos)
+      VALUES ('${webhook}', '${tenantId}', 'https://sembrado-${webhook}.example.com/hook', 'no-es-un-secreto', '{MENSAJE_RECIBIDO}');`);
+  return webhook;
+}
+
+/**
+ * Un webhook REAL de la empresa: lo crea la API (`POST /webhooks-salientes`), así su secreto queda cifrado
+ * con la clave del servicio y el procesador de entregas puede firmar con él. La API sólo lo acepta por
+ * `X-Api-Key`, así que se siembra una key de ESTA empresa (la base guarda su sha256, como la API) que
+ * `limpiar` borra con ella. El secreto de la respuesta no se lee ni se guarda; sólo el `id`.
+ *
+ * La URL tiene que pasar la validación de destino de la API (https, host público): un servidor local de
+ * prueba no sirve, `localhost` y las redes privadas son justo lo que esa validación rechaza.
+ */
+export async function crearWebhookReal(tenantId: string, url: string): Promise<string> {
+  const base = process.env.API_URL;
+  if (!base) throw new Error("Falta API_URL en el entorno.");
+  const key = `convk_${randomBytes(32).toString("hex")}`;
+  psql(`INSERT INTO api_keys (tenant_id, nombre, key_hash, key_prefix, scopes)
+      VALUES ('${tenantId}', 'e2e-entregas', '${createHash("sha256").update(key).digest("hex")}', '${key.slice(0, 14)}', '{WEBHOOKS_ADMIN}');`);
+  const r = await fetch(`${base}/webhooks-salientes`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-api-key": key },
+    body: JSON.stringify({ url, eventos: ["MENSAJE_RECIBIDO"] }),
+  });
+  // Ni el cuerpo ni la key salen en el mensaje: la respuesta lleva el secreto del webhook en claro.
+  if (r.status !== 201) throw new Error(`la API no creó el webhook de prueba (status ${r.status})`);
+  const { id } = (await r.json()) as { id: string };
+  if (!UUID.test(id)) throw new Error("la API devolvió un id de webhook que no es un UUID");
+  return id;
+}
+
+/** Desde ahora la empresa sólo puede hablar con `host`: cualquier otro destino se rinde de inmediato, sin hacer ningún POST. */
+export function restringirDestinos(tenantId: string, host: string) {
+  if (!/^[a-z0-9.-]+$/.test(host)) throw new Error("host con caracteres inesperados");
+  psql(`INSERT INTO hosts_permitidos (tenant_id, host) VALUES ('${tenantId}', '${host}');`);
+}
+
+export type IntentoSembrado = { /** ms desde la creación de la entrega hasta el CIERRE del intento. */ despuesDeMs: number; status: number | null; error: string | null };
+
+type EntregaSembrada = {
+  estado: "PENDIENTE" | "ENTREGADA" | "RENDIDA" | "CANCELADA";
+  /** El contador `intentos` de la fila (puede no coincidir con `detalle`: así queda tras un reintento o antes de la migración). */
+  intentos: number;
+  /** Cuánto hace que se recibió el evento. */
+  haceMs: number;
+  detalle?: IntentoSembrado[];
+  ultimoError?: string | null;
+  ultimoStatus?: number | null;
+  /** Para comprobar que el `payload` nunca llega a la pantalla. */
+  payload?: string;
+};
+
+/** Una entrega con sus filas de intento en los instantes exactos que se pidan. Devuelve su id. */
+export function sembrarEntrega(tenantId: string, webhookId: string, e: EntregaSembrada): string {
+  const id = randomUUID();
+  const creada = Date.now() - e.haceMs;
+  const iso = (ms: number) => new Date(ms).toISOString();
+  const payload = JSON.stringify({ texto: e.payload ?? "sembrado" }).replace(/'/g, "''");
+  const error = e.ultimoError ? `'${e.ultimoError.replace(/'/g, "''")}'` : "NULL";
+  const detalle = (e.detalle ?? [])
+    .map((i) => `('${id}', ${i.status ?? "NULL"}, ${i.error === null ? "NULL" : `'${i.error.replace(/'/g, "''")}'`}, '${iso(creada + i.despuesDeMs)}')`)
+    .join(",");
+  psql(`
+    BEGIN;
+    INSERT INTO webhook_entregas (id, tenant_id, webhook_id, evento, payload, estado, intentos, ultimo_error, ultimo_status, creado_en)
+      VALUES ('${id}', '${tenantId}', '${webhookId}', 'MENSAJE_RECIBIDO', '${payload}', '${e.estado}', ${e.intentos}, ${error}, ${e.ultimoStatus ?? "NULL"}, '${iso(creada)}');
+    ${detalle ? `INSERT INTO webhook_entrega_intentos (entrega_id, status, error, creado_en) VALUES ${detalle};` : ""}
+    COMMIT;`);
+  return id;
+}
+
+/** `cantidad` entregas RENDIDAS sin filas de intento, de a una por segundo hacia atrás (la 1.ª es la más nueva), todas con `ultimo_error = 'sembrado'`. */
+export function sembrarRendidasEnBloque(tenantId: string, webhookId: string, cantidad: number) {
+  if (!Number.isInteger(cantidad) || cantidad < 1 || cantidad > 1000) throw new Error("cantidad de entregas fuera de rango");
+  psql(`
+    INSERT INTO webhook_entregas (tenant_id, webhook_id, evento, payload, estado, intentos, ultimo_error, ultimo_status, creado_en)
+      SELECT '${tenantId}', '${webhookId}', 'MENSAJE_RECIBIDO', '{}', 'RENDIDA', 5, 'sembrado', 500, now() - (n * interval '1 second')
+      FROM generate_series(1, ${cantidad}) AS n;`);
+}
+
 /** Borra SÓLO las empresas de `creadas` (y lo que cuelga de ellas) y lanza si queda algo. */
 export function limpiar(creadas: string[]) {
   if (creadas.length === 0) return;
@@ -85,6 +169,9 @@ export function limpiar(creadas: string[]) {
     DELETE FROM webhook_entrega_intentos WHERE entrega_id IN (SELECT id FROM webhook_entregas WHERE tenant_id = ANY(${ids}));
     DELETE FROM webhook_entregas WHERE tenant_id = ANY(${ids});
     DELETE FROM webhooks_salientes WHERE tenant_id = ANY(${ids});
+    DELETE FROM hosts_permitidos WHERE tenant_id = ANY(${ids});
+    DELETE FROM api_key_audit WHERE api_key_id IN (SELECT id FROM api_keys WHERE tenant_id = ANY(${ids}));
+    DELETE FROM api_keys WHERE tenant_id = ANY(${ids});
     DELETE FROM mensajes WHERE tenant_id = ANY(${ids});
     DELETE FROM conversaciones WHERE tenant_id = ANY(${ids});
     DELETE FROM contactos WHERE tenant_id = ANY(${ids});
@@ -157,6 +244,8 @@ export function contarFilas(): string {
       || ' webhooks=' || (SELECT count(*) FROM webhooks_salientes)
       || ' entregas=' || (SELECT count(*) FROM webhook_entregas)
       || ' intentos=' || (SELECT count(*) FROM webhook_entrega_intentos)
+      || ' api_keys=' || (SELECT count(*) FROM api_keys)
+      || ' hosts_permitidos=' || (SELECT count(*) FROM hosts_permitidos)
       || ' usuarios=' || (SELECT count(*) FROM usuarios)
       || ' membresias=' || (SELECT count(*) FROM membresias);`).trim();
 }

@@ -87,3 +87,46 @@ export async function leerCanales(tenantId: string): Promise<CanalListado[]> {
     throw error;
   }
 }
+
+export type EstadoEntrega = "PENDIENTE" | "ENTREGADA" | "RENDIDA" | "CANCELADA";
+
+/**
+ * Una fila de `GET /operador/empresas/:tenantId/entregas` (`EntregaPublica` en la API), SIN el
+ * `payload`: la API lo manda (es el cuerpo que se envió al tercero: texto de mensajes y teléfonos de
+ * clientes finales) y esta consola no lo necesita ni lo muestra, así que el tipo ni lo nombra.
+ */
+export type EntregaListada = {
+  id: string;
+  webhook_id: string;
+  evento: string;
+  estado: EstadoEntrega;
+  /** El contador autoritativo: se reinicia en cada reintento y puede ser mayor que las filas de `intentos_detalle`. */
+  intentos: number;
+  ultimo_error: string | null;
+  ultimo_status: number | null;
+  /** ISO 8601, tal como viaja por JSON. */
+  creado_en: string;
+  entregado_en: string | null;
+  /** Del más viejo al más nuevo; a lo sumo los últimos 50; `[]` (nunca null) si no hay registro. */
+  intentos_detalle: { status: number | null; error: string | null; creado_en: string }[];
+};
+
+export type PaginaDeEntregas = { filas: EntregaListada[]; total: number };
+
+/** Lo máximo que la API deja pedir por página (`ListarEntregasDto`). */
+export const ENTREGAS_POR_PAGINA = 100;
+
+/**
+ * Recurso concreto: un 404 acá es legítimo (empresa ajena o inexistente) y NO manda a `/sin-acceso`.
+ * Quien llama ya comprobó que la persona es operadora al leer la lista de empresas.
+ */
+export async function leerEntregas(tenantId: string, { estado, pagina }: { estado?: EstadoEntrega; pagina: number }): Promise<PaginaDeEntregas> {
+  const consulta = new URLSearchParams({ tamanio: String(ENTREGAS_POR_PAGINA), pagina: String(pagina) });
+  if (estado) consulta.set("estado", estado);
+  try {
+    return await apiFetch<PaginaDeEntregas>(`/operador/empresas/${tenantId}/entregas?${consulta}`);
+  } catch (error) {
+    if (error instanceof ErrorApi && error.status === 404) notFound();
+    throw error;
+  }
+}

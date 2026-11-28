@@ -19,10 +19,11 @@ function partes(fecha: Date) {
     day: "2-digit",
     hour: "2-digit",
     minute: "2-digit",
+    second: "2-digit",
     hourCycle: "h23",
   }).formatToParts(fecha);
   const g = (tipo: string) => p.find((x) => x.type === tipo)?.value ?? "";
-  return { dia: g("day"), mes: Number(g("month")), anio: g("year"), hora: g("hour"), minuto: g("minute") };
+  return { dia: g("day"), mes: Number(g("month")), anio: g("year"), hora: g("hour"), minuto: g("minute"), segundo: g("second") };
 }
 
 /** `2026-08-02T…` -> `02 ago 2026`. Un valor que no es fecha da "—", nunca "Invalid Date". */
@@ -37,6 +38,31 @@ export function formatearFecha(iso: string): string {
 export function formatearHora(fecha: Date): string {
   const { hora, minuto } = partes(fecha);
   return `${hora}:${minuto}`;
+}
+
+/** `14:02:09`: las entregas se miden en segundos. */
+export function formatearHoraConSegundos(fecha: Date): string {
+  const { hora, minuto, segundo } = partes(fecha);
+  return `${hora}:${minuto}:${segundo}`;
+}
+
+/**
+ * Una duración, corta y sin ambigüedad: `0,4 s`, `31 s`, `2 min 05 s`, `3 h 04 min`, `2 d 3 h`.
+ * Coma decimal (es-PY). Un valor que no es un tiempo (negativo, NaN, infinito) da "—", nunca "NaN s".
+ */
+export function formatearDuracion(ms: number): string {
+  if (!Number.isFinite(ms) || ms < 0) return "—";
+  const segundos = ms / 1000;
+  if (segundos < 10) {
+    const decimal = segundos.toFixed(1);
+    return `${decimal.endsWith(".0") ? decimal.slice(0, -2) : decimal.replace(".", ",")} s`;
+  }
+  const s = Math.round(segundos);
+  if (s < 60) return `${s} s`;
+  const dos = (n: number) => String(n).padStart(2, "0");
+  if (s < 3600) return `${Math.floor(s / 60)} min ${dos(s % 60)} s`;
+  if (s < 86_400) return `${Math.floor(s / 3600)} h ${dos(Math.floor((s % 3600) / 60))} min`;
+  return `${Math.floor(s / 86_400)} d ${Math.floor((s % 86_400) / 3600)} h`;
 }
 
 const DIAS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];

@@ -1,0 +1,137 @@
+/*
+ * El hilo (§7): la firma de la consola. El dibujo es un SVG con `preserveAspectRatio="none"` que se
+ * estira al ancho de la fila; por eso NADA que deba conservar su forma va dentro: los nodos son líneas de
+ * largo cero con tapa redonda y `vector-effect: non-scaling-stroke` (un punto que no se vuelve elipse), y
+ * los textos son HTML posicionado en porcentaje sobre el mismo eje.
+ */
+.hilo {
+  min-width: 0;
+}
+
+.via {
+  position: relative;
+  height: 52px;
+  margin: 0 14px;
+}
+
+.svg {
+  display: block;
+  width: 100%;
+  height: 24px;
+  overflow: visible;
+}
+
+.linea {
+  fill: none;
+  stroke-width: 1.6;
+  vector-effect: non-scaling-stroke;
+}
+
+.futuro {
+  stroke-dasharray: 3 5;
+  opacity: 0.6;
+}
+
+.nodo {
+  fill: none;
+  stroke-width: 9;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.origen {
+  stroke-width: 7;
+}
+
+.corte {
+  stroke-width: 2.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.bien {
+  stroke: var(--bien);
+}
+
+.mal {
+  stroke: var(--mal);
+}
+
+.quieto {
+  stroke: var(--quieto);
+}
+
+.atencion {
+  stroke: var(--atencion);
+}
+
+.marcas {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.marca {
+  position: absolute;
+  top: 28px;
+  transform: translateX(-50%);
+  font-family: var(--fuente-datos), monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 10.5px;
+  line-height: 1;
+  color: var(--hilo-3);
+  white-space: nowrap;
+}
+
+.baja {
+  top: 40px;
+}
+
+.veredicto {
+  position: absolute;
+  top: 0;
+  margin: 0;
+  height: 24px;
+  line-height: 24px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.veredicto[data-tono="mal"] {
+  color: var(--mal);
+}
+
+.veredicto[data-tono="bien"] {
+  color: var(--bien);
+}
+
+.veredicto[data-tono="atencion"] {
+  color: var(--atencion);
+}
+
+.veredicto[data-tono="quieto"] {
+  color: var(--apagado);
+  font-weight: 500;
+}
+
+.truncado {
+  font-family: var(--fuente-datos), monospace;
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+  font-size: 10.5px;
+  color: var(--atencion);
+  margin-left: 8px;
+}
+
+/* La duración de una pausa larga, centrada sobre su ruptura. */
+.pausa {
+  position: absolute;
+  top: -6px;
+  transform: translateX(-50%);
+  font-family: var(--fuente-datos), monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 10.5px;
+  line-height: 1;
+  color: var(--atencion);
+  white-space: nowrap;
+}

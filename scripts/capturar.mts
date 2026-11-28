@@ -1,5 +1,5 @@
 /**
- * Rehace `docs/capturas/hoy.png`, `empresas.png`, `empresas-persona.png` y `canales.png`: `pnpm captura`.
+ * Rehace `docs/capturas/hoy.png`, `empresas.png`, `empresas-persona.png`, `canales.png` y `entregas.png`: `pnpm captura`.
  *
  * Una captura que cuesta trabajo es una captura que se queda vieja, y una vieja
  * miente (ya pasó dos veces en este proyecto). Esto la vuelve un comando:
@@ -21,7 +21,7 @@
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { chromium } from "@playwright/test";
-import { contarFilas, limpiar, limpiarPersonas, nuevaEmpresa, sembrarEmpresa, sembrarEntregaRendida, sembrarPersona } from "../e2e/semilla.ts";
+import { contarFilas, limpiar, limpiarPersonas, nuevaEmpresa, sembrarEmpresa, sembrarEntrega, sembrarPersona, sembrarWebhook, type IntentoSembrado } from "../e2e/semilla.ts";
 
 try {
   process.loadEnvFile(".env.local");
@@ -41,6 +41,7 @@ const SALIDA = "docs/capturas/hoy.png";
 const SALIDA_EMPRESAS = "docs/capturas/empresas.png";
 const SALIDA_PERSONA = "docs/capturas/empresas-persona.png";
 const SALIDA_CANALES = "docs/capturas/canales.png";
+const SALIDA_ENTREGAS = "docs/capturas/entregas.png";
 
 async function esperarServidor(servidor: ChildProcess) {
   for (let i = 0; i < 60; i++) {
@@ -53,6 +54,36 @@ async function esperarServidor(servidor: ChildProcess) {
     await new Promise((r) => setTimeout(r, 500));
   }
   throw new Error("`next start` no respondió en 30 s.");
+}
+
+/**
+ * Las entregas que muestra la captura: la forma real de lo que hace el procesador (backoff de 2, 4, 8 y 16 s
+ * más lo que tarda cada POST), con lo que de verdad pasa en producción además del caso feliz:
+ * un servidor que responde 500, otro que no contesta (cada intento cierra a los 10 s de timeout), una que se
+ * entregó al 3.er intento, una reintentada a mano horas después, una anterior al registro de intentos y una pendiente.
+ */
+function sembrarEntregasDeDemostracion(tenantId: string) {
+  const webhook = sembrarWebhook(tenantId);
+  const s = 1000;
+  const f500 = (despuesDeMs: number): IntentoSembrado => ({ despuesDeMs, status: 500, error: "HTTP 500" });
+  const sinRespuesta = (despuesDeMs: number): IntentoSembrado => ({ despuesDeMs, status: null, error: "The operation was aborted due to timeout" });
+  const min = 60 * s;
+  const rendidas = (haceMs: number, detalle: IntentoSembrado[]) => sembrarEntrega(tenantId, webhook, { estado: "RENDIDA", intentos: detalle.length, haceMs, ultimoStatus: 500, ultimoError: "HTTP 500", detalle });
+  rendidas(3 * min, [f500(0.4 * s), f500(2.7 * s), f500(6.9 * s), f500(15.1 * s), f500(31.2 * s)]);
+  rendidas(4 * min, [sinRespuesta(10.1 * s), sinRespuesta(22.2 * s), sinRespuesta(36.3 * s), sinRespuesta(54.4 * s), sinRespuesta(82.6 * s)]);
+  rendidas(9 * min, [f500(0.3 * s), f500(2.5 * s), f500(6.6 * s), f500(14.8 * s), f500(31.0 * s)]);
+  // Reintentada a mano dos horas después: cinco intentos viejos y dos nuevos (el contador se reinició; las filas no).
+  sembrarEntrega(tenantId, webhook, {
+    estado: "RENDIDA",
+    intentos: 2,
+    haceMs: 3 * 60 * min,
+    ultimoStatus: 500,
+    ultimoError: "HTTP 500",
+    detalle: [f500(0.5 * s), f500(2.6 * s), f500(6.8 * s), f500(15 * s), f500(31.1 * s), f500(2 * 60 * min + 0.6 * s), f500(2 * 60 * min + 2.9 * s)],
+  });
+  rendidas(11 * min, []);
+  sembrarEntrega(tenantId, webhook, { estado: "ENTREGADA", intentos: 3, haceMs: 7 * min, detalle: [f500(0.4 * s), f500(2.6 * s), { despuesDeMs: 7.1 * s, status: 200, error: null }] });
+  sembrarEntrega(tenantId, webhook, { estado: "PENDIENTE", intentos: 2, haceMs: 8 * s, detalle: [f500(0.4 * s), f500(2.6 * s)] });
 }
 
 const antes = contarFilas();
@@ -75,7 +106,7 @@ try {
   sembrarEmpresa(creadas, demo("Óptica Mirador", 1), 2000, 1724, 0, { ruc: "80055512-3", diasDeAlta: 60 });
   const paraguay = demo("Distribuidora Paraná", 2);
   sembrarEmpresa(creadas, paraguay, 12000, 8903, 0, { ruc: "80098765-1", diasDeAlta: 135 });
-  sembrarEntregaRendida(paraguay.id, 23);
+  sembrarEntregasDeDemostracion(paraguay.id); // 6 rendidas hoy: la alerta de "Hoy" dice 6 (antes sembraba 23 iguales, sin hilo que mirar)
   sembrarEmpresa(creadas, demo("Agroservicios del Este", 3), 0, 4512, 7, { ruc: "80077431-9", diasDeAlta: 175 });
   const farmacia = demo("Farmacia San Blas", 4);
   sembrarEmpresa(creadas, farmacia, 3000, 612, 0, { ruc: "80031200-4", diasDeAlta: 47 });
@@ -144,6 +175,13 @@ try {
     if ((await pagina.getByLabel("Verify token").count()) > 0) throw new Error("la captura de canales mostraría un verify token: abortada");
     await pagina.screenshot({ path: SALIDA_CANALES });
     console.log(`captura: ${SALIDA_CANALES}`);
+
+    // Entregas de Distribuidora Paraná: todas, para ver el hilo en cada estado y no sólo en el que lleva la alerta.
+    await pagina.goto(`/empresas/${paraguay.id}/entregas?estado=todas`);
+    await pagina.getByRole("region", { name: "Entregas" }).waitFor();
+    await pagina.addStyleTag({ content: "nextjs-portal{display:none!important}" });
+    await pagina.screenshot({ path: SALIDA_ENTREGAS, fullPage: true });
+    console.log(`captura: ${SALIDA_ENTREGAS}`);
   } finally {
     await navegador.close();
   }
