@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { expect, test } from "@playwright/test";
 import { NOMBRE_COOKIE_SESION } from "../lib/nombre-cookie";
+import { psql } from "./semilla.ts";
 
 /**
  * D-C por el OTRO lado: el artefacto construido, no `document.cookie`.
@@ -38,12 +39,21 @@ const URL_BASE = `http://localhost:${PUERTO}`;
 const ENTORNO = { ...process.env, NEXT_DIST_DIR: DIST };
 // Un JWT: tres tramos base64url, los dos primeros son JSON (`{"…` -> `eyJ`).
 const FORMA_JWT = /eyJ[A-Za-z0-9_-]{6,}\.eyJ[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]{6,}/;
-// Pantallas con datos. `/hoy` lleva un texto que sólo existe ahí (la identidad de la pantalla, no el riel).
-const PANTALLAS = [
-  { ruta: "/hoy", identidad: "Necesita tu atención" },
-  { ruta: "/empresas", identidad: "Las empresas clientes y las personas" },
-  { ruta: "/consumo", identidad: "Consumo y techo" },
-  { ruta: "/cuenta", identidad: "Quién está usando esta consola." },
+// TODAS las pantallas de la consola con sesión (las `page.tsx` bajo `app/(consola)/` salvo `/limite`; `/entrar` y
+// `/sin-acceso` no llevan sesión). Una lista corta es un testigo que da por probada la garantía entera: el revisor metió el token en
+// `/empresas/:id/canales` y la versión de 4 pantallas quedó verde. Las de `:id` usan una empresa REAL de la base
+// (sólo lectura). Cada `identidad` es texto propio de esa pantalla, no del riel: un 404 o un redirect a /entrar
+// daría un barrido verde sobre la pantalla equivocada. `/limite` no lee nada: no entra.
+const PANTALLAS: { ruta: string; identidad: string[] }[] = [
+  { ruta: "/hoy", identidad: ["Necesita tu atención"] },
+  { ruta: "/empresas", identidad: ["Las empresas clientes y las personas"] },
+  { ruta: "/empresas/nueva", identidad: ["Después vas a poder dar de alta a su primera persona."] },
+  { ruta: "/empresas/:id/canales", identidad: ["← Empresas", "Dar de alta un canal"] },
+  { ruta: "/empresas/:id/canales/nuevo", identidad: ["← Canales", "Dar de alta un canal"] },
+  { ruta: "/empresas/:id/entregas", identidad: ["cada hilo tiene su propia escala"] },
+  { ruta: "/empresas/:id/personas", identidad: ["Dar de alta una persona"] },
+  { ruta: "/consumo", identidad: ["Consumo y techo"] },
+  { ruta: "/cuenta", identidad: ["Quién está usando esta consola."] },
 ];
 
 let servidor: ChildProcess | undefined;
@@ -146,17 +156,23 @@ test("en disco: ninguna forma de JWT en el build entero, código de servidor inc
 });
 
 test("servido: el token de la sesión no viaja en el HTML ni en el payload RSC de ninguna pantalla", async () => {
-  for (const { ruta, identidad } of PANTALLAS) {
+  const empresa = psql("SELECT id FROM tenants WHERE deleted = false ORDER BY creado_en LIMIT 1;").trim();
+  expect(empresa).toMatch(/^[0-9a-f]{8}-[0-9a-f-]{27}$/);
+  // Una pantalla nueva sin entrada acá deja la garantía sin testigo en ella: el conteo lo hace ruidoso.
+  const paginas = archivos("app/(consola)").filter((f) => f.endsWith("page.tsx") && !f.includes(`${"/"}limite${"/"}`));
+  expect(PANTALLAS.length, `PANTALLAS no cubre las ${paginas.length} pantallas de app/(consola)`).toBe(paginas.length);
+  for (const { ruta: plantilla, identidad } of PANTALLAS) {
+    const ruta = plantilla.replace(":id", empresa);
     for (const rsc of [false, true]) {
       const r = await fetch(`${URL_BASE}${ruta}`, {
         headers: { cookie: `${NOMBRE_COOKIE_SESION}=${token}`, ...(rsc ? { RSC: "1" } : {}) },
       });
       const cuerpo = await r.text();
       // Que sea LA pantalla: un 404 o un redirect a /entrar daría un barrido verde sobre la página equivocada.
-      expect(r.status, `${ruta} rsc=${rsc}`).toBe(200);
-      expect(cuerpo.includes(identidad), `${ruta} rsc=${rsc} no es la pantalla`).toBe(true);
-      expect(cuerpo.includes(token), `${ruta} rsc=${rsc}: el token viaja en el cuerpo`).toBe(false);
-      expect(FORMA_JWT.test(cuerpo), `${ruta} rsc=${rsc}: algo con forma de JWT`).toBe(false);
+      expect(r.status, `${plantilla} rsc=${rsc}`).toBe(200);
+      for (const texto of identidad) expect(cuerpo.includes(texto), `${plantilla} rsc=${rsc} no es la pantalla (${texto})`).toBe(true);
+      expect(cuerpo.includes(token), `${plantilla} rsc=${rsc}: el token viaja en el cuerpo`).toBe(false);
+      expect(FORMA_JWT.test(cuerpo), `${plantilla} rsc=${rsc}: algo con forma de JWT`).toBe(false);
     }
   }
 });

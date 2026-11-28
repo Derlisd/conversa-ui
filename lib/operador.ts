@@ -5,6 +5,16 @@ import type { FilaTablero } from "./alertas";
 import { inicioDeMes } from "./formato";
 
 /**
+ * Un 429 de la API es el throttle de `/operador/*`: por D-C TODA la consola sale por una IP y un bucket, así que
+ * una ráfaga lo agota. Sin esto el rojo caía en `error.tsx` ("No pudimos leer los datos"), que por diseño no dice
+ * por qué (el mensaje de un error de servidor no llega al cliente en producción) y mandaba a buscar la causa en
+ * la API o en la base. `/limite` nombra el throttle con palabras fijas.
+ */
+function sinCupo(error: unknown): void {
+  if (error instanceof ErrorApi && error.status === 429) redirect("/limite");
+}
+
+/**
  * Ruling P2-G: la consola se entera de que una persona NO es operadora por el
  * 404. El JWT no lo dice (los guards de la API resuelven al operador contra la
  * base, y un claim sería decorativo y quedaría viejo el día que se revoque el
@@ -25,6 +35,7 @@ export async function leerColeccionDeOperador<T>(ruta: string): Promise<T> {
   try {
     return await apiFetch<T>(ruta);
   } catch (error) {
+    sinCupo(error);
     if (error instanceof ErrorApi && error.status === 404) redirect("/sin-acceso");
     throw error;
   }
@@ -83,6 +94,7 @@ export async function leerCanales(tenantId: string): Promise<CanalListado[]> {
   try {
     return await apiFetch<CanalListado[]>(`/operador/empresas/${tenantId}/canales`);
   } catch (error) {
+    sinCupo(error);
     if (error instanceof ErrorApi && error.status === 404) notFound();
     throw error;
   }
@@ -126,6 +138,7 @@ export async function leerEntregas(tenantId: string, { estado, pagina }: { estad
   try {
     return await apiFetch<PaginaDeEntregas>(`/operador/empresas/${tenantId}/entregas?${consulta}`);
   } catch (error) {
+    sinCupo(error);
     if (error instanceof ErrorApi && error.status === 404) notFound();
     throw error;
   }
@@ -148,6 +161,7 @@ export async function leerConsumo(tenantId: string, desde: Date, hasta: Date): P
   try {
     return await apiFetch<Consumo>(`/operador/empresas/${tenantId}/consumo?${consulta}`);
   } catch (error) {
+    sinCupo(error);
     if (error instanceof ErrorApi && error.status === 404) notFound();
     throw error;
   }

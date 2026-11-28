@@ -24,7 +24,12 @@ describe("leerTablero", () => {
     await expect(leerTablero()).rejects.toThrow("REDIRECT /sin-acceso");
   });
 
-  it.each([401, 429, 500])("un %i NO es 'sin acceso': se propaga para que la pantalla diga que falló", async (status) => {
+  it("un 429 (throttle de /operador/*) manda a /limite, que lo nombra, y no a la pantalla genérica de error", async () => {
+    mocks.apiFetch.mockRejectedValue(new ErrorApi(429, null, "/operador/tablero"));
+    await expect(leerTablero()).rejects.toThrow("REDIRECT /limite");
+  });
+
+  it.each([401, 500])("un %i NO es 'sin acceso': se propaga para que la pantalla diga que falló", async (status) => {
     mocks.apiFetch.mockRejectedValue(new ErrorApi(status, null, "/operador/tablero"));
     await expect(leerTablero()).rejects.toMatchObject({ status });
   });
