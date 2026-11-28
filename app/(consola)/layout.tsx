@@ -50,7 +50,12 @@ function Cargando() {
 export default function LayoutConsola({ children }: { children: React.ReactNode }) {
   return (
     <div className={estilos.marco}>
-      <Riel />
+      {/* `usePathname()` en una ruta con segmento dinámico (`/empresas/[tenantId]/...`) pide un Suspense
+          o el build falla (`blocking-prerender-client-hook`; `next dev` no lo avisa). El fallback es el
+          mismo riel vacío: no salta el marco. */}
+      <Suspense fallback={<nav className={estilos.riel} aria-label="Secciones" />}>
+        <Riel />
+      </Suspense>
       <main className={estilos.lienzo}>
         <Suspense fallback={<Cargando />}>
           <ExigirSesion>{children}</ExigirSesion>

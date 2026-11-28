@@ -1,5 +1,5 @@
 /**
- * Rehace `docs/capturas/hoy.png`: `pnpm captura`.
+ * Rehace `docs/capturas/hoy.png`, `empresas.png` y `empresas-persona.png`: `pnpm captura`.
  *
  * Una captura que cuesta trabajo es una captura que se queda vieja, y una vieja
  * miente (ya pasó dos veces en este proyecto). Esto la vuelve un comando:
@@ -21,7 +21,7 @@
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { chromium } from "@playwright/test";
-import { contarFilas, limpiar, nuevaEmpresa, sembrarEmpresa, sembrarEntregaRendida } from "../e2e/semilla.ts";
+import { contarFilas, limpiar, limpiarPersonas, nuevaEmpresa, sembrarEmpresa, sembrarEntregaRendida, sembrarPersona } from "../e2e/semilla.ts";
 
 try {
   process.loadEnvFile(".env.local");
@@ -35,6 +35,8 @@ if (!email || !password) throw new Error("Faltan E2E_OPERADOR_EMAIL y E2E_OPERAD
 const PUERTO = 3010;
 const URL_BASE = `http://localhost:${PUERTO}`;
 const SALIDA = "docs/capturas/hoy.png";
+const SALIDA_EMPRESAS = "docs/capturas/empresas.png";
+const SALIDA_PERSONA = "docs/capturas/empresas-persona.png";
 
 async function esperarServidor(servidor: ChildProcess) {
   for (let i = 0; i < 60; i++) {
@@ -51,6 +53,7 @@ async function esperarServidor(servidor: ChildProcess) {
 
 const antes = contarFilas();
 const creadas: string[] = [];
+const emails: string[] = [];
 let servidor: ChildProcess | undefined;
 let falla: unknown;
 
@@ -70,7 +73,12 @@ try {
   sembrarEmpresa(creadas, paraguay, 12000, 8903, 0, { ruc: "80098765-1", diasDeAlta: 135 });
   sembrarEntregaRendida(paraguay.id, 23);
   sembrarEmpresa(creadas, demo("Agroservicios del Este", 3), 0, 4512, 7, { ruc: "80077431-9", diasDeAlta: 175 });
-  sembrarEmpresa(creadas, demo("Farmacia San Blas", 4), 3000, 612, 0, { ruc: "80031200-4", diasDeAlta: 47 });
+  const farmacia = demo("Farmacia San Blas", 4);
+  sembrarEmpresa(creadas, farmacia, 3000, 612, 0, { ruc: "80031200-4", diasDeAlta: 47 });
+  // Para la captura del alta de alguien que YA existe: así la contraseña generada
+  // (el único secreto que muestra la consola) nunca pasa por una captura.
+  const emailExistente = `ana.demo-${sufijo}@example.com`;
+  sembrarPersona(emails, emailExistente, farmacia.id, "ADMIN");
 
   console.log("build de producción…");
   execFileSync("pnpm", ["build"], { stdio: "ignore", timeout: 300_000 });
@@ -90,6 +98,26 @@ try {
     await pagina.addStyleTag({ content: "nextjs-portal{display:none!important}" }); // por si algo del dev se coló
     await pagina.screenshot({ path: SALIDA });
     console.log(`captura: ${SALIDA}`);
+
+    await pagina.getByRole("link", { name: "Empresas", exact: true }).click();
+    await pagina.waitForURL(/\/empresas$/);
+    await pagina.getByRole("table").waitFor();
+    await pagina.screenshot({ path: SALIDA_EMPRESAS });
+    console.log(`captura: ${SALIDA_EMPRESAS}`);
+
+    // Alta de una persona que ya existía, pidiendo otro rol: la pantalla dice el rol que QUEDÓ.
+    await pagina.getByRole("row").filter({ hasText: farmacia.nombre }).getByRole("link", { name: "Dar de alta una persona" }).click();
+    // Con `cacheComponents` Next deja las pantallas ya visitadas ocultas en el DOM: el "Email" del login
+    // (que esta sesión visitó) sigue ahí, oculto. Se apunta al visible.
+    await pagina.getByLabel("Email").locator("visible=true").fill(emailExistente);
+    await pagina.getByLabel("Rol").selectOption("AGENTE");
+    await pagina.getByRole("button", { name: "Dar de alta a la persona" }).click();
+    const resultado = pagina.getByRole("region", { name: "Resultado" });
+    await resultado.waitFor();
+    // Red: si por algún motivo apareciera una contraseña, NO se saca la foto.
+    if ((await pagina.getByLabel("Contraseña inicial").count()) > 0) throw new Error("la captura de la persona mostraría una contraseña generada: abortada");
+    await pagina.screenshot({ path: SALIDA_PERSONA });
+    console.log(`captura: ${SALIDA_PERSONA}`);
   } finally {
     await navegador.close();
   }
@@ -104,6 +132,7 @@ try {
     }
   }
   try {
+    limpiarPersonas(emails);
     limpiar(creadas);
   } catch (e) {
     falla ??= e;

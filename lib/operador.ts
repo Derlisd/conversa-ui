@@ -42,3 +42,19 @@ export function leerTablero(ahora: Date = new Date()): Promise<FilaTablero[]> {
   const consulta = new URLSearchParams({ desde: inicioDeMes(ahora).toISOString(), hasta: ahora.toISOString() });
   return leerColeccionDeOperador<FilaTablero[]>(`/operador/tablero?${consulta}`);
 }
+
+/** Una fila de `GET /operador/empresas`: la empresa y cuántos canales tiene. */
+export type EmpresaListada = {
+  id: string;
+  nombre: string;
+  slug: string;
+  ruc: string | null;
+  estado: "ACTIVO" | "SUSPENDIDO";
+  /** ISO 8601, tal como viaja por JSON. */
+  creado_en: string;
+  cantidad_canales: number;
+};
+
+export function leerEmpresas(): Promise<EmpresaListada[]> {
+  return leerColeccionDeOperador<EmpresaListada[]>("/operador/empresas");
+}

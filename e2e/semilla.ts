@@ -90,10 +90,58 @@ export function limpiar(creadas: string[]) {
     DELETE FROM contactos WHERE tenant_id = ANY(${ids});
     DELETE FROM canales WHERE tenant_id = ANY(${ids});
     DELETE FROM operador_audit WHERE tenant_objetivo = ANY(${ids});
+    DELETE FROM membresias WHERE tenant_id = ANY(${ids});
     DELETE FROM tenants WHERE id = ANY(${ids});
     COMMIT;`);
   const quedan = psql(`SELECT count(*) FROM tenants WHERE id = ANY(${ids});`).trim();
   if (quedan !== "0") throw new Error(`la limpieza dejó ${quedan} empresas sembradas en la base`);
+}
+
+/**
+ * Una persona que ya existe, con membresía en la empresa. Sirve para mostrar el
+ * alta de "alguien que ya estaba" SIN que ninguna contraseña generada pase por
+ * pantalla: el hash no es de ninguna contraseña real, nadie puede entrar con él.
+ * `emails` recibe el email ANTES de insertar (para que la limpieza lo busque aunque el insert falle).
+ */
+export function sembrarPersona(emails: string[], email: string, tenantId: string, rol: "ADMIN" | "AGENTE") {
+  emails.push(email);
+  psql(`
+    BEGIN;
+    INSERT INTO usuarios (email, password_hash) VALUES ('${email}', 'sembrado-no-es-un-hash');
+    INSERT INTO membresias (usuario_id, tenant_id, rol)
+      SELECT id, '${tenantId}', '${rol}'::usuario_rol FROM usuarios WHERE email = '${email}';
+    COMMIT;`);
+}
+
+/** Los ids de las empresas con EXACTAMENTE estos slugs (igualdad, nunca un patrón): para las que se crean por la pantalla y su id no se conoce de antemano. */
+export function idsDeEmpresasPorSlug(slugs: string[]): string[] {
+  if (slugs.length === 0) return [];
+  const lista = slugs.map((s) => `'${s.replace(/[^a-z0-9-]/g, "")}'`).join(",");
+  return psql(`SELECT id FROM tenants WHERE slug IN (${lista});`).split("\n").map((l) => l.trim()).filter(Boolean);
+}
+
+/**
+ * Borra SÓLO a las personas con EXACTAMENTE estos emails y lanza si queda alguna.
+ *
+ * Primero sus filas de `operador_audit` (acotadas a esos `usuario_id`): la clave
+ * foránea `operador_audit.usuario_id` es RESTRICT y el `OperadorGuard` deja una
+ * fila por request, así que una persona que pegó contra `/operador` no se puede
+ * borrar sin ellas (docs/deuda-diferida.md, 6c y 6d de la API). El error de
+ * una FK en un `afterAll` no nombra la auditoría: por eso está dicho acá. Y el
+ * arreglo NO es ampliar el borrado hasta que pase.
+ */
+export function limpiarPersonas(emails: string[]) {
+  if (emails.length === 0) return;
+  const lista = emails.map((e) => `'${e.replace(/[^a-z0-9@._+-]/g, "")}'`).join(",");
+  const ids = `(SELECT id FROM usuarios WHERE email IN (${lista}))`;
+  psql(`
+    BEGIN;
+    DELETE FROM operador_audit WHERE usuario_id IN ${ids};
+    DELETE FROM membresias WHERE usuario_id IN ${ids};
+    DELETE FROM usuarios WHERE id IN ${ids};
+    COMMIT;`);
+  const quedan = psql(`SELECT count(*) FROM usuarios WHERE email IN (${lista});`).trim();
+  if (quedan !== "0") throw new Error(`la limpieza dejó ${quedan} personas sembradas en la base`);
 }
 
 /** Filas por tabla de lo que se siembra: para comprobar "antes == después" contando, no asumiendo. */
@@ -106,5 +154,7 @@ export function contarFilas(): string {
       || ' mensajes=' || (SELECT count(*) FROM mensajes)
       || ' webhooks=' || (SELECT count(*) FROM webhooks_salientes)
       || ' entregas=' || (SELECT count(*) FROM webhook_entregas)
-      || ' intentos=' || (SELECT count(*) FROM webhook_entrega_intentos);`).trim();
+      || ' intentos=' || (SELECT count(*) FROM webhook_entrega_intentos)
+      || ' usuarios=' || (SELECT count(*) FROM usuarios)
+      || ' membresias=' || (SELECT count(*) FROM membresias);`).trim();
 }
