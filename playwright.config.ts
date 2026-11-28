@@ -17,6 +17,11 @@ process.env.PLAYWRIGHT_NO_COPY_PROMPT ??= "1";
 const BASE_URL = process.env.CONSOLA_URL ?? "http://localhost:3000";
 
 export default defineConfig({
+  // 15 s y no los 5 s por defecto: contra `next dev`, la PRIMERA visita a cada ruta la compila bajo demanda, y con el
+  // servidor frío (arranque nuevo, o `.next` recién pisado) esa compilación tarda más de 5 s y vuelve rojo a un test que
+  // no tiene nada roto (medido: un redirect que siempre llega, y `hoy.spec` "techo al 86%"). NO bajarlo por "los tests
+  // son lentos": ningún test de esta suite afirma sobre latencia; si hay que apretarlo, se calienta el servidor, no el timeout.
+  expect: { timeout: 15_000 },
   testDir: "./e2e",
   reporter: "line",
   // Entra UNA vez (POST /auth/login tiene throttle de 10 por minuto): ver

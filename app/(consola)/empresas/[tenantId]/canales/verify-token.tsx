@@ -16,6 +16,9 @@ import propios from "./canales.module.css";
 export function VerifyToken({ tenantId, canalId }: { tenantId: string; canalId: string }) {
   const [estado, accion, pendiente] = useActionState<EstadoVerifyToken, FormData>(leerVerifyToken, {});
   // Guarda QUÉ estado ya se ocultó, para que pedirlo otra vez (otra lectura auditada) vuelva a mostrarlo.
+  // Se apoya en que una Server Action entrega un objeto NUEVO por respuesta (se serializa), no en una intención.
+  // «Ocultar» lo saca del DOM, NO de la memoria del cliente: `estado` sigue teniendo el token hasta que el
+  // componente se desmonte (inherente a `useActionState`).
   const [ocultado, setOcultado] = useState<EstadoVerifyToken | null>(null);
   const [copiado, setCopiado] = useState<"si" | "no" | "fallo">("no");
   const visible = typeof estado.token === "string" && ocultado !== estado;

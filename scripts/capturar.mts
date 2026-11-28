@@ -16,7 +16,7 @@
  * Gasta UN login (`POST /auth/login`: 10 por minuto por IP; una corrida completa
  * de Playwright gasta 6): no correrlo pegado a una. Necesita la API en
  * `API_URL` y `E2E_OPERADOR_*` en `.env.local`. Usa el puerto 3010 (no pisa un
- * `pnpm dev` en el 3000) y escribe en `.next`: parar antes el `pnpm dev`.
+ * `pnpm dev` en el 3000) y construye en `.next-captura`, no en `.next`: NO hace falta parar el `pnpm dev`.
  */
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -32,6 +32,9 @@ const email = process.env.E2E_OPERADOR_EMAIL;
 const password = process.env.E2E_OPERADOR_PASSWORD;
 if (!email || !password) throw new Error("Faltan E2E_OPERADOR_EMAIL y E2E_OPERADOR_PASSWORD en .env.local.");
 
+// Build en su propio directorio: NO toca el `.next` de `pnpm dev` (ver `next.config.ts`), así que el dev server
+// que siga corriendo —o el que se levante después— conserva sus rutas compiladas.
+const ENTORNO_CAPTURA = { ...process.env, NEXT_DIST_DIR: ".next-captura" };
 const PUERTO = 3010;
 const URL_BASE = `http://localhost:${PUERTO}`;
 const SALIDA = "docs/capturas/hoy.png";
@@ -82,8 +85,8 @@ try {
   sembrarPersona(emails, emailExistente, farmacia.id, "ADMIN");
 
   console.log("build de producción…");
-  execFileSync("pnpm", ["build"], { stdio: "ignore", timeout: 300_000 });
-  servidor = spawn("pnpm", ["exec", "next", "start", "-p", String(PUERTO)], { stdio: "ignore", detached: true });
+  execFileSync("pnpm", ["build"], { stdio: "ignore", timeout: 300_000, env: ENTORNO_CAPTURA });
+  servidor = spawn("pnpm", ["exec", "next", "start", "-p", String(PUERTO)], { stdio: "ignore", detached: true, env: ENTORNO_CAPTURA });
   await esperarServidor(servidor);
 
   const navegador = await chromium.launch();

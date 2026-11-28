@@ -123,9 +123,13 @@ test("da de alta un canal META_CLOUD", async ({ page }) => {
 
 test("un proveedor que no corresponde al tipo se rechaza", async ({ page }) => {
   await page.goto(`${URL_LISTA}/nuevo`);
+  // EVOLUTION_BAILEYS nunca envía solo, y es lo único que la consola dice al respecto: se ve con ese proveedor y no con otro.
+  await page.getByLabel("Proveedor").locator("visible=true").selectOption("EVOLUTION_BAILEYS");
+  await expect(page.getByText("nunca envía solo")).toBeVisible();
   let mensaje = "";
   try {
     await page.getByLabel("Tipo").locator("visible=true").selectOption("SMS");
+    await expect(page.getByText("nunca envía solo")).toHaveCount(0); // al cambiar de proveedor la nota se va
     await page.getByLabel("Identificador", { exact: true }).locator("visible=true").fill(`${IDENT}-mal`);
     await page.getByLabel("Account SID").locator("visible=true").fill("AC-e2e");
     await page.getByLabel("Auth token").locator("visible=true").fill(AJENO);
@@ -179,6 +183,7 @@ test("renueva credenciales y la pantalla no muestra ningún secreto después", a
   await expect(hecha.getByLabel("App secret")).toHaveAttribute("type", "password");
   let aviso = "";
   let camposVacios = false;
+  let cantidadDeCampos = 0;
   let html = "";
   try {
     await hecha.getByLabel("Access token").fill(ACCESS_NUEVO);
@@ -187,12 +192,19 @@ test("renueva credenciales y la pantalla no muestra ningún secreto después", a
     const estado = hecha.getByRole("status").filter({ hasText: "Credenciales guardadas" });
     await estado.waitFor({ timeout: 10_000 });
     aviso = await estado.innerText();
-    camposVacios = await hecha.locator("input[name^='cred_']").evaluateAll((els) => els.every((el) => (el as HTMLInputElement).value === ""));
+    // La cuenta y el "todos vacíos" salen de la MISMA selección: un selector que no casa con nada da n = 0 y falla.
+    const campos = await hecha
+      .locator("input[name^='cred_']")
+      .evaluateAll((els) => ({ n: els.length, vacios: els.every((el) => (el as HTMLInputElement).value === "") }));
+    cantidadDeCampos = campos.n;
+    camposVacios = campos.vacios;
     html = await page.content();
   } finally {
     await page.goto("about:blank");
   }
   expect(aviso, "204 sin cuerpo: no hay nada que repetir de lo mandado").toBe("Credenciales guardadas. La consola no las probó contra el proveedor.");
+  // `every` sobre un array vacío es `true`: sin fijar CUÁNTOS campos esperaba, un selector que no casa con nada pasaría.
+  expect(cantidadDeCampos, "los dos campos de credenciales de Meta estaban en el formulario").toBe(2);
   expect(camposVacios, "los campos quedan vacíos: no se rellenan con lo mandado").toBe(true);
   expect(contieneAlgunSecreto(html), "el HTML tras renovar no lleva ningún secreto").toBe(false);
   expect(huellaDeCredenciales(canalId) !== antes, "las credenciales cifradas cambiaron de verdad").toBe(true);
@@ -235,17 +247,29 @@ test("el verify token se muestra sólo cuando se lo pide explícitamente", async
   expect(verificaciones(), "abrir la pantalla no es una lectura auditada").toBe(lecturasAntes);
 
   let mostrado = "";
+  let leidos = 0;
   try {
-    // VENTANA PELIGROSA (el valor a la vista): sólo `waitFor` sobre señales que no lo contienen, y lecturas.
+    // VENTANA PELIGROSA (el valor a la vista). NO se espera sobre el `<code>` que lo contiene: si resuelve OCULTO
+    // (con `cacheComponents` Next deja pantallas viejas escondidas en el DOM), el call log de `waitFor` imprime el
+    // elemento con su texto (probado: 45 de 69 caracteres del token, en terminal y en error-context.md). Y
+    // `visible=true` solo NO alcanza como regla: protege de casar con el nodo oculto, pero si el elemento visible
+    // todavía no apareció, el log de la espera igual nombra lo que resolvió. La regla es no esperar sobre él.
+    // Se espera la señal que NO lo contiene (el botón «Ocultar», que sólo existe con el token a la vista) y el valor
+    // se lee con `page.evaluate`, que no tiene call log de resolución de locator.
     await ficha(page, IDENT).getByRole("button", { name: "Mostrar verify token" }).click();
-    const codigo = page.getByLabel("Verify token");
-    await codigo.waitFor({ timeout: 10_000 });
-    mostrado = (await codigo.innerText()).trim();
-    await page.getByRole("button", { name: "Ocultar" }).click();
+    const ocultar = ficha(page, IDENT).getByRole("button", { name: "Ocultar" }).locator("visible=true");
+    await ocultar.waitFor({ timeout: 10_000 });
+    const visibles = await page.evaluate(() =>
+      [...document.querySelectorAll('code[aria-label="Verify token"]')].filter((el) => el.checkVisibility()).map((el) => (el.textContent ?? "").trim()),
+    );
+    leidos = visibles.length;
+    mostrado = visibles[0] ?? "";
+    await ocultar.click();
     await ficha(page, IDENT).getByRole("button", { name: "Mostrar verify token" }).waitFor({ timeout: 5_000 });
   } finally {
     await page.goto("about:blank");
   }
+  expect(leidos, "había exactamente UN verify token a la vista").toBe(1);
   expect(mostrado === verifyTokenDeLaBase, "es el verify token de ese canal").toBe(true);
   expect(verificaciones(), "cada lectura deja UNA fila de auditoría").toBe(lecturasAntes + 1);
 
@@ -270,17 +294,23 @@ test("el alta de canal NO devuelve ni muestra el verify token", () => {
 test("ningún secreto aparece en el HTML de la página", async ({ page }) => {
   // El HTML servido, tal cual lo recibe un navegador (SSR + payload RSC), y el DOM ya hidratado.
   // No lo que se ve: un campo oculto, un `data-` o el payload pasan una inspección visual.
-  for (const ruta of [URL_LISTA, `${URL_LISTA}/nuevo`, `${URL_LISTA}?alta=1`]) {
+  // Cada ruta con una marca que SÓLO está en esa pantalla. "Canales" no sirve: es del riel y sale en toda pantalla
+  // del grupo, el 404 incluido; un barrido sobre la página equivocada parece probar algo y no prueba nada.
+  const barrido = [
+    { ruta: URL_LISTA, marca: IDENT, que: "la lista trae el canal de la prueba" },
+    { ruta: `${URL_LISTA}/nuevo`, marca: 'name="cred_access_token"', que: "el formulario trae el campo de la credencial" },
+    { ruta: `${URL_LISTA}?alta=1`, marca: "Canal dado de alta", que: "el aviso del alta" },
+  ];
+  for (const { ruta, marca, que } of barrido) {
     const servido = await (await page.request.get(ruta)).text();
-    expect(servido.includes("Canales") || servido.includes("Dar de alta un canal"), `${ruta}: es la pantalla de verdad`).toBe(true);
+    expect(servido.includes(marca), `${ruta}: es la pantalla de verdad (${que})`).toBe(true);
     await page.goto(ruta);
-    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 }).locator("visible=true")).toHaveCount(1);
     const dom = await page.content();
+    expect(dom.includes(marca), `${ruta}: hidratada también es la de verdad`).toBe(true);
     for (const [nombre, html] of [["servido", servido], ["hidratado", dom]] as const) {
       expect(contieneAlgunSecreto(html), `${ruta} (${nombre}): ninguna credencial`).toBe(false);
       expect(html.includes(verifyTokenDeLaBase), `${ruta} (${nombre}): ni el verify token`).toBe(false);
     }
   }
-  // La prueba no es vacía: la lista servida sí trae el canal.
-  expect((await (await page.request.get(URL_LISTA)).text()).includes(IDENT)).toBe(true);
 });

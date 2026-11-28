@@ -46,12 +46,14 @@ export default async function globalSetup(config: FullConfig) {
     await pagina.goto("/entrar");
     await pagina.getByLabel("Email").fill(email);
     await pagina.getByLabel("Contraseña").fill(password);
-    await pagina.getByRole("button", { name: "Entrar" }).click();
+    // Plazos largos A PROPÓSITO: contra un `next dev` FRÍO (arranque nuevo) el login compila `/entrar`, la Server Action y
+    // `/hoy` bajo demanda, y con los 30 s de acción por defecto falla sin que nada esté roto. Ver `playwright.config.ts`.
+    await pagina.getByRole("button", { name: "Entrar" }).click({ timeout: 120_000 });
     try {
       await expect(
         pagina,
         "El login del operador de prueba no llegó a /hoy: ¿la API de 3100 está arriba y las credenciales son las del seed?",
-      ).toHaveURL(/\/hoy$/);
+      ).toHaveURL(/\/hoy$/, { timeout: 60_000 });
     } catch (error) {
       await denunciarThrottle(pagina); // si fue el 429, lanza nombrándolo
       throw error;
