@@ -1,5 +1,5 @@
 import "server-only";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { apiFetch, ErrorApi } from "./api";
 import type { FilaTablero } from "./alertas";
 import { inicioDeMes } from "./formato";
@@ -57,4 +57,33 @@ export type EmpresaListada = {
 
 export function leerEmpresas(): Promise<EmpresaListada[]> {
   return leerColeccionDeOperador<EmpresaListada[]>("/operador/empresas");
+}
+
+/**
+ * Una fila de `GET /operador/empresas/:tenantId/canales` (`CanalPublicoFila` en la API): la forma
+ * PÚBLICA de un canal. No lleva credenciales, ni `webhook_verify_token`, ni `tenant_id`: lo que
+ * esta consola nunca pidió no puede mostrarlo por descuido.
+ */
+export type CanalListado = {
+  id: string;
+  tipo: string;
+  proveedor: string;
+  identificador: string;
+  identificador_externo: string | null;
+  credencial_modo: "TENANT" | "PLATAFORMA";
+  /** ISO 8601, tal como viaja por JSON. */
+  creado_en: string;
+};
+
+/**
+ * Recurso concreto: un 404 acá es legítimo (empresa que no existe o ajena) y NO manda a
+ * `/sin-acceso`. Quien llama ya comprobó que la persona es operadora al leer la lista de empresas.
+ */
+export async function leerCanales(tenantId: string): Promise<CanalListado[]> {
+  try {
+    return await apiFetch<CanalListado[]>(`/operador/empresas/${tenantId}/canales`);
+  } catch (error) {
+    if (error instanceof ErrorApi && error.status === 404) notFound();
+    throw error;
+  }
 }

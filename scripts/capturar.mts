@@ -1,5 +1,5 @@
 /**
- * Rehace `docs/capturas/hoy.png`, `empresas.png` y `empresas-persona.png`: `pnpm captura`.
+ * Rehace `docs/capturas/hoy.png`, `empresas.png`, `empresas-persona.png` y `canales.png`: `pnpm captura`.
  *
  * Una captura que cuesta trabajo es una captura que se queda vieja, y una vieja
  * miente (ya pasó dos veces en este proyecto). Esto la vuelve un comando:
@@ -37,6 +37,7 @@ const URL_BASE = `http://localhost:${PUERTO}`;
 const SALIDA = "docs/capturas/hoy.png";
 const SALIDA_EMPRESAS = "docs/capturas/empresas.png";
 const SALIDA_PERSONA = "docs/capturas/empresas-persona.png";
+const SALIDA_CANALES = "docs/capturas/canales.png";
 
 async function esperarServidor(servidor: ChildProcess) {
   for (let i = 0; i < 60; i++) {
@@ -118,6 +119,28 @@ try {
     if ((await pagina.getByLabel("Contraseña inicial").count()) > 0) throw new Error("la captura de la persona mostraría una contraseña generada: abortada");
     await pagina.screenshot({ path: SALIDA_PERSONA });
     console.log(`captura: ${SALIDA_PERSONA}`);
+
+    // Canales: se da de alta uno POR LA PANTALLA (así la lista muestra uno de verdad y se prueba el alta), con
+    // credenciales inventadas por corrida. La foto se saca DESPUÉS del alta, cuando el formulario ya no existe.
+    await pagina.getByRole("link", { name: "Empresas", exact: true }).click();
+    await pagina.waitForURL(/\/empresas$/);
+    await pagina.getByRole("row").filter({ hasText: farmacia.nombre }).getByRole("link", { name: "Canales", exact: true }).click();
+    await pagina.getByRole("link", { name: "Dar de alta un canal" }).click();
+    const credAccess = `EAAG-${randomUUID()}`;
+    const credApp = `app-${randomUUID()}`;
+    const visible = (nombre: string, exacto = false) => pagina.getByLabel(nombre, { exact: exacto }).locator("visible=true");
+    await visible("Identificador", true).fill("+595 981 555 012");
+    await visible("Identificador externo").fill(`1${Math.floor(Math.random() * 1e11)}`);
+    await visible("Access token").fill(credAccess);
+    await visible("App secret").fill(credApp);
+    await pagina.getByRole("button", { name: "Dar de alta el canal" }).locator("visible=true").click();
+    await pagina.getByRole("status").filter({ hasText: "Canal dado de alta" }).waitFor();
+    // Red: ninguna credencial tipeada ni verify token en lo servido (HTML con payload RSC y DOM, incluido lo oculto): si no, NO se saca la foto.
+    const html = await pagina.content();
+    if (html.includes(credAccess) || html.includes(credApp)) throw new Error("la captura de canales mostraría una credencial: abortada");
+    if ((await pagina.getByLabel("Verify token").count()) > 0) throw new Error("la captura de canales mostraría un verify token: abortada");
+    await pagina.screenshot({ path: SALIDA_CANALES });
+    console.log(`captura: ${SALIDA_CANALES}`);
   } finally {
     await navegador.close();
   }

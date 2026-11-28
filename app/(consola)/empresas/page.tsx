@@ -58,6 +58,9 @@ export default async function Empresas() {
                     <td className={`${estilos.num} ${estilos.mono}`}>{e.cantidad_canales}</td>
                     <td className={estilos.mono}>{formatearFecha(e.creado_en)}</td>
                     <td>
+                      <Link href={`/empresas/${e.id}/canales`} className={estilos.secundario}>
+                        Canales
+                      </Link>{" "}
                       <Link href={`/empresas/${e.id}/personas`} className={estilos.secundario}>
                         Dar de alta una persona
                       </Link>
