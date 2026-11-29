@@ -21,7 +21,7 @@
  *   - `sin-despachar` / `trabados` / `entregas` (sin intentar): error NUESTRO.  `sin-acuse`: el proveedor.
  *   - `tasa`:           tasa de mensajes fallados, con piso de volumen.
  *   - `incompleta`:     UNA por empresa, la de severidad más baja: es un estado, no un evento.
- * La empresa del propio operador (`es_operador_propio`) no genera ninguna alerta de cliente.
+ * La empresa del propio operador (`es_operador_propio`) y las empresas SUSPENDIDAS no generan ninguna alerta de cliente.
  * `chequeo.rancio` lo calcula la API: acá no se recalcula.
  *
  * NO hay alerta de "token por vencer" (R2): §9.10 del diseño dice que el
@@ -382,6 +382,13 @@ export function calcularAlertas(filas: FilaTablero[], ahora: Date = new Date()):
     // La empresa del propio operador no es un cliente: nunca tendrá canales ni mensajes de clientes, y alertarlo
     // sería una alerta permanente e inaccionable (fatiga). Sigue en la tabla; sólo no alerta.
     if (f.es_operador_propio) continue;
+    // Una empresa SUSPENDIDA está apagada a propósito: no le falta nada, la apagó el operador. Pedirle que complete su
+    // alta ("Agregar canal") es una acción que nadie va a hacer (en la base real, 2 de 33 `incompleta`), y sus canales
+    // caídos, su silencio y su tasa son consecuencia de la suspensión, no un problema. Ninguna clase alerta por ella: ni
+    // siquiera las entregas o los mensajes atascados, que quedaron así porque se la suspendió y no se resuelven con un
+    // botón. Sigue en la tabla de empresas (con su cartel "Suspendida"); lo único que no hace es alertar. La sonda sí
+    // cuenta sus canales: la medición vencida es del sistema, no de la empresa.
+    if (f.estado === "SUSPENDIDO") continue;
     const pct = porcentajeDeTecho(f.mensajes_enviados, f.techo_mensual);
     const nivel = pct === null ? null : nivelDeTecho(pct);
     if (pct !== null && nivel !== null) {

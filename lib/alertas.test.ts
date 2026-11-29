@@ -671,6 +671,53 @@ describe("la empresa del propio operador no es un cliente", () => {
   });
 });
 
+describe("una empresa SUSPENDIDA está apagada a propósito: no alerta", () => {
+  const suspendida = (c: Partial<FilaTablero> = {}) =>
+    fila({
+      estado: "SUSPENDIDO",
+      creado_en: hace(40 * DIA),
+      canales: [],
+      mensajes_enviados: 100,
+      mensajes_fallados: 100,
+      techo_mensual: 10,
+      entregas_rendidas_sin_resolver: 3,
+      mensajes_sin_despachar: 2,
+      mensajes_sin_despachar_desde: hace(1),
+      mensajes_sin_acuse: 2,
+      mensajes_sin_acuse_desde: hace(1),
+      mensajes_trabados_en_enviado: 2,
+      mensajes_trabados_en_enviado_desde: hace(1),
+      entregas_sin_intentar: 2,
+      entregas_sin_intentar_desde: hace(1),
+      ...c,
+    });
+
+  it("no genera ninguna alerta, ni 'le falta un canal' con su botón 'Agregar canal'", () => {
+    expect(calcular(suspendida())).toEqual([]);
+  });
+
+  it("la misma empresa ACTIVA sí alertaría (el test de arriba no pasa por vacío)", () => {
+    expect(calcular(suspendida({ estado: "ACTIVO" })).length).toBeGreaterThanOrEqual(8);
+  });
+
+  it("con canales (caído, fallando) tampoco alerta", () => {
+    const f = suspendida({
+      canales: [{ id: "c1", fallando: true, chequeo: chequeo("DESCONECTADO") }].map((c) => canalNuevo(c)),
+    });
+    expect(calcular(f)).toEqual([]);
+  });
+
+  it("la medición rancia de sus canales SÍ cuenta para la sonda: es del sistema, no de la empresa", () => {
+    const f = suspendida({ canales: [canalNuevo({ chequeo: chequeo("CONECTADO", true) })] });
+    expect(clases(f)).toEqual(["sonda"]);
+  });
+
+  it("una empresa suspendida no oculta las alertas de otra activa", () => {
+    const activa = madura({ id: "22222222-2222-4222-8222-222222222222", personas: 0 });
+    expect(clases(suspendida(), activa)).toEqual(["incompleta"]);
+  });
+});
+
 describe("toda alerta nueva trae desde", () => {
   const completa = () =>
     madura({
