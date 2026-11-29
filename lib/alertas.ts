@@ -432,7 +432,8 @@ export function calcularAlertas(filas: FilaTablero[], ahora: Date = new Date()):
       detalle: "La sonda dejó de medir: el estado de esos canales no es de ahora y no se puede dar por bueno. Revisar que el sondeo esté corriendo.",
       accion: { texto: "Ver empresas", href: "/empresas" },
       empresaId: null,
-      desde: masViejo(rancios.map((c) => c.chequeo.en ?? c.creado_en)),
+      // Si ningún canal tiene fecha de medición no se sabe desde cuándo: `null`. NUNCA la fecha de creación del canal.
+      desde: masViejaConocida(rancios.map((c) => c.chequeo.en)),
     });
   }
 

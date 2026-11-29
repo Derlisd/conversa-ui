@@ -531,9 +531,14 @@ describe("sonda: un sondeo rancio es del sistema, no de una empresa", () => {
     expect(calcular(f).find((x) => x.clase === "sonda")?.desde).toBe(hace(50));
   });
 
-  it("si ningún canal rancio tiene fecha de chequeo, desde cae a la creación del canal y nunca es null", () => {
+  it("si ningún canal rancio tiene fecha de chequeo, desde es null: NO cae a la creación del canal (esa fecha no es de la sonda)", () => {
     const f = madura({ canales: [rancio("c1", null)] });
-    expect(calcular(f).find((x) => x.clase === "sonda")?.desde).toBe(hace(10 * DIA));
+    expect(calcular(f).find((x) => x.clase === "sonda")?.desde).toBeNull();
+  });
+
+  it("con un canal sin medir y otro medido, el desde es el del medido (el que no sabe no ensucia ni borra la fecha)", () => {
+    const f = madura({ canales: [rancio("c1", null), rancio("c2", hace(50))] });
+    expect(calcular(f).find((x) => x.clase === "sonda")?.desde).toBe(hace(50));
   });
 
   it("sin canales rancios no hay alerta de sonda", () => {
