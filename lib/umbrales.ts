@@ -24,5 +24,10 @@ export const SILENCIO_ENTRANTE_HORAS = 24;
 /**
  * Horas que un canal de Meta tiene para confirmar el webhook (handshake) antes de alertar. Mismo valor que el
  * silencio entrante por ahora, pero son dos decisiones distintas y se van a querer mover por separado.
+ *
+ * **Que hoy valgan lo mismo NO deja la constante sin red.** Mientras las dos sean 24 ningún test puede decir
+ * cuál de las dos lee cada rama del código — pero cada una tiene su propio test de borde, así que el día que
+ * una se mueva (que es el único día en que la confusión importa) la otra se pone roja. No las unifiques en
+ * una sola "porque son iguales": lo que las mantiene separadas es que responden preguntas distintas.
  */
 export const HANDSHAKE_GRACIA_HORAS = 24;
