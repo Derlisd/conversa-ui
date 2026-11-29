@@ -525,6 +525,28 @@ describe("credencial-rechazada: el proveedor nos AFIRMÓ que la credencial no si
   });
 });
 
+describe("tasa y credencial-rechazada: se suprime por ATRIBUIBILIDAD, no por severidad", () => {
+  const rechazado = (id: string) => ({ id, fallando: true, chequeo: chequeo("CREDENCIAL_RECHAZADA", false, hace(5)) });
+  const cifras = { mensajes_enviados_24h: 100, mensajes_fallados_24h: 60 };
+
+  it("un solo canal y está rechazado: la tasa de la empresa ES la de ese canal, una fila (la credencial)", () => {
+    expect(clases(madura({ ...cifras, canales: [rechazado("c1")] }))).toEqual(["credencial-rechazada"]);
+  });
+  it("dos canales, uno rechazado: salen las dos (la tasa dice cuánto del total se cae, que la otra no dice)", () => {
+    expect(clases(madura({ ...cifras, canales: [rechazado("c1"), { id: "c2" }] })).sort()).toEqual(["credencial-rechazada", "tasa"]);
+  });
+  it("dos canales, los dos rechazados: también las dos (es la cantidad de canales lo que decide, no cuántos fallan)", () => {
+    expect(clases(madura({ ...cifras, canales: [rechazado("c1"), rechazado("c2")] })).sort()).toEqual(["credencial-rechazada", "tasa"]);
+  });
+  it("un solo canal que NO está rechazado: la tasa sigue (sólo la credencial rechazada es la misma causa)", () => {
+    expect(clases(madura({ ...cifras, canales: [{ id: "c1", fallando: true }] }))).toEqual(["tasa"]);
+  });
+  it("un solo canal rechazado pero con la medición rancia: no se afirma, la tasa sigue", () => {
+    const c = { id: "c1", fallando: true, chequeo: chequeo("CREDENCIAL_RECHAZADA", true, hace(5)) };
+    expect(clases(madura({ ...cifras, canales: [c] })).sort()).toEqual(["sonda", "tasa"]);
+  });
+});
+
 describe("canal-falla: no pudimos ni preguntar", () => {
   const f = () => madura({ canales: [{ chequeo: chequeo("FALLA_INTERNA") }] });
 

@@ -400,7 +400,11 @@ function alertasDeSilencio(f: FilaTablero, ahora: Date): Alerta[] {
   }
 
   // Tasa de fallos: con piso de volumen.
-  const nivelTasa = nivelDeTasa(f);
+  // La supresión de `tasa` por una credencial rechazada es por ATRIBUIBILIDAD, no por severidad: con UN solo canal en la empresa
+  // y ese canal rechazado, la tasa de la empresa ES la de ese canal (una causa, una acción: renovar la credencial) y dos filas
+  // serían fatiga. Con dos o más canales la tasa dice algo que la otra alerta no dice (cuánto del total se cae) y no se tapa.
+  const tasaEsDeLaCredencial = f.canales.length === 1 && credencialRechazada(f.canales[0]);
+  const nivelTasa = tasaEsDeLaCredencial ? null : nivelDeTasa(f);
   if (nivelTasa) {
     const pct = Math.floor((f.mensajes_fallados_24h * 100) / f.mensajes_enviados_24h);
     alertas.push({
