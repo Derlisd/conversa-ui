@@ -48,7 +48,18 @@ describe("Alertas", () => {
   it("los grupos viven en UNA lista con el nombre accesible 'Necesita tu atención' (para saltar a ese bloque con lector de pantalla)", () => {
     const otra: Alerta = { ...una, empresaId: "xyz" };
     const html = renderToStaticMarkup(<Alertas grupos={[grupo([una]), grupo([otra], "Empresa Xyz", "xyz")]} />);
-    expect(html).toMatch(/^<ul[^>]*aria-label="Necesita tu atención"/);
+    // El nombre sale del encabezado de la página (`#titulo-alertas`): UNA forma, y no se puede desincronizar del texto.
+    expect(html).toMatch(/^<ul[^>]*aria-labelledby="titulo-alertas"/);
+  });
+
+  it("y no repite el nombre con un aria-label (el texto escrito dos veces se desincroniza)", () => {
+    const html = renderToStaticMarkup(<Alertas grupos={[grupo([una])]} />);
+    expect(html).not.toMatch(/aria-label=/);
+  });
+
+  it("los grupos siguen siendo UNA lista con un ítem por grupo", () => {
+    const otra: Alerta = { ...una, empresaId: "xyz" };
+    const html = renderToStaticMarkup(<Alertas grupos={[grupo([una]), grupo([otra], "Empresa Xyz", "xyz")]} />);
     // un ítem de esa lista por grupo, y cada uno trae su encabezado
     expect(html.match(/<li[^>]*class="[^"]*grupo[^"]*"/g)).toHaveLength(2);
   });

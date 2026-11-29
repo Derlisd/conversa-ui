@@ -41,11 +41,12 @@ export function Alertas({ grupos }: { grupos: GrupoAlertas[] }) {
       </p>
     );
   }
+  // El nombre de la lista es el encabezado oculto de la página (`id="titulo-alertas"` en `hoy/page.tsx`): una sola forma.
   // Un grupo por empresa: con muchas clases y empresas una lista plana intercala las alertas y tapa cuál está en llamas.
   // El botón fuerte es sólo el de la primera alerta alta de toda la pantalla.
   const primera = grupos.findIndex((g) => g.peor === "alta");
   return (
-    <ul className={estilos.grupos} aria-label="Necesita tu atención">
+    <ul className={estilos.grupos} aria-labelledby="titulo-alertas">
       {grupos.map((g, gi) => (
         <li key={g.empresaId ?? "servicio"} className={estilos.grupo}>
           {/* El slug va al lado del nombre porque dos empresas pueden llamarse igual: sin él, dos grupos
