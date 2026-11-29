@@ -139,7 +139,7 @@ test("la pantalla muestra el registro de la baja: el motivo que se escribió, cu
 test("un endpoint ya dado de baja con entregas que quedaron dice qué va a pasar de verdad, y su registro de antes se ve", async ({ page }) => {
   await abrir(page);
   await expect(ficha(page, VIEJO)).toContainText(`Motivo: ${MOTIVO_VIEJO}`);
-  await ficha(page, VIEJO).getByText("Cancelar las entregas que le quedan").click();
+  await ficha(page, VIEJO).locator("summary").click();
   const texto = await ficha(page, VIEJO).locator("form").innerText();
   expect(texto).toContain("Este endpoint ya está dado de baja");
   expect(texto).not.toContain("desactivar");
@@ -147,7 +147,7 @@ test("un endpoint ya dado de baja con entregas que quedaron dice qué va a pasar
 
 test("dar de baja una segunda vez cancela lo que quedaba y NO pisa el registro de la primera", async ({ page }) => {
   await abrir(page);
-  await ficha(page, VIEJO).getByText("Cancelar las entregas que le quedan").click();
+  await ficha(page, VIEJO).locator("summary").click();
   await ficha(page, VIEJO).getByLabel("Motivo (obligatorio)").fill(MOTIVO_SEGUNDA);
   await ficha(page, VIEJO).getByRole("button", { name: "Cancelar sus entregas" }).click();
   await expect(page).toHaveURL(new RegExp(`baja=1$`));
