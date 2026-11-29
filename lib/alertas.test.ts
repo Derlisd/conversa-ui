@@ -48,8 +48,8 @@ function fila(cambios: Omit<Partial<FilaTablero>, "canales"> & { canales?: Parti
     mensajes_sin_acuse_desde: null,
     mensajes_trabados_en_enviado: 0,
     mensajes_trabados_en_enviado_desde: null,
-    entregas_sin_intentar: 0,
-    entregas_sin_intentar_desde: null,
+    entregas_estancadas: 0,
+    entregas_estancadas_desde: null,
     ...resto,
     canales: canales.map((c) => canalNuevo(c)),
   };
@@ -146,7 +146,7 @@ describe("calcularAlertas: entregas y canales (últimas 24 h)", () => {
   });
 
   it("la alerta de avisos que nadie intentó entregar sigue llevando a las entregas (es un error nuestro, no un endpoint muerto)", () => {
-    const f = fila({ entregas_sin_intentar: 2, entregas_sin_intentar_desde: "2026-11-28T10:00:00.000Z" });
+    const f = fila({ entregas_estancadas: 2, entregas_estancadas_desde: "2026-11-28T10:00:00.000Z" });
     expect(calcularAlertas([f])[0].accion).toEqual({ texto: "Ver entregas", href: `/empresas/${f.id}/entregas` });
   });
 
@@ -656,23 +656,40 @@ describe("mensajes atascados: nuestro error se lee distinto de problema del clie
   });
 
   it("entregas sin intentar alerta (clase entregas), dice que es nuestro y desde cuándo", () => {
-    const f = madura({ entregas_sin_intentar: 5, entregas_sin_intentar_desde: hace(9) });
+    const f = madura({ entregas_estancadas: 5, entregas_estancadas_desde: hace(9) });
     const [a] = calcular(f);
     expect(a).toMatchObject({ clase: "entregas", severidad: "alta", desde: hace(9) });
     expect(`${a.titulo} ${a.detalle}`).toContain("error nuestro");
   });
 
-  it("entregas rendidas y sin intentar en la misma empresa son dos alertas distintas, que se distinguen por el texto", () => {
+  it("estancadas: no afirma que nunca se intentó (cubre también la que tuvo un intento y se quedó sin avanzar)", () => {
+    const [a] = calcular(madura({ entregas_estancadas: 2, entregas_estancadas_desde: hace(9) }));
+    const texto = `${a.titulo} ${a.detalle}`;
+    expect(texto).not.toMatch(/nadie llegó|no se intent|nunca se intent/);
+  });
+
+  it("estancadas: dice que la entrega no avanza, y que es un error nuestro", () => {
+    const [a] = calcular(madura({ entregas_estancadas: 1, entregas_estancadas_desde: hace(9) }));
+    expect(a.titulo).toContain("1 aviso a Empresa de prueba lleva sin avanzar");
+    expect(a.detalle).toContain("no avanza");
+  });
+
+  it("estancadas: plural", () => {
+    const [a] = calcular(madura({ entregas_estancadas: 3, entregas_estancadas_desde: hace(9) }));
+    expect(a.titulo).toContain("3 avisos a Empresa de prueba llevan sin avanzar");
+  });
+
+  it("entregas rendidas y estancadas en la misma empresa son dos alertas distintas, que se distinguen por el texto", () => {
     const f = madura({
       entregas_rendidas_sin_resolver: 2,
       entregas_rendidas_sin_resolver_desde: hace(30),
-      entregas_sin_intentar: 5,
-      entregas_sin_intentar_desde: hace(9),
+      entregas_estancadas: 5,
+      entregas_estancadas_desde: hace(9),
     });
     const alertas = calcular(f).filter((a) => a.clase === "entregas");
     expect(alertas).toHaveLength(2);
     const rendidas = alertas.find((a) => a.detalle.includes("agotaron los reintentos"));
-    const sinIntentar = alertas.find((a) => a.titulo.includes("no se intentaron"));
+    const sinIntentar = alertas.find((a) => a.titulo.includes("sin avanzar"));
     expect(rendidas?.desde).toBe(hace(30));
     expect(sinIntentar?.desde).toBe(hace(9));
     expect(rendidas?.detalle).not.toContain("error nuestro");
@@ -825,8 +842,8 @@ describe("la empresa del propio operador no es un cliente", () => {
       mensajes_sin_acuse_desde: hace(1),
       mensajes_trabados_en_enviado: 2,
       mensajes_trabados_en_enviado_desde: hace(1),
-      entregas_sin_intentar: 2,
-      entregas_sin_intentar_desde: hace(1),
+      entregas_estancadas: 2,
+      entregas_estancadas_desde: hace(1),
     });
 
   it("no genera ninguna alerta de cliente, ni siquiera 'le falta un canal'", () => {
@@ -854,8 +871,8 @@ describe("una empresa SUSPENDIDA está apagada a propósito: no alerta", () => {
       mensajes_sin_acuse_desde: hace(1),
       mensajes_trabados_en_enviado: 2,
       mensajes_trabados_en_enviado_desde: hace(1),
-      entregas_sin_intentar: 2,
-      entregas_sin_intentar_desde: hace(1),
+      entregas_estancadas: 2,
+      entregas_estancadas_desde: hace(1),
       ...c,
     });
 
@@ -894,8 +911,8 @@ describe("toda alerta nueva trae desde", () => {
       mensajes_sin_acuse_desde: hace(3),
       mensajes_trabados_en_enviado: 1,
       mensajes_trabados_en_enviado_desde: hace(4),
-      entregas_sin_intentar: 1,
-      entregas_sin_intentar_desde: hace(5),
+      entregas_estancadas: 1,
+      entregas_estancadas_desde: hace(5),
       mensajes_enviados: 20,
       mensajes_fallados: 20,
       canales: [{ chequeo: chequeo("DESCONECTADO"), ultimo_entrante_en: null }],
@@ -915,7 +932,7 @@ describe("toda alerta nueva trae desde", () => {
   });
 
   it("un contador que llega sin fecha da desde null: no inventa un 'desde hoy'", () => {
-    const f = madura({ mensajes_sin_despachar: 1, mensajes_sin_acuse: 1, mensajes_trabados_en_enviado: 1, entregas_sin_intentar: 1 });
+    const f = madura({ mensajes_sin_despachar: 1, mensajes_sin_acuse: 1, mensajes_trabados_en_enviado: 1, entregas_estancadas: 1 });
     const alertas = calcular(f);
     expect(alertas).toHaveLength(4);
     for (const a of alertas) expect(a.desde, a.clase).toBeNull();

@@ -19,7 +19,7 @@
  *     credenciales usables). NO afirma que el canal esté caído ni que sea un bug nuestro.
  *   - `sonda`:          hay mediciones rancias: UNA alerta para todo el sistema, de ninguna empresa.
  *   - `entrante`:       un canal dejó de recibir, o nunca recibió, o es de Meta y no confirmó el webhook.
- *   - `sin-despachar` / `trabados` / `entregas` (sin intentar): error NUESTRO.  `sin-acuse`: el proveedor.
+ *   - `sin-despachar` / `trabados` / `entregas` (estancadas): error NUESTRO.  `sin-acuse`: el proveedor.
  *   - `tasa`:           tasa de mensajes fallados, con piso de volumen.
  *   - `incompleta`:     UNA por empresa, la de severidad más baja: es un estado, no un evento.
  * La empresa del propio operador (`es_operador_propio`) y las empresas SUSPENDIDAS no generan ninguna alerta de cliente.
@@ -97,8 +97,8 @@ export type FilaTablero = {
   mensajes_sin_acuse_desde: string | null;
   mensajes_trabados_en_enviado: number;
   mensajes_trabados_en_enviado_desde: string | null;
-  entregas_sin_intentar: number;
-  entregas_sin_intentar_desde: string | null;
+  entregas_estancadas: number;
+  entregas_estancadas_desde: string | null;
 };
 
 export type ClaseAlerta =
@@ -340,16 +340,16 @@ function alertasDeSilencio(f: FilaTablero, ahora: Date): Alerta[] {
       desde: fecha(f.mensajes_trabados_en_enviado_desde),
     });
   }
-  if (f.entregas_sin_intentar > 0) {
-    const n = f.entregas_sin_intentar;
+  if (f.entregas_estancadas > 0) {
+    const n = f.entregas_estancadas;
     alertas.push({
       ...base,
       clase: "entregas",
       severidad: "alta",
-      titulo: `${plural(n, "aviso", "avisos")} a ${f.nombre} ${n === 1 ? "no se intentó" : "no se intentaron"} entregar`,
-      detalle: "Es un error nuestro: nadie llegó a intentar la entrega.",
+      titulo: `${plural(n, "aviso", "avisos")} a ${f.nombre} ${n === 1 ? "lleva" : "llevan"} sin avanzar`,
+      detalle: "Es un error nuestro: la entrega no avanza. Lleva tiempo pendiente y no hubo un intento reciente.",
       accion: { texto: "Ver entregas", href: `/empresas/${f.id}/entregas` },
-      desde: fecha(f.entregas_sin_intentar_desde),
+      desde: fecha(f.entregas_estancadas_desde),
     });
   }
 
