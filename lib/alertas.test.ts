@@ -133,15 +133,21 @@ describe("calcularAlertas: el techo (R10: 80% atención, 100% mal)", () => {
 });
 
 describe("calcularAlertas: entregas y canales (últimas 24 h)", () => {
-  it("una entrega rendida en 24 h da alerta, con acción hacia las entregas de esa empresa", () => {
+  it("una entrega rendida en 24 h da alerta alta de entregas", () => {
     const f = fila({ entregas_rendidas: 1, entregas_rendidas_sin_resolver: 1 });
     const alertas = calcularAlertas([f]);
     expect(alertas).toHaveLength(1);
-    expect(alertas[0]).toMatchObject({
-      clase: "entregas",
-      severidad: "alta",
-      accion: { texto: "Ver entregas", href: `/empresas/${f.id}/entregas` },
-    });
+    expect(alertas[0]).toMatchObject({ clase: "entregas", severidad: "alta" });
+  });
+
+  it("el botón de la alerta de entregas sin resolver lleva a la pantalla de webhooks (donde se da de baja el endpoint muerto)", () => {
+    const f = fila({ entregas_rendidas: 1, entregas_rendidas_sin_resolver: 1 });
+    expect(calcularAlertas([f])[0].accion).toEqual({ texto: "Ver webhooks", href: `/empresas/${f.id}/webhooks` });
+  });
+
+  it("la alerta de avisos que nadie intentó entregar sigue llevando a las entregas (es un error nuestro, no un endpoint muerto)", () => {
+    const f = fila({ entregas_sin_intentar: 2, entregas_sin_intentar_desde: "2026-11-28T10:00:00.000Z" });
+    expect(calcularAlertas([f])[0].accion).toEqual({ texto: "Ver entregas", href: `/empresas/${f.id}/entregas` });
   });
 
   it("SIN nuevas hoy pero con entregas sin resolver, la alerta sigue estando (el caso que antes vencía a las 24 h)", () => {

@@ -166,3 +166,39 @@ export async function leerConsumo(tenantId: string, desde: Date, hasta: Date): P
     throw error;
   }
 }
+
+/**
+ * Una fila de `GET /operador/empresas/:tenantId/webhooks-salientes`. La API NO manda ningún secreto (hay un test
+ * en la API que lo sostiene) y este tipo tampoco lo nombra: lo que la consola nunca pidió no puede mostrarlo.
+ */
+export type WebhookSaliente = {
+  id: string;
+  url: string;
+  eventos: string[];
+  activo: boolean;
+  /** ISO 8601, tal como viaja por JSON. */
+  creado_en: string;
+  entregas: { pendientes: number; rendidas: number; canceladas: number };
+};
+
+/** Recurso concreto: un 404 acá es legítimo (empresa ajena o inexistente) y NO manda a `/sin-acceso`. */
+export async function leerWebhooksSalientes(tenantId: string): Promise<WebhookSaliente[]> {
+  try {
+    return await apiFetch<WebhookSaliente[]>(`/operador/empresas/${tenantId}/webhooks-salientes`);
+  } catch (error) {
+    sinCupo(error);
+    if (error instanceof ErrorApi && error.status === 404) notFound();
+    throw error;
+  }
+}
+
+/**
+ * Da de baja un endpoint: lo apaga y pasa sus entregas PENDIENTES y RENDIDAS a CANCELADA, con autor, fecha y motivo
+ * (los pone la API). Un error se propaga con su status: la Server Action elige qué decir.
+ */
+export function darDeBajaWebhook(tenantId: string, webhookId: string, motivo: string): Promise<{ entregas_canceladas: number }> {
+  return apiFetch<{ entregas_canceladas: number }>(`/operador/empresas/${tenantId}/webhooks-salientes/${webhookId}/baja`, {
+    method: "POST",
+    body: JSON.stringify({ motivo }),
+  });
+}

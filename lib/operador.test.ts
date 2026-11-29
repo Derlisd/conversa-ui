@@ -8,13 +8,16 @@ vi.mock("@/lib/api", async (importOriginal) => ({
   apiFetch: mocks.apiFetch,
 }));
 vi.mock("next/navigation", () => ({
+  notFound: () => {
+    throw new Error("NOT_FOUND");
+  },
   redirect: (destino: string) => {
     throw new Error(`REDIRECT ${destino}`);
   },
 }));
 
 import { ErrorApi } from "@/lib/api";
-import { leerTablero } from "./operador";
+import { darDeBajaWebhook, leerTablero, leerWebhooksSalientes } from "./operador";
 
 beforeEach(() => vi.clearAllMocks());
 
@@ -47,5 +50,43 @@ describe("leerTablero", () => {
     expect(ruta.pathname).toBe("/operador/tablero");
     expect(ruta.searchParams.get("desde")).toBe("2026-11-01T03:00:00.000Z");
     expect(ruta.searchParams.get("hasta")).toBe("2026-11-28T15:00:00.000Z");
+  });
+});
+
+const EMPRESA = "11111111-1111-4111-8111-111111111111";
+const WEBHOOK = "22222222-2222-4222-8222-222222222222";
+
+describe("leerWebhooksSalientes", () => {
+  it("pide los webhooks de ESA empresa y devuelve lo que la API dijo", async () => {
+    const filas = [{ id: WEBHOOK, url: "https://x.example.com/h", eventos: [], activo: true, creado_en: "2026-11-28T10:00:00.000Z", entregas: { pendientes: 1, rendidas: 2, canceladas: 3 } }];
+    mocks.apiFetch.mockResolvedValue(filas);
+    await expect(leerWebhooksSalientes(EMPRESA)).resolves.toEqual(filas);
+    expect(mocks.apiFetch).toHaveBeenCalledWith(`/operador/empresas/${EMPRESA}/webhooks-salientes`);
+  });
+
+  it("un 404 es de recurso concreto: da notFound, NO manda a /sin-acceso", async () => {
+    mocks.apiFetch.mockRejectedValue(new ErrorApi(404, null, "x"));
+    await expect(leerWebhooksSalientes(EMPRESA)).rejects.toThrow("NOT_FOUND");
+  });
+
+  it("un 429 manda a /limite", async () => {
+    mocks.apiFetch.mockRejectedValue(new ErrorApi(429, null, "x"));
+    await expect(leerWebhooksSalientes(EMPRESA)).rejects.toThrow("REDIRECT /limite");
+  });
+});
+
+describe("darDeBajaWebhook", () => {
+  it("hace POST a la baja de ESE webhook de ESA empresa con el motivo, y devuelve las entregas canceladas", async () => {
+    mocks.apiFetch.mockResolvedValue({ entregas_canceladas: 7 });
+    await expect(darDeBajaWebhook(EMPRESA, WEBHOOK, "el cliente cerró su endpoint")).resolves.toEqual({ entregas_canceladas: 7 });
+    const [ruta, init] = mocks.apiFetch.mock.calls[0];
+    expect(ruta).toBe(`/operador/empresas/${EMPRESA}/webhooks-salientes/${WEBHOOK}/baja`);
+    expect(init.method).toBe("POST");
+    expect(JSON.parse(init.body)).toEqual({ motivo: "el cliente cerró su endpoint" });
+  });
+
+  it("un error de la API se propaga con su status (la acción decide qué decir)", async () => {
+    mocks.apiFetch.mockRejectedValue(new ErrorApi(400, null, "x"));
+    await expect(darDeBajaWebhook(EMPRESA, WEBHOOK, "abc")).rejects.toMatchObject({ status: 400 });
   });
 });

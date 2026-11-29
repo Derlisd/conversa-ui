@@ -10,7 +10,7 @@ import { limpiar, nuevaEmpresa, sembrarEmpresa, sembrarEntregaRendida } from "./
  * problemas aparecen arriba, **con su botón**, y el botón lleva adonde dice.
  *
  *   A — 43 de 50 mensajes (86%), 1 fallado    -> alerta media "Ampliar techo" Y alerta de canal (dos alertas, una empresa)
- *   B — una entrega RENDIDA hoy                -> alerta alta  "Ver entregas"
+ *   B — una entrega RENDIDA hoy                -> alerta alta  "Ver webhooks"
  *   C — techo 0 (ILIMITADO) con 3 mensajes     -> NINGUNA alerta, dice "sin techo"
  *   H — 3 entregas RENDIDAS hace 7 días, NINGUNA hoy -> la alerta SIGUE (el caso que antes vencía a las 24 h)
  *   D — un mensaje FALLIDO hoy en su canal     -> alerta alta "Ver canales" y chip roto
@@ -70,10 +70,10 @@ test("una entrega rendida avisa, con su botón, y el botón navega a donde dice"
   const alerta = page.getByRole("listitem").filter({ hasText: B.nombre });
   await expect(alerta).toHaveCount(1);
   await expect(alerta).toContainText("1 entrega sin resolver, 1 se rindió hoy");
-  const boton = alerta.getByRole("link", { name: "Ver entregas" });
-  await expect(boton).toHaveAttribute("href", `/empresas/${B.id}/entregas`);
+  const boton = alerta.getByRole("link", { name: "Ver webhooks" });
+  await expect(boton).toHaveAttribute("href", `/empresas/${B.id}/webhooks`);
   await boton.click();
-  await expect(page).toHaveURL(new RegExp(`/empresas/${B.id}/entregas$`));
+  await expect(page).toHaveURL(new RegExp(`/empresas/${B.id}/webhooks$`));
 });
 
 test("entregas rendidas hace una semana, ninguna hoy: la alerta SIGUE y dice las dos cifras", async ({ page }) => {
@@ -81,7 +81,7 @@ test("entregas rendidas hace una semana, ninguna hoy: la alerta SIGUE y dice las
   const alerta = page.getByRole("listitem").filter({ hasText: H.nombre });
   await expect(alerta).toHaveCount(1);
   await expect(alerta).toContainText("3 entregas sin resolver, ninguna nueva hoy");
-  await expect(alerta.getByRole("link", { name: "Ver entregas" })).toHaveAttribute("href", `/empresas/${H.id}/entregas`);
+  await expect(alerta.getByRole("link", { name: "Ver webhooks" })).toHaveAttribute("href", `/empresas/${H.id}/webhooks`);
   // Y el encabezado no dice "ninguna necesita que hagas algo" con el problema todavía ahí.
   expect(await page.locator("h1 + p").innerText()).not.toContain("Ninguna necesita");
 });

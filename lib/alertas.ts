@@ -407,7 +407,7 @@ export function calcularAlertas(filas: FilaTablero[], ahora: Date = new Date()):
         severidad: "alta",
         titulo: `Los avisos a ${f.nombre} no están llegando`,
         detalle: `${cifraSin}, ${cifraHoy}. Ya agotaron los reintentos.`,
-        accion: { texto: "Ver entregas", href: `/empresas/${f.id}/entregas` },
+        accion: { texto: "Ver webhooks", href: `/empresas/${f.id}/webhooks` },
         empresaId: f.id,
         desde: f.entregas_rendidas_sin_resolver_desde,
       });
