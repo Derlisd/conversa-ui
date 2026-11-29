@@ -3,6 +3,8 @@
   display: grid;
   gap: 22px;
   margin: 0 0 34px;
+  padding: 0;
+  list-style: none;
 }
 
 .grupo {

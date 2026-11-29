@@ -45,17 +45,17 @@ export function Alertas({ grupos }: { grupos: GrupoAlertas[] }) {
   // El botón fuerte es sólo el de la primera alerta alta de toda la pantalla.
   const primera = grupos.findIndex((g) => g.peor === "alta");
   return (
-    <div className={estilos.grupos}>
+    <ul className={estilos.grupos} aria-label="Necesita tu atención">
       {grupos.map((g, gi) => (
-        <section key={g.empresaId ?? "servicio"} className={estilos.grupo} aria-label={g.nombre}>
+        <li key={g.empresaId ?? "servicio"} className={estilos.grupo}>
           <h3 className={estilos.empresa}>{g.nombre}</h3>
           <ul className={estilos.lista}>
             {g.alertas.map((a, i) => (
               <AlertaItem key={`${a.clase}-${i}`} alerta={a} fuerte={gi === primera && i === 0 && a.severidad === "alta"} />
             ))}
           </ul>
-        </section>
+        </li>
       ))}
-    </div>
+    </ul>
   );
 }

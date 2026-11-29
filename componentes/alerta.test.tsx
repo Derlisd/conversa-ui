@@ -44,6 +44,14 @@ describe("Alertas", () => {
     expect(html.indexOf(una.titulo)).toBeLessThan(html.indexOf("Empresa Xyz"));
   });
 
+  it("los grupos viven en UNA lista con el nombre accesible 'Necesita tu atención' (para saltar a ese bloque con lector de pantalla)", () => {
+    const otra: Alerta = { ...una, empresaId: "xyz" };
+    const html = renderToStaticMarkup(<Alertas grupos={[grupo([una]), grupo([otra], "Empresa Xyz", "xyz")]} />);
+    expect(html).toMatch(/^<ul[^>]*aria-label="Necesita tu atención"/);
+    // un ítem de esa lista por grupo, y cada uno trae su encabezado
+    expect(html.match(/<li[^>]*class="[^"]*grupo[^"]*"/g)).toHaveLength(2);
+  });
+
   it("dos alertas de la misma clase en una empresa no chocan (React no se queja de claves repetidas)", () => {
     const html = renderToStaticMarkup(<Alertas grupos={[grupo([una, { ...una, titulo: "Segunda" }])]} />);
     expect(html).toContain("Segunda");

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { limpiar, nuevaEmpresa, sembrarEmpresa, sembrarEntregaRendida } from "./semilla.ts";
+import { alertasDeHoy } from "./alertas-hoy.ts";
 
 /**
  * La pantalla "Hoy" contra la API y la base de verdad (Task 8).
@@ -55,7 +56,7 @@ async function abrirHoy(page: import("@playwright/test").Page) {
 
 test("el techo al 86% avisa, con su botón, y el botón navega a donde dice", async ({ page }) => {
   await abrirHoy(page);
-  const alerta = page.getByRole("listitem").filter({ hasText: A.nombre }).filter({ hasText: "techo mensual" });
+  const alerta = alertasDeHoy(page).filter({ hasText: A.nombre }).filter({ hasText: "techo mensual" });
   await expect(alerta).toHaveCount(1);
   await expect(alerta).toContainText("consumió el 86% de su techo mensual");
   await expect(alerta).toContainText("43 de 50");
@@ -67,7 +68,7 @@ test("el techo al 86% avisa, con su botón, y el botón navega a donde dice", as
 
 test("una entrega rendida avisa, con su botón, y el botón navega a donde dice", async ({ page }) => {
   await abrirHoy(page);
-  const alerta = page.getByRole("listitem").filter({ hasText: B.nombre });
+  const alerta = alertasDeHoy(page).filter({ hasText: B.nombre });
   await expect(alerta).toHaveCount(1);
   await expect(alerta).toContainText("1 entrega sin resolver, 1 se rindió hoy");
   const boton = alerta.getByRole("link", { name: "Ver webhooks" });
@@ -78,7 +79,7 @@ test("una entrega rendida avisa, con su botón, y el botón navega a donde dice"
 
 test("entregas rendidas hace una semana, ninguna hoy: la alerta SIGUE y dice las dos cifras", async ({ page }) => {
   await abrirHoy(page);
-  const alerta = page.getByRole("listitem").filter({ hasText: H.nombre });
+  const alerta = alertasDeHoy(page).filter({ hasText: H.nombre });
   await expect(alerta).toHaveCount(1);
   await expect(alerta).toContainText("3 entregas sin resolver, ninguna nueva hoy");
   await expect(alerta.getByRole("link", { name: "Ver webhooks" })).toHaveAttribute("href", `/empresas/${H.id}/webhooks`);
@@ -88,7 +89,7 @@ test("entregas rendidas hace una semana, ninguna hoy: la alerta SIGUE y dice las
 
 test("un canal con un mensaje fallido hoy avisa, con su botón, y su chip se dibuja roto", async ({ page }) => {
   await abrirHoy(page);
-  const alerta = page.getByRole("listitem").filter({ hasText: D.nombre });
+  const alerta = alertasDeHoy(page).filter({ hasText: D.nombre });
   await expect(alerta).toHaveCount(1);
   await expect(alerta).toContainText("Un canal de");
   const boton = alerta.getByRole("link", { name: "Ver canales" });
@@ -116,7 +117,8 @@ test("el encabezado cuenta empresas, y las que necesitan algo van primero en la 
   // Lo que dice el encabezado se cruza con lo que hay en pantalla: empresas = filas de la tabla;
   // "necesitan algo" = empresas DISTINTAS en las alertas (una empresa con dos alertas cuenta una vez), no alertas.
   const hrefs = await page.getByRole("list", { name: "Necesita tu atención" }).getByRole("link").evaluateAll((els) => els.map((e) => e.getAttribute("href") ?? ""));
-  const distintas = new Set(hrefs.map((h) => /[0-9a-f]{8}-[0-9a-f-]{27}/.exec(h)?.[0]));
+  // El grupo "El servicio" (la sonda) no es una empresa: su botón no lleva id y no cuenta en el encabezado.
+  const distintas = new Set(hrefs.map((h) => /[0-9a-f]{8}-[0-9a-f-]{27}/.exec(h)?.[0]).filter((id) => id !== undefined));
   expect(numero(m![1])).toBe((await page.getByRole("row").count()) - 1);
   expect(numero(m![2])).toBe(distintas.size);
 
@@ -125,7 +127,7 @@ test("el encabezado cuenta empresas, y las que necesitan algo van primero en la 
   for (const e of [A, B, D, H]) expect(indice(e.nombre), `${e.nombre} debería estar en la tabla`).toBeGreaterThan(0);
   expect(Math.max(indice(A.nombre), indice(B.nombre), indice(D.nombre), indice(H.nombre))).toBeLessThan(indice(C.nombre));
   expect(hrefs.length).toBeGreaterThanOrEqual(4);
-  const titulos = await page.getByRole("list", { name: "Necesita tu atención" }).getByRole("listitem").allInnerTexts();
+  const titulos = await alertasDeHoy(page).allInnerTexts();
   const iEntregas = titulos.findIndex((t) => t.includes(B.nombre));
   const iTecho = titulos.findIndex((t) => t.includes(A.nombre) && t.includes("techo mensual"));
   expect(iEntregas, "la alerta de entregas (alta) no apareció").toBeGreaterThanOrEqual(0);
@@ -135,7 +137,7 @@ test("el encabezado cuenta empresas, y las que necesitan algo van primero en la 
 
 test("una empresa con techo 0 es ilimitada: sin alerta y la barra dice 'sin techo' (Review Focus 3)", async ({ page }) => {
   await abrirHoy(page);
-  await expect(page.getByRole("listitem").filter({ hasText: C.nombre })).toHaveCount(0);
+  await expect(alertasDeHoy(page).filter({ hasText: C.nombre })).toHaveCount(0);
   const fila = page.getByRole("row").filter({ hasText: C.nombre });
   await expect(fila).toContainText("sin techo");
   await expect(fila.getByRole("meter")).toHaveCount(0);

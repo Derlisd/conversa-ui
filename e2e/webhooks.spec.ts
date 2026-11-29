@@ -50,7 +50,7 @@ test.afterAll(() => limpiar(creadas));
 
 const ficha = (page: Page, id: string) => page.locator(`[data-webhook="${id}"]`);
 const cuenta = (page: Page, id: string, nombre: string) => ficha(page, id).locator("dt", { hasText: nombre }).locator("xpath=following-sibling::dd[1]");
-const estados = (webhook: string) => psql(`SELECT estado || ':' || count(*) FROM webhook_entregas WHERE webhook_id = '${webhook}' GROUP BY estado ORDER BY estado;`).trim().split("\n").join(" ");
+const estados = (webhook: string) => psql(`SELECT estado || ':' || count(*) FROM webhook_entregas WHERE webhook_id = '${webhook}' GROUP BY estado ORDER BY estado::text;`).trim().split("\n").join(" ");
 
 async function abrir(page: Page, url = URL_A) {
   await page.goto(url);
@@ -148,6 +148,8 @@ test("un aviso inventado en la URL no dibuja nada", async ({ page }) => {
 });
 
 test("una empresa que no existe da 404, no una lista vacía", async ({ page }) => {
-  const r = await page.goto(`/empresas/${randomUUID()}/webhooks`);
-  expect(r?.status()).toBe(404);
+  // No se afirma el status HTTP: en desarrollo `notFound()` ya con el stream abierto responde 200 con la pantalla de 404 (patrón de entregas.spec).
+  await page.goto(`/empresas/${randomUUID()}/webhooks`);
+  await expect(page.getByRole("heading", { name: "No encontramos eso", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Webhooks", level: 1 })).toHaveCount(0);
 });

@@ -4,6 +4,7 @@ import { lookup } from "node:dns/promises";
 import { expect, request, test } from "@playwright/test";
 import { NOMBRE_COOKIE_SESION } from "../lib/nombre-cookie";
 import { crearWebhookReal, idsDeEmpresasPorSlug, limpiar, limpiarPersonas, nuevaEmpresa, psql, restringirDestinos, sembrarEmpresa, sembrarEntrega, sembrarWebhook } from "./semilla.ts";
+import { alertasDeHoy } from "./alertas-hoy.ts";
 
 /**
  * QUÉ PRUEBA Y QUÉ NO el test de §11.3 (no ampliar el título sin ampliar la prueba):
@@ -135,7 +136,7 @@ test("§11.3 — una entrega rendida por el procesador real (destino no permitid
   const real = await crearWebhookReal(W.id, `https://example.com/verif-${SUFIJO}`);
   const entrega = sembrarEntrega(W.id, real, { estado: "CANCELADA", intentos: 0, haceMs: 5000 });
 
-  const alertaDeW = () => page.getByRole("listitem").filter({ hasText: W.nombre }).filter({ hasText: "no están llegando" });
+  const alertaDeW = () => alertasDeHoy(page).filter({ hasText: W.nombre }).filter({ hasText: "no están llegando" });
   const abrirHoy = async () => {
     await page.goto("/hoy");
     await expect(page.getByRole("table")).toBeVisible();
@@ -161,11 +162,14 @@ test("§11.3 — una entrega rendida por el procesador real (destino no permitid
   await abrirHoy();
   await expect(alertaDeW()).toHaveCount(1);
   await expect(alertaDeW()).toContainText("1 entrega sin resolver, 1 se rindió hoy");
-  const boton = alertaDeW().getByRole("link", { name: "Ver entregas" });
-  await expect(boton).toHaveAttribute("href", `/empresas/${W.id}/entregas`);
+  const boton = alertaDeW().getByRole("link", { name: "Ver webhooks" });
+  await expect(boton).toHaveAttribute("href", `/empresas/${W.id}/webhooks`);
   await boton.click();
-  await expect(page.getByRole("heading", { name: "Entregas", level: 1 })).toBeVisible();
-  await expect(page.locator(`li[data-entrega="${entrega}"]`)).toHaveCount(1);
+  await expect(page.getByRole("heading", { name: "Webhooks", level: 1 })).toBeVisible();
+  // La pantalla de la baja muestra ESE endpoint con su entrega rendida contada (no la lista de entregas: la acción de esta alerta es dar de baja el endpoint).
+  const ficha = page.locator(`[data-webhook="${real}"]`);
+  await expect(ficha).toHaveCount(1);
+  await expect(ficha.locator("dt", { hasText: "Rendidas" }).locator("xpath=following-sibling::dd[1]")).toHaveText("1");
 });
 
 // ---------------------------------------------------------------------------------------------------------------------

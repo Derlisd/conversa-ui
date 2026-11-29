@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { NOMBRE_COOKIE_SESION } from "../lib/nombre-cookie";
 import { limpiar, nuevaEmpresa, psql, sembrarEmpresa } from "./semilla.ts";
+import { alertasDeHoy } from "./alertas-hoy.ts";
 
 /**
  * Consumo y techo contra la API y la base de verdad (Task 12).
@@ -113,7 +114,7 @@ test("/consumo?empresa=<id> abre esa empresa ya elegida, y el botón de 'Hoy' ll
   // Por el camino real: la alerta de "Hoy" y su botón, no una URL escrita a mano.
   await page.goto("/hoy");
   await expect(page.getByRole("table")).toBeVisible();
-  const alerta = page.getByRole("listitem").filter({ hasText: A.nombre }).filter({ hasText: "techo mensual" });
+  const alerta = alertasDeHoy(page).filter({ hasText: A.nombre }).filter({ hasText: "techo mensual" });
   await alerta.getByRole("link", { name: "Ampliar techo" }).click();
   await expect(page).toHaveURL(new RegExp(`/consumo\\?empresa=${A.id}$`));
   await expect(page.getByRole("heading", { name: "Consumo y techo", level: 1 })).toBeVisible();
@@ -154,7 +155,7 @@ test("ampliar el techo cambia el número y la barra, y la alerta de 'Hoy' se va"
   // La alerta de la pantalla principal depende de ese número.
   await page.goto("/hoy");
   await expect(page.getByRole("row").filter({ hasText: A.nombre })).toHaveCount(1);
-  await expect(page.getByRole("listitem").filter({ hasText: A.nombre }).filter({ hasText: "techo mensual" })).toHaveCount(0);
+  await expect(alertasDeHoy(page).filter({ hasText: A.nombre }).filter({ hasText: "techo mensual" })).toHaveCount(0);
 });
 
 test("poner null como techo (el campo vacío) lo deja sin techo", async ({ page }) => {
@@ -182,7 +183,7 @@ test("poner 0 también es sin techo, y la pantalla lo dice así", async ({ page 
   // Con 86 mensajes y techo 0, "Hoy" no la pinta de rojo: no hay alerta de techo para ella.
   await page.goto("/hoy");
   await expect(page.getByRole("row").filter({ hasText: A.nombre })).toHaveCount(1);
-  await expect(page.getByRole("listitem").filter({ hasText: A.nombre }).filter({ hasText: "techo mensual" })).toHaveCount(0);
+  await expect(alertasDeHoy(page).filter({ hasText: A.nombre }).filter({ hasText: "techo mensual" })).toHaveCount(0);
 });
 
 test("un techo negativo se rechaza antes de mandarlo: ni cambia el techo ni llega nada a la API", async ({ page }) => {

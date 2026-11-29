@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { limpiar, nuevaEmpresa, psql, sembrarEmpresa } from "./semilla.ts";
+import { alertasDeHoy } from "./alertas-hoy.ts";
 
 /**
  * "Ver canales" tiene que llegar a una pantalla que muestre lo que la alerta afirma (Task 13, Step 6).
@@ -53,7 +54,7 @@ test("el botón de la alerta lleva a los canales, y el que falla está marcado y
   // El chip roto de "Hoy": la vara contra la que se mide el de la pantalla de canales.
   await page.goto("/hoy");
   await expect(page.getByRole("table")).toBeVisible();
-  const alerta = page.getByRole("listitem").filter({ hasText: F.nombre }).filter({ hasText: "Un canal de" });
+  const alerta = alertasDeHoy(page).filter({ hasText: F.nombre }).filter({ hasText: "Un canal de" });
   await expect(alerta).toHaveCount(1);
   const chipHoy = page.getByRole("row").filter({ hasText: F.nombre }).locator("span[title*='fallando']");
   await expect(chipHoy).toHaveCount(1);
