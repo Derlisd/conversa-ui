@@ -142,7 +142,26 @@ const masViejaConocida = (fechas: (string | null)[]): string | null => {
   const conocidas = fechas.filter((d): d is string => d !== null);
   return conocidas.length === 0 ? null : masViejo(conocidas);
 };
-const nombresDeTipos = (cs: CanalTablero[]) => [...new Set(cs.map((c) => nombreDeTipo(c.tipo)))].join(", ");
+
+const NOMBRE_PROVEEDOR: Record<string, string> = {
+  META_CLOUD: "Meta",
+  EVOLUTION_CLOUD: "Evolution Cloud",
+  EVOLUTION_BAILEYS: "Evolution",
+  TWILIO_SMS: "Twilio",
+  SMTP: "SMTP",
+};
+/**
+ * Cuáles canales, para que el operador sepa cuál mirar: "WhatsApp (Meta)", y "2 WhatsApp (Evolution)" si hay dos iguales
+ * (no se colapsan en uno). El tablero no trae el identificador del canal: tipo y proveedor es lo máximo que el dato sabe.
+ */
+const nombresDeCanales = (cs: CanalTablero[]): string => {
+  const cuenta = new Map<string, number>();
+  for (const c of cs) {
+    const etiqueta = `${nombreDeTipo(c.tipo)} (${NOMBRE_PROVEEDOR[c.proveedor] ?? c.proveedor})`;
+    cuenta.set(etiqueta, (cuenta.get(etiqueta) ?? 0) + 1);
+  }
+  return [...cuenta].map(([etiqueta, n]) => (n === 1 ? etiqueta : `${n} ${etiqueta}`)).join(", ");
+};
 
 const UMBRAL_MEDIA = 80;
 const UMBRAL_ALTA = 100;
@@ -200,16 +219,24 @@ function alertasDeSilencio(f: FilaTablero, ahora: Date): Alerta[] {
   if (desconectados.length + sinQr.length > 0) {
     const mudos = [...desconectados, ...sinQr];
     const alta = desconectados.length > 0;
+    const nd = desconectados.length;
+    const nq = sinQr.length;
+    // El texto dice TODO lo que hay: con un desconectado y dos esperando QR no puede hablar sólo del desconectado (los
+    // otros dos quedarían invisibles). Son dos cosas que hacer: reconectar y escanear.
+    const titulo =
+      nd > 0 && nq > 0
+        ? `${plural(nd + nq, "canal", "canales")} de ${f.nombre} necesitan que los reconectes: ${nd} ${nd === 1 ? "desconectado" : "desconectados"} y ${nq} ${nq === 1 ? "espera" : "esperan"} el QR`
+        : nd > 0
+          ? `${plural(nd, "canal", "canales")} de ${f.nombre} ${nd === 1 ? "está desconectado" : "están desconectados"}`
+          : `${plural(nq, "canal", "canales")} de ${f.nombre} ${nq === 1 ? "espera" : "esperan"} que se escanee el QR`;
+    const detalleDesconectados = `El proveedor informa que ${nombresDeCanales(desconectados)} ${nd === 1 ? "no está conectado" : "no están conectados"}: no entra ni sale nada por ahí.`;
+    const detalleQr = `${nd > 0 ? "Además, " : ""}${nombresDeCanales(sinQr)} ${nq === 1 ? "no está vinculado" : "no están vinculados"} todavía.`;
     alertas.push({
       ...base,
       clase: "canal-mudo",
       severidad: alta ? "alta" : "media",
-      titulo: alta
-        ? `${plural(desconectados.length, "canal", "canales")} de ${f.nombre} ${desconectados.length === 1 ? "está desconectado" : "están desconectados"}`
-        : `${plural(sinQr.length, "canal", "canales")} de ${f.nombre} ${sinQr.length === 1 ? "espera" : "esperan"} que se escanee el QR`,
-      detalle: alta
-        ? `El proveedor informa que ${nombresDeTipos(desconectados)} no está conectado: no entra ni sale nada por ahí.`
-        : `${nombresDeTipos(sinQr)} no está vinculado todavía.`,
+      titulo,
+      detalle: [nd > 0 ? detalleDesconectados : "", nq > 0 ? detalleQr : ""].filter(Boolean).join(" "),
       accion: { texto: "Ver canales", href: `/empresas/${f.id}/canales` },
       desde: masViejaConocida((alta ? desconectados : mudos).map(fechaChequeo)),
     });
@@ -224,7 +251,7 @@ function alertasDeSilencio(f: FilaTablero, ahora: Date): Alerta[] {
       clase: "canal-falla",
       severidad: "media",
       titulo: `No se pudo consultar ${falla.length === 1 ? "un canal" : `${falla.length} canales`} de ${f.nombre}`,
-      detalle: `${nombresDeTipos(falla)}: no se pudo consultar el canal. Revisar su configuración y nuestros logs.`,
+      detalle: `${nombresDeCanales(falla)}: no se pudo consultar el canal. Revisar su configuración y nuestros logs.`,
       accion: { texto: "Ver canales", href: `/empresas/${f.id}/canales` },
       desde: masViejaConocida(falla.map(fechaChequeo)),
     });
@@ -249,7 +276,7 @@ function alertasDeSilencio(f: FilaTablero, ahora: Date): Alerta[] {
       clase: "entrante",
       severidad: "media",
       titulo: `${plural(sinHandshake.length, "canal", "canales")} de Meta de ${f.nombre} sin handshake confirmado`,
-      detalle: `${nombresDeTipos(sinHandshake)}: Meta nunca confirmó el webhook, así que no puede avisar de los mensajes que llegan.`,
+      detalle: `${nombresDeCanales(sinHandshake)}: Meta nunca confirmó el webhook, así que no puede avisar de los mensajes que llegan.`,
       accion: { texto: "Ver canales", href: `/empresas/${f.id}/canales` },
       desde: masViejo(sinHandshake.map((c) => c.creado_en)),
     });
@@ -267,7 +294,7 @@ function alertasDeSilencio(f: FilaTablero, ahora: Date): Alerta[] {
       clase: "entrante",
       severidad: "media",
       titulo,
-      detalle: `${nombresDeTipos(mudos)}: ${SILENCIO_ENTRANTE_HORAS} horas o más sin ningún mensaje entrante.`,
+      detalle: `${nombresDeCanales(mudos)}: ${SILENCIO_ENTRANTE_HORAS} horas o más sin ningún mensaje entrante.`,
       accion: { texto: "Ver canales", href: `/empresas/${f.id}/canales` },
       desde: masViejo([...nunca.map((c) => c.creado_en), ...dejaron.map((c) => c.ultimo_entrante_en as string)]),
     });
@@ -437,7 +464,7 @@ export function calcularAlertas(filas: FilaTablero[], ahora: Date = new Date()):
     //    volumen no mueve la tasa del mes y quedaría en silencio.
     const rotos = f.canales.filter((c) => c.fallando);
     if (rotos.length > 0 && nivelDeTasa(f) === null) {
-      const nombres = [...new Set(rotos.map((c) => nombreDeTipo(c.tipo)))].join(", ");
+      const nombres = nombresDeCanales(rotos);
       alertas.push({
         clase: "canal",
         severidad: "media",

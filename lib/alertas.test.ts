@@ -318,6 +318,115 @@ describe("canal mudo: lo que el proveedor nos afirmó", () => {
   });
 });
 
+describe("canal-mudo: el texto no esconde ningún canal, concuerda y dice CUÁL canal es", () => {
+  const texto = (a: Alerta) => `${a.titulo} | ${a.detalle}`;
+  const meta = { proveedor: "META_CLOUD" };
+  const evo = { proveedor: "EVOLUTION_BAILEYS" };
+
+  it("con un DESCONECTADO y dos esperando QR, el texto nombra a los TRES grupos (los QR no quedan invisibles)", () => {
+    const f = madura({
+      canales: [
+        { id: "c1", tipo: "WHATSAPP", ...meta, chequeo: chequeo("DESCONECTADO") },
+        { id: "c2", tipo: "SMS", proveedor: "TWILIO_SMS", chequeo: chequeo("QR_PENDIENTE") },
+        { id: "c3", tipo: "EMAIL", proveedor: "SMTP", chequeo: chequeo("QR_PENDIENTE") },
+      ],
+    });
+    const [a] = calcular(f);
+    expect(a).toMatchObject({ clase: "canal-mudo", severidad: "alta" });
+    expect(texto(a)).toContain("WhatsApp (Meta)");
+    expect(texto(a)).toContain("SMS (Twilio)");
+    expect(texto(a)).toContain("Email (SMTP)");
+    expect(a.titulo).toContain("3 canales");
+  });
+
+  it("en ese caso dice qué es cada cosa: uno desconectado, dos esperando el QR", () => {
+    const f = madura({
+      canales: [
+        { id: "c1", tipo: "WHATSAPP", ...meta, chequeo: chequeo("DESCONECTADO") },
+        { id: "c2", tipo: "SMS", proveedor: "TWILIO_SMS", chequeo: chequeo("QR_PENDIENTE") },
+        { id: "c3", tipo: "EMAIL", proveedor: "SMTP", chequeo: chequeo("QR_PENDIENTE") },
+      ],
+    });
+    const [a] = calcular(f);
+    expect(a.titulo).toContain("1 desconectado");
+    expect(a.titulo).toContain("2 esperan el QR");
+    expect(a.detalle).toContain("Además, SMS (Twilio), Email (SMTP) no están vinculados todavía");
+  });
+
+  it("un solo DESCONECTADO: singular y dice cuál", () => {
+    const [a] = calcular(madura({ canales: [{ tipo: "WHATSAPP", ...meta, chequeo: chequeo("DESCONECTADO") }] }));
+    expect(a.detalle).toContain("WhatsApp (Meta) no está conectado");
+  });
+
+  it("dos DESCONECTADO de tipos distintos: plural ('no están conectados') y nombra los dos", () => {
+    const f = madura({
+      canales: [
+        { id: "c1", tipo: "WHATSAPP", ...meta, chequeo: chequeo("DESCONECTADO") },
+        { id: "c2", tipo: "SMS", proveedor: "TWILIO_SMS", chequeo: chequeo("DESCONECTADO") },
+      ],
+    });
+    const [a] = calcular(f);
+    expect(a.detalle).toContain("WhatsApp (Meta)");
+    expect(a.detalle).toContain("SMS (Twilio)");
+    expect(a.detalle).toContain("no están conectados");
+    expect(a.detalle).not.toContain("no está conectado");
+  });
+
+  it("dos WhatsApp del mismo proveedor desconectados: no se colapsan en uno solo, dice '2'", () => {
+    const f = madura({
+      canales: [
+        { id: "c1", tipo: "WHATSAPP", ...evo, chequeo: chequeo("DESCONECTADO") },
+        { id: "c2", tipo: "WHATSAPP", ...evo, chequeo: chequeo("DESCONECTADO") },
+      ],
+    });
+    const [a] = calcular(f);
+    expect(a.detalle).toContain("2 WhatsApp (Evolution)");
+    expect(a.detalle).toContain("no están conectados");
+  });
+
+  it("sólo QR: singular y plural, con el canal identificado", () => {
+    const uno = calcular(madura({ canales: [{ tipo: "WHATSAPP", ...evo, chequeo: chequeo("QR_PENDIENTE") }] }))[0];
+    expect(uno.detalle).toContain("WhatsApp (Evolution) no está vinculado todavía");
+    const dos = calcular(
+      madura({
+        canales: [
+          { id: "c1", tipo: "WHATSAPP", ...evo, chequeo: chequeo("QR_PENDIENTE") },
+          { id: "c2", tipo: "WHATSAPP", ...meta, chequeo: chequeo("QR_PENDIENTE") },
+        ],
+      }),
+    )[0];
+    expect(dos.detalle).toContain("WhatsApp (Evolution)");
+    expect(dos.detalle).toContain("WhatsApp (Meta)");
+    expect(dos.detalle).toContain("no están vinculados todavía");
+  });
+
+  it("canal-falla también dice cuál canal es y concuerda", () => {
+    const uno = calcular(madura({ canales: [{ tipo: "WHATSAPP", ...meta, chequeo: chequeo("FALLA_INTERNA") }] }))[0];
+    expect(uno.detalle).toContain("WhatsApp (Meta)");
+    const dos = calcular(
+      madura({
+        canales: [
+          { id: "c1", tipo: "WHATSAPP", ...meta, chequeo: chequeo("FALLA_INTERNA") },
+          { id: "c2", tipo: "SMS", proveedor: "TWILIO_SMS", chequeo: chequeo("FALLA_INTERNA") },
+        ],
+      }),
+    )[0];
+    expect(dos.detalle).toContain("SMS (Twilio)");
+  });
+
+  it("canal (mensajes fallando) y entrante identifican el canal, no sólo el tipo", () => {
+    const rota = calcular(madura({ canales: [{ tipo: "WHATSAPP", ...evo, fallando: true }] }))[0];
+    expect(rota.detalle).toContain("WhatsApp (Evolution)");
+    const muda = calcular(madura({ canales: [{ tipo: "WHATSAPP", ...evo, ultimo_entrante_en: hace(30) }] }))[0];
+    expect(muda.detalle).toContain("WhatsApp (Evolution)");
+  });
+
+  it("un proveedor que la consola no conoce se dice tal cual, no se esconde", () => {
+    const [a] = calcular(madura({ canales: [{ tipo: "WHATSAPP", proveedor: "NUEVO_PROV", chequeo: chequeo("DESCONECTADO") }] }));
+    expect(a.detalle).toContain("WhatsApp (NUEVO_PROV)");
+  });
+});
+
 describe("canal-falla: no pudimos ni preguntar", () => {
   const f = () => madura({ canales: [{ chequeo: chequeo("FALLA_INTERNA") }] });
 
