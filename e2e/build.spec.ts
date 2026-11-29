@@ -59,6 +59,7 @@ const PANTALLAS: { ruta: string; identidad: string[] }[] = [
   { ruta: "/consumo", identidad: ["Consumo y techo"] },
   { ruta: "/cuenta", identidad: ["Quién está usando esta consola."] },
   { ruta: "/mi-empresa", identidad: ["Consumo de este mes"] },
+  { ruta: "/canales", identidad: ["Por dónde habla tu empresa"] },
 ];
 
 let servidor: ChildProcess | undefined;

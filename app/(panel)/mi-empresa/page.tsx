@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { connection } from "next/server";
 import { BarraDeTecho } from "@/componentes/barra-techo";
 import { leerMiEmpresa } from "@/lib/panel";
@@ -21,6 +22,9 @@ export default async function MiEmpresa() {
         <BarraDeTecho nombre={empresa.nombre} enviados={empresa.consumo_del_mes} techo={empresa.techo_mensual} />
         {empresa.estado === "SUSPENDIDO" ? <p className={estilos.estado}>Tu empresa está suspendida.</p> : null}
       </section>
+      <p className={estilos.estado}>
+        <Link href="/canales">Ver los canales de tu empresa</Link>
+      </p>
     </>
   );
 }

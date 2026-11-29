@@ -1,0 +1,28 @@
+/* Cada canal es una ficha: cómo está, y lo que se puede hacer con él. */
+.lista { display: grid; gap: 14px; list-style: none; padding: 0; margin: 0; }
+.ficha { background: var(--superficie); border: 1px solid var(--borde); border-radius: 3px; padding: 16px 18px; }
+.cabeza { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.cabeza h2 { font-family: var(--fuente-display), sans-serif; font-size: 16px; margin: 0; }
+.tipo { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.11em; color: var(--hilo-3); font-weight: 600; }
+.datos { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px 24px; margin: 0 0 14px; }
+.datos dt { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.11em; color: var(--hilo-3); font-weight: 600; margin-bottom: 3px; }
+.datos dd { margin: 0; overflow-wrap: anywhere; }
+.mono { font-family: var(--fuente-datos), monospace; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.acciones { border-top: 1px solid var(--borde); padding-top: 14px; }
+.nota { color: var(--apagado); font-size: 13px; margin: 0; }
+.falla { color: var(--mal); font-size: 13px; margin: 0 0 12px; }
+.vacio { background: var(--superficie); border: 1px solid var(--borde); border-radius: 3px; padding: 22px 16px; color: var(--apagado); margin: 0; }
+
+.renovar summary { cursor: pointer; font-size: 13.5px; font-weight: 600; width: fit-content; }
+.renovar summary:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+.renovar form { margin-top: 14px; max-width: 460px; }
+.ayuda { font-size: 12.5px; color: var(--apagado); margin: 0 0 14px; }
+.aviso { border-left: 3px solid var(--mal); background: var(--panel-2); font-size: 13.5px; padding: 10px 12px; margin: 0 0 16px; border-radius: 0 3px 3px 0; }
+.mal { border-left-color: var(--mal); }
+.bien { border-left-color: var(--bien); }
+.campo { display: grid; gap: 6px; margin-bottom: 16px; }
+.etiqueta { font-size: 11px; text-transform: uppercase; letter-spacing: 0.13em; color: var(--apagado); font-weight: 600; }
+.entrada { font-family: var(--fuente-datos), monospace; font-size: 15px; color: var(--texto); background: var(--fondo); border: 1px solid var(--borde); border-radius: 3px; padding: 10px 12px; width: 100%; }
+.entrada:focus-visible, .primario:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+.primario { font-family: var(--fuente-cuerpo), sans-serif; font-size: 13.5px; font-weight: 600; border-radius: 3px; padding: 9px 15px; cursor: pointer; background: var(--acento); border: 1px solid var(--acento); color: var(--fondo); }
+.primario:disabled { opacity: 0.6; cursor: progress; }
