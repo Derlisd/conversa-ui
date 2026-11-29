@@ -33,9 +33,11 @@ export default async function CanalesDeEmpresa({
   const canales = await leerCanales(empresa.id);
   // Cuál canal falla lo dice el tablero (`canales[].fallando`), el MISMO dato que dibuja el chip roto en "Hoy" y que
   // dispara la alerta "Ver canales": se lee acá, fresco, no se arrastra por la URL (que podría quedar vieja o mentir).
-  const fallando = new Set(
-    (await leerTablero()).find((f) => f.id === empresa.id)?.canales.filter((c) => c.fallando).map((c) => c.id),
-  );
+  const delTablero = new Map(((await leerTablero()).find((f) => f.id === empresa.id)?.canales ?? []).map((c) => [c.id, c]));
+  const fallando = new Set([...delTablero.values()].filter((c) => c.fallando).map((c) => c.id));
+  // El estado de la sesión sale del MISMO tablero que el chip de "Hoy": las dos pantallas dicen lo mismo. Un canal que el
+  // tablero no trae (recién creado) no está medido: "no se puede saber", nunca "sano".
+  const SIN_MEDIR = { estado: null, en: null, desde: null, rancio: true } as const;
 
   return (
     <>
@@ -68,7 +70,7 @@ export default async function CanalesDeEmpresa({
               <div className={propios.cabeza}>
                 <h2>{c.proveedor}</h2>
                 <span className={propios.tipo}>{esTipo(c.tipo) ? ETIQUETA_TIPO[c.tipo] : c.tipo}</span>
-                <ChipCanal tipo={c.tipo} fallando={fallando.has(c.id)} />
+                <ChipCanal tipo={c.tipo} fallando={fallando.has(c.id)} chequeo={delTablero.get(c.id)?.chequeo ?? SIN_MEDIR} />
               </div>
               {fallando.has(c.id) ? (
                 <p className={propios.falla}>Este canal tiene mensajes fallidos en las últimas 24 horas.</p>

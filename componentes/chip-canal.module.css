@@ -22,6 +22,18 @@
 }
 
 
+.aviso {
+  color: var(--atencion);
+  border-color: color-mix(in srgb, var(--atencion) 55%, transparent);
+  background: color-mix(in srgb, var(--atencion) 9%, transparent);
+}
+
+/* No se puede saber: neutro y punteado, a propósito lejos del verde (el verde es "sabemos que está bien"). */
+.incierto {
+  color: var(--apagado);
+  border-style: dashed;
+}
+
 .soloLector {
   position: absolute;
   width: 1px;

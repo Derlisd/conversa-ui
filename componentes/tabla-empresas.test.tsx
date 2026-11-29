@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import type { FilaTablero } from "@/lib/alertas";
+import type { CanalTablero, FilaTablero } from "@/lib/alertas";
 import { TablaEmpresas } from "./tabla-empresas";
 
 function fila(c: Partial<FilaTablero> = {}): FilaTablero {
@@ -50,10 +50,23 @@ describe("TablaEmpresas: la barra de techo usa el umbral de las alertas", () => 
   it("un canal fallando se dibuja roto y lo dice sin color; uno sano, no", () => {
     const roto = render(fila({ canales: [{ id: "c", tipo: "WHATSAPP", proveedor: "META_CLOUD", fallando: true, ...RESTO }] }));
     expect(roto).toMatch(/_roto_/);
-    expect(roto).toContain("(fallando)");
+    expect(roto).toContain("(fallando");
     expect(roto).toContain("! WA");
-    const sano = render(fila({ canales: [{ id: "c", tipo: "WHATSAPP", proveedor: "META_CLOUD", fallando: false, ...RESTO }] }));
+    const sano = render(fila({ canales: [{ id: "c", tipo: "WHATSAPP", proveedor: "META_CLOUD", fallando: false, ...RESTO, chequeo: { estado: "CONECTADO", en: null, desde: null, rancio: false } }] }));
     expect(sano).toMatch(/_vivo_/);
-    expect(sano).not.toContain("(fallando)");
+    expect(sano).not.toContain("fallando");
+  });
+});
+
+describe("TablaEmpresas: el chip dice el estado de la sesión, no sólo si fallan mensajes", () => {
+  const canal = (chequeo: CanalTablero["chequeo"]) => ({ id: "c1", tipo: "WHATSAPP", proveedor: "META_CLOUD", fallando: false, ...RESTO, chequeo });
+  it("un canal DESCONECTADO no se dibuja como sano", () => {
+    const html = render(fila({ canales: [canal({ estado: "DESCONECTADO", en: null, desde: null, rancio: false })] }));
+    expect(html).toContain("! WA");
+    expect(html).toContain("desconectado");
+  });
+  it("un canal NO_SONDEABLE dice que no se puede saber", () => {
+    const html = render(fila({ canales: [canal({ estado: "NO_SONDEABLE", en: null, desde: null, rancio: false })] }));
+    expect(html).toContain("? WA");
   });
 });

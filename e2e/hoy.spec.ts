@@ -102,7 +102,7 @@ test("el chip de un canal fallando está roto y lo dice sin depender del color",
   await abrirHoy(page);
   const chip = page.getByRole("row").filter({ hasText: D.nombre }).locator("span[title*='fallando']");
   await expect(chip).toHaveCount(1);
-  await expect(chip).toContainText("(fallando)");
+  await expect(chip).toContainText("(fallando");
   await expect(chip).toContainText("! WA");
   // y el de una empresa sin canal fallando no lo está
   await expect(page.getByRole("row").filter({ hasText: C.nombre }).locator("span[title*='fallando']")).toHaveCount(0);

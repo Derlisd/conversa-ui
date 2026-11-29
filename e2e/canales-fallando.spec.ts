@@ -73,7 +73,7 @@ test("el botón de la alerta lleva a los canales, y el que falla está marcado y
   await expect(sano).toHaveCount(1);
 
   // Lo dice sin depender del color...
-  await expect(roto).toContainText("(fallando)");
+  await expect(roto).toContainText("(fallando");
   await expect(roto).toContainText("mensajes fallidos en las últimas 24 horas");
   await expect(sano).not.toContainText("fallando");
   // ...y con el mismo color que "Hoy": el token --mal, no una clase que se llame parecido.
@@ -82,7 +82,7 @@ test("el botón de la alerta lleva a los canales, y el que falla está marcado y
   const enCanales = await colores(page, chipRoto);
   expect(enCanales.color).toBe(enCanales.mal);
   expect(enCanales.color).toBe(hoy.color);
-  const chipSano = sano.locator("span[title='WhatsApp']");
+  const chipSano = sano.locator("span[title^='WhatsApp']");
   await expect(chipSano).toHaveCount(1);
   expect((await colores(page, chipSano)).color).not.toBe(enCanales.mal);
 });

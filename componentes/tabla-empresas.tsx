@@ -78,7 +78,7 @@ export function TablaEmpresas({ filas }: { filas: FilaTablero[] }) {
                     ) : (
                       <div className={estilos.canales}>
                         {f.canales.map((c) => (
-                          <ChipCanal key={c.id} tipo={c.tipo} fallando={c.fallando} />
+                          <ChipCanal key={c.id} tipo={c.tipo} fallando={c.fallando} chequeo={c.chequeo} />
                         ))}
                       </div>
                     )}
