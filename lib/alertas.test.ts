@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agruparPorEmpresa, calcularAlertas, empresasConAlerta, nivelDeTecho, porcentajeDeTecho, type Alerta, type FilaTablero } from "./alertas";
+import { agruparPorEmpresa, calcularAlertas, empresasConAlerta, nivelDeTecho, porcentajeDeTecho, type Alerta, type ClaseAlerta, type FilaTablero } from "./alertas";
 
 type CanalTablero = FilaTablero["canales"][number];
 
@@ -733,6 +733,63 @@ describe("toda alerta nueva trae desde", () => {
   it("y se rotula como primer fallo visto, no como inicio del problema (la ventana es de 24 h)", () => {
     const [a] = calcular(madura({ canales: [{ fallando: true, fallando_desde: hace(5) }] }));
     expect(a.desdeRotulo).toBe("Primer fallo visto el");
+  });
+});
+
+describe("cada clase con desde lo rotula según lo que su fecha SIGNIFICA (la cuarta mentira)", () => {
+  /**
+   * Una entrada por clase, y es un `Record`: una clase nueva no compila hasta que alguien decida qué significa su fecha.
+   * `null`: la clase no lleva fecha (un contador mensual). El rótulo por defecto de la pantalla es "Desde el", y sólo es
+   * verdad cuando la fecha es cuándo EMPEZÓ el problema; una ventana de medición o un primer fallo visto NO lo son.
+   */
+  const ROTULO: Record<ClaseAlerta, string | null> = {
+    techo: null,
+    entregas: "Desde el",
+    canal: "Primer fallo visto el",
+    "canal-mudo": "Desde el",
+    "canal-falla": "Desde el",
+    entrante: "Desde el",
+    "sin-despachar": "Desde el",
+    "sin-acuse": "Desde el",
+    trabados: "Desde el",
+    tasa: "Medido desde el",
+    incompleta: "Desde el",
+    sonda: "Desde el",
+  };
+  const todas = () => [
+    ...calcular(
+      madura({
+        techo_mensual: 100,
+        mensajes_enviados: 90,
+        entregas_rendidas_sin_resolver: 1,
+        entregas_rendidas_sin_resolver_desde: hace(30),
+        mensajes_sin_despachar: 1,
+        mensajes_sin_despachar_desde: hace(2),
+        mensajes_sin_acuse: 1,
+        mensajes_sin_acuse_desde: hace(3),
+        mensajes_trabados_en_enviado: 1,
+        mensajes_trabados_en_enviado_desde: hace(4),
+        personas: 0,
+        canales: [{ id: "c1", fallando: true, fallando_desde: hace(5) }, { id: "c2", chequeo: chequeo("DESCONECTADO") }, { id: "c3", chequeo: chequeo("FALLA_INTERNA") }],
+      }),
+    ),
+    // `tasa` sola: con una tasa que dispara, `canal` se suprime.
+    ...calcular(madura({ mensajes_enviados: 100, mensajes_fallados: 30 })),
+    ...calcular(madura({ canales: [{ ultimo_entrante_en: hace(30) }] })),
+    ...calcular(madura({ canales: [{ chequeo: chequeo("CONECTADO", true) }] })),
+  ];
+
+  it("el fixture dispara las doce clases (si falta una, el test de abajo no la mira)", () => {
+    expect([...new Set(todas().map((a) => a.clase))].sort()).toEqual(Object.keys(ROTULO).sort());
+  });
+
+  it.each(Object.entries(ROTULO))("%s se lee '%s'", (clase, rotulo) => {
+    const delaClase = todas().filter((a) => a.clase === clase);
+    expect(delaClase.length).toBeGreaterThan(0);
+    for (const a of delaClase) {
+      if (rotulo === null) expect(a.desde, clase).toBeNull();
+      else expect(a.desdeRotulo ?? "Desde el", clase).toBe(rotulo);
+    }
   });
 });
 

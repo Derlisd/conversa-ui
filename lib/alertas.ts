@@ -330,6 +330,8 @@ function alertasDeSilencio(f: FilaTablero, ahora: Date): Alerta[] {
         detalle: `${entero(f.mensajes_fallados)} de ${entero(f.mensajes_enviados)} mensajes salientes.`,
         accion: { texto: "Ver canales", href: `/empresas/${f.id}/canales` },
         desde: inicioDeMes(ahora).toISOString(),
+        // El período en que se mide, no cuándo empezó el problema: los fallos pueden ser todos de hace una hora.
+        desdeRotulo: "Medido desde el",
       });
     }
   }
