@@ -112,11 +112,16 @@ export function rangoDePeriodo(cual: PeriodoDeConsumo, ahora: Date): { desde: Da
   return { desde: inicioDeMes(hasta), hasta };
 }
 
-/** El encabezado de "Hoy": cuántas empresas hay y cuántas (empresas, no alertas) necesitan algo. */
-export function resumenDeHoy(empresas: number, conAlerta: number): string {
+/**
+ * El encabezado de "Hoy": cuántas empresas hay y cuántas (empresas, no alertas) necesitan algo. `servicioConAlerta`: hay
+ * una alerta que no es de ninguna empresa (la sonda). No cuenta como empresa, pero el texto no puede afirmar que nada
+ * necesita atención con una alerta urgente justo debajo.
+ */
+export function resumenDeHoy(empresas: number, conAlerta: number, servicioConAlerta = false): string {
   if (empresas === 0) return "Todavía no hay ninguna empresa dada de alta.";
   const total = empresas === 1 ? "Una empresa conectada." : `${cantidadEnPalabras(empresas)} empresas conectadas.`;
-  if (conAlerta === 0) return `${total} Ninguna necesita que hagas algo.`;
-  if (conAlerta === 1) return `${total} Una necesita que hagas algo.`;
-  return `${total} ${cantidadEnPalabras(conAlerta)} necesitan que hagas algo.`;
+  const servicio = servicioConAlerta ? " El servicio también necesita que hagas algo." : "";
+  if (conAlerta === 0) return servicioConAlerta ? `${total} Ninguna empresa necesita que hagas algo, pero el servicio sí.` : `${total} Ninguna necesita que hagas algo.`;
+  if (conAlerta === 1) return `${total} Una necesita que hagas algo.${servicio}`;
+  return `${total} ${cantidadEnPalabras(conAlerta)} necesitan que hagas algo.${servicio}`;
 }

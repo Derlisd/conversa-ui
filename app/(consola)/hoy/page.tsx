@@ -37,7 +37,7 @@ export default async function Hoy() {
       <div className={estilos.encabezado}>
         <div>
           <h1>Hoy</h1>
-          <p className={estilos.sub}>{resumenDeHoy(filas.length, conAlerta.size)}</p>
+          <p className={estilos.sub}>{resumenDeHoy(filas.length, conAlerta.size, alertas.some((a) => a.empresaId === null))}</p>
         </div>
         <p className={estilos.reloj}>
           {formatearDiaLargo(ahora)}

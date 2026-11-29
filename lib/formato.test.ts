@@ -60,6 +60,17 @@ describe("resumenDeHoy: cuenta EMPRESAS, no alertas", () => {
   it("hora con segundos, en la zona de Paraguay", () => {
     expect(formatearHoraConSegundos(new Date("2026-10-19T17:02:09.000Z"))).toBe("14:02:09");
   });
+
+  it("sin empresas con problema pero con el servicio en problemas, no dice que ninguna necesita nada", () => {
+    expect(resumenDeHoy(1, 0, true)).toBe("Una empresa conectada. Ninguna empresa necesita que hagas algo, pero el servicio sí.");
+  });
+  it("con empresas con problema y el servicio también, lo dice", () => {
+    expect(resumenDeHoy(6, 2, true)).toBe("Seis empresas conectadas. Dos necesitan que hagas algo. El servicio también necesita que hagas algo.");
+    expect(resumenDeHoy(6, 1, true)).toBe("Seis empresas conectadas. Una necesita que hagas algo. El servicio también necesita que hagas algo.");
+  });
+  it("sin nada de nada sigue diciendo que ninguna necesita nada", () => {
+    expect(resumenDeHoy(1, 0, false)).toBe("Una empresa conectada. Ninguna necesita que hagas algo.");
+  });
 });
 
 describe("rangoDePeriodo (el selector de Consumo usa meses calendario de Asunción)", () => {

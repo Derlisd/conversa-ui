@@ -59,4 +59,8 @@ test("'Hoy' dibuja la fila de la empresa con los mismos estados que la pantalla 
   await expect(fila).toContainText("desconectado, según el proveedor");
   await expect(fila).toContainText("el proveedor no se puede sondear");
   await expect(fila).toContainText("medición vencida");
+  // El canal rancio hace saltar la alerta de la sonda (no es de ninguna empresa): el encabezado no puede decir que nada
+  // necesita atención con un "Urgente" abajo.
+  await expect(page.getByRole("list", { name: "Necesita tu atención" })).toContainText("No hay una medición reciente");
+  expect(await page.locator("h1 + p").innerText()).toContain("servicio");
 });
