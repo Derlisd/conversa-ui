@@ -538,9 +538,23 @@ describe("entrante: lo que no está llegando", () => {
     expect(clases(f)).not.toContain("entrante");
   });
 
-  it("un canal con la medición RANCIA sí puede alertar de entrante: una medición vieja no suprime nada", () => {
+  it("con la sonda caída (medición RANCIA) NO reaparece entrante: cuando no sabemos nada corresponde menos ruido, no más (M1)", () => {
     const f = madura({ canales: [{ chequeo: chequeo("DESCONECTADO", true), ultimo_entrante_en: null }] });
-    expect(clases(f)).toContain("entrante");
+    expect(clases(f)).toEqual(["sonda"]);
+  });
+
+  it("tampoco el handshake de Meta ni el 'dejó de recibir' de un canal rancio: lo cubre la alerta de la sonda", () => {
+    const sinHandshake = madura({ canales: [{ proveedor: "META_CLOUD", webhook_verificado_en: null, chequeo: chequeo("CONECTADO", true) }] });
+    expect(clases(sinHandshake)).toEqual(["sonda"]);
+    const dejo = madura({ canales: [{ ultimo_entrante_en: hace(40), chequeo: chequeo("CONECTADO", true) }] });
+    expect(clases(dejo)).toEqual(["sonda"]);
+  });
+
+  it("una sonda caída no multiplica alertas: el mismo canal pasa de 1 alerta (vigente) a 1 alerta (rancio), no a 2", () => {
+    const vigente = calcular(madura({ canales: [{ chequeo: chequeo("DESCONECTADO"), ultimo_entrante_en: null }] }));
+    const rancio = calcular(madura({ canales: [{ chequeo: chequeo("DESCONECTADO", true), ultimo_entrante_en: null }] }));
+    expect(vigente).toHaveLength(1);
+    expect(rancio).toHaveLength(1);
   });
 
   it("un canal CONECTADO que nunca recibió sigue alertando", () => {

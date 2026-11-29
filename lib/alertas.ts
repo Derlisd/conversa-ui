@@ -262,9 +262,11 @@ function alertasDeSilencio(f: FilaTablero, ahora: Date): Alerta[] {
   const graciaHandshakeMs = HANDSHAKE_GRACIA_HORAS * HORA;
   // Un canal que no recibe (según la API) no puede "callar". Y si el chequeo vigente dice que no pudimos llegar a él
   // (DESCONECTADO / FALLA_INTERNA), "nunca recibió nada" no es un hallazgo aparte: ya hay otra alerta para la misma
-  // causa y una sola cosa que hacer.
+  // causa y una sola cosa que hacer. Y con la medición RANCIA (la sonda no midió) no sabemos si es alcanzable: la
+  // alerta de la sonda ya lo dice, así que no se suma además "nunca recibió" en cada canal de cada empresa: cuando no
+  // sabemos nada corresponde menos ruido, no más (M1 de la revisión final).
   const alcanzable = (c: CanalTablero) =>
-    c.chequeo.rancio || (c.chequeo.estado !== "DESCONECTADO" && c.chequeo.estado !== "FALLA_INTERNA");
+    !c.chequeo.rancio && c.chequeo.estado !== "DESCONECTADO" && c.chequeo.estado !== "FALLA_INTERNA";
   const candidatos = f.canales.filter((c) => c.recibe_entrantes && alcanzable(c));
   const sinHandshake = candidatos.filter((c) => edad(c.creado_en) >= graciaHandshakeMs && c.proveedor === "META_CLOUD" && c.webhook_verificado_en === null);
   const maduros = candidatos.filter((c) => edad(c.creado_en) >= graciaMs);
