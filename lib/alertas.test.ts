@@ -782,6 +782,21 @@ describe("agruparPorEmpresa", () => {
     expect(agruparPorEmpresa([], filas)).toEqual([]);
   });
 
+  // Dos clientes pueden llamarse igual: en la base de desarrollo ya hay tres "Colas SA". Con el nombre
+  // solo, el operador ve dos encabezados idénticos y la agrupación falla en lo único que existe para
+  // contestar -- qué empresa está rota.
+  it("dos empresas con el MISMO nombre quedan distinguibles por su slug", () => {
+    const mismoNombre = [fila({ id: "x", nombre: "Colas SA", slug: "colas-uno" }), fila({ id: "y", nombre: "Colas SA", slug: "colas-dos" })];
+    const grupos = agruparPorEmpresa([alerta("techo", "media", "x"), alerta("techo", "media", "y")], mismoNombre);
+    expect(grupos.map((g) => g.nombre)).toEqual(["Colas SA", "Colas SA"]);
+    expect(grupos.map((g) => g.slug)).toEqual(["colas-uno", "colas-dos"]);
+  });
+
+  it("el grupo de la sonda no tiene slug: 'El servicio' no es una empresa", () => {
+    const [g] = agruparPorEmpresa([alerta("sonda", "alta", null)], filas);
+    expect(g.slug).toBeNull();
+  });
+
   it("calcularAlertas deja la sonda antes que las empresas de su misma severidad", () => {
     const f = madura({ id: "z", mensajes_enviados: 20, mensajes_fallados: 10, canales: [{ chequeo: { estado: "CONECTADO", en: hace(30), desde: null, rancio: true } }] });
     const grupos = agruparPorEmpresa(calcular(f), [f]);

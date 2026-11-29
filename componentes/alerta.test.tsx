@@ -13,9 +13,10 @@ const una: Alerta = {
   desde: null,
 };
 
-const grupo = (alertas: Alerta[], nombre = "Empresa Abc", empresaId: string | null = "abc"): GrupoAlertas => ({
+const grupo = (alertas: Alerta[], nombre = "Empresa Abc", empresaId: string | null = "abc", slug: string | null = "empresa-abc"): GrupoAlertas => ({
   empresaId,
   nombre,
+  slug,
   alertas,
   peor: alertas.some((a) => a.severidad === "alta") ? "alta" : "media",
 });
@@ -73,6 +74,26 @@ describe("Alertas", () => {
 
   it("el grupo del servicio no es una empresa: se titula como se le puso", () => {
     const sonda: Alerta = { ...una, clase: "sonda", empresaId: null, titulo: "La sonda no mide" };
-    expect(renderToStaticMarkup(<Alertas grupos={[grupo([sonda], "El servicio", null)]} />)).toContain("El servicio");
+    expect(renderToStaticMarkup(<Alertas grupos={[grupo([sonda], "El servicio", null, null)]} />)).toContain("El servicio");
+  });
+
+  // Dos clientes pueden llamarse igual (en la base de desarrollo hay tres "Colas SA"): sin el slug en el
+  // encabezado, dos grupos distintos se leen idénticos y no hay forma de saber a cuál llamar.
+  it("el encabezado muestra el slug junto al nombre, así dos empresas homónimas no se confunden", () => {
+    const otra: Alerta = { ...una, empresaId: "xyz" };
+    const html = renderToStaticMarkup(
+      <Alertas grupos={[grupo([una], "Colas SA", "abc", "colas-uno"), grupo([otra], "Colas SA", "xyz", "colas-dos")]} />,
+    );
+    expect(html).toContain("colas-uno");
+    expect(html).toContain("colas-dos");
+  });
+
+  // El encabezado cierra justo después del nombre: sin `<span>` adentro. Afirmado así y no con un
+  // `not.toContain("slug")`, porque el nombre de la clase lo hashea CSS Modules y esa aserción podría
+  // pasar (o fallar) por el hash y no por el render.
+  it("el grupo del servicio no muestra ningún slug (no tiene)", () => {
+    const sonda: Alerta = { ...una, clase: "sonda", empresaId: null };
+    const html = renderToStaticMarkup(<Alertas grupos={[grupo([sonda], "El servicio", null, null)]} />);
+    expect(html).toMatch(/<h3[^>]*>El servicio<\/h3>/);
   });
 });

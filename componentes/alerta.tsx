@@ -48,7 +48,12 @@ export function Alertas({ grupos }: { grupos: GrupoAlertas[] }) {
     <ul className={estilos.grupos} aria-label="Necesita tu atención">
       {grupos.map((g, gi) => (
         <li key={g.empresaId ?? "servicio"} className={estilos.grupo}>
-          <h3 className={estilos.empresa}>{g.nombre}</h3>
+          {/* El slug va al lado del nombre porque dos empresas pueden llamarse igual: sin él, dos grupos
+              distintos se leen idénticos y no hay forma de saber a cuál llamar. */}
+          <h3 className={estilos.empresa}>
+            {g.nombre}
+            {g.slug !== null && <span className={estilos.slug}>{g.slug}</span>}
+          </h3>
           <ul className={estilos.lista}>
             {g.alertas.map((a, i) => (
               <AlertaItem key={`${a.clase}-${i}`} alerta={a} fuerte={gi === primera && i === 0 && a.severidad === "alta"} />

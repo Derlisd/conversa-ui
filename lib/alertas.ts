@@ -435,20 +435,37 @@ export function calcularAlertas(filas: FilaTablero[], ahora: Date = new Date()):
   return alertas.sort((a, b) => Number(b.severidad === "alta") - Number(a.severidad === "alta"));
 }
 
-export type GrupoAlertas = { empresaId: string | null; nombre: string; alertas: Alerta[]; peor: "alta" | "media" };
+export type GrupoAlertas = {
+  empresaId: string | null;
+  nombre: string;
+  /**
+   * El identificador humano único de la empresa, o `null` para el grupo de la sonda ("El servicio",
+   * que no es una empresa).
+   *
+   * **No es decoración: el nombre solo no alcanza para saber a quién llamar.** Dos clientes pueden
+   * llamarse igual, y en la base de desarrollo ya hay tres empresas llamadas "Colas SA" y dos
+   * "Activo SA". Con el nombre solo, el operador ve encabezados idénticos y la agrupación falla en lo
+   * único que existe para contestar: *qué* empresa está rota.
+   */
+  slug: string | null;
+  alertas: Alerta[];
+  peor: "alta" | "media";
+};
 
 /**
  * Una lista plana intercala las alertas de empresas distintas y tapa lo que importa: que ESTA empresa está en
- * llamas. Agrupa por empresa (el nombre sale del tablero, no se copia en cada alerta); la que está peor primero y,
- * a igual severidad, el orden en que llegaron. La sonda (`empresaId: null`) es su propio grupo, "El servicio".
+ * llamas. Agrupa por empresa (el nombre y el slug salen del tablero, no se copian en cada alerta); la que está
+ * peor primero y, a igual severidad, el orden en que llegaron. La sonda (`empresaId: null`) es su propio grupo,
+ * "El servicio".
  */
 export function agruparPorEmpresa(alertas: Alerta[], filas: FilaTablero[]): GrupoAlertas[] {
   const grupos = new Map<string | null, GrupoAlertas>();
   for (const a of alertas) {
     let g = grupos.get(a.empresaId);
     if (!g) {
-      const nombre = a.empresaId === null ? "El servicio" : (filas.find((f) => f.id === a.empresaId)?.nombre ?? a.empresaId);
-      g = { empresaId: a.empresaId, nombre, alertas: [], peor: "media" };
+      const fila = a.empresaId === null ? undefined : filas.find((f) => f.id === a.empresaId);
+      const nombre = a.empresaId === null ? "El servicio" : (fila?.nombre ?? a.empresaId);
+      g = { empresaId: a.empresaId, nombre, slug: fila?.slug ?? null, alertas: [], peor: "media" };
       grupos.set(a.empresaId, g);
     }
     g.alertas.push(a);
