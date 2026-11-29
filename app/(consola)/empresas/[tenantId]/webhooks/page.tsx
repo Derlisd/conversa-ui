@@ -96,10 +96,7 @@ export default async function WebhooksDeEmpresa({
                   <dd>{formatearFecha(w.creado_en)}</dd>
                 </div>
               </dl>
-              {/* `undefined`: la API todavía no manda el registro; `null`: lo mandó y no hay nada. Sólo el segundo se dice. */}
-              {!w.activo && w.baja_por !== undefined ? (
-                <RegistroDeBaja baja_por={w.baja_por} baja_en={w.baja_en ?? null} baja_motivo={w.baja_motivo ?? null} />
-              ) : null}
+              {!w.activo ? <RegistroDeBaja baja_por={w.baja_por} baja_en={w.baja_en} baja_motivo={w.baja_motivo} /> : null}
               {w.activo || w.entregas.pendientes + w.entregas.rendidas > 0 ? (
                 <DarDeBaja tenantId={empresa.id} webhookId={w.id} destino={destino(w.url)} activo={w.activo} pendientes={w.entregas.pendientes} rendidas={w.entregas.rendidas} />
               ) : null}

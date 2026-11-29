@@ -22,6 +22,10 @@ const B = nuevaEmpresa(`E2E Webhooks B ${SUFIJO}`, `e2e-webhooks-b-${SUFIJO}`);
 const MUERTO = randomUUID();
 const SANO = randomUUID();
 const AJENO = randomUUID();
+/** Ya dado de baja antes (con su registro) y con una pendiente que quedó: la segunda baja no puede pisar el registro. */
+const VIEJO = randomUUID();
+const MOTIVO_VIEJO = `baja de antes ${SUFIJO}`;
+const MOTIVO_SEGUNDA = `segunda baja ${SUFIJO}`;
 /** Va en la consulta de la URL sembrada: la pantalla muestra origen y ruta, nunca la consulta. */
 const CENTINELA_URL = `token-${randomUUID()}`;
 const MOTIVO = `el cliente cerro ese endpoint ${SUFIJO}`;
@@ -39,6 +43,9 @@ test.beforeAll(() => {
   sembrarWebhookEn(A.id, MUERTO, "muerto");
   sembrarWebhookEn(A.id, SANO, "sano");
   sembrarWebhookEn(B.id, AJENO, "ajeno");
+  sembrarWebhookEn(A.id, VIEJO, "viejo");
+  sembrarEntrega(A.id, VIEJO, { estado: "PENDIENTE", intentos: 1, haceMs: 60_000 });
+  psql(`UPDATE webhooks_salientes SET activo = false, baja_por = (SELECT id FROM usuarios LIMIT 1), baja_en = now() - interval '3 days', baja_motivo = '${MOTIVO_VIEJO}' WHERE id = '${VIEJO}';`);
   sembrarEntrega(A.id, MUERTO, { estado: "PENDIENTE", intentos: 1, haceMs: 60_000 });
   sembrarEntrega(A.id, MUERTO, { estado: "RENDIDA", intentos: 5, haceMs: 120_000 });
   sembrarEntrega(A.id, MUERTO, { estado: "RENDIDA", intentos: 5, haceMs: 180_000 });
@@ -117,6 +124,36 @@ test("una baja con motivo deja el endpoint dado de baja y la pantalla dice cuán
   await expect(cuenta(page, MUERTO, "Pendientes")).toHaveText("0");
   await expect(cuenta(page, MUERTO, "Rendidas")).toHaveText("0");
   await expect(cuenta(page, MUERTO, "Canceladas")).toHaveText("4");
+});
+
+test("la pantalla muestra el registro de la baja: el motivo que se escribió, cuándo y por quién (el id del usuario, no un nombre)", async ({ page }) => {
+  await abrir(page);
+  const registro = ficha(page, MUERTO).locator("p", { hasText: "Dado de baja" });
+  await expect(registro).toContainText(`Motivo: ${MOTIVO}`);
+  const quien = psql(`SELECT baja_por FROM webhooks_salientes WHERE id = '${MUERTO}';`).trim();
+  expect(quien).toMatch(/^[0-9a-f-]{36}$/);
+  await expect(registro).toContainText(`por el usuario ${quien}`);
+  await expect(registro).toContainText(/\d{1,2} \w{3} \d{4}/);
+});
+
+test("un endpoint ya dado de baja con entregas que quedaron dice qué va a pasar de verdad, y su registro de antes se ve", async ({ page }) => {
+  await abrir(page);
+  await expect(ficha(page, VIEJO)).toContainText(`Motivo: ${MOTIVO_VIEJO}`);
+  await ficha(page, VIEJO).getByText("Cancelar las entregas que le quedan").click();
+  const texto = await ficha(page, VIEJO).locator("form").innerText();
+  expect(texto).toContain("Este endpoint ya está dado de baja");
+  expect(texto).not.toContain("desactivar");
+});
+
+test("dar de baja una segunda vez cancela lo que quedaba y NO pisa el registro de la primera", async ({ page }) => {
+  await abrir(page);
+  await ficha(page, VIEJO).getByText("Cancelar las entregas que le quedan").click();
+  await ficha(page, VIEJO).getByLabel("Motivo (obligatorio)").fill(MOTIVO_SEGUNDA);
+  await ficha(page, VIEJO).getByRole("button", { name: "Cancelar sus entregas" }).click();
+  await expect(page).toHaveURL(new RegExp(`baja=1$`));
+  await expect(ficha(page, VIEJO)).toContainText(`Motivo: ${MOTIVO_VIEJO}`);
+  await expect(ficha(page, VIEJO)).not.toContainText(MOTIVO_SEGUNDA);
+  expect(psql(`SELECT baja_motivo FROM webhooks_salientes WHERE id = '${VIEJO}';`).trim()).toBe(MOTIVO_VIEJO);
 });
 
 test("lo que la baja dejó en la base: quién, cuándo y por qué, y sólo en lo que correspondía", () => {

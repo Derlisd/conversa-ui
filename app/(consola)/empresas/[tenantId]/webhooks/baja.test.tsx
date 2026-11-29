@@ -21,6 +21,9 @@ describe("DarDeBaja: dice lo que va a pasar de verdad", () => {
     expect(t).toContain("cancelar las entregas que le quedan");
     expect(t).toContain("pendientes (2) y rendidas (1)");
   });
+  it("y no sugiere que la baja anterior se pisa: dice que su registro no cambia", () => {
+    expect(sinEtiquetas(form({ activo: false }))).toContain("El registro de la baja anterior (quién, cuándo y por qué) no cambia");
+  });
 });
 
 describe("DarDeBaja: nombres accesibles que distinguen un endpoint de otro (M6)", () => {
@@ -53,7 +56,7 @@ describe("RegistroDeBaja: el motivo que se guardó, se ve (M5)", () => {
 
   it("muestra quién, cuándo y por qué", () => {
     const t = reg({ baja_por: "operador@conversa.test", baja_en: "2026-11-20T15:00:00.000Z", baja_motivo: "el cliente cerró ese endpoint" });
-    expect(t).toContain("operador@conversa.test");
+    expect(t).toContain("por el usuario operador@conversa.test");
     expect(t).toContain("20 nov 2026");
     expect(t).toContain("el cliente cerró ese endpoint");
   });

@@ -180,12 +180,12 @@ export type WebhookSaliente = {
   creado_en: string;
   entregas: { pendientes: number; rendidas: number; canceladas: number };
   /**
-   * El registro de la baja, para un endpoint que ya no está activo. `null`: la API lo mandó y no se guardó. Ausente
-   * (`undefined`): la API todavía no lo manda, y la pantalla no dice nada de él en vez de decir que no existe.
+   * El registro de la baja de un endpoint inactivo; `null` si no se guardó. Se escribe UNA vez: dar de baja otra vez no lo
+   * pisa. `baja_por` es el id del usuario (la API no hace join a usuarios): no es un nombre.
    */
-  baja_por?: string | null;
-  baja_en?: string | null;
-  baja_motivo?: string | null;
+  baja_por: string | null;
+  baja_en: string | null;
+  baja_motivo: string | null;
 };
 
 /** Recurso concreto: un 404 acá es legítimo (empresa ajena o inexistente) y NO manda a `/sin-acceso`. */

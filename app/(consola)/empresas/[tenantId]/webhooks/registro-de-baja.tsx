@@ -12,7 +12,8 @@ export function RegistroDeBaja({ baja_por, baja_en, baja_motivo }: { baja_por: s
     return <p className={propios.registro}>De esta baja no quedó registrado quién la hizo, cuándo ni por qué.</p>;
   }
   const cuando = baja_en === null ? "" : ` el ${formatearFecha(baja_en)}`;
-  const quien = baja_por === null ? "" : ` por ${baja_por}`;
+  // `baja_por` es el id del usuario, sin join: se dice como lo que es, no se disfraza de nombre.
+  const quien = baja_por === null ? "" : ` por el usuario ${baja_por}`;
   return (
     <p className={propios.registro}>
       Dado de baja{cuando}
