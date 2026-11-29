@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ErrorApi, apiFetch } from "@/lib/api";
+import { RUTA_DEL_PANEL } from "@/lib/panel";
 import { leerSesion } from "@/lib/sesion";
 
 /**
@@ -77,7 +78,7 @@ export async function crearEmpresa(_previo: EstadoEmpresa, formData: FormData): 
     });
   } catch (error) {
     // Con sesión viva, un 404 de la colección de operador es "esta persona no tiene acceso" (Ruling P2-G).
-    if (error instanceof ErrorApi && error.status === 404) redirect("/sin-acceso");
+    if (error instanceof ErrorApi && error.status === 404) redirect(RUTA_DEL_PANEL);
     return { valores, error: mensajeDeEmpresa(error) };
   }
 

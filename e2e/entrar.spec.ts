@@ -10,10 +10,10 @@ import { denunciarThrottle } from "./throttle";
  * pantalla**: cada login cuesta del presupuesto de throttle de la API (10 por
  * minuto, `@Throttle` de `POST /auth/login`), y el resto de la suite reusa la
  * sesión de `e2e/global-setup.ts`. Cuenta de logins de este archivo: UNO por
- * test, cinco en total (+1 del global-setup = 6). Un test nuevo que entre acá
+ * test, seis en total (+2 del global-setup = 8 de los 10 por minuto: ver su encabezado). Un test nuevo que entre acá
  * tiene que sumarse a esa cuenta.
  *
- * Las personas de los casos "dos empresas" y "sin es_operador" las crea el
+ * Las personas de los casos "dos empresas", "ADMIN sin es_operador", "AGENTE" y "roles mezclados" las crea el
  * propio spec por HTTP, con la sesión del operador (la del global-setup): el
  * operador sembrado tiene UNA sola membresía y es operador.
  */
@@ -31,7 +31,9 @@ type Datos = {
   empresaA: { id: string; nombre: string };
   empresaB: { id: string; nombre: string };
   dosEmpresas: { email: string; password: string };
-  sinOperador: { email: string; password: string };
+  agente: { email: string; password: string };
+  mezclada: { email: string; password: string };
+  empresaC: { id: string; nombre: string };
 };
 let datos: Datos;
 
@@ -70,11 +72,11 @@ test.beforeAll(async () => {
     const empresaA = await crearEmpresa("A");
     const empresaB = await crearEmpresa("B");
 
-    const alta = async (email: string, password: string, tenantId: string) => {
+    const alta = async (email: string, password: string, tenantId: string, rol: "ADMIN" | "AGENTE" = "ADMIN") => {
       const { usuario_id } = await post<{ usuario_id: string }>(api, `operador/empresas/${tenantId}/personas`, {
         email,
         password,
-        rol: "ADMIN",
+        rol,
       });
       if (!usuarioIds.includes(usuario_id)) usuarioIds.push(usuario_id);
     };
@@ -84,10 +86,18 @@ test.beforeAll(async () => {
     await alta(dosEmpresas.email, dosEmpresas.password, empresaA.id);
     await alta(dosEmpresas.email, dosEmpresas.password, empresaB.id);
 
-    const sinOperador = { email: `e2e-sin-${SUFIJO}@example.com`, password: randomBytes(12).toString("hex") };
-    await alta(sinOperador.email, sinOperador.password, empresaA.id);
+    // El AGENTE: entra, va al panel y la API le responde 403; es el público de /sin-acceso.
+    const agente = { email: `e2e-agente-${SUFIJO}@example.com`, password: randomBytes(12).toString("hex") };
+    await alta(agente.email, agente.password, empresaA.id, "AGENTE");
 
-    datos = { empresaA, empresaB, dosEmpresas, sinOperador };
+    // ADMIN en A y B, AGENTE en C: el selector ofrece sólo A y B.
+    const empresaC = await crearEmpresa("C");
+    const mezclada = { email: `e2e-mezcla-${SUFIJO}@example.com`, password: randomBytes(12).toString("hex") };
+    await alta(mezclada.email, mezclada.password, empresaA.id);
+    await alta(mezclada.email, mezclada.password, empresaB.id);
+    await alta(mezclada.email, mezclada.password, empresaC.id, "AGENTE");
+
+    datos = { empresaA, empresaB, dosEmpresas, agente, mezclada, empresaC };
   } finally {
     await api.dispose();
   }
@@ -181,33 +191,58 @@ test("una persona con dos empresas elige entre las dos", async ({ page, context 
 
   await page.getByRole("button", { name: new RegExp(datos.empresaB.nombre) }).click();
 
-  // No es operadora, así que aterriza en la explicación; lo que importa acá es
+  // No es operadora, así que aterriza en el panel; lo que importa acá es
   // que la sesión quedó en la empresa que se eligió, la segunda.
-  await expect(page).toHaveURL(/\/sin-acceso$/);
+  await expect(page).toHaveURL(/\/mi-empresa$/);
+  await expect(page.getByRole("heading", { name: datos.empresaB.nombre, level: 1 })).toBeVisible();
   expect(await tenantDeLaSesion(context)).toBe(datos.empresaB.id);
 });
 
-test("una persona sin es_operador entra pero recibe una explicación, no una pantalla vacía", async ({
-  page,
-  context,
-}) => {
-  // Review Focus 2. Una sola membresía: entra directo y cae en la explicación.
-  await llenar(page, datos.sinOperador.email, datos.sinOperador.password);
+test.describe("una ADMIN sin es_operador, con la sesión del global-setup (que ya afirmó que entra al panel)", () => {
+  test.use({ storageState: "e2e/.auth/admin.json" });
+
+  test("escribir /hoy a mano termina en el panel de su empresa, no en una pantalla vacía", async ({ page }) => {
+    // P2-G de verdad: con sesión viva y sin es_operador, /hoy da 404 de colección y la consola manda al panel.
+    await page.goto("/hoy");
+    await expect(page).toHaveURL(/\/mi-empresa$/);
+    await expect(page.getByRole("navigation", { name: "Secciones" })).toHaveCount(0);
+  });
+
+  test("ofrece salir: tira la cookie y vuelve al primer paso", async ({ page, context }) => {
+    await page.goto("/mi-empresa");
+    await page.getByRole("button", { name: "Salir" }).click();
+    await expect(page).toHaveURL(/\/entrar$/);
+    expect((await context.cookies()).some((c) => c.name === NOMBRE_COOKIE_SESION)).toBe(false);
+  });
+});
+
+test("un AGENTE entra, el panel le dice que no y /sin-acceso lo explica con palabras", async ({ page, context }) => {
+  await llenar(page, datos.agente.email, datos.agente.password);
 
   await expect(page).toHaveURL(/\/sin-acceso$/);
-  await expect(
-    page.getByRole("heading", { name: "Tu cuenta no tiene acceso a la consola de operador" }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Tu cuenta no tiene acceso al panel de tu empresa" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Secciones" })).toHaveCount(0);
 
-  // P2-G de verdad: con sesión viva y sin es_operador, escribir /hoy a mano vuelve a la explicación.
+  // Escribir el panel a mano vuelve a la explicación: el 403 de la API, no un claim del JWT.
+  await page.goto("/mi-empresa");
+  await expect(page).toHaveURL(/\/sin-acceso$/);
+  // Y la consola: /hoy -> 404 de la colección -> panel -> 403 -> explicación.
   await page.goto("/hoy");
   await expect(page).toHaveURL(/\/sin-acceso$/);
 
-  // Y ofrece salir: tira la cookie y vuelve al primer paso.
   await page.getByRole("button", { name: "Salir" }).click();
   await expect(page).toHaveURL(/\/entrar$/);
   expect((await context.cookies()).some((c) => c.name === NOMBRE_COOKIE_SESION)).toBe(false);
+});
+
+test("el selector del login NO ofrece las empresas donde la persona es AGENTE", async ({ page }) => {
+  await llenar(page, datos.mezclada.email, datos.mezclada.password);
+
+  await expect(page.getByRole("heading", { name: "Elegí una empresa" })).toBeVisible();
+  await expect(page.getByRole("button", { name: new RegExp(datos.empresaA.nombre) })).toBeVisible();
+  await expect(page.getByRole("button", { name: new RegExp(datos.empresaB.nombre) })).toBeVisible();
+  // Sin esto, elegirla lleva al panel y el panel la rechaza con 403 justo después de elegir.
+  await expect(page.getByRole("button", { name: new RegExp(datos.empresaC.nombre) })).toHaveCount(0);
 });
 
 test("el token de selección vencido manda de vuelta al primer paso", async ({ page }) => {

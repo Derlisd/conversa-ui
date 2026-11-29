@@ -1,6 +1,7 @@
 import "server-only";
 import { notFound, redirect } from "next/navigation";
 import { apiFetch, ErrorApi } from "./api";
+import { RUTA_DEL_PANEL } from "./panel";
 import type { FilaTablero } from "./alertas";
 import { inicioDeMes } from "./formato";
 
@@ -19,7 +20,8 @@ function sinCupo(error: unknown): void {
  * 404. El JWT no lo dice (los guards de la API resuelven al operador contra la
  * base, y un claim sería decorativo y quedaría viejo el día que se revoque el
  * acceso), así que **un 404 de `/operador/...` con sesión viva** significa "esta
- * persona no tiene acceso a la consola" y va a `/sin-acceso`. Sin esto, quien
+ * persona no es operadora" y va al panel de su empresa (`RUTA_DEL_PANEL`); si
+ * tampoco es `ADMIN`, el panel le responde 403 y `leerMiEmpresa` la manda a `/sin-acceso`. Sin esto, quien
  * escribe `/hoy` a mano ve una pantalla en blanco que se lee como "se rompió".
  *
  * Por qué es seguro leer el 404 así: la sesión ya se juzgó por la cookie
@@ -36,7 +38,7 @@ export async function leerColeccionDeOperador<T>(ruta: string): Promise<T> {
     return await apiFetch<T>(ruta);
   } catch (error) {
     sinCupo(error);
-    if (error instanceof ErrorApi && error.status === 404) redirect("/sin-acceso");
+    if (error instanceof ErrorApi && error.status === 404) redirect(RUTA_DEL_PANEL);
     throw error;
   }
 }

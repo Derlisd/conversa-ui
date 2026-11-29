@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/** Ruling P2-G: el mapeo 404 -> /sin-acceso es puro; se prueba sin gastar un login. */
+/** Ruling P2-G: el mapeo 404 -> /mi-empresa (el panel) es puro; se prueba sin gastar un login. */
 const mocks = vi.hoisted(() => ({ apiFetch: vi.fn() }));
 
 vi.mock("@/lib/api", async (importOriginal) => ({
@@ -22,9 +22,9 @@ import { darDeBajaWebhook, leerTablero, leerWebhooksSalientes } from "./operador
 beforeEach(() => vi.clearAllMocks());
 
 describe("leerTablero", () => {
-  it("un 404 con sesión viva manda a /sin-acceso", async () => {
+  it("un 404 con sesión viva manda al panel de su empresa (ya no a /sin-acceso: el panel decide si es AGENTE)", async () => {
     mocks.apiFetch.mockRejectedValue(new ErrorApi(404, null, "/operador/tablero"));
-    await expect(leerTablero()).rejects.toThrow("REDIRECT /sin-acceso");
+    await expect(leerTablero()).rejects.toThrow("REDIRECT /mi-empresa");
   });
 
   it("un 429 (throttle de /operador/*) manda a /limite, que lo nombra, y no a la pantalla genérica de error", async () => {

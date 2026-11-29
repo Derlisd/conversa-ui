@@ -3,7 +3,9 @@
 import { redirect } from "next/navigation";
 import { ErrorApi, apiFetch } from "@/lib/api";
 import { borrarSesion, guardarSesion } from "@/lib/sesion";
+import { RUTA_DEL_PANEL } from "@/lib/panel";
 import { AVISOS, type CodigoAviso } from "./avisos";
+import { empresasParaElegir } from "./empresas";
 
 /**
  * Las dos Server Actions de la pantalla de entrar.
@@ -66,11 +68,12 @@ export async function entrar(_previo: EstadoEntrar, formData: FormData): Promise
 
   // §11.2: con una sola membresía la persona entra directo. El backend
   // siempre hace dos pasos (decisión del Proyecto 1); encadenarlos es de acá.
-  if (respuesta.empresas.length === 1) {
-    return finalizar(respuesta.token_seleccion, respuesta.empresas[0].tenant_id, email);
+  const empresas = empresasParaElegir(respuesta.empresas);
+  if (empresas.length === 1) {
+    return finalizar(respuesta.token_seleccion, empresas[0].tenant_id, email);
   }
 
-  return { email, seleccion: { tokenSeleccion: respuesta.token_seleccion, empresas: respuesta.empresas } };
+  return { email, seleccion: { tokenSeleccion: respuesta.token_seleccion, empresas } };
 }
 
 function mensajeDeLogin(error: unknown): string {
@@ -119,10 +122,10 @@ async function finalizar(tokenSeleccion: string, tenantId: string, email: string
     return { email, aviso, error: AVISOS[aviso] };
   }
 
-  // Review Focus 2: una persona real sin `es_operador` tiene login válido y la
-  // consola le respondería 404 a todo. Eso se lee como un sistema roto; mejor
-  // una pantalla que explique y deje salir.
-  redirect(respuesta.usuario.es_operador ? "/hoy" : "/sin-acceso");
+  // El login ya bifurca con el dato de la respuesta (el JWT no lleva `es_operador`, ruling P2-G): el operador va
+  // a la consola; quien no lo es, al panel de su empresa. Si resulta ser `AGENTE`, el panel le responde 403 y
+  // `leerMiEmpresa` lo manda a `/sin-acceso`.
+  redirect(respuesta.usuario.es_operador ? "/hoy" : RUTA_DEL_PANEL);
 }
 
 /** Salir: tira la cookie de este navegador (el JWT no tiene revocación, ver `borrarSesion`). */

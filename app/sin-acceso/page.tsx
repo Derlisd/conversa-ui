@@ -4,10 +4,10 @@ import estilos from "../entrar/entrar.module.css";
 export const metadata = { title: "Sin acceso — Conversa" };
 
 /**
- * Review Focus 2: una persona real que no es operador tiene login válido
- * (es admin de su empresa), y la API le responde 404 a todo lo de `/operador`.
- * Una tabla vacía se leería como un sistema roto. Esta pantalla lo dice.
- * Queda fuera del grupo `(consola)`: sin riel, porque no hay nada a dónde ir.
+ * La pantalla del `AGENTE`: entra (login válido), va al panel de su empresa y la API le responde 403 (`RolGuard`).
+ * Una pantalla en blanco se leería como un sistema roto; ésta dice qué le falta. El texto es cierto para él: no
+ * le falta acceso a la consola del operador, le falta acceso al panel de su empresa.
+ * Queda fuera de los grupos `(consola)` y `(panel)`: sin riel, porque no hay nada a dónde ir.
  */
 export default function SinAcceso() {
   return (
@@ -16,10 +16,10 @@ export default function SinAcceso() {
         <div className={estilos.marca} aria-hidden="true">
           C
         </div>
-        <h1 className={estilos.titulo}>Tu cuenta no tiene acceso a la consola de operador</h1>
+        <h1 className={estilos.titulo}>Tu cuenta no tiene acceso al panel de tu empresa</h1>
         <p className={estilos.sub}>
-          Esta consola es sólo para quien administra el servicio. Si creés que es un error, pedíselo a quien te dio
-          de alta.
+          El panel es sólo para quien administra la empresa. Si creés que es un error, pedile a quien administra tu
+          empresa que te dé ese rol.
         </p>
         <form action={salir}>
           <button type="submit" className={estilos.boton}>

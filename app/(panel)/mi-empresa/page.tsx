@@ -1,0 +1,26 @@
+import { connection } from "next/server";
+import { BarraDeTecho } from "@/componentes/barra-techo";
+import { leerMiEmpresa } from "@/lib/panel";
+import estilos from "../panel.module.css";
+
+export const metadata = { title: "Mi empresa — Conversa" };
+
+/**
+ * El panel del tenant: ¿cómo está mi empresa? Una sola lectura (`GET /mi-empresa`); el consumo y el techo salen
+ * de ella con `BarraDeTecho`, que ya sabe que `null` y `0` son "Sin techo".
+ */
+export default async function MiEmpresa() {
+  await connection();
+  const empresa = await leerMiEmpresa();
+  return (
+    <>
+      <h1 className={estilos.titulo}>{empresa.nombre}</h1>
+      <p className={estilos.sub}>El panel de tu empresa.</p>
+      <section className={estilos.tarjeta} aria-label="Consumo del mes">
+        <h2 className={estilos.subtitulo}>Consumo de este mes</h2>
+        <BarraDeTecho nombre={empresa.nombre} enviados={empresa.consumo_del_mes} techo={empresa.techo_mensual} />
+        {empresa.estado === "SUSPENDIDO" ? <p className={estilos.estado}>Tu empresa está suspendida.</p> : null}
+      </section>
+    </>
+  );
+}

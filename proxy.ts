@@ -63,5 +63,7 @@ export const config = {
     "/consumo/:path*",
     "/cuenta",
     "/cuenta/:path*",
+    "/mi-empresa",
+    "/mi-empresa/:path*",
   ],
 };

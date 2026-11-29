@@ -39,7 +39,7 @@ const URL_BASE = `http://localhost:${PUERTO}`;
 const ENTORNO = { ...process.env, NEXT_DIST_DIR: DIST };
 // Un JWT: tres tramos base64url, los dos primeros son JSON (`{"…` -> `eyJ`).
 const FORMA_JWT = /eyJ[A-Za-z0-9_-]{6,}\.eyJ[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]{6,}/;
-// TODAS las pantallas de la consola con sesión (las `page.tsx` bajo `app/(consola)/`; `/entrar` y
+// TODAS las pantallas con sesión (las `page.tsx` bajo `app/(consola)/` y `app/(panel)/`; `/entrar` y
 // `/sin-acceso` no llevan sesión). Una lista corta es un testigo que da por probada la garantía entera: el revisor metió el token en
 // `/empresas/:id/canales` y la versión de 4 pantallas quedó verde. Las de `:id` usan una empresa REAL de la base
 // (sólo lectura). Cada `identidad` es texto propio de esa pantalla, no del riel: un 404 o un redirect a /entrar
@@ -58,6 +58,7 @@ const PANTALLAS: { ruta: string; identidad: string[] }[] = [
   { ruta: "/empresas/:id/personas", identidad: ["Dar de alta una persona"] },
   { ruta: "/consumo", identidad: ["Consumo y techo"] },
   { ruta: "/cuenta", identidad: ["Quién está usando esta consola."] },
+  { ruta: "/mi-empresa", identidad: ["Consumo de este mes"] },
 ];
 
 let servidor: ChildProcess | undefined;
@@ -163,8 +164,8 @@ test("servido: el token de la sesión no viaja en el HTML ni en el payload RSC d
   const empresa = psql("SELECT id FROM tenants WHERE deleted = false ORDER BY creado_en LIMIT 1;").trim();
   expect(empresa).toMatch(/^[0-9a-f]{8}-[0-9a-f-]{27}$/);
   // Una pantalla nueva sin entrada acá deja la garantía sin testigo en ella: el conteo lo hace ruidoso.
-  const paginas = archivos("app/(consola)").filter((f) => f.endsWith("page.tsx"));
-  expect(PANTALLAS.length, `PANTALLAS no cubre las ${paginas.length} pantallas de app/(consola)`).toBe(paginas.length);
+  const paginas = ["app/(consola)", "app/(panel)"].flatMap(archivos).filter((f) => f.endsWith("page.tsx"));
+  expect(PANTALLAS.length, `PANTALLAS no cubre las ${paginas.length} pantallas de app/(consola) y app/(panel)`).toBe(paginas.length);
   for (const { ruta: plantilla, identidad } of PANTALLAS) {
     const ruta = plantilla.replace(":id", empresa);
     for (const rsc of [false, true]) {

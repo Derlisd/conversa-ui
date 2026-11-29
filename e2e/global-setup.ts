@@ -1,5 +1,8 @@
-import { chromium, expect, type FullConfig } from "@playwright/test";
+import { randomBytes, randomUUID } from "node:crypto";
+import { writeFileSync } from "node:fs";
+import { chromium, expect, request, type Browser, type FullConfig } from "@playwright/test";
 import { NOMBRE_COOKIE_SESION } from "../lib/nombre-cookie";
+import { limpiar, limpiarPersonas, nuevaEmpresa, sembrarEmpresa } from "./semilla.ts";
 import { denunciarThrottle } from "./throttle";
 
 /**
@@ -28,6 +31,17 @@ import { denunciarThrottle } from "./throttle";
  *
  * Las credenciales salen del entorno (`playwright.config.ts` carga
  * `.env.local`). Este archivo no las imprime ni las escribe en ningún lado.
+ */
+/**
+ * ## Cuántos logins cuesta la suite (LÍMITE: 10 por minuto por IP, `@Throttle` de `POST /auth/login`)
+ *
+ * Una corrida completa gasta **8**: 2 de este archivo (el operador y el ADMIN de empresa) + 6 de
+ * `e2e/entrar.spec.ts` (el único que entra por la pantalla a propósito). Un login más en cualquier spec acerca la
+ * suite al 429, que no se parece en nada a su causa. **No agregues logins: reusá los estados de sesión de acá.**
+ *   - operador: `e2e/.auth/operador.json` (es el `storageState` por defecto).
+ *   - ADMIN de una empresa: `e2e/.auth/admin.json`; sus datos (empresa, email) en `e2e/.auth/admin-datos.json`.
+ *     Usalo con `test.use({ storageState: "e2e/.auth/admin.json" })`. Su empresa tiene techo 100 y 86 mensajes
+ *     este mes; un spec que le cambie el techo lo deja como estaba.
  */
 export default async function globalSetup(config: FullConfig) {
   const email = process.env.E2E_OPERADOR_EMAIL;
@@ -66,7 +80,60 @@ export default async function globalSetup(config: FullConfig) {
     expect(cookie!.sameSite, "sameSite").toBe("Lax");
     expect(cookie!.path, "path").toBe("/");
     await contexto.storageState({ path: "e2e/.auth/operador.json" });
+
+    return await sembrarAdmin(navegador, baseURL!, cookie!.value);
   } finally {
     await navegador.close();
   }
+}
+
+/**
+ * El segundo estado de sesión: un `ADMIN` de una empresa que no es operador, con UN login. Lo crea el operador por
+ * la API (como `entrar.spec.ts`), entra por la pantalla y debe caer en el panel (eso también es una afirmación).
+ * Devuelve el teardown, que borra SÓLO esta empresa y esta persona; si algo falla a medias, limpia y relanza.
+ */
+async function sembrarAdmin(navegador: Browser, baseURL: string, tokenOperador: string): Promise<() => void> {
+  const sufijo = randomUUID().slice(0, 8);
+  const empresa = nuevaEmpresa(`E2E Admin ${sufijo}`, `e2e-admin-${sufijo}`);
+  const email = `e2e-admin-${sufijo}@example.com`;
+  const password = randomBytes(12).toString("hex");
+  const creadas: string[] = [];
+  const emails: string[] = [];
+  const limpiarTodo = () => {
+    limpiarPersonas(emails);
+    limpiar(creadas);
+  };
+  try {
+    sembrarEmpresa(creadas, empresa, 100, 86);
+    emails.push(email);
+    const api = await request.newContext({
+      baseURL: `${process.env.API_URL ?? "http://localhost:3100/api/v1"}/`,
+      extraHTTPHeaders: { Authorization: `Bearer ${tokenOperador}` },
+    });
+    try {
+      // Sin el cuerpo en el mensaje: la alta de persona puede devolver una contraseña.
+      const r = await api.post(`operador/empresas/${empresa.id}/personas`, { data: { email, password, rol: "ADMIN" } });
+      expect(r.status(), "alta del ADMIN de prueba").toBe(201);
+    } finally {
+      await api.dispose();
+    }
+    const contexto = await navegador.newContext({ baseURL });
+    const pagina = await contexto.newPage();
+    await pagina.goto("/entrar");
+    await pagina.getByLabel("Email").fill(email);
+    await pagina.getByLabel("Contraseña").fill(password);
+    await pagina.getByRole("button", { name: "Entrar" }).click({ timeout: 120_000 });
+    try {
+      await expect(pagina, "el ADMIN de empresa no llegó al panel").toHaveURL(/\/mi-empresa$/, { timeout: 60_000 });
+    } catch (error) {
+      await denunciarThrottle(pagina);
+      throw error;
+    }
+    await contexto.storageState({ path: "e2e/.auth/admin.json" });
+    writeFileSync("e2e/.auth/admin-datos.json", JSON.stringify({ tenantId: empresa.id, nombre: empresa.nombre, email }));
+  } catch (error) {
+    limpiarTodo();
+    throw error;
+  }
+  return limpiarTodo;
 }

@@ -251,7 +251,7 @@ test("§11.4 — ninguna pantalla estática con sesión contiene un secreto: HTM
     await anonimo.dispose();
   }
   const sinAcceso = await (await page.request.get("/sin-acceso")).text();
-  expect(sinAcceso.includes("no tiene acceso a la consola de operador"), "/sin-acceso: es la pantalla de verdad").toBe(true);
+  expect(sinAcceso.includes("no tiene acceso al panel de tu empresa"), "/sin-acceso: es la pantalla de verdad").toBe(true);
   revisar("/sin-acceso (HTML servido)", sinAcceso);
 
   // La marca del barrido no es vacía: los centinelas SÍ están en la base, así que la prueba mide algo.
