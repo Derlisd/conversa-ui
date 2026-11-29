@@ -601,6 +601,50 @@ describe("tasa de fallos", () => {
   });
 });
 
+describe("canal y tasa avisan de la misma causa: la tasa manda (§2.5: un fallo suelto es ruido, un 90 % es una emergencia)", () => {
+  const rota = [{ fallando: true, fallando_desde: hace(5) }];
+
+  it("bajo el piso (19 mensajes) un fallo suelto avisa, pero NO en alta: es información", () => {
+    const a = calcular(madura({ mensajes_enviados: 19, mensajes_fallados: 19, canales: rota }));
+    expect(a).toHaveLength(1);
+    expect(a[0]).toMatchObject({ clase: "canal", severidad: "media" });
+  });
+
+  it("sobre el piso con tasa MEDIA: una sola fila, la tasa, en media (el canal se suprime)", () => {
+    const a = calcular(madura({ mensajes_enviados: 100, mensajes_fallados: 25, canales: rota }));
+    expect(a.map((x) => [x.clase, x.severidad])).toEqual([["tasa", "media"]]);
+  });
+
+  it("sobre el piso con tasa ALTA: una sola fila, la tasa, en alta", () => {
+    const a = calcular(madura({ mensajes_enviados: 100, mensajes_fallados: 50, canales: rota }));
+    expect(a.map((x) => [x.clase, x.severidad])).toEqual([["tasa", "alta"]]);
+  });
+
+  it("justo en el piso (20) con tasa alta ya manda la tasa", () => {
+    const a = calcular(madura({ mensajes_enviados: 20, mensajes_fallados: 10, canales: rota }));
+    expect(a.map((x) => x.clase)).toEqual(["tasa"]);
+  });
+
+  it("sobre el piso pero con la tasa del mes baja (1 de 1000) el canal sigue avisando, en media: el mes diluye lo de hoy", () => {
+    const a = calcular(madura({ mensajes_enviados: 1000, mensajes_fallados: 1, canales: rota }));
+    expect(a.map((x) => [x.clase, x.severidad])).toEqual([["canal", "media"]]);
+  });
+
+  it("un fallo suelto nunca es alta: sólo la tasa escala", () => {
+    for (const enviados of [0, 19, 20, 1000]) {
+      for (const a of calcular(madura({ mensajes_enviados: enviados, mensajes_fallados: 0, canales: rota }))) {
+        expect(a.severidad, `${enviados} enviados`).toBe("media");
+      }
+    }
+  });
+
+  it("la supresión es por empresa: la tasa de una no calla el canal de otra", () => {
+    const conTasa = madura({ mensajes_enviados: 100, mensajes_fallados: 60, canales: rota });
+    const otra = madura({ id: "22222222-2222-4222-8222-222222222222", canales: rota });
+    expect(clases(conTasa, otra).sort()).toEqual(["canal", "tasa"]);
+  });
+});
+
 describe("empresa incompleta: UNA alerta por empresa, la de severidad más baja", () => {
   const vieja = (c: Omit<Partial<FilaTablero>, "canales"> & { canales?: Partial<CanalTablero>[] } = {}) =>
     madura({ creado_en: hace(4 * DIA), ...c });
@@ -909,9 +953,9 @@ describe("agruparPorEmpresa", () => {
 });
 
 describe("las tres clases del Proyecto 2 siguen saliendo igual con la forma nueva", () => {
-  it("un canal fallando en una empresa madura sigue siendo clase 'canal', alta, con su acción", () => {
+  it("un canal fallando en una empresa madura sigue siendo clase 'canal', con su acción (media: sólo la tasa escala, §2.5)", () => {
     const f = madura({ canales: [{ fallando: true }] });
-    expect(calcular(f)[0]).toMatchObject({ clase: "canal", severidad: "alta", accion: { texto: "Ver canales", href: `/empresas/${f.id}/canales` } });
+    expect(calcular(f)[0]).toMatchObject({ clase: "canal", severidad: "media", accion: { texto: "Ver canales", href: `/empresas/${f.id}/canales` } });
   });
 });
 
