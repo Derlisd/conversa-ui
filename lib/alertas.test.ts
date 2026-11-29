@@ -37,6 +37,8 @@ function fila(cambios: Omit<Partial<FilaTablero>, "canales"> & { canales?: Parti
     techo_mensual: null,
     mensajes_enviados: 0,
     mensajes_fallados: 0,
+    mensajes_enviados_24h: 0,
+    mensajes_fallados_24h: 0,
     entregas_rendidas: 0,
     entregas_rendidas_sin_resolver: 0,
     entregas_rendidas_sin_resolver_desde: null,
@@ -709,15 +711,15 @@ describe("mensajes atascados: nuestro error se lee distinto de problema del clie
 
 describe("tasa de fallos", () => {
   it("no alerta por debajo del piso de mensajes: 3 de 3 (100 %) no es una tasa", () => {
-    expect(clases(madura({ mensajes_enviados: 3, mensajes_fallados: 3 }))).toEqual([]);
+    expect(clases(madura({ mensajes_enviados_24h: 3, mensajes_fallados_24h: 3 }))).toEqual([]);
   });
 
   it("justo en el piso sí: 10 de 20 (50 %) alerta alto", () => {
-    expect(calcular(madura({ mensajes_enviados: 20, mensajes_fallados: 10 }))[0]).toMatchObject({ clase: "tasa", severidad: "alta" });
+    expect(calcular(madura({ mensajes_enviados_24h: 20, mensajes_fallados_24h: 10 }))[0]).toMatchObject({ clase: "tasa", severidad: "alta" });
   });
 
   it("un mensaje por debajo del piso (19) no alerta", () => {
-    expect(clases(madura({ mensajes_enviados: 19, mensajes_fallados: 19 }))).toEqual([]);
+    expect(clases(madura({ mensajes_enviados_24h: 19, mensajes_fallados_24h: 19 }))).toEqual([]);
   });
 
   it.each([
@@ -727,17 +729,33 @@ describe("tasa de fallos", () => {
     [100, 50, "alta"],
     [100, 100, "alta"],
   ])("los bordes: %i enviados, %i fallados es %s", (enviados, fallados, esperada) => {
-    const a = calcular(madura({ mensajes_enviados: enviados, mensajes_fallados: fallados }));
+    const a = calcular(madura({ mensajes_enviados_24h: enviados, mensajes_fallados_24h: fallados }));
     expect(a.map((x) => x.severidad)).toEqual(esperada ? [esperada] : []);
   });
 
   it("el borde no se redondea: 24,9 % no es 25 %", () => {
-    expect(clases(madura({ mensajes_enviados: 1000, mensajes_fallados: 249 }))).toEqual([]);
+    expect(clases(madura({ mensajes_enviados_24h: 1000, mensajes_fallados_24h: 249 }))).toEqual([]);
   });
 
-  it("dice desde cuándo: el inicio del mes en curso (el tablero cuenta el período)", () => {
-    const [a] = calcular(madura({ mensajes_enviados: 20, mensajes_fallados: 10 }));
-    expect(a.desde).toBe("2026-11-01T03:00:00.000Z");
+  it("dice sobre qué ventana habla: las últimas 24 h, no 'este mes'", () => {
+    const [a] = calcular(madura({ mensajes_enviados_24h: 100, mensajes_fallados_24h: 30 }));
+    expect(a.titulo).toBe("El 30% de los mensajes de Empresa de prueba fallaron en las últimas 24 h");
+    expect(a.detalle).toBe("30 de 100 mensajes salientes en las últimas 24 h.");
+    expect(`${a.titulo} ${a.detalle}`).not.toContain("mes");
+  });
+
+  it("no lleva 'desde': una ventana móvil no tiene inicio (el texto ya dice 24 h) y una fecha suelta se leería como 'desde ayer'", () => {
+    const [a] = calcular(madura({ mensajes_enviados_24h: 20, mensajes_fallados_24h: 10 }));
+    expect(a.desde).toBeNull();
+  });
+
+  it("mira las 24 h y NO el mes: 900 fallos sobre 100 mil del mes, todos de hoy, es una emergencia (0,9 % del mes)", () => {
+    const [a] = calcular(madura({ mensajes_enviados: 100_000, mensajes_fallados: 900, mensajes_enviados_24h: 900, mensajes_fallados_24h: 900 }));
+    expect(a).toMatchObject({ clase: "tasa", severidad: "alta" });
+  });
+
+  it("y el mes alto con hoy sano no alerta: las cifras del mes son del techo, no de la tasa", () => {
+    expect(clases(madura({ mensajes_enviados: 100_000, mensajes_fallados: 90_000, mensajes_enviados_24h: 500, mensajes_fallados_24h: 0 }))).toEqual([]);
   });
 });
 
@@ -745,41 +763,46 @@ describe("canal y tasa avisan de la misma causa: la tasa manda (§2.5: un fallo 
   const rota = [{ fallando: true, fallando_desde: hace(5) }];
 
   it("bajo el piso (19 mensajes) un fallo suelto avisa, pero NO en alta: es información", () => {
-    const a = calcular(madura({ mensajes_enviados: 19, mensajes_fallados: 19, canales: rota }));
+    const a = calcular(madura({ mensajes_enviados_24h: 19, mensajes_fallados_24h: 19, canales: rota }));
     expect(a).toHaveLength(1);
     expect(a[0]).toMatchObject({ clase: "canal", severidad: "media" });
   });
 
   it("sobre el piso con tasa MEDIA: una sola fila, la tasa, en media (el canal se suprime)", () => {
-    const a = calcular(madura({ mensajes_enviados: 100, mensajes_fallados: 25, canales: rota }));
+    const a = calcular(madura({ mensajes_enviados_24h: 100, mensajes_fallados_24h: 25, canales: rota }));
     expect(a.map((x) => [x.clase, x.severidad])).toEqual([["tasa", "media"]]);
   });
 
   it("sobre el piso con tasa ALTA: una sola fila, la tasa, en alta", () => {
-    const a = calcular(madura({ mensajes_enviados: 100, mensajes_fallados: 50, canales: rota }));
+    const a = calcular(madura({ mensajes_enviados_24h: 100, mensajes_fallados_24h: 50, canales: rota }));
     expect(a.map((x) => [x.clase, x.severidad])).toEqual([["tasa", "alta"]]);
   });
 
   it("justo en el piso (20) con tasa alta ya manda la tasa", () => {
-    const a = calcular(madura({ mensajes_enviados: 20, mensajes_fallados: 10, canales: rota }));
+    const a = calcular(madura({ mensajes_enviados_24h: 20, mensajes_fallados_24h: 10, canales: rota }));
     expect(a.map((x) => x.clase)).toEqual(["tasa"]);
   });
 
-  it("sobre el piso pero con la tasa del mes baja (1 de 1000) el canal sigue avisando, en media: el mes diluye lo de hoy", () => {
-    const a = calcular(madura({ mensajes_enviados: 1000, mensajes_fallados: 1, canales: rota }));
+  it("sobre el piso pero con la tasa de 24 h baja (1 de 1000) el canal sigue avisando, en media", () => {
+    const a = calcular(madura({ mensajes_enviados_24h: 1000, mensajes_fallados_24h: 1, canales: rota }));
     expect(a.map((x) => [x.clase, x.severidad])).toEqual([["canal", "media"]]);
   });
 
   it("un fallo suelto nunca es alta: sólo la tasa escala", () => {
     for (const enviados of [0, 19, 20, 1000]) {
-      for (const a of calcular(madura({ mensajes_enviados: enviados, mensajes_fallados: 0, canales: rota }))) {
+      for (const a of calcular(madura({ mensajes_enviados_24h: enviados, mensajes_fallados_24h: 0, canales: rota }))) {
         expect(a.severidad, `${enviados} enviados`).toBe("media");
       }
     }
   });
 
+  it("un canal que no funciona entre varios sanos: la tasa de la EMPRESA queda baja (10 %) y el canal igual avisa, en media", () => {
+    const a = calcular(madura({ mensajes_enviados_24h: 1000, mensajes_fallados_24h: 100, canales: [{ id: "c1", fallando: true }, { id: "c2" }, { id: "c3" }] }));
+    expect(a.map((x) => [x.clase, x.severidad])).toEqual([["canal", "media"]]);
+  });
+
   it("la supresión es por empresa: la tasa de una no calla el canal de otra", () => {
-    const conTasa = madura({ mensajes_enviados: 100, mensajes_fallados: 60, canales: rota });
+    const conTasa = madura({ mensajes_enviados_24h: 100, mensajes_fallados_24h: 60, canales: rota });
     const otra = madura({ id: "22222222-2222-4222-8222-222222222222", canales: rota });
     expect(clases(conTasa, otra).sort()).toEqual(["canal", "tasa"]);
   });
@@ -833,7 +856,8 @@ describe("la empresa del propio operador no es un cliente", () => {
       creado_en: hace(40 * DIA),
       canales: [],
       mensajes_enviados: 100,
-      mensajes_fallados: 100,
+      mensajes_enviados_24h: 100,
+      mensajes_fallados_24h: 100,
       techo_mensual: 10,
       entregas_rendidas_sin_resolver: 3,
       mensajes_sin_despachar: 2,
@@ -862,7 +886,8 @@ describe("una empresa SUSPENDIDA está apagada a propósito: no alerta", () => {
       creado_en: hace(40 * DIA),
       canales: [],
       mensajes_enviados: 100,
-      mensajes_fallados: 100,
+      mensajes_enviados_24h: 100,
+      mensajes_fallados_24h: 100,
       techo_mensual: 10,
       entregas_rendidas_sin_resolver: 3,
       mensajes_sin_despachar: 2,
@@ -914,7 +939,8 @@ describe("toda alerta nueva trae desde", () => {
       entregas_estancadas: 1,
       entregas_estancadas_desde: hace(5),
       mensajes_enviados: 20,
-      mensajes_fallados: 20,
+      mensajes_enviados_24h: 20,
+      mensajes_fallados_24h: 20,
       canales: [{ chequeo: chequeo("DESCONECTADO"), ultimo_entrante_en: null }],
     });
 
@@ -927,8 +953,8 @@ describe("toda alerta nueva trae desde", () => {
     for (const a of calcular(completa())) expect(a.desde, a.clase).not.toBeUndefined();
   });
 
-  it("ninguna trae desde null cuando el dato existe", () => {
-    for (const a of calcular(completa())) expect(a.desde, a.clase).not.toBeNull();
+  it("ninguna trae desde null cuando el dato existe (salvo la tasa, que es una ventana móvil y no tiene inicio)", () => {
+    for (const a of calcular(completa()).filter((x) => x.clase !== "tasa")) expect(a.desde, a.clase).not.toBeNull();
   });
 
   it("un contador que llega sin fecha da desde null: no inventa un 'desde hoy'", () => {
@@ -983,7 +1009,7 @@ describe("cada clase con desde lo rotula según lo que su fecha SIGNIFICA (la cu
     "sin-despachar": "Desde el",
     "sin-acuse": "Desde el",
     trabados: "Desde el",
-    tasa: "Medido desde el",
+    tasa: null,
     incompleta: "Desde el",
     sonda: "Desde el",
   };
@@ -1005,7 +1031,7 @@ describe("cada clase con desde lo rotula según lo que su fecha SIGNIFICA (la cu
       }),
     ),
     // `tasa` sola: con una tasa que dispara, `canal` se suprime.
-    ...calcular(madura({ mensajes_enviados: 100, mensajes_fallados: 30 })),
+    ...calcular(madura({ mensajes_enviados_24h: 100, mensajes_fallados_24h: 30 })),
     ...calcular(madura({ canales: [{ ultimo_entrante_en: hace(30) }] })),
     ...calcular(madura({ canales: [{ chequeo: chequeo("CONECTADO", true) }] })),
   ];
@@ -1086,7 +1112,7 @@ describe("agruparPorEmpresa", () => {
   });
 
   it("calcularAlertas deja la sonda antes que las empresas de su misma severidad", () => {
-    const f = madura({ id: "z", mensajes_enviados: 20, mensajes_fallados: 10, canales: [{ chequeo: { estado: "CONECTADO", en: hace(30), desde: null, rancio: true } }] });
+    const f = madura({ id: "z", mensajes_enviados_24h: 20, mensajes_fallados_24h: 10, canales: [{ chequeo: { estado: "CONECTADO", en: hace(30), desde: null, rancio: true } }] });
     const grupos = agruparPorEmpresa(calcular(f), [f]);
     expect(grupos.map((g) => g.empresaId)).toEqual([null, "z"]);
   });
@@ -1103,7 +1129,7 @@ describe("el encabezado cuenta empresas, no alertas, y no cuenta la del servicio
   const rancio: Partial<CanalTablero> = { chequeo: { estado: "CONECTADO", en: hace(30), desde: null, rancio: true } };
 
   it("una empresa con tres alertas cuenta una vez", () => {
-    const f = madura({ mensajes_enviados: 20, mensajes_fallados: 20, mensajes_sin_despachar: 1, mensajes_sin_acuse: 1 });
+    const f = madura({ mensajes_enviados_24h: 20, mensajes_fallados_24h: 20, mensajes_sin_despachar: 1, mensajes_sin_acuse: 1 });
     expect(calcular(f).length).toBeGreaterThanOrEqual(3);
     expect(empresasConAlerta(calcular(f)).size).toBe(1);
   });

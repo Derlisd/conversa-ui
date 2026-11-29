@@ -6,7 +6,7 @@ import { TablaEmpresas } from "./tabla-empresas";
 function fila(c: Partial<FilaTablero> = {}): FilaTablero {
   return {
     id: "1", nombre: "Uno", slug: "uno", ruc: null, estado: "ACTIVO", creado_en: new Date().toISOString(),
-    techo_mensual: null, canales: [], mensajes_enviados: 0, mensajes_fallados: 0, entregas_rendidas: 0, entregas_rendidas_sin_resolver: 0, entregas_rendidas_sin_resolver_desde: null,
+    techo_mensual: null, canales: [], mensajes_enviados: 0, mensajes_fallados: 0, mensajes_enviados_24h: 0, mensajes_fallados_24h: 0, entregas_rendidas: 0, entregas_rendidas_sin_resolver: 0, entregas_rendidas_sin_resolver_desde: null,
     personas: 1, es_operador_propio: false, mensajes_sin_despachar: 0, mensajes_sin_despachar_desde: null, mensajes_sin_acuse: 0,
     mensajes_sin_acuse_desde: null, mensajes_trabados_en_enviado: 0, mensajes_trabados_en_enviado_desde: null,
     entregas_estancadas: 0, entregas_estancadas_desde: null, ...c,

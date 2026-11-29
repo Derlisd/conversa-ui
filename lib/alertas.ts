@@ -20,7 +20,7 @@
  *   - `sonda`:          hay mediciones rancias: UNA alerta para todo el sistema, de ninguna empresa.
  *   - `entrante`:       un canal dejó de recibir, o nunca recibió, o es de Meta y no confirmó el webhook.
  *   - `sin-despachar` / `trabados` / `entregas` (estancadas): error NUESTRO.  `sin-acuse`: el proveedor.
- *   - `tasa`:           tasa de mensajes fallados, con piso de volumen.
+ *   - `tasa`:           tasa de mensajes fallados en las últimas 24 h, con piso de volumen (el techo sigue siendo del mes).
  *   - `incompleta`:     UNA por empresa, la de severidad más baja: es un estado, no un evento.
  * La empresa del propio operador (`es_operador_propio`) y las empresas SUSPENDIDAS no generan ninguna alerta de cliente.
  * `chequeo.rancio` lo calcula la API: acá no se recalcula.
@@ -83,6 +83,10 @@ export type FilaTablero = {
   mensajes_enviados: number;
   /** Subconjunto de `mensajes_enviados`. No se resta. */
   mensajes_fallados: number;
+  /** SALIENTES de las últimas 24 h (con los fallados): es lo que mide la alerta `tasa`. NO es el período del techo. */
+  mensajes_enviados_24h: number;
+  /** Subconjunto de `mensajes_enviados_24h`. */
+  mensajes_fallados_24h: number;
   /** Las que se rindieron en las últimas 24 h ("nuevas hoy"), sin importar `desde`/`hasta`. NO decide la alerta. */
   entregas_rendidas: number;
   /** RENDIDAS de cualquier antigüedad: nadie las reintentó. Es la cifra que decide la alerta y no vence. */
@@ -198,9 +202,10 @@ export function nivelDeTecho(pct: number): "alta" | "media" | null {
  * definición: la alerta `tasa` y la supresión de `canal` preguntan acá. Comparación exacta (sin redondear): 24,9 % no es 25 %.
  */
 function nivelDeTasa(f: FilaTablero): "alta" | "media" | null {
-  if (f.mensajes_enviados < TASA_PISO_MENSAJES) return null;
-  if (f.mensajes_fallados * 100 >= f.mensajes_enviados * TASA_ALTA_PCT) return "alta";
-  if (f.mensajes_fallados * 100 >= f.mensajes_enviados * TASA_MEDIA_PCT) return "media";
+  // Las cifras de 24 h, NO las del mes: el mes es del techo. Con el mes, 900 fallos de hoy sobre 100 mil del mes eran 0,9 %.
+  if (f.mensajes_enviados_24h < TASA_PISO_MENSAJES) return null;
+  if (f.mensajes_fallados_24h * 100 >= f.mensajes_enviados_24h * TASA_ALTA_PCT) return "alta";
+  if (f.mensajes_fallados_24h * 100 >= f.mensajes_enviados_24h * TASA_MEDIA_PCT) return "media";
   return null;
 }
 
@@ -356,17 +361,17 @@ function alertasDeSilencio(f: FilaTablero, ahora: Date): Alerta[] {
   // Tasa de fallos: con piso de volumen.
   const nivelTasa = nivelDeTasa(f);
   if (nivelTasa) {
-    const pct = Math.floor((f.mensajes_fallados * 100) / f.mensajes_enviados);
+    const pct = Math.floor((f.mensajes_fallados_24h * 100) / f.mensajes_enviados_24h);
     alertas.push({
       ...base,
       clase: "tasa",
       severidad: nivelTasa,
-      titulo: `El ${pct}% de los mensajes de ${f.nombre} fallaron este mes`,
-      detalle: `${entero(f.mensajes_fallados)} de ${entero(f.mensajes_enviados)} mensajes salientes.`,
+      titulo: `El ${pct}% de los mensajes de ${f.nombre} fallaron en las últimas 24 h`,
+      detalle: `${entero(f.mensajes_fallados_24h)} de ${entero(f.mensajes_enviados_24h)} mensajes salientes en las últimas 24 h.`,
       accion: { texto: "Ver canales", href: `/empresas/${f.id}/canales` },
-      desde: inicioDeMes(ahora).toISOString(),
-      // El período en que se mide, no cuándo empezó el problema: los fallos pueden ser todos de hace una hora.
-      desdeRotulo: "Medido desde el",
+      // Sin `desde`: es una ventana móvil, no un evento con inicio. El texto ya dice "24 h"; una fecha suelta ("Medido desde
+      // el 28 nov") se leería como "desde ayer" y no es cuándo empezó nada.
+      desde: null,
     });
   }
 
@@ -456,14 +461,16 @@ export function calcularAlertas(filas: FilaTablero[], ahora: Date = new Date()):
       });
     }
 
-    // `canal` y `tasa` avisan de la MISMA causa (mensajes fallidos), y el diseño §2.5 lo dice textual: "Hoy un fallo suelto y
-    // un 90 % de fallos son la misma alerta. Uno es ruido y el otro es una emergencia." Por eso manda la TASA:
+    // `canal` y `tasa` avisan de la MISMA causa (mensajes fallidos) y miran la MISMA ventana (24 h). El diseño §2.5 lo dice
+    // textual: "Hoy un fallo suelto y un 90 % de fallos son la misma alerta. Uno es ruido y el otro es una emergencia."
+    // Por eso manda la TASA:
     //  - cuando la tasa dispara, `canal` se suprime para esa empresa (una fila, no dos por la misma causa) y la
-    //    severidad es la de la tasa;
-    //  - cuando no hay tasa que decir (bajo el piso de mensajes, o la tasa del mes no llega al umbral porque el mes
-    //    diluye lo de hoy) un fallo suelto SIGUE avisando, pero nunca en alta: es información, no una emergencia.
-    //    No se calla del todo porque `canal` mira 24 h y `tasa` el mes: un canal roto hoy en una empresa con mucho
-    //    volumen no mueve la tasa del mes y quedaría en silencio.
+    //    severidad es la de la tasa: una caída total de hoy ya no queda sin aviso en alta;
+    //  - cuando la tasa NO dispara, `canal` sigue existiendo, en media y nunca en alta, por dos razones que ya no tienen
+    //    que ver con la ventana: (a) bajo el piso de mensajes una tasa no significa nada y un fallo suelto es información;
+    //    (b) la tasa es de la EMPRESA y `canal` es de UN canal: uno que no funciona entre varios sanos queda diluido bajo
+    //    el umbral (1 de 3 canales caídos = 10 %) y sin `canal` nadie sabría cuál mirar. Cuando la tasa sí dispara, esa
+    //    información ya no suma: se suprime.
     const rotos = f.canales.filter((c) => c.fallando);
     if (rotos.length > 0 && nivelDeTasa(f) === null) {
       const nombres = nombresDeCanales(rotos);
