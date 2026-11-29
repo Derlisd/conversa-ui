@@ -14,9 +14,11 @@
  *
  * Clases del Proyecto 3 ("alertas que no mienten": avisan de lo que NO está pasando):
  *   - `canal-mudo`:     el proveedor nos AFIRMÓ que el canal está caído (DESCONECTADO, alta) o pide QR (media).
- *     DESCONOCIDO / NO_SONDEABLE / CONECTADO no alertan: "no se puede saber" en cada canal de Meta sería fatiga.
+ *     NO_SONDEABLE / CONECTADO no alertan: "no se puede saber" en cada canal de Meta sería fatiga. DESCONOCIDO sólo si dura (`canal-sin-respuesta`).
  *   - `canal-falla`:    FALLA_INTERNA, "no pudimos ni preguntar" (falló nuestro lado o el canal no tiene
  *     credenciales usables). NO afirma que el canal esté caído ni que sea un bug nuestro.
+ *   - `canal-sin-respuesta`: DESCONOCIDO (preguntamos y no contestó) por más de DESCONOCIDO_HORAS, medido desde que el estado
+ *     CAMBIÓ (`chequeo.desde`; sin esa fecha no dispara). NO afirma que el canal esté caído. NO_SONDEABLE no alerta nunca.
  *   - `sonda`:          hay mediciones rancias: UNA alerta para todo el sistema, de ninguna empresa.
  *   - `entrante`:       un canal dejó de recibir, o nunca recibió, o es de Meta y no confirmó el webhook.
  *   - `sin-despachar` / `trabados` / `entregas` (estancadas): error NUESTRO.  `sin-acuse`: el proveedor.
@@ -36,7 +38,7 @@
  * `Infinity` o `NaN`.
  */
 
-import { EMPRESA_INCOMPLETA_DIAS, HANDSHAKE_GRACIA_HORAS, SILENCIO_ENTRANTE_HORAS, TASA_ALTA_PCT, TASA_MEDIA_PCT, TASA_PISO_MENSAJES } from "./umbrales";
+import { DESCONOCIDO_HORAS, EMPRESA_INCOMPLETA_DIAS, HANDSHAKE_GRACIA_HORAS, SILENCIO_ENTRANTE_HORAS, TASA_ALTA_PCT, TASA_MEDIA_PCT, TASA_PISO_MENSAJES } from "./umbrales";
 
 export type EstadoChequeo = "CONECTADO" | "QR_PENDIENTE" | "DESCONECTADO" | "DESCONOCIDO" | "NO_SONDEABLE" | "FALLA_INTERNA";
 
@@ -110,6 +112,7 @@ export type ClaseAlerta =
   | "canal"
   | "canal-mudo"
   | "canal-falla"
+  | "canal-sin-respuesta"
   | "entrante"
   | "sin-despachar"
   | "sin-acuse"
@@ -261,6 +264,23 @@ function alertasDeSilencio(f: FilaTablero, ahora: Date): Alerta[] {
     });
   }
 
+  // Un canal sondeable que lleva más de una hora sin poder consultarse. Sin `chequeo.desde` no sabemos desde cuándo: no dispara.
+  const sinRespuesta = vigentes.filter(
+    (c) => c.chequeo.estado === "DESCONOCIDO" && c.chequeo.desde !== null && edad(c.chequeo.desde) >= DESCONOCIDO_HORAS * HORA,
+  );
+  if (sinRespuesta.length > 0) {
+    alertas.push({
+      ...base,
+      clase: "canal-sin-respuesta",
+      severidad: "media",
+      titulo: `No pudimos consultar ${sinRespuesta.length === 1 ? "un canal" : `${sinRespuesta.length} canales`} de ${f.nombre}`,
+      // No dice "caído": no lo sabemos. Preguntamos y no pudo contestar (red, timeout, un error del proveedor).
+      detalle: `${nombresDeCanales(sinRespuesta)}: le preguntamos al proveedor por el estado y no pudo contestar. No sabemos si el canal anda.`,
+      accion: { texto: "Ver canales", href: `/empresas/${f.id}/canales` },
+      desde: masViejaConocida(sinRespuesta.map(fechaChequeo)),
+    });
+  }
+
   // Entrante: un canal sin plazo de gracia vencido no tuvo tiempo de recibir nada ni de que Meta confirmara el webhook.
   const graciaMs = SILENCIO_ENTRANTE_HORAS * HORA;
   const graciaHandshakeMs = HANDSHAKE_GRACIA_HORAS * HORA;
@@ -270,7 +290,7 @@ function alertasDeSilencio(f: FilaTablero, ahora: Date): Alerta[] {
   // alerta de la sonda ya lo dice, así que no se suma además "nunca recibió" en cada canal de cada empresa: cuando no
   // sabemos nada corresponde menos ruido, no más (M1 de la revisión final).
   const alcanzable = (c: CanalTablero) =>
-    !c.chequeo.rancio && c.chequeo.estado !== "DESCONECTADO" && c.chequeo.estado !== "FALLA_INTERNA";
+    !c.chequeo.rancio && c.chequeo.estado !== "DESCONECTADO" && c.chequeo.estado !== "FALLA_INTERNA" && !sinRespuesta.includes(c);
   const candidatos = f.canales.filter((c) => c.recibe_entrantes && alcanzable(c));
   const sinHandshake = candidatos.filter((c) => edad(c.creado_en) >= graciaHandshakeMs && c.proveedor === "META_CLOUD" && c.webhook_verificado_en === null);
   const maduros = candidatos.filter((c) => edad(c.creado_en) >= graciaMs);

@@ -429,6 +429,58 @@ describe("canal-mudo: el texto no esconde ningún canal, concuerda y dice CUÁL 
   });
 });
 
+describe("canal-sin-respuesta: un canal sondeable que lleva más de una hora sin contestarnos", () => {
+  const desconocido = (desde: string | null, rancio = false) => ({ chequeo: chequeo("DESCONOCIDO", rancio, desde) });
+  const f = (desde: string | null, rancio = false) => madura({ canales: [desconocido(desde, rancio)] });
+
+  it("justo en la hora (60 min) alerta, en media", () => {
+    expect(calcular(f(hace(1)))[0]).toMatchObject({ clase: "canal-sin-respuesta", severidad: "media" });
+  });
+  it("un minuto antes (59 min) no alerta: un parpadeo no es un problema", () => {
+    expect(clases(f(hace(59 / 60)))).toEqual([]);
+  });
+  it("dice desde cuándo CAMBIÓ el estado (no cuándo medimos)", () => {
+    expect(calcular(f(hace(5)))[0].desde).toBe(hace(5));
+  });
+  it("sin 'desde' (no sabemos desde cuándo) NO dispara: no hay forma de saber que pasó la hora", () => {
+    expect(clases(f(null))).toEqual([]);
+  });
+  it("con la medición rancia no alerta como canal-sin-respuesta (alerta la sonda)", () => {
+    expect(clases(f(hace(5), true))).toEqual(["sonda"]);
+  });
+  it("NO_SONDEABLE no alerta nunca, por viejo que sea: es una propiedad del proveedor, no una falla", () => {
+    expect(clases(madura({ canales: [{ chequeo: chequeo("NO_SONDEABLE", false, hace(500)) }] }))).toEqual([]);
+  });
+  it("CONECTADO viejo no alerta", () => {
+    expect(clases(madura({ canales: [{ chequeo: chequeo("CONECTADO", false, hace(500)) }] }))).toEqual([]);
+  });
+  it("el texto NO afirma que el canal está caído: dice que no pudimos consultarlo", () => {
+    const a = calcular(madura({ canales: [{ tipo: "WHATSAPP", proveedor: "EVOLUTION_BAILEYS", ...desconocido(hace(5)) }] }))[0];
+    const texto = `${a.titulo} ${a.detalle}`;
+    expect(a.titulo).toContain("No pudimos consultar un canal de Empresa de prueba");
+    expect(a.detalle).toContain("WhatsApp (Evolution)");
+    expect(texto).not.toMatch(/ca[ií]d|desconectad|no anda|no funciona/);
+    expect(a.accion).toEqual({ texto: "Ver canales", href: expect.stringContaining("/canales") });
+  });
+  it("dos canales: plural, y el desde es el más viejo", () => {
+    const a = calcular(madura({ canales: [{ id: "c1", ...desconocido(hace(5)) }, { id: "c2", ...desconocido(hace(9)) }] }))[0];
+    expect(a.titulo).toContain("No pudimos consultar 2 canales de Empresa de prueba");
+    expect(a.desde).toBe(hace(9));
+  });
+  it("con un canal sin 'desde' y otro con, el que no sabe no ensucia la fecha del otro", () => {
+    const a = calcular(madura({ canales: [{ id: "c1", ...desconocido(null) }, { id: "c2", ...desconocido(hace(9)) }] }));
+    expect(a).toHaveLength(1);
+    expect(a[0].titulo).toContain("un canal");
+    expect(a[0].desde).toBe(hace(9));
+  });
+  it("no duplica con entrante: un canal que no contesta y nunca recibió es UNA fila, no dos", () => {
+    expect(clases(madura({ canales: [{ ...desconocido(hace(5)), ultimo_entrante_en: null }] }))).toEqual(["canal-sin-respuesta"]);
+  });
+  it("pero un DESCONOCIDO reciente (aún no alerta) no suprime entrante", () => {
+    expect(clases(madura({ canales: [{ ...desconocido(hace(0.1)), ultimo_entrante_en: null }] }))).toEqual(["entrante"]);
+  });
+});
+
 describe("canal-falla: no pudimos ni preguntar", () => {
   const f = () => madura({ canales: [{ chequeo: chequeo("FALLA_INTERNA") }] });
 
@@ -1005,6 +1057,7 @@ describe("cada clase con desde lo rotula según lo que su fecha SIGNIFICA (la cu
     canal: "Primer fallo visto el",
     "canal-mudo": "Desde el",
     "canal-falla": "Desde el",
+    "canal-sin-respuesta": "Desde el",
     entrante: "Desde el",
     "sin-despachar": "Desde el",
     "sin-acuse": "Desde el",
@@ -1034,9 +1087,10 @@ describe("cada clase con desde lo rotula según lo que su fecha SIGNIFICA (la cu
     ...calcular(madura({ mensajes_enviados_24h: 100, mensajes_fallados_24h: 30 })),
     ...calcular(madura({ canales: [{ ultimo_entrante_en: hace(30) }] })),
     ...calcular(madura({ canales: [{ chequeo: chequeo("CONECTADO", true) }] })),
+    ...calcular(madura({ canales: [{ chequeo: chequeo("DESCONOCIDO", false, hace(5)) }] })),
   ];
 
-  it("el fixture dispara las doce clases (si falta una, el test de abajo no la mira)", () => {
+  it("el fixture dispara las trece clases (si falta una, el test de abajo no la mira)", () => {
     expect([...new Set(todas().map((a) => a.clase))].sort()).toEqual(Object.keys(ROTULO).sort());
   });
 

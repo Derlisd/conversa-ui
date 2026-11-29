@@ -31,3 +31,9 @@ export const SILENCIO_ENTRANTE_HORAS = 24;
  * una sola "porque son iguales": lo que las mantiene separadas es que responden preguntas distintas.
  */
 export const HANDSHAKE_GRACIA_HORAS = 24;
+/**
+ * Horas que un canal sondeable puede estar en DESCONOCIDO ("le preguntamos al proveedor y no pudo contestar": red, timeout, 500)
+ * antes de avisar. La sonda corre cada 5 minutos: una hora son 12 intentos fallidos seguidos, y eso no es un parpadeo. NO aplica a
+ * NO_SONDEABLE (propiedad del proveedor: no se puede sondear nunca, y ahí callar está bien).
+ */
+export const DESCONOCIDO_HORAS = 1;
