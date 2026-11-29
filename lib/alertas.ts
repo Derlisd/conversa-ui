@@ -19,6 +19,8 @@
  *     credenciales usables). NO afirma que el canal esté caído ni que sea un bug nuestro.
  *   - `canal-sin-respuesta`: DESCONOCIDO (preguntamos y no contestó) por más de DESCONOCIDO_HORAS, medido desde que el estado
  *     CAMBIÓ (`chequeo.desde`; sin esa fecha no dispara). NO afirma que el canal esté caído. NO_SONDEABLE no alerta nunca.
+ *   - `credencial-rechazada`: el proveedor AFIRMÓ que la credencial no sirve (alta, sin umbral). Suprime `entrante` y `canal`
+ *     de ese canal. Acción: renovar la credencial.
  *   - `sonda`:          hay mediciones rancias: UNA alerta para todo el sistema, de ninguna empresa.
  *   - `entrante`:       un canal dejó de recibir, o nunca recibió, o es de Meta y no confirmó el webhook.
  *   - `sin-despachar` / `trabados` / `entregas` (estancadas): error NUESTRO.  `sin-acuse`: el proveedor.
@@ -40,7 +42,7 @@
 
 import { DESCONOCIDO_HORAS, EMPRESA_INCOMPLETA_DIAS, HANDSHAKE_GRACIA_HORAS, SILENCIO_ENTRANTE_HORAS, TASA_ALTA_PCT, TASA_MEDIA_PCT, TASA_PISO_MENSAJES } from "./umbrales";
 
-export type EstadoChequeo = "CONECTADO" | "QR_PENDIENTE" | "DESCONECTADO" | "DESCONOCIDO" | "NO_SONDEABLE" | "FALLA_INTERNA";
+export type EstadoChequeo = "CONECTADO" | "QR_PENDIENTE" | "DESCONECTADO" | "DESCONOCIDO" | "NO_SONDEABLE" | "FALLA_INTERNA" | "CREDENCIAL_RECHAZADA";
 
 export type CanalTablero = {
   id: string;
@@ -113,6 +115,7 @@ export type ClaseAlerta =
   | "canal-mudo"
   | "canal-falla"
   | "canal-sin-respuesta"
+  | "credencial-rechazada"
   | "entrante"
   | "sin-despachar"
   | "sin-acuse"
@@ -211,6 +214,9 @@ function nivelDeTasa(f: FilaTablero): "alta" | "media" | null {
   return null;
 }
 
+/** El proveedor nos AFIRMÓ que la credencial no sirve, con una medición vigente (una rancia no afirma nada). */
+const credencialRechazada = (c: CanalTablero) => !c.chequeo.rancio && c.chequeo.estado === "CREDENCIAL_RECHAZADA";
+
 /** Las alertas de lo que NO está pasando y de lo que se atascó (Proyecto 3), de UNA empresa de cliente. */
 function alertasDeSilencio(f: FilaTablero, ahora: Date): Alerta[] {
   const alertas: Alerta[] = [];
@@ -246,6 +252,22 @@ function alertasDeSilencio(f: FilaTablero, ahora: Date): Alerta[] {
       detalle: [nd > 0 ? detalleDesconectados : "", nq > 0 ? detalleQr : ""].filter(Boolean).join(" "),
       accion: { texto: "Ver canales", href: `/empresas/${f.id}/canales` },
       desde: masViejaConocida((alta ? desconectados : mudos).map(fechaChequeo)),
+    });
+  }
+
+  // Credencial rechazada: un HECHO desde el primer sondeo (el proveedor lo afirmó), así que no espera ningún umbral. Es el
+  // token vencido del §2.1: no falla ningún mensaje, y sin esto no hay señal. Se lee distinto de un error nuestro y de un
+  // canal desconectado (el número puede estar perfecto: lo que no sirve es la credencial).
+  const rechazadas = f.canales.filter(credencialRechazada);
+  if (rechazadas.length > 0) {
+    alertas.push({
+      ...base,
+      clase: "credencial-rechazada",
+      severidad: "alta",
+      titulo: `El proveedor rechazó las credenciales de ${rechazadas.length === 1 ? "un canal" : `${rechazadas.length} canales`} de ${f.nombre}`,
+      detalle: `${nombresDeCanales(rechazadas)}: el proveedor dice que la credencial no sirve. Renovar la credencial del canal.`,
+      accion: { texto: "Renovar credenciales", href: `/empresas/${f.id}/canales` },
+      desde: masViejaConocida(rechazadas.map(fechaChequeo)),
     });
   }
 
@@ -290,7 +312,7 @@ function alertasDeSilencio(f: FilaTablero, ahora: Date): Alerta[] {
   // alerta de la sonda ya lo dice, así que no se suma además "nunca recibió" en cada canal de cada empresa: cuando no
   // sabemos nada corresponde menos ruido, no más (M1 de la revisión final).
   const alcanzable = (c: CanalTablero) =>
-    !c.chequeo.rancio && c.chequeo.estado !== "DESCONECTADO" && c.chequeo.estado !== "FALLA_INTERNA" && !sinRespuesta.includes(c);
+    !c.chequeo.rancio && c.chequeo.estado !== "DESCONECTADO" && c.chequeo.estado !== "FALLA_INTERNA" && !sinRespuesta.includes(c) && !credencialRechazada(c);
   const candidatos = f.canales.filter((c) => c.recibe_entrantes && alcanzable(c));
   const sinHandshake = candidatos.filter((c) => edad(c.creado_en) >= graciaHandshakeMs && c.proveedor === "META_CLOUD" && c.webhook_verificado_en === null);
   const maduros = candidatos.filter((c) => edad(c.creado_en) >= graciaMs);
@@ -491,7 +513,8 @@ export function calcularAlertas(filas: FilaTablero[], ahora: Date = new Date()):
     //    (b) la tasa es de la EMPRESA y `canal` es de UN canal: uno que no funciona entre varios sanos queda diluido bajo
     //    el umbral (1 de 3 canales caídos = 10 %) y sin `canal` nadie sabría cuál mirar. Cuando la tasa sí dispara, esa
     //    información ya no suma: se suprime.
-    const rotos = f.canales.filter((c) => c.fallando);
+    // Un canal con la credencial rechazada ya tiene su alerta (los mensajes fallan POR eso): una fila por causa.
+    const rotos = f.canales.filter((c) => c.fallando && !credencialRechazada(c));
     if (rotos.length > 0 && nivelDeTasa(f) === null) {
       const nombres = nombresDeCanales(rotos);
       alertas.push({

@@ -21,13 +21,13 @@ function delChequeo(chequeo: CanalTablero["chequeo"]): { situacion: Situacion; t
       return { situacion: "aviso", texto: "espera que se escanee el QR" };
     case "FALLA_INTERNA":
       return { situacion: "mal", texto: "no se pudo consultar" };
+    case "CREDENCIAL_RECHAZADA":
+      // El proveedor lo AFIRMÓ: no es ignorancia ("no se puede saber") ni un desconectado (el número puede estar bien).
+      return { situacion: "mal", texto: "el proveedor rechazó nuestras credenciales" };
     case "NO_SONDEABLE":
       return { situacion: "incierto", texto: "el proveedor no se puede sondear: no se puede saber" };
     case "DESCONOCIDO":
       return { situacion: "incierto", texto: "no contestó: no se puede saber" };
-    // Lugar reservado de CREDENCIAL_RECHAZADA (el proveedor afirma que la credencial no sirve): será "mal" (rojo, "! "),
-    // con texto "credencial rechazada por el proveedor". Hoy no existe en `EstadoChequeo`; cuando se agregue, el `never` de abajo
-    // hace que tsc marque ESTE switch (y sólo este) hasta que se le dé su caso.
     default: {
       const sinCubrir: never = chequeo.estado;
       return sinCubrir;

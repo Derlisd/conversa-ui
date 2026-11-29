@@ -34,6 +34,7 @@ describe("ChipCanal: lo que sabemos que está mal", () => {
     ["DESCONECTADO", "desconectado"],
     ["QR_PENDIENTE", "QR"],
     ["FALLA_INTERNA", "no se pudo consultar"],
+    ["CREDENCIAL_RECHAZADA", "el proveedor rechazó nuestras credenciales"],
   ] as const)("%s: marca visible '! ', texto para el lector y no verde", (estado, texto) => {
     const h = html(chq(estado));
     expect(clase(h)).not.toMatch(/_vivo_|_incierto_/);
@@ -43,6 +44,15 @@ describe("ChipCanal: lo que sabemos que está mal", () => {
   });
   it("QR_PENDIENTE y DESCONECTADO no se dibujan igual (uno es ámbar, el otro rojo)", () => {
     expect(clase(html(chq("QR_PENDIENTE")))).not.toBe(clase(html(chq("DESCONECTADO"))));
+  });
+  it("CREDENCIAL_RECHAZADA es rojo y no se confunde ni con 'no se puede saber' ni con 'desconectado'", () => {
+    const h = html(chq("CREDENCIAL_RECHAZADA"));
+    expect(clase(h)).toMatch(/_roto_/);
+    expect(lector(h)).not.toContain("no se puede saber");
+    expect(lector(h)).not.toContain("desconectado");
+  });
+  it("CREDENCIAL_RECHAZADA con la medición rancia ya no se afirma: no se puede saber", () => {
+    expect(clase(html(chq("CREDENCIAL_RECHAZADA", true)))).toMatch(/_incierto_/);
   });
   it("fallando con chequeo sano: roto y dice (fallando)", () => {
     const h = html(chq("CONECTADO"), true);

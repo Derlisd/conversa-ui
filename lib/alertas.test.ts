@@ -481,6 +481,50 @@ describe("canal-sin-respuesta: un canal sondeable que lleva más de una hora sin
   });
 });
 
+describe("credencial-rechazada: el proveedor nos AFIRMÓ que la credencial no sirve (el token vencido del §2.1)", () => {
+  const rechazada = (desde: string | null = hace(0.1), rancio = false) => ({ chequeo: chequeo("CREDENCIAL_RECHAZADA", rancio, desde) });
+
+  it("alerta ALTA desde el primer sondeo: no espera ninguna hora", () => {
+    expect(calcular(madura({ canales: [rechazada(hace(0.01))] }))[0]).toMatchObject({ clase: "credencial-rechazada", severidad: "alta" });
+  });
+  it("dice desde cuándo CAMBIÓ el estado, y con 'desde' null es null (no se inventa)", () => {
+    expect(calcular(madura({ canales: [rechazada(hace(7))] }))[0].desde).toBe(hace(7));
+    expect(calcular(madura({ canales: [rechazada(null)] }))[0].desde).toBeNull();
+  });
+  it("dice qué hacer (renovar la credencial del canal) y que el rechazo viene del proveedor", () => {
+    const a = calcular(madura({ canales: [{ tipo: "WHATSAPP", proveedor: "EVOLUTION_BAILEYS", ...rechazada() }] }))[0];
+    expect(a.titulo).toBe("El proveedor rechazó las credenciales de un canal de Empresa de prueba");
+    expect(a.detalle).toContain("WhatsApp (Evolution)");
+    expect(a.detalle).toContain("Renovar la credencial del canal");
+  });
+  it("no se lee como un error nuestro ni como un canal desconectado", () => {
+    const a = calcular(madura({ canales: [rechazada()] }))[0];
+    const texto = `${a.titulo} ${a.detalle}`;
+    expect(texto).not.toMatch(/error nuestro|desconectad|caíd/);
+  });
+  it("plural: cuenta los canales", () => {
+    const a = calcular(madura({ canales: [{ id: "c1", ...rechazada(hace(5)) }, { id: "c2", ...rechazada(hace(9)) }] }))[0];
+    expect(a.titulo).toBe("El proveedor rechazó las credenciales de 2 canales de Empresa de prueba");
+    expect(a.desde).toBe(hace(9));
+  });
+  it("con la medición rancia no se afirma: alerta la sonda", () => {
+    expect(clases(madura({ canales: [rechazada(hace(5), true)] }))).toEqual(["sonda"]);
+  });
+  it("el botón lleva a los canales, donde está 'Renovar credenciales'", () => {
+    const f = madura({ canales: [rechazada()] });
+    expect(calcular(f)[0].accion).toEqual({ texto: "Renovar credenciales", href: `/empresas/${f.id}/canales` });
+  });
+  it("suprime entrante del mismo canal: una fila por causa", () => {
+    expect(clases(madura({ canales: [{ ...rechazada(), ultimo_entrante_en: null }] }))).toEqual(["credencial-rechazada"]);
+  });
+  it("suprime canal (mensajes fallando) del mismo canal: los mensajes fallan POR la credencial", () => {
+    expect(clases(madura({ canales: [{ ...rechazada(), fallando: true }] }))).toEqual(["credencial-rechazada"]);
+  });
+  it("pero un canal que falla y NO tiene la credencial rechazada sigue avisando de canal", () => {
+    expect(clases(madura({ canales: [{ id: "c1", ...rechazada() }, { id: "c2", fallando: true }] })).sort()).toEqual(["canal", "credencial-rechazada"]);
+  });
+});
+
 describe("canal-falla: no pudimos ni preguntar", () => {
   const f = () => madura({ canales: [{ chequeo: chequeo("FALLA_INTERNA") }] });
 
@@ -1063,6 +1107,7 @@ describe("cada clase con desde lo rotula según lo que su fecha SIGNIFICA (la cu
     "canal-mudo": "Desde el",
     "canal-falla": "Desde el",
     "canal-sin-respuesta": "Desde el",
+    "credencial-rechazada": "Desde el",
     entrante: "Desde el",
     "sin-despachar": "Desde el",
     "sin-acuse": "Desde el",
@@ -1093,9 +1138,10 @@ describe("cada clase con desde lo rotula según lo que su fecha SIGNIFICA (la cu
     ...calcular(madura({ canales: [{ ultimo_entrante_en: hace(30) }] })),
     ...calcular(madura({ canales: [{ chequeo: chequeo("CONECTADO", true) }] })),
     ...calcular(madura({ canales: [{ chequeo: chequeo("DESCONOCIDO", false, hace(5)) }] })),
+    ...calcular(madura({ canales: [{ chequeo: chequeo("CREDENCIAL_RECHAZADA", false, hace(5)) }] })),
   ];
 
-  it("el fixture dispara las trece clases (si falta una, el test de abajo no la mira)", () => {
+  it("el fixture dispara las catorce clases (si falta una, el test de abajo no la mira)", () => {
     expect([...new Set(todas().map((a) => a.clase))].sort()).toEqual(Object.keys(ROTULO).sort());
   });
 
