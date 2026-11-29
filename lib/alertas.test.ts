@@ -692,10 +692,10 @@ describe("entrante: lo que no está llegando", () => {
   });
 
   it("un canal de Meta sin handshake confirmado alerta, con ese texto", () => {
-    const f = madura({ canales: [{ proveedor: "META_CLOUD", webhook_verificado_en: null }] });
+    const f = madura({ canales: [{ proveedor: "META_CLOUD", webhook_verificado_en: null, ultimo_entrante_en: null }] });
     const a = calcular(f).find((x) => x.titulo.includes("handshake") || x.detalle.includes("handshake"));
     expect(a).toMatchObject({ clase: "entrante", desde: hace(10 * DIA) });
-    expect(`${a?.titulo} ${a?.detalle}`).toContain("sin handshake confirmado");
+    expect(a?.titulo).toContain("sin registro de handshake");
   });
 
   it("un canal de Meta sin handshake que además nunca recibió da UNA alerta: la causa, no el síntoma", () => {
@@ -703,24 +703,42 @@ describe("entrante: lo que no está llegando", () => {
     expect(calcular(f)).toHaveLength(1);
   });
 
-  it("un canal de Meta sin handshake que además dejó de recibir da UNA alerta: la causa, no el síntoma", () => {
-    const f = madura({ canales: [{ proveedor: "META_CLOUD", webhook_verificado_en: null, ultimo_entrante_en: hace(40) }] });
-    expect(calcular(f)).toHaveLength(1);
+  it("el detalle dice lo que sabemos: 'no tenemos registro', no 'Meta nunca confirmó'", () => {
+    const f = madura({ canales: [{ proveedor: "META_CLOUD", webhook_verificado_en: null, ultimo_entrante_en: null }] });
+    expect(calcular(f)[0].detalle).toContain("no tenemos registro de que Meta haya confirmado el webhook");
   });
 
-  it("el detalle del handshake dice que Meta nunca confirmó el webhook", () => {
-    const f = madura({ canales: [{ proveedor: "META_CLOUD", webhook_verificado_en: null }] });
-    expect(calcular(f)[0].detalle).toContain("Meta nunca confirmó el webhook");
+  it("y aclara que los canales anteriores al registro aparecen así, para que sea una pregunta ('verificá este canal') y no una afirmación", () => {
+    const f = madura({ canales: [{ proveedor: "META_CLOUD", webhook_verificado_en: null, ultimo_entrante_en: null }] });
+    expect(calcular(f)[0].detalle).toContain("Los canales creados antes de que empezáramos a guardarlo aparecen así: verificá este canal");
+  });
+
+  it("no afirma que Meta nunca confirmó (NULL es 'no lo registramos', no 'no ocurrió')", () => {
+    const f = madura({ canales: [{ proveedor: "META_CLOUD", webhook_verificado_en: null, ultimo_entrante_en: null }] });
+    expect(calcular(f)[0].detalle).not.toMatch(/nunca confirmó|no puede avisar/);
+  });
+
+  it("con evidencia en contra NO sale: si entraron mensajes por el canal, el webhook funciona", () => {
+    const f = madura({ canales: [{ proveedor: "META_CLOUD", webhook_verificado_en: null, ultimo_entrante_en: hace(1) }] });
+    expect(clases(f)).toEqual([]);
+  });
+
+  it("con evidencia en contra y el último entrante viejo, sale la de 'dejó de recibir', NO la del handshake", () => {
+    const f = madura({ canales: [{ proveedor: "META_CLOUD", webhook_verificado_en: null, ultimo_entrante_en: hace(40) }] });
+    const alertas = calcular(f);
+    expect(alertas).toHaveLength(1);
+    expect(alertas[0].titulo).toContain("dejó de recibir");
+    expect(JSON.stringify(alertas)).not.toContain("handshake");
   });
 
   it("el handshake tiene 24 horas de gracia exactas: a las 23,99 no alerta y a las 24 sí", () => {
-    const meta = (horas: number) => madura({ canales: [{ proveedor: "META_CLOUD", webhook_verificado_en: null, creado_en: hace(horas), ultimo_entrante_en: hace(0.5) }] });
+    const meta = (horas: number) => madura({ canales: [{ proveedor: "META_CLOUD", webhook_verificado_en: null, creado_en: hace(horas), ultimo_entrante_en: null }] });
     expect(clases(meta(23.99))).toEqual([]);
     expect(clases(meta(24))).toEqual(["entrante"]);
   });
 
   it("un canal de Meta con el handshake confirmado no alerta por eso", () => {
-    const f = madura({ canales: [{ proveedor: "META_CLOUD", webhook_verificado_en: hace(5 * DIA) }] });
+    const f = madura({ canales: [{ proveedor: "META_CLOUD", webhook_verificado_en: hace(5 * DIA), ultimo_entrante_en: null }] });
     expect(JSON.stringify(calcular(f))).not.toContain("handshake");
   });
 

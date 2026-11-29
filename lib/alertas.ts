@@ -314,7 +314,9 @@ function alertasDeSilencio(f: FilaTablero, ahora: Date): Alerta[] {
   const alcanzable = (c: CanalTablero) =>
     !c.chequeo.rancio && c.chequeo.estado !== "DESCONECTADO" && c.chequeo.estado !== "FALLA_INTERNA" && !sinRespuesta.includes(c) && !credencialRechazada(c);
   const candidatos = f.canales.filter((c) => c.recibe_entrantes && alcanzable(c));
-  const sinHandshake = candidatos.filter((c) => edad(c.creado_en) >= graciaHandshakeMs && c.proveedor === "META_CLOUD" && c.webhook_verificado_en === null);
+  // Sin handshake REGISTRADO y sin ningún entrante: con un entrante hay evidencia de que el webhook funciona, y `NULL` en
+  // `webhook_verificado_en` es "no lo registramos" (la columna no tuvo backfill), no "Meta no confirmó".
+  const sinHandshake = candidatos.filter((c) => edad(c.creado_en) >= graciaHandshakeMs && c.proveedor === "META_CLOUD" && c.webhook_verificado_en === null && c.ultimo_entrante_en === null);
   const maduros = candidatos.filter((c) => edad(c.creado_en) >= graciaMs);
   const nunca = maduros.filter((c) => !sinHandshake.includes(c) && c.ultimo_entrante_en === null);
   const dejaron = maduros.filter((c) => !sinHandshake.includes(c) && c.ultimo_entrante_en !== null && edad(c.ultimo_entrante_en) >= graciaMs);
@@ -323,8 +325,8 @@ function alertasDeSilencio(f: FilaTablero, ahora: Date): Alerta[] {
       ...base,
       clase: "entrante",
       severidad: "media",
-      titulo: `${plural(sinHandshake.length, "canal", "canales")} de Meta de ${f.nombre} sin handshake confirmado`,
-      detalle: `${nombresDeCanales(sinHandshake)}: Meta nunca confirmó el webhook, así que no puede avisar de los mensajes que llegan.`,
+      titulo: `${plural(sinHandshake.length, "canal", "canales")} de Meta de ${f.nombre} sin registro de handshake`,
+      detalle: `${nombresDeCanales(sinHandshake)}: no tenemos registro de que Meta haya confirmado el webhook, así que quizá no pueda avisar de los mensajes que llegan. Los canales creados antes de que empezáramos a guardarlo aparecen así: verificá este canal.`,
       accion: { texto: "Ver canales", href: `/empresas/${f.id}/canales` },
       desde: masViejo(sinHandshake.map((c) => c.creado_en)),
     });
