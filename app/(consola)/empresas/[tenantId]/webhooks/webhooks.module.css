@@ -103,3 +103,23 @@
   font-size: 13.5px;
   color: var(--apagado);
 }
+
+/* Lo que quedó escrito de la baja: quién, cuándo y por qué. */
+.registro {
+  margin: 0 0 14px;
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+}
+
+.rotuloMotivo {
+  font-weight: 600;
+}
+
+.soloLector {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

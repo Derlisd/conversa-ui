@@ -4,6 +4,7 @@ import { formatearFecha, formatearNumero } from "@/lib/formato";
 import { leerEmpresas, leerWebhooksSalientes } from "@/lib/operador";
 import estilos from "../../empresas.module.css";
 import { DarDeBaja } from "./baja";
+import { RegistroDeBaja } from "./registro-de-baja";
 import { avisoDeBaja } from "./motivo";
 import propios from "./webhooks.module.css";
 
@@ -95,8 +96,12 @@ export default async function WebhooksDeEmpresa({
                   <dd>{formatearFecha(w.creado_en)}</dd>
                 </div>
               </dl>
+              {/* `undefined`: la API todavía no manda el registro; `null`: lo mandó y no hay nada. Sólo el segundo se dice. */}
+              {!w.activo && w.baja_por !== undefined ? (
+                <RegistroDeBaja baja_por={w.baja_por} baja_en={w.baja_en ?? null} baja_motivo={w.baja_motivo ?? null} />
+              ) : null}
               {w.activo || w.entregas.pendientes + w.entregas.rendidas > 0 ? (
-                <DarDeBaja tenantId={empresa.id} webhookId={w.id} pendientes={w.entregas.pendientes} rendidas={w.entregas.rendidas} />
+                <DarDeBaja tenantId={empresa.id} webhookId={w.id} destino={destino(w.url)} activo={w.activo} pendientes={w.entregas.pendientes} rendidas={w.entregas.rendidas} />
               ) : null}
             </li>
           ))}
