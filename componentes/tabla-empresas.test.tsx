@@ -5,10 +5,20 @@ import { TablaEmpresas } from "./tabla-empresas";
 
 function fila(c: Partial<FilaTablero> = {}): FilaTablero {
   return {
-    id: "1", nombre: "Uno", slug: "uno", ruc: null, estado: "ACTIVO", creado_en: "2026-08-02T12:00:00.000Z",
-    techo_mensual: null, canales: [], mensajes_enviados: 0, mensajes_fallados: 0, entregas_rendidas: 0, entregas_rendidas_sin_resolver: 0, ...c,
+    id: "1", nombre: "Uno", slug: "uno", ruc: null, estado: "ACTIVO", creado_en: new Date().toISOString(),
+    techo_mensual: null, canales: [], mensajes_enviados: 0, mensajes_fallados: 0, entregas_rendidas: 0, entregas_rendidas_sin_resolver: 0,
+    personas: 1, es_operador_propio: false, mensajes_sin_despachar: 0, mensajes_sin_despachar_desde: null, mensajes_sin_acuse: 0,
+    mensajes_sin_acuse_desde: null, mensajes_trabados_en_enviado: 0, mensajes_trabados_en_enviado_desde: null,
+    entregas_sin_intentar: 0, entregas_sin_intentar_desde: null, ...c,
   };
 }
+/** Lo que la tabla no mira de un canal (lo mira la alerta). */
+const RESTO = {
+  creado_en: "2026-08-02T12:00:00.000Z",
+  chequeo: { estado: null, en: null, rancio: false },
+  ultimo_entrante_en: null,
+  webhook_verificado_en: null,
+};
 const render = (f: FilaTablero) => renderToStaticMarkup(<TablaEmpresas filas={[f]} />);
 // CSS modules en vitest: clases estables `<archivo>_<local>_<hash>`.
 const barra = (html: string) => /<div class="([^"]*)" role="meter"/.exec(html)?.[1] ?? "";
@@ -36,11 +46,11 @@ describe("TablaEmpresas: la barra de techo usa el umbral de las alertas", () => 
   });
 
   it("un canal fallando se dibuja roto y lo dice sin color; uno sano, no", () => {
-    const roto = render(fila({ canales: [{ id: "c", tipo: "WHATSAPP", proveedor: "META_CLOUD", fallando: true }] }));
+    const roto = render(fila({ canales: [{ id: "c", tipo: "WHATSAPP", proveedor: "META_CLOUD", fallando: true, ...RESTO }] }));
     expect(roto).toMatch(/_roto_/);
     expect(roto).toContain("(fallando)");
     expect(roto).toContain("! WA");
-    const sano = render(fila({ canales: [{ id: "c", tipo: "WHATSAPP", proveedor: "META_CLOUD", fallando: false }] }));
+    const sano = render(fila({ canales: [{ id: "c", tipo: "WHATSAPP", proveedor: "META_CLOUD", fallando: false, ...RESTO }] }));
     expect(sano).toMatch(/_vivo_/);
     expect(sano).not.toContain("(fallando)");
   });

@@ -3,13 +3,26 @@
  * del tablero (`GET /operador/tablero`) y devuelve lo que necesita que alguien
  * haga algo, lo más grave primero.
  *
- * Tres clases, todas accionables (R9: sin silenciar; el anti-objetivo de fatiga
- * se cubre con tener pocas clases y que cada una tenga un botón):
+ * Clases del Proyecto 2, todas accionables (R9: sin silenciar; el anti-objetivo de fatiga
+ * se cubre con que cada una tenga un botón):
  *   - `techo`:    80% del techo mensual -> media; 100% -> alta (R10).
  *   - `entregas`: una o más entregas RENDIDAS **sin resolver** (de cualquier antigüedad) -> alta.
  *     La alerta dura lo que dura el problema: `RENDIDA` ya significa "nadie la reintentó" (reintentar la
  *     devuelve a PENDIENTE), así que no vence a las 24 h. Las "nuevas hoy" sólo se cuentan en el detalle.
  *   - `canal`:    un canal con mensajes FALLIDOS en las últimas 24 h -> alta.
+ *
+ * Clases del Proyecto 3 ("alertas que no mienten": avisan de lo que NO está pasando):
+ *   - `canal-mudo`:     el proveedor nos AFIRMÓ que el canal está caído (DESCONECTADO, alta) o pide QR (media).
+ *     DESCONOCIDO / NO_SONDEABLE / CONECTADO no alertan: "no se puede saber" en cada canal de Meta sería fatiga.
+ *   - `canal-falla`:    FALLA_INTERNA, "no pudimos ni preguntar" (falló nuestro lado o el canal no tiene
+ *     credenciales usables). NO afirma que el canal esté caído ni que sea un bug nuestro.
+ *   - `sonda`:          hay mediciones rancias: UNA alerta para todo el sistema, de ninguna empresa.
+ *   - `entrante`:       un canal dejó de recibir, o nunca recibió, o es de Meta y no confirmó el webhook.
+ *   - `sin-despachar` / `trabados` / `entregas` (sin intentar): error NUESTRO.  `sin-acuse`: el proveedor.
+ *   - `tasa`:           tasa de mensajes fallados, con piso de volumen.
+ *   - `incompleta`:     UNA por empresa, la de severidad más baja: es un estado, no un evento.
+ * La empresa del propio operador (`es_operador_propio`) no genera ninguna alerta de cliente.
+ * `chequeo.rancio` lo calcula la API: acá no se recalcula.
  *
  * NO hay alerta de "token por vencer" (R2): §9.10 del diseño dice que el
  * vencimiento no se guarda ni se calcula, y construirla sería inventar una
@@ -22,6 +35,27 @@
  * `Infinity` o `NaN`.
  */
 
+import { inicioDeMes } from "./formato";
+import { EMPRESA_INCOMPLETA_DIAS, SILENCIO_ENTRANTE_HORAS, TASA_ALTA_PCT, TASA_MEDIA_PCT, TASA_PISO_MENSAJES } from "./umbrales";
+
+export type EstadoChequeo = "CONECTADO" | "QR_PENDIENTE" | "DESCONECTADO" | "DESCONOCIDO" | "NO_SONDEABLE" | "FALLA_INTERNA";
+
+export type CanalTablero = {
+  id: string;
+  tipo: string;
+  proveedor: string;
+  fallando: boolean;
+  /** ISO 8601. */
+  creado_en: string;
+  /**
+   * Lo último que la sonda midió. `rancio` lo calcula la API (una medición vieja no es una medición): la consola
+   * NO lo recalcula, sólo lo respeta.
+   */
+  chequeo: { estado: EstadoChequeo | null; en: string | null; rancio: boolean };
+  ultimo_entrante_en: string | null;
+  webhook_verificado_en: string | null;
+};
+
 export type FilaTablero = {
   id: string;
   nombre: string;
@@ -32,7 +66,7 @@ export type FilaTablero = {
   creado_en: string;
   /** `null` o `0`: ilimitado. El endpoint no calcula ningún porcentaje. */
   techo_mensual: number | null;
-  canales: { id: string; tipo: string; proveedor: string; fallando: boolean }[];
+  canales: CanalTablero[];
   /** SALIENTES del período, **fallados incluidos** (es la cifra que se compara con el techo). */
   mensajes_enviados: number;
   /** Subconjunto de `mensajes_enviados`. No se resta. */
@@ -41,17 +75,55 @@ export type FilaTablero = {
   entregas_rendidas: number;
   /** RENDIDAS de cualquier antigüedad: nadie las reintentó. Es la cifra que decide la alerta y no vence. */
   entregas_rendidas_sin_resolver: number;
+  personas: number;
+  /** La empresa del propio operador: no es un cliente y no genera alertas de cliente. */
+  es_operador_propio: boolean;
+  mensajes_sin_despachar: number;
+  mensajes_sin_despachar_desde: string | null;
+  mensajes_sin_acuse: number;
+  mensajes_sin_acuse_desde: string | null;
+  mensajes_trabados_en_enviado: number;
+  mensajes_trabados_en_enviado_desde: string | null;
+  entregas_sin_intentar: number;
+  entregas_sin_intentar_desde: string | null;
 };
 
+export type ClaseAlerta =
+  | "techo"
+  | "entregas"
+  | "canal"
+  | "canal-mudo"
+  | "canal-falla"
+  | "entrante"
+  | "sin-despachar"
+  | "sin-acuse"
+  | "trabados"
+  | "tasa"
+  | "incompleta"
+  | "sonda";
+
 export type Alerta = {
-  clase: "techo" | "entregas" | "canal";
+  clase: ClaseAlerta;
   severidad: "media" | "alta";
   titulo: string;
   detalle: string;
   accion: { texto: string; href: string };
-  /** Agregado al contrato del brief: el encabezado cuenta empresas, no alertas. */
-  empresaId: string;
+  /** Agregado al contrato del brief: el encabezado cuenta empresas, no alertas. `null`: la sonda, que no es de ninguna. */
+  empresaId: string | null;
+  /**
+   * ISO: desde cuándo (o, para la tasa, desde cuándo se mide). `null` sólo donde el tablero no trae ninguna fecha:
+   * `techo` (es del mes) y las dos del Proyecto 2 que cuentan filas sin fecha (`entregas` rendidas y `canal`
+   * fallando). Inventarla sería mentir; hace falta que la API la devuelva.
+   */
+  desde: string | null;
 };
+
+const HORA = 3_600_000;
+const DIA = 24 * HORA;
+const SIN_ENTRANTE = new Set(["EMAIL", "WEBHOOK"]); // salientes por naturaleza: nunca reciben mensajes de clientes
+const plural = (n: number, uno: string, varios: string) => (n === 1 ? `1 ${uno}` : `${entero(n)} ${varios}`);
+const masViejo = (fechas: string[]): string => fechas.reduce((a, b) => (Date.parse(b) < Date.parse(a) ? b : a));
+const nombresDeTipos = (cs: CanalTablero[]) => [...new Set(cs.map((c) => nombreDeTipo(c.tipo)))].join(", ");
 
 const UMBRAL_MEDIA = 80;
 const UMBRAL_ALTA = 100;
@@ -82,10 +154,207 @@ export function nivelDeTecho(pct: number): "alta" | "media" | null {
   return null;
 }
 
-export function calcularAlertas(filas: FilaTablero[]): Alerta[] {
+
+/** Las alertas de lo que NO está pasando y de lo que se atascó (Proyecto 3), de UNA empresa de cliente. */
+function alertasDeSilencio(f: FilaTablero, ahora: Date): Alerta[] {
+  const alertas: Alerta[] = [];
+  const t = ahora.getTime();
+  const base = { empresaId: f.id };
+  const edad = (iso: string) => t - Date.parse(iso);
+
+  // Canal mudo / canal-falla: sólo mediciones vigentes (`rancio` ya lo decidió la API).
+  const vigentes = f.canales.filter((c) => !c.chequeo.rancio);
+  const fechaChequeo = (c: CanalTablero) => c.chequeo.en ?? c.creado_en;
+  const desconectados = vigentes.filter((c) => c.chequeo.estado === "DESCONECTADO");
+  const sinQr = vigentes.filter((c) => c.chequeo.estado === "QR_PENDIENTE");
+  if (desconectados.length + sinQr.length > 0) {
+    const mudos = [...desconectados, ...sinQr];
+    const alta = desconectados.length > 0;
+    alertas.push({
+      ...base,
+      clase: "canal-mudo",
+      severidad: alta ? "alta" : "media",
+      titulo: alta
+        ? `${plural(desconectados.length, "canal", "canales")} de ${f.nombre} ${desconectados.length === 1 ? "está desconectado" : "están desconectados"}`
+        : `${plural(sinQr.length, "canal", "canales")} de ${f.nombre} ${sinQr.length === 1 ? "espera" : "esperan"} que se escanee el QR`,
+      detalle: alta
+        ? `El proveedor informa que ${nombresDeTipos(desconectados)} no está conectado: no entra ni sale nada por ahí.`
+        : `${nombresDeTipos(sinQr)} no está vinculado todavía.`,
+      accion: { texto: "Ver canales", href: `/empresas/${f.id}/canales` },
+      desde: masViejo((alta ? desconectados : mudos).map(fechaChequeo)),
+    });
+  }
+
+  const falla = vigentes.filter((c) => c.chequeo.estado === "FALLA_INTERNA");
+  if (falla.length > 0) {
+    // Dos causas posibles, y no podemos distinguirlas desde acá: falló nuestro lado o el canal no tiene
+    // credenciales usables. Por eso NO dice "caído" ni "bug nuestro": mandaría a llamar o a leer logs sin motivo.
+    alertas.push({
+      ...base,
+      clase: "canal-falla",
+      severidad: "media",
+      titulo: `No se pudo consultar ${falla.length === 1 ? "un canal" : `${falla.length} canales`} de ${f.nombre}`,
+      detalle: `${nombresDeTipos(falla)}: no se pudo consultar el canal. Revisar su configuración y nuestros logs.`,
+      accion: { texto: "Ver canales", href: `/empresas/${f.id}/canales` },
+      desde: masViejo(falla.map(fechaChequeo)),
+    });
+  }
+
+  // Entrante: un canal sin plazo de gracia vencido no tuvo tiempo de recibir nada ni de que Meta confirmara el webhook.
+  const graciaMs = SILENCIO_ENTRANTE_HORAS * HORA;
+  const maduros = f.canales.filter((c) => !SIN_ENTRANTE.has(c.tipo) && edad(c.creado_en) >= graciaMs);
+  const sinHandshake = maduros.filter((c) => c.proveedor === "META_CLOUD" && c.webhook_verificado_en === null);
+  const nunca = maduros.filter((c) => !sinHandshake.includes(c) && c.ultimo_entrante_en === null);
+  const dejaron = maduros.filter((c) => !sinHandshake.includes(c) && c.ultimo_entrante_en !== null && edad(c.ultimo_entrante_en) >= graciaMs);
+  if (sinHandshake.length > 0) {
+    alertas.push({
+      ...base,
+      clase: "entrante",
+      severidad: "media",
+      titulo: `${plural(sinHandshake.length, "canal", "canales")} de Meta de ${f.nombre} sin handshake confirmado`,
+      detalle: `${nombresDeTipos(sinHandshake)}: Meta nunca confirmó el webhook, así que no puede avisar de los mensajes que llegan.`,
+      accion: { texto: "Ver canales", href: `/empresas/${f.id}/canales` },
+      desde: masViejo(sinHandshake.map((c) => c.creado_en)),
+    });
+  }
+  if (nunca.length + dejaron.length > 0) {
+    const mudos = [...nunca, ...dejaron];
+    const titulo =
+      dejaron.length === 0
+        ? `${nunca.length === 1 ? "Un canal" : `${nunca.length} canales`} de ${f.nombre} nunca recibió un mensaje`
+        : nunca.length === 0
+          ? `${dejaron.length === 1 ? "Un canal" : `${dejaron.length} canales`} de ${f.nombre} dejó de recibir mensajes`
+          : `${mudos.length} canales de ${f.nombre} no están recibiendo mensajes`;
+    alertas.push({
+      ...base,
+      clase: "entrante",
+      severidad: "media",
+      titulo,
+      detalle: `${nombresDeTipos(mudos)}: ${SILENCIO_ENTRANTE_HORAS} horas o más sin ningún mensaje entrante.`,
+      accion: { texto: "Ver canales", href: `/empresas/${f.id}/canales` },
+      desde: masViejo([...nunca.map((c) => c.creado_en), ...dejaron.map((c) => c.ultimo_entrante_en as string)]),
+    });
+  }
+
+  // Atascos. `desde` viene del tablero; si el contador llega sin fecha (no debería) cae a "ahora": nunca null.
+  const fecha = (d: string | null) => d ?? ahora.toISOString();
+  if (f.mensajes_sin_despachar > 0) {
+    const n = f.mensajes_sin_despachar;
+    alertas.push({
+      ...base,
+      clase: "sin-despachar",
+      severidad: "alta",
+      titulo: `${plural(n, "mensaje", "mensajes")} de ${f.nombre} ${n === 1 ? "no salió" : "no salieron"} de acá`,
+      detalle: "Es un error nuestro: el mensaje quedó sin despachar y el cliente no tiene la culpa.",
+      accion: { texto: "Ver canales", href: `/empresas/${f.id}/canales` },
+      desde: fecha(f.mensajes_sin_despachar_desde),
+    });
+  }
+  if (f.mensajes_sin_acuse > 0) {
+    const n = f.mensajes_sin_acuse;
+    alertas.push({
+      ...base,
+      clase: "sin-acuse",
+      severidad: "media",
+      titulo: `${plural(n, "mensaje", "mensajes")} de ${f.nombre} sin acuse del proveedor`,
+      detalle: `El proveedor ${n === 1 ? "lo aceptó" : "los aceptó"} y no volvió a avisar si ${n === 1 ? "llegó" : "llegaron"}.`,
+      accion: { texto: "Ver canales", href: `/empresas/${f.id}/canales` },
+      desde: fecha(f.mensajes_sin_acuse_desde),
+    });
+  }
+  if (f.mensajes_trabados_en_enviado > 0) {
+    const n = f.mensajes_trabados_en_enviado;
+    alertas.push({
+      ...base,
+      clase: "trabados",
+      severidad: "media",
+      titulo: `${plural(n, "mensaje", "mensajes")} de ${f.nombre} ${n === 1 ? "quedó trabado" : "quedaron trabados"} en ENVIADO`,
+      detalle: "Salieron de acá pero su estado no volvió a avanzar.",
+      accion: { texto: "Ver canales", href: `/empresas/${f.id}/canales` },
+      desde: fecha(f.mensajes_trabados_en_enviado_desde),
+    });
+  }
+  if (f.entregas_sin_intentar > 0) {
+    const n = f.entregas_sin_intentar;
+    alertas.push({
+      ...base,
+      clase: "entregas",
+      severidad: "alta",
+      titulo: `${plural(n, "aviso", "avisos")} a ${f.nombre} ${n === 1 ? "no se intentó" : "no se intentaron"} entregar`,
+      detalle: "Es un error nuestro: nadie llegó a intentar la entrega.",
+      accion: { texto: "Ver entregas", href: `/empresas/${f.id}/entregas` },
+      desde: fecha(f.entregas_sin_intentar_desde),
+    });
+  }
+
+  // Tasa de fallos: con piso de volumen. Comparación exacta (sin redondear) para que 24,9 % no sea 25 %.
+  if (f.mensajes_enviados >= TASA_PISO_MENSAJES) {
+    const nivel =
+      f.mensajes_fallados * 100 >= f.mensajes_enviados * TASA_ALTA_PCT
+        ? "alta"
+        : f.mensajes_fallados * 100 >= f.mensajes_enviados * TASA_MEDIA_PCT
+          ? "media"
+          : null;
+    if (nivel) {
+      const pct = Math.floor((f.mensajes_fallados * 100) / f.mensajes_enviados);
+      alertas.push({
+        ...base,
+        clase: "tasa",
+        severidad: nivel,
+        titulo: `El ${pct}% de los mensajes de ${f.nombre} fallaron este mes`,
+        detalle: `${entero(f.mensajes_fallados)} de ${entero(f.mensajes_enviados)} mensajes salientes.`,
+        accion: { texto: "Ver canales", href: `/empresas/${f.id}/canales` },
+        desde: inicioDeMes(ahora).toISOString(),
+      });
+    }
+  }
+
+  // Incompleta: UNA por empresa y de la severidad más baja. Es un estado, no un evento: en un despliegue joven la
+  // cumplen casi todas, así que nunca puede ser alta. El texto dice QUÉ falta (§2.6 del diseño).
+  if (edad(f.creado_en) >= EMPRESA_INCOMPLETA_DIAS * DIA) {
+    const sinCanal = f.canales.length === 0;
+    const sinPersonas = f.personas === 0;
+    if (sinCanal || sinPersonas) {
+      const falta = sinCanal && sinPersonas ? "le faltan un canal y personas" : sinCanal ? "le falta un canal" : "le faltan personas";
+      alertas.push({
+        ...base,
+        clase: "incompleta",
+        severidad: "media",
+        titulo: `A ${f.nombre} ${falta}`,
+        detalle: `Sigue sin terminar de configurarse desde que se creó.`,
+        accion: sinCanal
+          ? { texto: "Agregar canal", href: `/empresas/${f.id}/canales` }
+          : { texto: "Agregar personas", href: `/empresas/${f.id}/personas` },
+        desde: f.creado_en,
+      });
+    }
+  }
+  return alertas;
+}
+
+export function calcularAlertas(filas: FilaTablero[], ahora: Date = new Date()): Alerta[] {
   const alertas: Alerta[] = [];
 
+  // Un sondeo rancio es del SISTEMA, no de una empresa: una sola alerta aunque sean cien canales. Se mira en TODAS
+  // las filas (también la del operador: la sonda no es de ninguna empresa) y va primero para que, a igual severidad,
+  // ordene antes que cualquier empresa.
+  const rancios = filas.flatMap((f) => f.canales.filter((c) => c.chequeo.rancio));
+  if (rancios.length > 0) {
+    alertas.push({
+      clase: "sonda",
+      severidad: "alta",
+      titulo: `No hay una medición reciente de ${plural(rancios.length, "canal", "canales")}`,
+      detalle: "La sonda dejó de medir: el estado de esos canales no es de ahora y no se puede dar por bueno. Revisar que el sondeo esté corriendo.",
+      accion: { texto: "Ver empresas", href: "/empresas" },
+      empresaId: null,
+      desde: masViejo(rancios.map((c) => c.chequeo.en ?? c.creado_en)),
+    });
+  }
+
   for (const f of filas) {
+    // La empresa del propio operador no es un cliente: nunca tendrá canales ni mensajes de clientes, y alertarlo
+    // sería una alerta permanente e inaccionable (fatiga). Sigue en la tabla; sólo no alerta.
+    if (f.es_operador_propio) continue;
     const pct = porcentajeDeTecho(f.mensajes_enviados, f.techo_mensual);
     const nivel = pct === null ? null : nivelDeTecho(pct);
     if (pct !== null && nivel !== null) {
@@ -99,6 +368,7 @@ export function calcularAlertas(filas: FilaTablero[]): Alerta[] {
         detalle: `${entero(f.mensajes_enviados)} de ${entero(f.techo_mensual as number)} mensajes este mes.`,
         accion: { texto: "Ampliar techo", href: `/consumo?empresa=${f.id}` },
         empresaId: f.id,
+        desde: null, // el tablero no trae fecha de esto (ver `Alerta.desde`)
       });
     }
 
@@ -114,6 +384,7 @@ export function calcularAlertas(filas: FilaTablero[]): Alerta[] {
         detalle: `${cifraSin}, ${cifraHoy}. Ya agotaron los reintentos.`,
         accion: { texto: "Ver entregas", href: `/empresas/${f.id}/entregas` },
         empresaId: f.id,
+        desde: null, // el tablero no trae fecha de esto (ver `Alerta.desde`)
       });
     }
 
@@ -127,10 +398,46 @@ export function calcularAlertas(filas: FilaTablero[]): Alerta[] {
         detalle: `Mensajes fallidos en las últimas 24 horas por ${nombres}.`,
         accion: { texto: "Ver canales", href: `/empresas/${f.id}/canales` },
         empresaId: f.id,
+        desde: null, // el tablero no trae fecha de esto (ver `Alerta.desde`)
       });
     }
+
+    alertas.push(...alertasDeSilencio(f, ahora));
   }
 
   // `sort` es estable: dentro de cada severidad queda el orden del tablero (por nombre).
   return alertas.sort((a, b) => Number(b.severidad === "alta") - Number(a.severidad === "alta"));
+}
+
+export type GrupoAlertas = { empresaId: string | null; nombre: string; alertas: Alerta[]; peor: "alta" | "media" };
+
+/**
+ * Una lista plana intercala las alertas de empresas distintas y tapa lo que importa: que ESTA empresa está en
+ * llamas. Agrupa por empresa (el nombre sale del tablero, no se copia en cada alerta); la que está peor primero y,
+ * a igual severidad, el orden en que llegaron. La sonda (`empresaId: null`) es su propio grupo, "El servicio".
+ */
+export function agruparPorEmpresa(alertas: Alerta[], filas: FilaTablero[]): GrupoAlertas[] {
+  const grupos = new Map<string | null, GrupoAlertas>();
+  for (const a of alertas) {
+    let g = grupos.get(a.empresaId);
+    if (!g) {
+      const nombre = a.empresaId === null ? "El servicio" : (filas.find((f) => f.id === a.empresaId)?.nombre ?? a.empresaId);
+      g = { empresaId: a.empresaId, nombre, alertas: [], peor: "media" };
+      grupos.set(a.empresaId, g);
+    }
+    g.alertas.push(a);
+    if (a.severidad === "alta") g.peor = "alta";
+  }
+  const rango = (g: GrupoAlertas) => Number(g.peor === "alta");
+  const ordenados = [...grupos.values()].sort((a, b) => rango(b) - rango(a));
+  for (const g of ordenados) g.alertas.sort((a, b) => Number(b.severidad === "alta") - Number(a.severidad === "alta"));
+  return ordenados;
+}
+
+/**
+ * Las empresas (NO las alertas) que necesitan algo: alimenta el encabezado de "Hoy" y el orden de la tabla. La
+ * alerta de la sonda (`empresaId` null) no es una empresa con problema: no cuenta ni reordena.
+ */
+export function empresasConAlerta(alertas: Alerta[]): Set<string> {
+  return new Set(alertas.flatMap((a) => (a.empresaId === null ? [] : [a.empresaId])));
 }

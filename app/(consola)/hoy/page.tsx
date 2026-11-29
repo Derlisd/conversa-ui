@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import { Alertas } from "@/componentes/alerta";
 import { TablaEmpresas } from "@/componentes/tabla-empresas";
-import { calcularAlertas } from "@/lib/alertas";
+import { agruparPorEmpresa, calcularAlertas, empresasConAlerta } from "@/lib/alertas";
 import { formatearDiaLargo, formatearHora, resumenDeHoy } from "@/lib/formato";
 import { leerTablero } from "@/lib/operador";
 import estilos from "./hoy.module.css";
@@ -25,8 +25,8 @@ export default async function Hoy() {
   await connection();
   const ahora = new Date();
   const filas = await leerTablero(ahora);
-  const alertas = calcularAlertas(filas);
-  const conAlerta = new Set(alertas.map((a) => a.empresaId));
+  const alertas = calcularAlertas(filas, ahora);
+  const conAlerta = empresasConAlerta(alertas);
   // Las que necesitan algo van primero en la tabla (el resto sigue por nombre,
   // el orden del API): con decenas de empresas, la que está mal no puede quedar
   // en la página dos de un scroll. `sort` es estable.
@@ -49,7 +49,7 @@ export default async function Hoy() {
       <h2 id="titulo-alertas" className={estilos.ojo}>
         Necesita tu atención
       </h2>
-      <Alertas alertas={alertas} />
+      <Alertas grupos={agruparPorEmpresa(alertas, filas)} />
 
       <TablaEmpresas filas={ordenadas} />
     </>

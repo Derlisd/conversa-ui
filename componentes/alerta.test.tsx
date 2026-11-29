@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import type { Alerta } from "@/lib/alertas";
+import type { Alerta, GrupoAlertas } from "@/lib/alertas";
 import { Alertas, TEXTO_SIN_ALERTAS } from "./alerta";
 
 const una: Alerta = {
@@ -10,20 +10,56 @@ const una: Alerta = {
   detalle: "2 entregas se rindieron.",
   accion: { texto: "Ver entregas", href: "/empresas/abc/entregas" },
   empresaId: "abc",
+  desde: null,
 };
+
+const grupo = (alertas: Alerta[], nombre = "Empresa Abc", empresaId: string | null = "abc"): GrupoAlertas => ({
+  empresaId,
+  nombre,
+  alertas,
+  peor: alertas.some((a) => a.severidad === "alta") ? "alta" : "media",
+});
 
 describe("Alertas", () => {
   it("sin alertas lo dice con palabras, no deja una sección vacía", () => {
-    const html = renderToStaticMarkup(<Alertas alertas={[]} />);
+    const html = renderToStaticMarkup(<Alertas grupos={[]} />);
     expect(html).toContain(TEXTO_SIN_ALERTAS);
     expect(TEXTO_SIN_ALERTAS).toBe("Nada necesita tu atención ahora.");
     expect(html).not.toContain("<ul");
   });
 
   it("con alertas, cada una lleva su botón con el destino y no aparece el texto del vacío", () => {
-    const html = renderToStaticMarkup(<Alertas alertas={[una]} />);
+    const html = renderToStaticMarkup(<Alertas grupos={[grupo([una])]} />);
     expect(html).not.toContain(TEXTO_SIN_ALERTAS);
     expect(html).toContain('href="/empresas/abc/entregas"');
     expect(html).toContain("Ver entregas");
+  });
+
+  it("cada empresa es un grupo con su nombre de encabezado, y las alertas van adentro", () => {
+    const otra: Alerta = { ...una, clase: "tasa", titulo: "Otra cosa", empresaId: "xyz" };
+    const html = renderToStaticMarkup(<Alertas grupos={[grupo([una]), grupo([otra], "Empresa Xyz", "xyz")]} />);
+    expect(html).toContain("Empresa Abc");
+    expect(html).toContain("Empresa Xyz");
+    expect(html.indexOf("Empresa Abc")).toBeLessThan(html.indexOf(una.titulo));
+    expect(html.indexOf(una.titulo)).toBeLessThan(html.indexOf("Empresa Xyz"));
+  });
+
+  it("dos alertas de la misma clase en una empresa no chocan (React no se queja de claves repetidas)", () => {
+    const html = renderToStaticMarkup(<Alertas grupos={[grupo([una, { ...una, titulo: "Segunda" }])]} />);
+    expect(html).toContain("Segunda");
+  });
+
+  it("la alerta dice desde cuándo cuando lo sabe", () => {
+    const html = renderToStaticMarkup(<Alertas grupos={[grupo([{ ...una, desde: "2026-11-20T12:00:00.000Z" }])]} />);
+    expect(html).toContain("Desde el 20 nov 2026");
+  });
+
+  it("y no inventa un 'desde' cuando no lo sabe", () => {
+    expect(renderToStaticMarkup(<Alertas grupos={[grupo([una])]} />)).not.toContain("Desde el");
+  });
+
+  it("el grupo del servicio no es una empresa: se titula como se le puso", () => {
+    const sonda: Alerta = { ...una, clase: "sonda", empresaId: null, titulo: "La sonda no mide" };
+    expect(renderToStaticMarkup(<Alertas grupos={[grupo([sonda], "El servicio", null)]} />)).toContain("El servicio");
   });
 });

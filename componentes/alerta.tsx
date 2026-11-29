@@ -1,5 +1,6 @@
 import Link from "next/link";
-import type { Alerta } from "@/lib/alertas";
+import type { Alerta, GrupoAlertas } from "@/lib/alertas";
+import { formatearFecha } from "@/lib/formato";
 import estilos from "./alerta.module.css";
 
 /** Una alerta con su botón. Sin botón no hay alerta (§5: nada de avisos que sólo informan). */
@@ -13,6 +14,7 @@ export function AlertaItem({ alerta, fuerte }: { alerta: Alerta; fuerte: boolean
           {alerta.titulo}
         </p>
         <p className={estilos.detalle}>{alerta.detalle}</p>
+        {alerta.desde !== null && <p className={estilos.desde}>Desde el {formatearFecha(alerta.desde)}</p>}
       </div>
       <div className={estilos.accion}>
         <Link href={alerta.accion.href} className={fuerte ? `${estilos.btn} ${estilos.fuerte}` : estilos.btn}>
@@ -29,19 +31,29 @@ export const TEXTO_SIN_ALERTAS = "Nada necesita tu atención ahora.";
  * "Necesita tu atención". Sin alertas dice, con palabras, que no hay nada: una
  * sección vacía se lee como si la pantalla no hubiera cargado.
  */
-export function Alertas({ alertas }: { alertas: Alerta[] }) {
-  if (alertas.length === 0) {
+export function Alertas({ grupos }: { grupos: GrupoAlertas[] }) {
+  if (grupos.length === 0) {
     return (
       <p className={estilos.vacio} role="status">
         {TEXTO_SIN_ALERTAS}
       </p>
     );
   }
+  // Un grupo por empresa: con muchas clases y empresas una lista plana intercala las alertas y tapa cuál está en llamas.
+  // El botón fuerte es sólo el de la primera alerta alta de toda la pantalla.
+  const primera = grupos.findIndex((g) => g.peor === "alta");
   return (
-    <ul className={estilos.lista} aria-labelledby="titulo-alertas">
-      {alertas.map((a, i) => (
-        <AlertaItem key={`${a.clase}-${a.empresaId}`} alerta={a} fuerte={i === 0 && a.severidad === "alta"} />
+    <div className={estilos.grupos}>
+      {grupos.map((g, gi) => (
+        <section key={g.empresaId ?? "servicio"} className={estilos.grupo} aria-label={g.nombre}>
+          <h3 className={estilos.empresa}>{g.nombre}</h3>
+          <ul className={estilos.lista}>
+            {g.alertas.map((a, i) => (
+              <AlertaItem key={`${a.clase}-${i}`} alerta={a} fuerte={gi === primera && i === 0 && a.severidad === "alta"} />
+            ))}
+          </ul>
+        </section>
       ))}
-    </ul>
+    </div>
   );
 }
