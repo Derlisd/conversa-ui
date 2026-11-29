@@ -81,6 +81,7 @@ test("un canal de email dice a quién escribirle y no ofrece renovar", async ({ 
   await page.goto("/canales");
   const f = ficha(page, ident.email);
   await expect(f).toContainText("las renueva el equipo de Conversa");
+  await expect(f).toContainText("Servidor");
   await expect(f.getByText("Renovar credenciales")).toHaveCount(0);
 });
 
@@ -137,6 +138,68 @@ test("con una sola clave tampoco renueva: dice cuál falta y no deja el canal a 
     await f.getByRole("button", { name: "Reemplazar todas las credenciales" }).click();
     await expect(f.getByRole("alert")).toContainText("App secret");
     expect(cifrado(id.sano)).toBe(antes);
+  } finally {
+    await page.goto("about:blank");
+  }
+});
+
+test("tras un error el formulario CONSERVA lo escrito: no hay que retipear el token", async ({ page }) => {
+  try {
+    await page.goto("/canales");
+    const f = ficha(page, ident.sano);
+    await f.getByText("Renovar credenciales").click();
+    await f.getByLabel("Access token").fill(TOKEN);
+    await f.getByRole("button", { name: "Reemplazar todas las credenciales" }).click();
+    await f.getByRole("alert").waitFor();
+    expect((await f.getByLabel("Access token").inputValue()) === TOKEN).toBe(true);
+  } finally {
+    await page.goto("about:blank");
+  }
+});
+
+test("con los valores EN el formulario, nada del servidor los lleva de vuelta: ni el HTML, ni la respuesta de la acción", async ({ page }) => {
+  const respuestas: string[] = [];
+  let pedidoConToken = false;
+  page.on("request", (r) => {
+    if ((r.postData() ?? "").includes(TOKEN)) pedidoConToken = true;
+  });
+  page.on("response", async (r) => {
+    try {
+      respuestas.push(await r.text());
+    } catch {
+      // una redirección o un recurso sin cuerpo
+    }
+  });
+  try {
+    await page.goto("/canales");
+    const f = ficha(page, ident.sano);
+    await f.getByText("Renovar credenciales").click();
+    await f.getByLabel("Access token").fill(TOKEN);
+    await f.getByRole("button", { name: "Reemplazar todas las credenciales" }).click();
+    await f.getByRole("alert").waitFor();
+    // Control de que el testigo puede ver: el valor SÍ está en el formulario, y la acción SÍ lo recibió.
+    expect((await f.getByLabel("Access token").inputValue()) === TOKEN).toBe(true);
+    expect(pedidoConToken).toBe(true);
+    expect(respuestas.length).toBeGreaterThan(2);
+    // Y lo que importa: ni una respuesta (el documento, el payload de la acción) ni el DOM lo repiten.
+    expect(respuestas.some((r) => r.includes(TOKEN))).toBe(false);
+    expect((await page.content()).includes(TOKEN)).toBe(false);
+  } finally {
+    await page.goto("about:blank");
+  }
+});
+
+test("una renovación exitosa vacía el formulario", async ({ page }) => {
+  try {
+    await page.goto("/canales");
+    const f = ficha(page, ident.sano);
+    await f.getByText("Renovar credenciales").click();
+    await f.getByLabel("Access token").fill(TOKEN);
+    await f.getByLabel("App secret").fill(APP);
+    await f.getByRole("button", { name: "Reemplazar todas las credenciales" }).click();
+    await f.getByRole("status").waitFor();
+    expect(await f.getByLabel("Access token").inputValue()).toBe("");
+    expect(await f.getByLabel("App secret").inputValue()).toBe("");
   } finally {
     await page.goto("about:blank");
   }

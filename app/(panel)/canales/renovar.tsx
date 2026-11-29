@@ -1,22 +1,39 @@
 "use client";
 
-import { useActionState } from "react";
-import { CAMPOS } from "@/app/(consola)/empresas/[tenantId]/canales/campos";
-import type { ProveedorRenovable } from "@/lib/panel";
+import { startTransition, useActionState, useEffect, useRef } from "react";
+import { esClaveSecreta, etiquetaDeClave } from "@/lib/credenciales";
 import { renovarCredencialesAction, type EstadoRenovar } from "./acciones";
 import estilos from "./canales.module.css";
 
 /**
- * Pide TODAS las claves del proveedor: renovar las reemplaza juntas, y con una sola el canal se quedaría sin las demás.
- * Manda y nunca rellena (la API no devuelve las credenciales). Sin `required` a propósito: un campo vacío lo dice la
- * pantalla, con la lista de lo que falta, en vez de un globo del navegador que no deja rastro.
+ * Pide TODAS las claves que la API dice que el canal necesita: renovar las reemplaza juntas, y con una sola el canal
+ * se quedaría sin las demás. Manda y nunca rellena (la API no devuelve las credenciales).
+ *
+ * Los valores se CONSERVAN si la acción vuelve con error: con `action={...}` React 19 resetea el formulario al
+ * terminar y quien se olvidó de UNA clave retipearía el token entero. Por eso se manda en `onSubmit` (sin reset
+ * automático) y se limpia a mano sólo cuando se guardó. Lo que se conserva es lo que el navegador ya tenía: la acción
+ * no devuelve ningún valor, así que no hay un viaje de vuelta con credenciales.
+ *
+ * Sin `required` a propósito: un campo vacío lo dice la pantalla, con la lista de lo que falta.
  */
-export function RenovarCredenciales({ canalId, proveedor }: { canalId: string; proveedor: ProveedorRenovable }) {
+export function RenovarCredenciales({ canalId, claves }: { canalId: string; claves: readonly string[] }) {
   const [estado, accion, pendiente] = useActionState<EstadoRenovar, FormData>(renovarCredencialesAction.bind(null, canalId), {});
+  const formulario = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (estado.hecho) formulario.current?.reset();
+  }, [estado]);
+
   return (
     <details className={estilos.renovar}>
       <summary>Renovar credenciales</summary>
-      <form action={accion}>
+      <form
+        ref={formulario}
+        onSubmit={(e) => {
+          e.preventDefault();
+          const datos = new FormData(e.currentTarget);
+          startTransition(() => accion(datos));
+        }}
+      >
         <p className={estilos.ayuda}>
           Al guardar se reemplazan <b>todas</b> las credenciales de este canal por las que escribas acá: completá todos los campos, porque lo
           anterior no se conserva. No las probamos contra el proveedor; el estado de arriba se actualiza cuando lo vuelva a medir.
@@ -31,17 +48,16 @@ export function RenovarCredenciales({ canalId, proveedor }: { canalId: string; p
             Guardamos las credenciales nuevas. Todavía no sabemos si funcionan: lo vas a ver arriba cuando se mida de nuevo.
           </p>
         ) : null}
-        <input type="hidden" name="proveedor" value={proveedor} />
-        {CAMPOS[proveedor].map((campo) => (
-          <div className={estilos.campo} key={campo.clave}>
-            <label className={estilos.etiqueta} htmlFor={`${canalId}-${campo.clave}`}>
-              {campo.etiqueta}
+        {claves.map((clave) => (
+          <div className={estilos.campo} key={clave}>
+            <label className={estilos.etiqueta} htmlFor={`${canalId}-${clave}`}>
+              {etiquetaDeClave(clave)}
             </label>
             <input
-              id={`${canalId}-${campo.clave}`}
-              name={`cred_${campo.clave}`}
-              type={campo.secreto ? "password" : "text"}
-              autoComplete={campo.secreto ? "new-password" : "off"}
+              id={`${canalId}-${clave}`}
+              name={`cred_${clave}`}
+              type={esClaveSecreta(clave) ? "password" : "text"}
+              autoComplete={esClaveSecreta(clave) ? "new-password" : "off"}
               spellCheck={false}
               className={estilos.entrada}
             />

@@ -37,19 +37,14 @@ export async function leerMiEmpresa(): Promise<MiEmpresa> {
 export type CanalDelPanel = CanalTablero & {
   identificador: string;
   credencial_modo: "TENANT" | "PLATAFORMA";
+  /**
+   * La respuesta a "¿le ofrezco el botón a ESTE canal?": proveedor renovable Y modo que no sea PLATAFORMA. La decide la
+   * API; la consola no tiene una lista propia de proveedores.
+   */
+  renovable: boolean;
+  /** Las claves que el proveedor necesita (también para un canal no renovable: es un hecho del conector). */
+  credenciales_requeridas: string[];
 };
-
-/**
- * Los proveedores cuyas credenciales NO contienen el destino: renovarlas no le deja al cliente elegir a dónde se
- * conecta la API. Es una COPIA de `PROVEEDORES_RENOVABLES` (API, `capacidades.ts`): la API es la que decide (409), esto
- * sólo evita ofrecer un botón que va a fallar. Evolution y SMTP llevan el host en las credenciales: no entran.
- */
-export const PROVEEDORES_RENOVABLES = ["META_CLOUD", "TWILIO_SMS"] as const;
-export type ProveedorRenovable = (typeof PROVEEDORES_RENOVABLES)[number];
-
-export function esRenovable(proveedor: string): proveedor is ProveedorRenovable {
-  return (PROVEEDORES_RENOVABLES as readonly string[]).includes(proveedor);
-}
 
 /** `GET /mi-empresa/canales`: los canales de la empresa de la sesión, con lo que midió la sonda. */
 export async function leerMisCanales(): Promise<CanalDelPanel[]> {

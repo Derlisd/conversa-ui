@@ -1,7 +1,8 @@
 import { connection } from "next/server";
 import { ChipCanal } from "@/componentes/chip-canal";
 import { formatearFecha } from "@/lib/formato";
-import { esRenovable, leerMisCanales, type CanalDelPanel } from "@/lib/panel";
+import { etiquetaDeClave } from "@/lib/credenciales";
+import { leerMisCanales, type CanalDelPanel } from "@/lib/panel";
 import panel from "../panel.module.css";
 import estilos from "./canales.module.css";
 import { RenovarCredenciales } from "./renovar";
@@ -22,10 +23,15 @@ function Renovacion({ canal }: { canal: CanalDelPanel }) {
   if (canal.credencial_modo === "PLATAFORMA") {
     return <p className={estilos.nota}>Las credenciales de este canal las administra Conversa: no hay nada que renovar desde acá.</p>;
   }
-  if (!esRenovable(canal.proveedor)) {
-    return <p className={estilos.nota}>Las credenciales de este canal las renueva el equipo de Conversa: escribinos y las cambiamos.</p>;
+  if (!canal.renovable) {
+    return (
+      <p className={estilos.nota}>
+        Las credenciales de este canal las renueva el equipo de Conversa: escribinos y las cambiamos. Hay que cambiarlas todas juntas (
+        {canal.credenciales_requeridas.map(etiquetaDeClave).join(", ")}).
+      </p>
+    );
   }
-  return <RenovarCredenciales canalId={canal.id} proveedor={canal.proveedor} />;
+  return <RenovarCredenciales canalId={canal.id} claves={canal.credenciales_requeridas} />;
 }
 
 /**
