@@ -11,7 +11,9 @@ function canalNuevo(c: Partial<CanalTablero> = {}): CanalTablero {
     proveedor: "EVOLUTION_BAILEYS",
     fallando: false,
     creado_en: new Date().toISOString(),
-    chequeo: { estado: "CONECTADO", en: new Date().toISOString(), rancio: false },
+    chequeo: { estado: "CONECTADO", en: new Date().toISOString(), desde: null, rancio: false },
+    fallando_desde: null,
+    recibe_entrantes: true,
     ultimo_entrante_en: null,
     webhook_verificado_en: null,
     ...c,
@@ -37,6 +39,7 @@ function fila(cambios: Omit<Partial<FilaTablero>, "canales"> & { canales?: Parti
     mensajes_fallados: 0,
     entregas_rendidas: 0,
     entregas_rendidas_sin_resolver: 0,
+    entregas_rendidas_sin_resolver_desde: null,
     personas: 1,
     es_operador_propio: false,
     mensajes_sin_despachar: 0,
@@ -234,17 +237,18 @@ function madura(cambios: Omit<Partial<FilaTablero>, "canales"> & { canales?: Par
     ...resto,
     canales: (canales ?? [{}]).map((c) => ({
       creado_en: hace(10 * DIA),
-      chequeo: { estado: "CONECTADO", en: hace(0.1), rancio: false },
+      chequeo: { estado: "CONECTADO", en: hace(0.1), desde: null, rancio: false },
       ultimo_entrante_en: hace(1),
       ...c,
     })),
   });
 }
-const chequeo = (estado: CanalTablero["chequeo"]["estado"], rancio = false): CanalTablero["chequeo"] => ({
-  estado,
-  en: hace(0.1),
-  rancio,
-});
+/** `en` (cuándo se midió) y `desde` (cuándo cambió el estado) a propósito distintos: la alerta tiene que usar `desde`. */
+const chequeo = (
+  estado: CanalTablero["chequeo"]["estado"],
+  rancio = false,
+  desde: string | null = hace(72),
+): CanalTablero["chequeo"] => ({ estado, en: hace(0.1), desde, rancio });
 const calcular = (...filas: FilaTablero[]) => calcularAlertas(filas, AHORA);
 const clases = (...filas: FilaTablero[]) => calcular(...filas).map((a) => a.clase);
 
@@ -265,9 +269,35 @@ describe("canal mudo: lo que el proveedor nos afirmó", () => {
     expect(a).toMatchObject({ clase: "canal-mudo", severidad: "media" });
   });
 
-  it("DESCONECTADO dice desde cuándo, con la hora del chequeo", () => {
-    const f = madura({ canales: [{ chequeo: { estado: "DESCONECTADO", en: hace(5), rancio: false } }] });
-    expect(calcular(f)[0].desde).toBe(hace(5));
+  it("DESCONECTADO dice desde que CAMBIÓ el estado, no desde que se midió (la sonda mide cada 5 minutos)", () => {
+    const [a] = calcular(madura({ canales: [{ chequeo: chequeo("DESCONECTADO", false, hace(72)) }] }));
+    expect(a.desde).toBe(hace(72));
+  });
+
+  it("si el estado nunca cambió desde que se guarda la fecha, desde es null: no cae a la hora del chequeo", () => {
+    const [a] = calcular(madura({ canales: [{ chequeo: chequeo("DESCONECTADO", false, null) }] }));
+    expect(a.desde).toBeNull();
+  });
+
+  it("con DESCONECTADO y QR_PENDIENTE mezclados, el desde es el del DESCONECTADO, aunque el QR sea más viejo", () => {
+    const f = madura({
+      canales: [
+        { id: "c1", chequeo: chequeo("QR_PENDIENTE", false, hace(200)) },
+        { id: "c2", chequeo: chequeo("DESCONECTADO", false, hace(10)) },
+      ],
+    });
+    const [a] = calcular(f);
+    expect(a).toMatchObject({ clase: "canal-mudo", severidad: "alta", desde: hace(10) });
+  });
+
+  it("dos DESCONECTADO: el desde es el más viejo de los dos", () => {
+    const f = madura({
+      canales: [
+        { id: "c1", chequeo: chequeo("DESCONECTADO", false, hace(10)) },
+        { id: "c2", chequeo: chequeo("DESCONECTADO", false, hace(50)) },
+      ],
+    });
+    expect(calcular(f)[0].desde).toBe(hace(50));
   });
 
   it.each(["DESCONOCIDO", "NO_SONDEABLE", "CONECTADO", null] as const)(
@@ -306,13 +336,18 @@ describe("canal-falla: no pudimos ni preguntar", () => {
     expect(clases(madura({ canales: [{ chequeo: chequeo("FALLA_INTERNA", true) }] }))).not.toContain("canal-falla");
   });
 
-  it("dice desde cuándo", () => {
-    expect(calcular(f())[0].desde).toBe(hace(0.1));
+  it("dice desde que cambió el estado, no desde que se midió", () => {
+    expect(calcular(f())[0].desde).toBe(hace(72));
+  });
+
+  it("sin fecha de cambio, desde es null", () => {
+    const sin = madura({ canales: [{ chequeo: chequeo("FALLA_INTERNA", false, null) }] });
+    expect(calcular(sin)[0].desde).toBeNull();
   });
 });
 
 describe("sonda: un sondeo rancio es del sistema, no de una empresa", () => {
-  const rancio = (id: string, en: string | null = hace(30)): Partial<CanalTablero> => ({ id, chequeo: { estado: "CONECTADO", en, rancio: true } });
+  const rancio = (id: string, en: string | null = hace(30)): Partial<CanalTablero> => ({ id, chequeo: { estado: "CONECTADO", en, desde: null, rancio: true } });
 
   it("tres canales rancios, en dos empresas, dan UNA alerta de sonda con empresaId null", () => {
     const a = madura({ id: "a", canales: [rancio("c1"), rancio("c2")] });
@@ -371,8 +406,30 @@ describe("entrante: lo que no está llegando", () => {
     expect(clases(madura({ canales: [{ creado_en: hace(24), ultimo_entrante_en: null }] }))).toEqual(["entrante"]);
   });
 
-  it("un canal de Email o de Webhook no recibe mensajes de clientes: no alerta de silencio", () => {
-    expect(clases(madura({ canales: [{ tipo: "EMAIL", ultimo_entrante_en: null }, { tipo: "WEBHOOK", ultimo_entrante_en: null }] }))).toEqual([]);
+  it("un canal que no recibe entrantes (lo dice la API) no genera alerta de silencio, aunque nunca haya recibido", () => {
+    expect(clases(madura({ canales: [{ recibe_entrantes: false, ultimo_entrante_en: null }] }))).toEqual([]);
+  });
+
+  it("y uno que sí recibe, con los mismos datos, alerta (el test de arriba no pasa por vacío)", () => {
+    expect(clases(madura({ canales: [{ recibe_entrantes: true, ultimo_entrante_en: null }] }))).toEqual(["entrante"]);
+  });
+
+  it("un canal que no recibe tampoco alerta de handshake, aunque sea de Meta", () => {
+    expect(clases(madura({ canales: [{ recibe_entrantes: false, proveedor: "META_CLOUD", webhook_verificado_en: null }] }))).toEqual([]);
+  });
+
+  it.each(["DESCONECTADO", "FALLA_INTERNA"] as const)("un canal %s no genera además una alerta de entrante: son dos filas para una causa", (estado) => {
+    const f = madura({ canales: [{ chequeo: chequeo(estado), ultimo_entrante_en: null }] });
+    expect(clases(f)).not.toContain("entrante");
+  });
+
+  it("un canal con la medición RANCIA sí puede alertar de entrante: una medición vieja no suprime nada", () => {
+    const f = madura({ canales: [{ chequeo: chequeo("DESCONECTADO", true), ultimo_entrante_en: null }] });
+    expect(clases(f)).toContain("entrante");
+  });
+
+  it("un canal CONECTADO que nunca recibió sigue alertando", () => {
+    expect(clases(madura({ canales: [{ chequeo: chequeo("CONECTADO"), ultimo_entrante_en: null }] }))).toEqual(["entrante"]);
   });
 
   it("dos canales mudos de la misma empresa son UNA alerta", () => {
@@ -390,6 +447,22 @@ describe("entrante: lo que no está llegando", () => {
   it("un canal de Meta sin handshake que además nunca recibió da UNA alerta: la causa, no el síntoma", () => {
     const f = madura({ canales: [{ proveedor: "META_CLOUD", webhook_verificado_en: null, ultimo_entrante_en: null }] });
     expect(calcular(f)).toHaveLength(1);
+  });
+
+  it("un canal de Meta sin handshake que además dejó de recibir da UNA alerta: la causa, no el síntoma", () => {
+    const f = madura({ canales: [{ proveedor: "META_CLOUD", webhook_verificado_en: null, ultimo_entrante_en: hace(40) }] });
+    expect(calcular(f)).toHaveLength(1);
+  });
+
+  it("el detalle del handshake dice que Meta nunca confirmó el webhook", () => {
+    const f = madura({ canales: [{ proveedor: "META_CLOUD", webhook_verificado_en: null }] });
+    expect(calcular(f)[0].detalle).toContain("Meta nunca confirmó el webhook");
+  });
+
+  it("el handshake tiene 24 horas de gracia exactas: a las 23,99 no alerta y a las 24 sí", () => {
+    const meta = (horas: number) => madura({ canales: [{ proveedor: "META_CLOUD", webhook_verificado_en: null, creado_en: hace(horas), ultimo_entrante_en: hace(0.5) }] });
+    expect(clases(meta(23.99))).toEqual([]);
+    expect(clases(meta(24))).toEqual(["entrante"]);
   });
 
   it("un canal de Meta con el handshake confirmado no alerta por eso", () => {
@@ -429,6 +502,23 @@ describe("mensajes atascados: nuestro error se lee distinto de problema del clie
     expect(texto).not.toContain("error nuestro");
   });
 
+  it("sin-acuse es de severidad media (el proveedor ya lo aceptó: nadie tiene que correr)", () => {
+    const f = madura({ mensajes_sin_acuse: 2, mensajes_sin_acuse_desde: hace(5) });
+    expect(calcular(f)[0].severidad).toBe("media");
+  });
+
+  it("trabados es de severidad media", () => {
+    const f = madura({ mensajes_trabados_en_enviado: 4, mensajes_trabados_en_enviado_desde: hace(7) });
+    expect(calcular(f)[0].severidad).toBe("media");
+  });
+
+  it("trabados dice de quién es: entre nosotros y el proveedor, no del cliente, y a dónde mirar", () => {
+    const f = madura({ mensajes_trabados_en_enviado: 4, mensajes_trabados_en_enviado_desde: hace(7) });
+    const [a] = calcular(f);
+    expect(a.detalle).toContain("entre nosotros y el proveedor, no del cliente");
+    expect(a.detalle).toContain("nuestros logs");
+  });
+
   it("trabados en ENVIADO alerta con su cifra y desde cuándo", () => {
     const f = madura({ mensajes_trabados_en_enviado: 4, mensajes_trabados_en_enviado_desde: hace(7) });
     const [a] = calcular(f);
@@ -441,6 +531,23 @@ describe("mensajes atascados: nuestro error se lee distinto de problema del clie
     const [a] = calcular(f);
     expect(a).toMatchObject({ clase: "entregas", severidad: "alta", desde: hace(9) });
     expect(`${a.titulo} ${a.detalle}`).toContain("error nuestro");
+  });
+
+  it("entregas rendidas y sin intentar en la misma empresa son dos alertas distintas, que se distinguen por el texto", () => {
+    const f = madura({
+      entregas_rendidas_sin_resolver: 2,
+      entregas_rendidas_sin_resolver_desde: hace(30),
+      entregas_sin_intentar: 5,
+      entregas_sin_intentar_desde: hace(9),
+    });
+    const alertas = calcular(f).filter((a) => a.clase === "entregas");
+    expect(alertas).toHaveLength(2);
+    const rendidas = alertas.find((a) => a.detalle.includes("agotaron los reintentos"));
+    const sinIntentar = alertas.find((a) => a.titulo.includes("no se intentaron"));
+    expect(rendidas?.desde).toBe(hace(30));
+    expect(sinIntentar?.desde).toBe(hace(9));
+    expect(rendidas?.detalle).not.toContain("error nuestro");
+    expect(sinIntentar?.detalle).toContain("error nuestro");
   });
 
   it("con contador en cero no hay ninguna de las cuatro", () => {
@@ -559,28 +666,67 @@ describe("la empresa del propio operador no es un cliente", () => {
 });
 
 describe("toda alerta nueva trae desde", () => {
-  it("ninguna alerta que no sea de techo tiene desde null, aunque el contador llegue sin fecha", () => {
-    const f = madura({
+  const completa = () =>
+    madura({
       mensajes_sin_despachar: 1,
+      mensajes_sin_despachar_desde: hace(2),
       mensajes_sin_acuse: 1,
+      mensajes_sin_acuse_desde: hace(3),
       mensajes_trabados_en_enviado: 1,
+      mensajes_trabados_en_enviado_desde: hace(4),
       entregas_sin_intentar: 1,
+      entregas_sin_intentar_desde: hace(5),
       mensajes_enviados: 20,
       mensajes_fallados: 20,
       canales: [{ chequeo: chequeo("DESCONECTADO"), ultimo_entrante_en: null }],
-      creado_en: hace(10 * DIA),
     });
-    const alertas = calcular(f);
-    expect(alertas.map((a) => a.clase).sort()).toEqual(["canal-mudo", "entrante", "entregas", "sin-acuse", "sin-despachar", "tasa", "trabados"]);
-    expect(alertas.every((a) => a.desde !== null && a.desde !== undefined)).toBe(true);
+
+  it("el fixture dispara seis clases (si no, los tests de abajo no prueban nada)", () => {
+    // `entrante` no está: el canal DESCONECTADO la suprime (una sola fila para una causa).
+    expect(calcular(completa()).map((a) => a.clase).sort()).toEqual(["canal-mudo", "entregas", "sin-acuse", "sin-despachar", "tasa", "trabados"]);
   });
 
-  it("las clases del Proyecto 2 que no tienen fecha en el tablero dicen null, no inventan una", () => {
-    // techo, entregas rendidas y canal fallando: el tablero no trae desde cuándo. Hace falta que la API lo devuelva.
-    const f = madura({ techo_mensual: 100, mensajes_enviados: 90, entregas_rendidas_sin_resolver: 1, canales: [{ fallando: true }] });
-    const p2 = calcular(f);
-    expect(p2.map((a) => a.clase).sort()).toEqual(["canal", "entregas", "techo"]);
-    for (const a of p2) expect(a.desde, a.clase).toBeNull();
+  it("ninguna trae desde undefined", () => {
+    for (const a of calcular(completa())) expect(a.desde, a.clase).not.toBeUndefined();
+  });
+
+  it("ninguna trae desde null cuando el dato existe", () => {
+    for (const a of calcular(completa())) expect(a.desde, a.clase).not.toBeNull();
+  });
+
+  it("un contador que llega sin fecha da desde null: no inventa un 'desde hoy'", () => {
+    const f = madura({ mensajes_sin_despachar: 1, mensajes_sin_acuse: 1, mensajes_trabados_en_enviado: 1, entregas_sin_intentar: 1 });
+    const alertas = calcular(f);
+    expect(alertas).toHaveLength(4);
+    for (const a of alertas) expect(a.desde, a.clase).toBeNull();
+  });
+
+  it("techo no lleva fecha y no se le inventa una: es un contador mensual", () => {
+    const [a] = calcular(madura({ techo_mensual: 100, mensajes_enviados: 90 }));
+    expect(a).toMatchObject({ clase: "techo", desde: null });
+  });
+
+  it("entregas rendidas toma la fecha de la API", () => {
+    const [a] = calcular(madura({ entregas_rendidas_sin_resolver: 1, entregas_rendidas_sin_resolver_desde: hace(30) }));
+    expect(a).toMatchObject({ clase: "entregas", desde: hace(30) });
+  });
+
+  it("entregas rendidas sin fecha da null", () => {
+    expect(calcular(madura({ entregas_rendidas_sin_resolver: 1 }))[0].desde).toBeNull();
+  });
+
+  it("canal fallando toma el primer fallo visto (el más viejo de los canales que lo saben)", () => {
+    const f = madura({ canales: [{ id: "c1", fallando: true, fallando_desde: hace(5) }, { id: "c2", fallando: true, fallando_desde: hace(20) }, { id: "c3", fallando: true }] });
+    expect(calcular(f)[0]).toMatchObject({ clase: "canal", desde: hace(20) });
+  });
+
+  it("canal fallando sin fecha da null", () => {
+    expect(calcular(madura({ canales: [{ fallando: true }] }))[0].desde).toBeNull();
+  });
+
+  it("y se rotula como primer fallo visto, no como inicio del problema (la ventana es de 24 h)", () => {
+    const [a] = calcular(madura({ canales: [{ fallando: true, fallando_desde: hace(5) }] }));
+    expect(a.desdeRotulo).toBe("Primer fallo visto el");
   });
 });
 
@@ -631,7 +777,7 @@ describe("agruparPorEmpresa", () => {
   });
 
   it("calcularAlertas deja la sonda antes que las empresas de su misma severidad", () => {
-    const f = madura({ id: "z", mensajes_enviados: 20, mensajes_fallados: 10, canales: [{ chequeo: { estado: "CONECTADO", en: hace(30), rancio: true } }] });
+    const f = madura({ id: "z", mensajes_enviados: 20, mensajes_fallados: 10, canales: [{ chequeo: { estado: "CONECTADO", en: hace(30), desde: null, rancio: true } }] });
     const grupos = agruparPorEmpresa(calcular(f), [f]);
     expect(grupos.map((g) => g.empresaId)).toEqual([null, "z"]);
   });
@@ -645,7 +791,7 @@ describe("las tres clases del Proyecto 2 siguen saliendo igual con la forma nuev
 });
 
 describe("el encabezado cuenta empresas, no alertas, y no cuenta la del servicio", () => {
-  const rancio: Partial<CanalTablero> = { chequeo: { estado: "CONECTADO", en: hace(30), rancio: true } };
+  const rancio: Partial<CanalTablero> = { chequeo: { estado: "CONECTADO", en: hace(30), desde: null, rancio: true } };
 
   it("una empresa con tres alertas cuenta una vez", () => {
     const f = madura({ mensajes_enviados: 20, mensajes_fallados: 20, mensajes_sin_despachar: 1, mensajes_sin_acuse: 1 });

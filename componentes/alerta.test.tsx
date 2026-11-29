@@ -54,6 +54,11 @@ describe("Alertas", () => {
     expect(html).toContain("Desde el 20 nov 2026");
   });
 
+  it("una alerta con rótulo propio lo usa en vez de 'Desde el' (el primer fallo visto no es el inicio)", () => {
+    const html = renderToStaticMarkup(<Alertas grupos={[grupo([{ ...una, desde: "2026-11-20T12:00:00.000Z", desdeRotulo: "Primer fallo visto el" }])]} />);
+    expect(html).toContain("Primer fallo visto el 20 nov 2026");
+  });
+
   it("y no inventa un 'desde' cuando no lo sabe", () => {
     expect(renderToStaticMarkup(<Alertas grupos={[grupo([una])]} />)).not.toContain("Desde el");
   });

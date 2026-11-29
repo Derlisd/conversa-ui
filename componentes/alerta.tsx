@@ -14,7 +14,9 @@ export function AlertaItem({ alerta, fuerte }: { alerta: Alerta; fuerte: boolean
           {alerta.titulo}
         </p>
         <p className={estilos.detalle}>{alerta.detalle}</p>
-        {alerta.desde !== null && <p className={estilos.desde}>Desde el {formatearFecha(alerta.desde)}</p>}
+        {alerta.desde !== null && <p className={estilos.desde}>
+            {alerta.desdeRotulo ?? "Desde el"} {formatearFecha(alerta.desde)}
+          </p>}
       </div>
       <div className={estilos.accion}>
         <Link href={alerta.accion.href} className={fuerte ? `${estilos.btn} ${estilos.fuerte}` : estilos.btn}>

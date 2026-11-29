@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EMPRESA_INCOMPLETA_DIAS, SILENCIO_ENTRANTE_HORAS, TASA_ALTA_PCT, TASA_MEDIA_PCT, TASA_PISO_MENSAJES } from "./umbrales";
+import { EMPRESA_INCOMPLETA_DIAS, HANDSHAKE_GRACIA_HORAS, SILENCIO_ENTRANTE_HORAS, TASA_ALTA_PCT, TASA_MEDIA_PCT, TASA_PISO_MENSAJES } from "./umbrales";
 
 /**
  * Cada umbral se fija con su NÚMERO LITERAL, no importando la constante: si alguien lo cambia, este test
@@ -11,4 +11,5 @@ describe("los umbrales que sólo usa la consola", () => {
   it("la tasa de fallos es 'alta' desde el 50 %", () => expect(TASA_ALTA_PCT).toBe(50));
   it("una empresa es 'incompleta' a los 3 días", () => expect(EMPRESA_INCOMPLETA_DIAS).toBe(3));
   it("un canal está en silencio entrante a las 24 horas", () => expect(SILENCIO_ENTRANTE_HORAS).toBe(24));
+  it("un canal de Meta tiene 24 horas para confirmar el webhook", () => expect(HANDSHAKE_GRACIA_HORAS).toBe(24));
 });

@@ -6,7 +6,7 @@ import { TablaEmpresas } from "./tabla-empresas";
 function fila(c: Partial<FilaTablero> = {}): FilaTablero {
   return {
     id: "1", nombre: "Uno", slug: "uno", ruc: null, estado: "ACTIVO", creado_en: new Date().toISOString(),
-    techo_mensual: null, canales: [], mensajes_enviados: 0, mensajes_fallados: 0, entregas_rendidas: 0, entregas_rendidas_sin_resolver: 0,
+    techo_mensual: null, canales: [], mensajes_enviados: 0, mensajes_fallados: 0, entregas_rendidas: 0, entregas_rendidas_sin_resolver: 0, entregas_rendidas_sin_resolver_desde: null,
     personas: 1, es_operador_propio: false, mensajes_sin_despachar: 0, mensajes_sin_despachar_desde: null, mensajes_sin_acuse: 0,
     mensajes_sin_acuse_desde: null, mensajes_trabados_en_enviado: 0, mensajes_trabados_en_enviado_desde: null,
     entregas_sin_intentar: 0, entregas_sin_intentar_desde: null, ...c,
@@ -15,7 +15,9 @@ function fila(c: Partial<FilaTablero> = {}): FilaTablero {
 /** Lo que la tabla no mira de un canal (lo mira la alerta). */
 const RESTO = {
   creado_en: "2026-08-02T12:00:00.000Z",
-  chequeo: { estado: null, en: null, rancio: false },
+  chequeo: { estado: null, en: null, desde: null, rancio: false },
+  fallando_desde: null,
+  recibe_entrantes: true,
   ultimo_entrante_en: null,
   webhook_verificado_en: null,
 };

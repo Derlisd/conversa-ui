@@ -21,3 +21,8 @@ export const EMPRESA_INCOMPLETA_DIAS = 3;
  * canal nuevo: antes de esto no tuvo tiempo de recibir nada ni de que Meta confirmara el webhook.
  */
 export const SILENCIO_ENTRANTE_HORAS = 24;
+/**
+ * Horas que un canal de Meta tiene para confirmar el webhook (handshake) antes de alertar. Mismo valor que el
+ * silencio entrante por ahora, pero son dos decisiones distintas y se van a querer mover por separado.
+ */
+export const HANDSHAKE_GRACIA_HORAS = 24;
