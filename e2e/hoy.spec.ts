@@ -111,7 +111,7 @@ test("el chip de un canal fallando está roto y lo dice sin depender del color",
 test("el encabezado cuenta empresas, y las que necesitan algo van primero en la tabla", async ({ page }) => {
   await abrirHoy(page);
   const sub = await page.locator("h1 + p").innerText();
-  const m = /^(.+) empresas? conectadas?\. (.+) (?:necesita|necesitan) que hagas algo\.$/.exec(sub);
+  const m = /^(.+) empresas? conectadas?\. ([^.]+) (?:necesita|necesitan) que hagas algo\.(?: El servicio también necesita que hagas algo\.)?$/.exec(sub);
   expect(m, `encabezado inesperado: ${sub}`).not.toBeNull();
   const numero = (t: string) => ({ Una: 1, Dos: 2, Tres: 3, Cuatro: 4, Cinco: 5, Seis: 6, Siete: 7, Ocho: 8, Nueve: 9, Diez: 10 })[t] ?? Number(t);
   // Lo que dice el encabezado se cruza con lo que hay en pantalla: empresas = filas de la tabla;
