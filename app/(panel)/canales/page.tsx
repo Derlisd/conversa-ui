@@ -1,5 +1,6 @@
 import { connection } from "next/server";
 import { ChipCanal } from "@/componentes/chip-canal";
+import { nombreDeProveedor, nombreDeTipo } from "@/lib/alertas";
 import { formatearFecha } from "@/lib/formato";
 import { etiquetaDeClave } from "@/lib/credenciales";
 import { leerMisCanales, type CanalDelPanel } from "@/lib/panel";
@@ -8,15 +9,6 @@ import estilos from "./canales.module.css";
 import { RenovarCredenciales } from "./renovar";
 
 export const metadata = { title: "Canales — Conversa" };
-
-const TIPO: Record<string, string> = { WHATSAPP: "WhatsApp", SMS: "SMS", EMAIL: "Email", WEBHOOK: "Webhook" };
-const PROVEEDOR: Record<string, string> = {
-  META_CLOUD: "Meta",
-  EVOLUTION_CLOUD: "Evolution Cloud",
-  EVOLUTION_BAILEYS: "Evolution",
-  TWILIO_SMS: "Twilio",
-  SMTP: "SMTP",
-};
 
 /** Lo que la persona puede hacer con SUS credenciales, dicho antes de que lo intente. */
 function Renovacion({ canal }: { canal: CanalDelPanel }) {
@@ -52,8 +44,8 @@ export default async function Canales() {
           {canales.map((c) => (
             <li key={c.id} className={estilos.ficha}>
               <div className={estilos.cabeza}>
-                <h2>{PROVEEDOR[c.proveedor] ?? c.proveedor}</h2>
-                <span className={estilos.tipo}>{TIPO[c.tipo] ?? c.tipo}</span>
+                <h2>{nombreDeProveedor(c.proveedor)}</h2>
+                <span className={estilos.tipo}>{nombreDeTipo(c.tipo)}</span>
                 <ChipCanal tipo={c.tipo} fallando={c.fallando} chequeo={c.chequeo} />
               </div>
               {c.fallando ? <p className={estilos.falla}>Este canal tiene mensajes fallidos en las últimas 24 horas.</p> : null}

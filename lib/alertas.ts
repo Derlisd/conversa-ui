@@ -152,6 +152,7 @@ const masViejaConocida = (fechas: (string | null)[]): string | null => {
   return conocidas.length === 0 ? null : masViejo(conocidas);
 };
 
+/** Cómo se llama cada proveedor en pantalla. Una sola lista para el tablero y el panel: si no, el día que se renombra uno, dicen cosas distintas. */
 const NOMBRE_PROVEEDOR: Record<string, string> = {
   META_CLOUD: "Meta",
   EVOLUTION_CLOUD: "Evolution Cloud",
@@ -166,7 +167,7 @@ const NOMBRE_PROVEEDOR: Record<string, string> = {
 const nombresDeCanales = (cs: CanalTablero[]): string => {
   const cuenta = new Map<string, number>();
   for (const c of cs) {
-    const etiqueta = `${nombreDeTipo(c.tipo)} (${NOMBRE_PROVEEDOR[c.proveedor] ?? c.proveedor})`;
+    const etiqueta = `${nombreDeTipo(c.tipo)} (${nombreDeProveedor(c.proveedor)})`;
     cuenta.set(etiqueta, (cuenta.get(etiqueta) ?? 0) + 1);
   }
   return [...cuenta].map(([etiqueta, n]) => (n === 1 ? etiqueta : `${n} ${etiqueta}`)).join(", ");
@@ -177,6 +178,8 @@ const UMBRAL_ALTA = 100;
 
 const NOMBRE_TIPO: Record<string, string> = { WHATSAPP: "WhatsApp", SMS: "SMS", EMAIL: "Email", WEBHOOK: "Webhook" };
 export const nombreDeTipo = (tipo: string): string => NOMBRE_TIPO[tipo] ?? tipo;
+/** Un proveedor que no se conoce se dice tal cual, igual que `nombreDeTipo`. */
+export const nombreDeProveedor = (proveedor: string): string => NOMBRE_PROVEEDOR[proveedor] ?? proveedor;
 
 const entero = (n: number) => new Intl.NumberFormat("es-PY").format(n);
 
