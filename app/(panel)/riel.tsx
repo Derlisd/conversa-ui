@@ -1,0 +1,46 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import estilos from "./panel.module.css";
+
+/**
+ * La navegación del panel: sin ella el panel era un viaje de ida (desde Canales, Llaves, Hosts o Webhooks la única salida era
+ * "Salir", que cierra la sesión). Molde: `(consola)/riel.tsx`. La sección actual lleva `aria-current="page"`.
+ *
+ * Son las cinco pantallas que hay. Una pantalla nueva del panel entra acá A MANO: no hay otra lista de las pantallas del panel
+ * que la gobierne (el matcher de `proxy.ts` sí está atado por test, pero no dice cómo se llama cada una).
+ */
+export const SECCIONES_DEL_PANEL = [
+  { href: "/mi-empresa", nombre: "Mi empresa" },
+  { href: "/canales", nombre: "Canales" },
+  { href: "/llaves", nombre: "Llaves de API" },
+  { href: "/hosts", nombre: "Hosts permitidos" },
+  { href: "/webhooks", nombre: "Webhooks" },
+] as const;
+
+export function RielDelPanel() {
+  const ruta = usePathname();
+  return (
+    <nav className={estilos.riel} aria-label="Secciones">
+      {SECCIONES_DEL_PANEL.map(({ href, nombre }) => (
+        <Link key={href} href={href} className={estilos.enlace} aria-current={ruta === href || ruta.startsWith(`${href}/`) ? "page" : undefined}>
+          {nombre}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+/** Lo que se ve mientras `usePathname()` se resuelve: el mismo `<nav>` sin la sección marcada, para que el marco no salte. */
+export function RielDelPanelVacio() {
+  return (
+    <nav className={estilos.riel} aria-label="Secciones">
+      {SECCIONES_DEL_PANEL.map(({ href, nombre }) => (
+        <Link key={href} href={href} className={estilos.enlace}>
+          {nombre}
+        </Link>
+      ))}
+    </nav>
+  );
+}

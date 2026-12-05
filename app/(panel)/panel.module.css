@@ -20,6 +20,36 @@
   line-height: 1;
 }
 
+.riel {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  flex: 1;
+}
+
+.enlace {
+  font-size: 13px;
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  color: var(--apagado);
+}
+
+.enlace:hover {
+  color: var(--texto);
+}
+
+.enlace:focus-visible {
+  outline: 2px solid var(--acento);
+  outline-offset: 2px;
+}
+
+.enlace[aria-current="page"] {
+  color: var(--acento);
+  border-color: var(--borde);
+  background: var(--panel-2);
+}
+
 .salir {
   font: inherit;
   font-size: 13px;

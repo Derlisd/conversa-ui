@@ -4,6 +4,7 @@ import { Cargando } from "@/componentes/cargando";
 import { salir } from "@/app/entrar/acciones";
 import { leerSesion } from "@/lib/sesion";
 import estilos from "./panel.module.css";
+import { RielDelPanel, RielDelPanelVacio } from "./riel";
 
 /**
  * R8, igual que el layout de la consola: `proxy.ts` sólo mira que la cookie exista; la que decide si el token
@@ -25,6 +26,10 @@ export default function LayoutPanel({ children }: { children: React.ReactNode })
         <span className={estilos.marca} aria-hidden="true">
           C
         </span>
+        {/* `usePathname()` pide un Suspense (como el riel de la consola); el fallback es el mismo riel sin la sección marcada. */}
+        <Suspense fallback={<RielDelPanelVacio />}>
+          <RielDelPanel />
+        </Suspense>
         <form action={salir}>
           <button type="submit" className={estilos.salir}>
             Salir

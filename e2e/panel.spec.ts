@@ -69,3 +69,17 @@ test("sin JavaScript el panel no queda en un 'Cargando…' eterno: dice por qué
     await contexto.close();
   }
 });
+
+test("desde una pantalla hija se llega a otra sin cerrar la sesión, y la actual está marcada (el panel no es un viaje de ida)", async ({ page }) => {
+  await page.goto("/llaves");
+  const riel = page.getByRole("navigation", { name: "Secciones" });
+  await expect(riel.getByRole("link")).toHaveText(["Mi empresa", "Canales", "Llaves de API", "Hosts permitidos", "Webhooks"]);
+  await expect(riel.locator('[aria-current="page"]')).toHaveText("Llaves de API");
+  await riel.getByRole("link", { name: "Hosts permitidos" }).click();
+  await expect(page).toHaveURL(/\/hosts$/);
+  await expect(page.getByRole("heading", { name: "Hosts permitidos", level: 1 })).toBeVisible();
+  await expect(riel.locator('[aria-current="page"]')).toHaveText("Hosts permitidos");
+  await riel.getByRole("link", { name: "Mi empresa" }).click();
+  await expect(page).toHaveURL(/\/mi-empresa$/);
+  await expect(page.getByRole("button", { name: "Salir" })).toBeVisible(); // seguimos con la sesión
+});
