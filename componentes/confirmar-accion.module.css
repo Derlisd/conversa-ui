@@ -5,3 +5,5 @@
 .consecuencia { margin: 0; font-size: 13.5px; border-left: 3px solid var(--mal); background: var(--panel-2); padding: 10px 12px; border-radius: 0 3px 3px 0; }
 .confirma { font: inherit; font-size: 13px; font-weight: 600; width: fit-content; padding: 7px 13px; background: var(--mal); color: var(--fondo); border: 1px solid var(--mal); border-radius: 3px; cursor: pointer; }
 .confirma:disabled { opacity: 0.6; cursor: progress; }
+.resultado { margin: 0 0 8px; font-size: 13.5px; border-left: 3px solid var(--mal); background: var(--panel-2); padding: 10px 12px; border-radius: 0 3px 3px 0; max-width: 460px; }
+.bien { border-left-color: var(--bien); }

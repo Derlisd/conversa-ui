@@ -46,15 +46,14 @@ function Llave({ llave }: { llave: LlaveDelPanel }) {
           <dd className={estilos.mono}>{formatearFecha(llave.creado_en)}</dd>
         </div>
       </dl>
-      {revocada ? null : (
-        <ConfirmarAccion
-          etiqueta="Revocar"
-          consecuencia="El sistema que use esta llave deja de poder entrar en el acto, y no se puede deshacer: habría que crear otra llave."
-          confirmar="Sí, revocar"
-          enCurso="Revocando…"
-          accion={revocarLlaveAction.bind(null, llave.id)}
-        />
-      )}
+      <ConfirmarAccion
+        etiqueta="Revocar"
+        consecuencia="El sistema que use esta llave deja de poder entrar en el acto, y no se puede deshacer: habría que crear otra llave."
+        confirmar="Sí, revocar"
+        enCurso="Revocando…"
+        accion={revocarLlaveAction.bind(null, llave.id)}
+        terminada={revocada}
+      />
     </li>
   );
 }

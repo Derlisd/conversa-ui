@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ErrorApi, apiFetch } from "@/lib/api";
-import { elegidos, texto, UUID } from "@/lib/formulario";
+import { borrarDelPanel } from "@/lib/accion-destructiva";
+import { elegidos, texto, UUID, type EstadoAccion } from "@/lib/formulario";
 import { leerSesion } from "@/lib/sesion";
 import { PERMISOS, TIPOS_DE_CANAL } from "./catalogo";
 
@@ -39,15 +40,16 @@ export async function crearLlaveAction(_previo: EstadoLlave, formData: FormData)
 }
 
 /** Revoca una llave de la empresa. Una llave que ya no está (404) no es un error: la lista se relee y deja de mostrarla activa. */
-export async function revocarLlaveAction(llaveId: string): Promise<void> {
+export async function revocarLlaveAction(llaveId: string, _previo: EstadoAccion, _formData: FormData): Promise<EstadoAccion> {
   if (!(await leerSesion())) redirect("/entrar");
-  if (!UUID.test(llaveId)) return;
-  try {
-    await apiFetch(`/api-keys/${llaveId}`, { method: "DELETE" });
-  } catch (error) {
-    if (!(error instanceof ErrorApi && error.status === 404)) throw error;
-  }
-  revalidatePath("/llaves");
+  if (!UUID.test(llaveId)) return { error: "Esa llave no es válida." };
+  return borrarDelPanel({
+    ruta: `/api-keys/${llaveId}`,
+    revalidar: "/llaves",
+    hecho: "Revocaste la llave: ya no puede entrar.",
+    yaNoEstaba: "Esa llave ya no estaba en la lista.",
+    fallo: "No pudimos revocar la llave ahora. Probá de nuevo en un momento.",
+  });
 }
 
 function mensajeDeError(error: unknown): string {

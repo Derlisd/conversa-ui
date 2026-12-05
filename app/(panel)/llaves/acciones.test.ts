@@ -75,20 +75,33 @@ describe("crearLlaveAction", () => {
 });
 
 describe("revocarLlaveAction", () => {
-  it("manda DELETE a la llave y relee la lista", async () => {
+  const revocar = (id: string) => revocarLlaveAction(id, {}, new FormData());
+  it("manda DELETE a la llave, relee la lista y dice que revocó", async () => {
     mocks.apiFetch.mockResolvedValue(undefined);
-    await revocarLlaveAction(ID);
+    const r = await revocar(ID);
     expect(mocks.apiFetch).toHaveBeenCalledWith(`/api-keys/${ID}`, { method: "DELETE" });
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/llaves");
+    expect(r.hecho).toContain("Revocaste");
   });
   it("un id que no es UUID no llega a la API (no arma una ruta con lo que mandó el navegador)", async () => {
-    await revocarLlaveAction("../mi-empresa");
+    expect((await revocar("../mi-empresa")).error).toBeDefined();
     expect(mocks.apiFetch).not.toHaveBeenCalled();
   });
-  it("un 404 no es un error; un 500 sí se propaga", async () => {
+  it("un 404 no es un error", async () => {
     mocks.apiFetch.mockRejectedValueOnce(new ErrorApi(404, null, "/api-keys/x"));
-    await expect(revocarLlaveAction(ID)).resolves.toBeUndefined();
-    mocks.apiFetch.mockRejectedValueOnce(new ErrorApi(500, null, "/api-keys/x"));
-    await expect(revocarLlaveAction(ID)).rejects.toBeInstanceOf(ErrorApi);
+    expect(await revocar(ID)).toEqual({ hecho: "Esa llave ya no estaba en la lista." });
+  });
+  it("un 403 manda a /sin-acceso", async () => {
+    mocks.apiFetch.mockRejectedValueOnce(new ErrorApi(403, null, "/api-keys/x"));
+    await expect(revocar(ID)).rejects.toThrow("REDIRECT /sin-acceso");
+  });
+  it("un 429 y un 500 se dicen en el estado, sin el cuerpo de la API", async () => {
+    mocks.apiFetch.mockRejectedValueOnce(new ErrorApi(429, { message: "detalle-inventado" }, "/x"));
+    const limite = await revocar(ID);
+    expect(limite.error).toContain("Demasiados intentos");
+    mocks.apiFetch.mockRejectedValueOnce(new ErrorApi(500, { message: "detalle-inventado" }, "/x"));
+    const caido = await revocar(ID);
+    expect(caido.error).toContain("No pudimos revocar la llave");
+    expect(JSON.stringify([limite, caido])).not.toContain("detalle-inventado");
   });
 });

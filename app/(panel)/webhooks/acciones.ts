@@ -1,9 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import { ErrorApi, apiFetch } from "@/lib/api";
-import { elegidos, texto, UUID } from "@/lib/formulario";
+import { borrarDelPanel } from "@/lib/accion-destructiva";
+import { elegidos, texto, UUID, type EstadoAccion } from "@/lib/formulario";
+import { leerMisWebhooks } from "@/lib/panel";
 import { leerSesion } from "@/lib/sesion";
 import { EVENTOS } from "./catalogo";
 
@@ -31,6 +33,7 @@ export async function crearWebhookAction(_previo: EstadoWebhook, formData: FormD
       body: JSON.stringify({ url, eventos }),
     });
   } catch (error) {
+    if (error instanceof ErrorApi && error.status === 409) return { error: await textoDeDuplicado(url) };
     return { error: mensajeDeError(error) };
   }
   if (typeof respuesta.secreto !== "string" || !respuesta.secreto) return { error: "No pudimos registrar el endpoint ahora. Probá de nuevo en un momento." };
@@ -38,23 +41,42 @@ export async function crearWebhookAction(_previo: EstadoWebhook, formData: FormD
   return { creado: { url: typeof respuesta.url === "string" ? respuesta.url : url, secreto: respuesta.secreto } };
 }
 
-/** Quita un endpoint (se borra, con sus entregas). Uno que ya no está (404) no es un error: la lista se relee. */
-export async function quitarWebhookAction(webhookId: string): Promise<void> {
+/** Quita un endpoint (se borra, con sus entregas). Uno que ya no está (404) no es un error: la lista se relee y se dice. */
+export async function quitarWebhookAction(webhookId: string, _previo: EstadoAccion, _formData: FormData): Promise<EstadoAccion> {
   if (!(await leerSesion())) redirect("/entrar");
-  if (!UUID.test(webhookId)) return;
+  if (!UUID.test(webhookId)) return { error: "Ese endpoint no es válido." };
+  return borrarDelPanel({
+    ruta: `/mi-empresa/webhooks-salientes/${webhookId}`,
+    revalidar: "/webhooks",
+    hecho: "Quitaste el endpoint: dejamos de avisarle.",
+    yaNoEstaba: "Ese endpoint ya no estaba en la lista.",
+    fallo: "No pudimos quitar el endpoint ahora. Probá de nuevo en un momento.",
+  });
+}
+
+/**
+ * El 409 de crear dice "ya hay un endpoint con esa URL". La salida que la pantalla ofrecía —"quitalo antes"— es falsa cuando el
+ * duplicado es uno que NOSOTROS dimos de baja: la pantalla no ofrece quitarlo (deuda 30), así que mandaba a la persona a un
+ * callejón sin salida, con dos mensajes de la misma pantalla contradiciéndose. Por eso se releen los endpoints (el mismo patrón
+ * que `renovarCredencialesAction`: leer el recurso antes de elegir el texto) y se dice la verdad de ESE duplicado.
+ *
+ * Si la relectura falla (cualquier cosa que no sea un 403, que va a `/sin-acceso`), se cae al texto de siempre: es lo que se sabe.
+ */
+async function textoDeDuplicado(url: string): Promise<string> {
+  const normal = "Ya registraste un endpoint con esa URL. Quitalo antes de registrarlo de nuevo: el secreto de uno ya creado no se puede volver a mostrar.";
   try {
-    await apiFetch(`/mi-empresa/webhooks-salientes/${webhookId}`, { method: "DELETE" });
+    const duplicado = (await leerMisWebhooks()).find((w) => w.url === url);
+    if (duplicado && duplicado.baja_en !== null) {
+      return "Esa URL ya la usó un endpoint que nosotros dimos de baja, y no se puede quitar desde acá. Para seguir, registrá otra URL (por ejemplo, con otra ruta).";
+    }
   } catch (error) {
-    if (!(error instanceof ErrorApi && error.status === 404)) throw error;
+    unstable_rethrow(error); // el 403 de la relectura es un `redirect("/sin-acceso")`: no se traga
   }
-  revalidatePath("/webhooks");
+  return normal;
 }
 
 function mensajeDeError(error: unknown): string {
   if (error instanceof ErrorApi) {
-    if (error.status === 409) {
-      return "Ya registraste un endpoint con esa URL. Quitalo antes de registrarlo de nuevo: el secreto de uno ya creado no se puede volver a mostrar.";
-    }
     if (error.status === 400) {
       return "No se registró el endpoint: la URL tiene que ser https://, pública y sin usuario ni contraseña, y si tu empresa tiene hosts permitidos, su host tiene que estar en esa lista.";
     }

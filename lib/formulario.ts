@@ -13,3 +13,9 @@ export function elegidos<T extends string>(formData: FormData, nombre: string, p
   const marcados = new Set(formData.getAll(nombre).filter((v): v is string => typeof v === "string"));
   return permitidos.filter((p) => marcados.has(p));
 }
+
+/**
+ * Cómo salió una acción destructiva (quitar, revocar), para que `ConfirmarAccion` lo diga en la ficha: `error` (no se hizo) o
+ * `hecho` (se hizo, o ya estaba hecho). Nunca lleva un mensaje de la API.
+ */
+export type EstadoAccion = { error?: string; hecho?: string };

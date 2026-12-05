@@ -21,7 +21,10 @@ export default async function Hosts() {
     <>
       <h1 className={panel.titulo}>Hosts permitidos</h1>
       <p className={panel.sub}>A qué destinos puede mandar Conversa en nombre de tu empresa.</p>
-      <p className={estilos.nota}>
+      {/* Región viva: este párrafo pasa de "sólo a los hosts de esta lista" a "cualquier destino público" cuando se quita el último
+          host, y eso es un cambio de POLÍTICA que no puede pasar en silencio. Es también el aviso del resultado de quitar: la ficha
+          del host quitado desaparece, y con ella cualquier mensaje que llevara adentro. */}
+      <p className={estilos.nota} role="status">
         {hosts.length === 0
           ? "Tu lista está vacía: se puede mandar a cualquier destino público. Si agregás un host, sólo se podrá mandar a los de la lista."
           : "Sólo se puede mandar a los hosts de esta lista. Quitar el último vuelve a permitir cualquier destino público."}

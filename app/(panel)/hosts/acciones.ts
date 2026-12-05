@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ErrorApi, apiFetch } from "@/lib/api";
-import { texto, UUID } from "@/lib/formulario";
+import { borrarDelPanel } from "@/lib/accion-destructiva";
+import { texto, UUID, type EstadoAccion } from "@/lib/formulario";
 import { leerSesion } from "@/lib/sesion";
 
 /**
@@ -32,14 +33,15 @@ export async function agregarHostAction(_previo: EstadoHost, formData: FormData)
   return { agregado: typeof guardado.host === "string" ? guardado.host : host.toLowerCase() };
 }
 
-/** Quita un host. Uno que ya no está (404) no es un error: la lista se relee. */
-export async function quitarHostAction(hostId: string): Promise<void> {
+/** Quita un host. Uno que ya no está (404) no es un error: la lista se relee y se dice. */
+export async function quitarHostAction(hostId: string, _previo: EstadoAccion, _formData: FormData): Promise<EstadoAccion> {
   if (!(await leerSesion())) redirect("/entrar");
-  if (!UUID.test(hostId)) return;
-  try {
-    await apiFetch(`/hosts-permitidos/${hostId}`, { method: "DELETE" });
-  } catch (error) {
-    if (!(error instanceof ErrorApi && error.status === 404)) throw error;
-  }
-  revalidatePath("/hosts");
+  if (!UUID.test(hostId)) return { error: "Ese host no es válido." };
+  return borrarDelPanel({
+    ruta: `/hosts-permitidos/${hostId}`,
+    revalidar: "/hosts",
+    hecho: "Quitaste el host de la lista.",
+    yaNoEstaba: "Ese host ya no estaba en la lista.",
+    fallo: "No pudimos quitar el host ahora. Probá de nuevo en un momento.",
+  });
 }

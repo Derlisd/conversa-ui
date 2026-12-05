@@ -47,15 +47,43 @@ describe("agregarHostAction", () => {
 });
 
 describe("quitarHostAction", () => {
-  it("manda DELETE y relee", async () => {
+  const quitar = (id: string) => quitarHostAction(id, {}, new FormData());
+  it("manda DELETE, relee y dice que quitó", async () => {
     mocks.apiFetch.mockResolvedValue(undefined);
-    await quitarHostAction(ID);
+    const r = await quitar(ID);
     expect(mocks.apiFetch).toHaveBeenCalledWith(`/hosts-permitidos/${ID}`, { method: "DELETE" });
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/hosts");
+    expect(r.hecho).toContain("Quitaste");
+    expect(r.error).toBeUndefined();
   });
-  it("un id que no es UUID no llega a la API y un 404 no es un error", async () => {
-    await quitarHostAction("x/../y");
+  it("un id que no es UUID no llega a la API", async () => {
+    expect((await quitar("x/../y")).error).toBeDefined();
     expect(mocks.apiFetch).not.toHaveBeenCalled();
+  });
+  it("un 404 no es un error: dice que ya no estaba y relee", async () => {
     mocks.apiFetch.mockRejectedValueOnce(new ErrorApi(404, null, "/hosts-permitidos/x"));
-    await expect(quitarHostAction(ID)).resolves.toBeUndefined();
+    const r = await quitar(ID);
+    expect(r).toEqual({ hecho: "Ese host ya no estaba en la lista." });
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/hosts");
+  });
+  it("un 403 (le bajaron el rol con la sesión viva) manda a /sin-acceso", async () => {
+    mocks.apiFetch.mockRejectedValueOnce(new ErrorApi(403, null, "/hosts-permitidos/x"));
+    await expect(quitar(ID)).rejects.toThrow("REDIRECT /sin-acceso");
+  });
+  it("un 429 y un 500 se dicen en el estado, sin el cuerpo de la API, y no relee", async () => {
+    mocks.apiFetch.mockRejectedValueOnce(new ErrorApi(429, { message: "detalle-inventado" }, "/x"));
+    const limite = await quitar(ID);
+    expect(limite.error).toContain("Demasiados intentos");
+    mocks.apiFetch.mockRejectedValueOnce(new ErrorApi(500, { message: "detalle-inventado" }, "/x"));
+    const caido = await quitar(ID);
+    expect(caido.error).toContain("No pudimos quitar el host");
+    expect(JSON.stringify([limite, caido])).not.toContain("detalle-inventado");
+    expect(mocks.revalidatePath).not.toHaveBeenCalled();
+  });
+  it("una red caída también se dice, sin el mensaje del error", async () => {
+    mocks.apiFetch.mockRejectedValueOnce(new Error("connect ECONNREFUSED 10.0.0.1:3100"));
+    const r = await quitar(ID);
+    expect(r.error).toContain("No pudimos quitar el host");
+    expect(JSON.stringify(r)).not.toContain("ECONNREFUSED");
   });
 });

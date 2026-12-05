@@ -9,6 +9,10 @@ vi.mock("next/navigation", () => ({
   redirect: (destino: string) => {
     throw new Error(`REDIRECT ${destino}`);
   },
+  // El real relanza los errores de control de flujo de Next (un redirect) y deja pasar el resto.
+  unstable_rethrow: (error: unknown) => {
+    if (error instanceof Error && error.message.startsWith("REDIRECT")) throw error;
+  },
 }));
 
 import { ErrorApi } from "@/lib/api";
@@ -41,14 +45,39 @@ describe("crearWebhookAction", () => {
     expect((await crearWebhookAction({}, form([["url", "https://x.example"]]))).error).toContain("evento");
     expect(mocks.apiFetch).not.toHaveBeenCalled();
   });
-  it("409 y 400 tienen texto propio, sin cuerpo de la API ni la URL escrita", async () => {
-    mocks.apiFetch.mockRejectedValueOnce(new ErrorApi(409, { message: "detalle-inventado (id 1)" }, "/x"));
-    const dup = await crearWebhookAction({}, form([["url", "https://secreto-en-url.example"], ["eventos", "MENSAJE_ESTADO"]]));
-    expect(dup.error).toContain("Ya registraste");
+  it("400 tiene texto propio, sin cuerpo de la API ni la URL escrita", async () => {
     mocks.apiFetch.mockRejectedValueOnce(new ErrorApi(400, { message: "detalle-inventado" }, "/x"));
-    const mala = await crearWebhookAction({}, form([["url", "http://x"], ["eventos", "MENSAJE_ESTADO"]]));
+    const mala = await crearWebhookAction({}, form([["url", "http://secreto-en-url.example"], ["eventos", "MENSAJE_ESTADO"]]));
     expect(mala.error).toContain("https://");
-    expect(JSON.stringify([dup, mala])).not.toMatch(/detalle-inventado|secreto-en-url/);
+    expect(JSON.stringify(mala)).not.toMatch(/detalle-inventado|secreto-en-url/);
+  });
+  describe("409: el texto lo decide el duplicado releído, no sólo el status", () => {
+    const URL_DUP = "https://secreto-en-url.example/hook";
+    const crear = () => crearWebhookAction({}, form([["url", URL_DUP], ["eventos", "MENSAJE_ESTADO"]]));
+    const lista = (baja_en: string | null) => [{ id: ID, url: URL_DUP, eventos: ["MENSAJE_ESTADO"], activo: baja_en === null, creado_en: "2026-01-01T00:00:00Z", entregas: { pendientes: 0, rendidas: 0, canceladas: 0 }, baja_en }];
+    it("un duplicado activo: 'quitalo antes' (el de siempre), porque la pantalla sí deja quitarlo", async () => {
+      mocks.apiFetch.mockRejectedValueOnce(new ErrorApi(409, { message: "detalle-inventado (id 1)" }, "/x")).mockResolvedValueOnce(lista(null));
+      const r = await crear();
+      expect(r.error).toContain("Quitalo antes");
+      expect(mocks.apiFetch).toHaveBeenLastCalledWith("/mi-empresa/webhooks-salientes");
+    });
+    it("un duplicado dado de baja por nosotros: NO manda a quitarlo (la pantalla no deja) y dice la salida real", async () => {
+      mocks.apiFetch.mockRejectedValueOnce(new ErrorApi(409, { message: "detalle-inventado (id 1)" }, "/x")).mockResolvedValueOnce(lista("2026-02-01T00:00:00Z"));
+      const r = await crear();
+      expect(r.error).toContain("dimos de baja");
+      expect(r.error).toContain("no se puede quitar desde acá");
+      expect(r.error).toContain("registrá otra URL");
+      expect(r.error).not.toContain("Quitalo antes");
+      expect(JSON.stringify(r)).not.toMatch(/detalle-inventado|secreto-en-url/);
+    });
+    it("si la relectura falla, cae al texto de siempre (es lo que se sabe)", async () => {
+      mocks.apiFetch.mockRejectedValueOnce(new ErrorApi(409, null, "/x")).mockRejectedValueOnce(new ErrorApi(500, null, "/y"));
+      expect((await crear()).error).toContain("Quitalo antes");
+    });
+    it("si la relectura da 403, va a /sin-acceso (no se traga el redirect)", async () => {
+      mocks.apiFetch.mockRejectedValueOnce(new ErrorApi(409, null, "/x")).mockRejectedValueOnce(new ErrorApi(403, null, "/y"));
+      await expect(crear()).rejects.toThrow("REDIRECT /sin-acceso");
+    });
   });
   it("no escribe el secreto en ningún log", async () => {
     const espias = (["log", "info", "warn", "error", "debug"] as const).map((m) => vi.spyOn(console, m).mockImplementation(() => {}));
@@ -60,14 +89,29 @@ describe("crearWebhookAction", () => {
 });
 
 describe("quitarWebhookAction", () => {
-  it("manda DELETE al endpoint de la empresa; un id que no es UUID no llega; un 404 no es un error", async () => {
+  const quitar = (id: string) => quitarWebhookAction(id, {}, new FormData());
+  it("manda DELETE al endpoint de la empresa y dice que quitó", async () => {
     mocks.apiFetch.mockResolvedValue(undefined);
-    await quitarWebhookAction(ID);
+    const r = await quitar(ID);
     expect(mocks.apiFetch).toHaveBeenCalledWith(`/mi-empresa/webhooks-salientes/${ID}`, { method: "DELETE" });
-    mocks.apiFetch.mockClear();
-    await quitarWebhookAction("../x");
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/webhooks");
+    expect(r.hecho).toContain("Quitaste");
+  });
+  it("un id que no es UUID no llega; un 404 no es un error", async () => {
+    expect((await quitar("../x")).error).toBeDefined();
     expect(mocks.apiFetch).not.toHaveBeenCalled();
     mocks.apiFetch.mockRejectedValueOnce(new ErrorApi(404, null, "/x"));
-    await expect(quitarWebhookAction(ID)).resolves.toBeUndefined();
+    expect(await quitar(ID)).toEqual({ hecho: "Ese endpoint ya no estaba en la lista." });
+  });
+  it("un 403 va a /sin-acceso; un 429 y un 500 se dicen sin el cuerpo de la API", async () => {
+    mocks.apiFetch.mockRejectedValueOnce(new ErrorApi(403, null, "/x"));
+    await expect(quitar(ID)).rejects.toThrow("REDIRECT /sin-acceso");
+    mocks.apiFetch.mockRejectedValueOnce(new ErrorApi(429, { message: "detalle-inventado" }, "/x"));
+    const limite = await quitar(ID);
+    mocks.apiFetch.mockRejectedValueOnce(new ErrorApi(500, { message: "detalle-inventado" }, "/x"));
+    const caido = await quitar(ID);
+    expect(limite.error).toContain("Demasiados intentos");
+    expect(caido.error).toContain("No pudimos quitar el endpoint");
+    expect(JSON.stringify([limite, caido])).not.toContain("detalle-inventado");
   });
 });

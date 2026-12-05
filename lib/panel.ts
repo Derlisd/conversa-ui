@@ -31,18 +31,27 @@ export function excesoDeTecho(enviados: number, techo: number | null): number | 
 }
 
 /**
- * El espejo de `leerColeccionDeOperador` (ruling P2-G): la API responde **403** (no 404) a quien es de la empresa
- * pero no tiene el rol (`RolGuard`: el `AGENTE`). Con sesión viva eso significa "esta persona no tiene acceso al
- * panel de su empresa" y va a `/sin-acceso`. Un 401 (token vencido) NO se confunde con eso: se propaga.
+ * **El único lugar donde vive el 403 -> `/sin-acceso`** (ruling P2-G): la API responde 403 (no 404) a quien es de la empresa
+ * pero no tiene el rol (`RolGuard`: el `AGENTE`, o el ADMIN al que le bajaron el rol con la sesión viva). Con sesión viva eso
+ * significa "esta persona no tiene acceso al panel de su empresa". Un 401 (token vencido) NO se confunde con eso: se propaga.
+ * Lo usan las lecturas de abajo (`leerDelPanel`) y las acciones destructivas (`lib/accion-destructiva.ts`).
  */
-export async function leerMiEmpresa(): Promise<MiEmpresa> {
+export function irASinAccesoSi403(error: unknown): void {
+  if (error instanceof ErrorApi && error.status === 403) redirect("/sin-acceso");
+}
+
+/** Lee de la empresa de la sesión. 403 = la persona no tiene el rol (`RolGuard`): `/sin-acceso`. */
+async function leerDelPanel<T>(ruta: string): Promise<T> {
   try {
-    return await apiFetch<MiEmpresa>("/mi-empresa");
+    return await apiFetch<T>(ruta);
   } catch (error) {
-    if (error instanceof ErrorApi && error.status === 403) redirect("/sin-acceso");
+    irASinAccesoSi403(error);
     throw error;
   }
 }
+
+/** `GET /mi-empresa`. Espejo de `leerColeccionDeOperador` (ruling P2-G): ver `irASinAccesoSi403`. */
+export const leerMiEmpresa = () => leerDelPanel<MiEmpresa>("/mi-empresa");
 
 /** Un canal tal como lo ve su dueño (`GET /mi-empresa/canales`): sin credenciales ni verify token, nunca. */
 export type CanalDelPanel = CanalTablero & {
@@ -58,14 +67,7 @@ export type CanalDelPanel = CanalTablero & {
 };
 
 /** `GET /mi-empresa/canales`: los canales de la empresa de la sesión, con lo que midió la sonda. */
-export async function leerMisCanales(): Promise<CanalDelPanel[]> {
-  try {
-    return await apiFetch<CanalDelPanel[]>("/mi-empresa/canales");
-  } catch (error) {
-    if (error instanceof ErrorApi && error.status === 403) redirect("/sin-acceso");
-    throw error;
-  }
-}
+export const leerMisCanales = () => leerDelPanel<CanalDelPanel[]>("/mi-empresa/canales");
 
 /**
  * Lo que la API manda de una llave (`ApiKeyPublica`): `key_prefix` es lo único que identifica la llave en pantalla; el
@@ -99,16 +101,6 @@ export type WebhookDelPanel = {
   entregas: { pendientes: number; rendidas: number; canceladas: number };
   baja_en: string | null;
 };
-
-/** Lee una colección de la empresa de la sesión. 403 = la persona no es ADMIN (`RolGuard`): `/sin-acceso`. */
-async function leerDelPanel<T>(ruta: string): Promise<T> {
-  try {
-    return await apiFetch<T>(ruta);
-  } catch (error) {
-    if (error instanceof ErrorApi && error.status === 403) redirect("/sin-acceso");
-    throw error;
-  }
-}
 
 export const leerMisLlaves = () => leerDelPanel<LlaveDelPanel[]>("/api-keys");
 export const leerMisHosts = () => leerDelPanel<HostDelPanel[]>("/hosts-permitidos");

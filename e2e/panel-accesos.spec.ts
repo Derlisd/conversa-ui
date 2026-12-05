@@ -316,7 +316,8 @@ test("agregar un host y quitarlo funciona con la sesión; el último dice que se
   await expect(page.getByText("Tu lista está vacía")).toBeVisible();
   await page.getByLabel("Host", { exact: true }).fill(host.toUpperCase());
   await page.getByRole("button", { name: "Agregar host" }).click();
-  await expect(page.getByRole("status")).toContainText(host);
+  // Hay dos regiones vivas en esta pantalla (el párrafo de la política y el aviso de "ahora se puede mandar a"): se elige por su texto.
+  await expect(page.getByRole("status").filter({ hasText: "Ahora se puede mandar a" })).toContainText(host);
   creados.hosts.push(idPor("hosts_permitidos", "host", host));
   await expect(ficha(page, host)).toBeVisible();
   await expect(page.getByText("Sólo se puede mandar a los hosts de esta lista")).toBeVisible();
@@ -342,6 +343,8 @@ test("agregar un host y quitarlo funciona con la sesión; el último dice que se
   await ultimo.getByRole("button", { name: "Sí, quitar" }).click();
   await expect(ultimo).toHaveCount(0);
   await expect(page.getByText("Tu lista está vacía")).toBeVisible();
+  // El cambio de política (de "sólo esta lista" a "cualquier destino público") lo dice una región viva, no sólo el texto: M7.
+  await expect(page.getByRole("status").filter({ hasText: "se puede mandar a cualquier destino público" })).toBeVisible();
   expect(idPor("hosts_permitidos", "host", hostSembrado)).toBe("");
 });
 
