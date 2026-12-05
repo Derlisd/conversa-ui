@@ -25,11 +25,18 @@ describe("inicioDeMes (P2-I: mes calendario, no 30 días móviles)", () => {
   it("es el día 1 a las 00:00 de Asunción (03:00 UTC)", () => {
     expect(inicioDeMes(new Date("2026-11-28T15:00:00.000Z")).toISOString()).toBe("2026-11-01T03:00:00.000Z");
   });
-  it("el día 1 a las 00:30 locales (03:30 UTC) todavía es el mes nuevo", () => {
-    expect(inicioDeMes(new Date("2026-12-01T03:30:00.000Z")).toISOString()).toBe("2026-12-01T03:00:00.000Z");
+  it("el último milisegundo del mes viejo (23:59:59.999 locales = 02:59:59.999Z del 1) todavía es el mes viejo", () => {
+    expect(inicioDeMes(new Date("2026-12-01T02:59:59.999Z")).toISOString()).toBe("2026-11-01T03:00:00.000Z");
   });
-  it("a las 23:30 locales del último día (02:30 UTC del 1) todavía es el mes viejo", () => {
-    expect(inicioDeMes(new Date("2026-12-01T02:30:00.000Z")).toISOString()).toBe("2026-11-01T03:00:00.000Z");
+  it("el primer instante del mes nuevo (00:00:00.000 locales = 03:00:00.000Z) ya es el mes nuevo", () => {
+    expect(inicioDeMes(new Date("2026-12-01T03:00:00.000Z")).toISOString()).toBe("2026-12-01T03:00:00.000Z");
+  });
+  // El cruce de año es el único lugar donde un cálculo de mes se equivoca por DOCE meses en vez de por uno.
+  it("cruce de año: el último milisegundo de 2026 todavía es diciembre de 2026", () => {
+    expect(inicioDeMes(new Date("2027-01-01T02:59:59.999Z")).toISOString()).toBe("2026-12-01T03:00:00.000Z");
+  });
+  it("cruce de año: el primer instante de 2027 ya es enero de 2027", () => {
+    expect(inicioDeMes(new Date("2027-01-01T03:00:00.000Z")).toISOString()).toBe("2027-01-01T03:00:00.000Z");
   });
 });
 

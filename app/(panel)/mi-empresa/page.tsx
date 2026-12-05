@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { BarraDeTecho } from "@/componentes/barra-techo";
-import { leerMiEmpresa } from "@/lib/panel";
+import { formatearNumero } from "@/lib/formato";
+import { excesoDeTecho, leerMiEmpresa } from "@/lib/panel";
 import estilos from "../panel.module.css";
 
 export const metadata = { title: "Mi empresa — Conversa" };
@@ -13,6 +14,7 @@ export const metadata = { title: "Mi empresa — Conversa" };
 export default async function MiEmpresa() {
   await connection();
   const empresa = await leerMiEmpresa();
+  const exceso = excesoDeTecho(empresa.consumo_del_mes, empresa.techo_mensual);
   return (
     <>
       <h1 className={estilos.titulo}>{empresa.nombre}</h1>
@@ -20,6 +22,11 @@ export default async function MiEmpresa() {
       <section className={estilos.tarjeta} aria-label="Consumo del mes">
         <h2 className={estilos.subtitulo}>Consumo de este mes</h2>
         <BarraDeTecho nombre={empresa.nombre} enviados={empresa.consumo_del_mes} techo={empresa.techo_mensual} />
+        {exceso !== null ? (
+          <p className={estilos.estado} role="status">
+            Te pasaste del techo mensual por {formatearNumero(exceso)} mensajes.
+          </p>
+        ) : null}
         {empresa.estado === "SUSPENDIDO" ? <p className={estilos.estado}>Tu empresa está suspendida.</p> : null}
       </section>
       <p className={estilos.estado}>

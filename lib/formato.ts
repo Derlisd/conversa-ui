@@ -87,6 +87,13 @@ export function cantidadEnPalabras(n: number): string {
  * que medir eso. Al cruzar de mes, una ventana móvil mezcla dos meses contra la
  * cuota de uno (falsas alarmas el día 1, alarmas perdidas el 2).
  * Devuelve el instante (UTC) de las 00:00 del día 1 en Asunción.
+ *
+ * **COPIA DELIBERADA** de `inicioDeMes` en `src/panel/inicio-de-mes.ts` del repo de la API (`conversa`).
+ * Son dos repos y no hay fuente compartida (deuda 28 en `docs/deuda-diferida.md` de la API). Qué se rompe si se
+ * desvían: el panel de la empresa (que calcula la API) y la pantalla de consumo del operador (que calcula esta
+ * copia) mostrarían distinto consumo para el mismo mes. Quien cambie el criterio ACÁ tiene que ir a la API y
+ * cambiarlo allá, y al revés. Los tests de `formato.test.ts` fijan el borde al milisegundo y el cruce de año, igual
+ * que `inicio-de-mes.spec.ts` de la API: si se toca una copia, la otra y sus dos tests van juntos.
  */
 export function inicioDeMes(ahora: Date): Date {
   const { anio, mes } = partes(ahora);

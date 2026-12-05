@@ -1,6 +1,6 @@
 import "server-only";
 import { redirect } from "next/navigation";
-import type { CanalTablero } from "./alertas";
+import { porcentajeDeTecho, type CanalTablero } from "./alertas";
 import { apiFetch, ErrorApi } from "./api";
 
 /** Donde vive el panel del tenant. Una sola fuente: el login y el 404 de la consola de operador mandan acá. */
@@ -18,6 +18,17 @@ export type MiEmpresa = {
   techo_mensual: number | null;
   consumo_del_mes: number;
 };
+
+/**
+ * Cuántos mensajes se pasó del techo, o `null` si no se pasó o no hay techo. Es el medio por el que el panel dice el
+ * exceso, porque la barra se topea al 100 % (el tope es del dibujo, no del dato). No interpreta el techo: lo que
+ * es ilimitado (`null` o `0`) lo decide `porcentajeDeTecho`, la única lectura; acá se resta, nada más.
+ */
+export function excesoDeTecho(enviados: number, techo: number | null): number | null {
+  if (porcentajeDeTecho(enviados, techo) === null) return null;
+  const exceso = enviados - (techo as number);
+  return exceso > 0 ? exceso : null;
+}
 
 /**
  * El espejo de `leerColeccionDeOperador` (ruling P2-G): la API responde **403** (no 404) a quien es de la empresa

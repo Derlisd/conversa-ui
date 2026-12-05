@@ -14,7 +14,8 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { ErrorApi } from "@/lib/api";
-import { leerMiEmpresa, leerMisHosts, leerMisLlaves, leerMisWebhooks, RUTA_DEL_PANEL } from "./panel";
+import { porcentajeDeTecho, nivelDeTecho } from "./alertas";
+import { excesoDeTecho, leerMiEmpresa, leerMisHosts, leerMisLlaves, leerMisWebhooks, RUTA_DEL_PANEL } from "./panel";
 
 beforeEach(() => vi.clearAllMocks());
 
@@ -61,5 +62,27 @@ describe.each([
     await expect(leer()).rejects.toThrow("REDIRECT /sin-acceso");
     mocks.apiFetch.mockRejectedValueOnce(new ErrorApi(401, null, ruta));
     await expect(leer()).rejects.toMatchObject({ status: 401 });
+  });
+});
+
+describe("el consumo contra el techo (reusa porcentajeDeTecho y nivelDeTecho)", () => {
+  it("con techo 1000 y 300 enviados muestra 30 %", () => {
+    expect(porcentajeDeTecho(300, 1000)).toBe(30);
+  });
+  it.each([null, 0])("con techo %s es ilimitado: sin porcentaje ni exceso", (techo) => {
+    expect(porcentajeDeTecho(300, techo)).toBeNull();
+    expect(excesoDeTecho(300, techo)).toBeNull();
+  });
+  it("al 80 % lo marca, y al 100 % lo marca distinto", () => {
+    expect(nivelDeTecho(80)).toBe("media");
+    expect(nivelDeTecho(100)).toBe("alta");
+  });
+  it("pasado el 100 % el número es el real (150), sin recortar, y el exceso se dice aparte", () => {
+    expect(porcentajeDeTecho(150, 100)).toBe(150);
+    expect(excesoDeTecho(150, 100)).toBe(50);
+  });
+  it("justo en el techo o debajo no hay exceso", () => {
+    expect(excesoDeTecho(100, 100)).toBeNull();
+    expect(excesoDeTecho(86, 100)).toBeNull();
   });
 });
