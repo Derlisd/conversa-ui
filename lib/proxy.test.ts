@@ -11,8 +11,14 @@ import { config } from "../proxy";
 const SIN_PROXY = new Set(["entrar", "sin-acceso"]);
 /**
  * En el matcher SIN pantalla propia: `/entregas` (las entregas viven en `/empresas/:id/entregas`). No es un olvido: `e2e/sesion.spec.ts`
- * afirma que sin sesión `/entregas` manda a /entrar, y quitarla cambiaría el comportamiento de la consola. Una entrada nueva acá
- * tiene que tener su razón escrita.
+ * afirma que sin sesión `/entregas` manda a /entrar, y quitarla cambiaría el comportamiento de la consola.
+ *
+ * QUÉ se perdería, para que nadie la "limpie" por dead code: hoy una visita sin sesión a `/entregas` REDIRIGE; sin la entrada
+ * daría 404. O sea que el 404 revelaría que esa ruta no existe, y la redirección no revela nada — las rutas que existen y las que
+ * no se comportan igual para quien no tiene sesión. Es poco, pero es a favor y gratis. Si algún día se quita, hay que quitar
+ * también la aserción de `e2e/sesion.spec.ts`, A SABIENDAS y con su razón, no para poner la red en verde.
+ *
+ * Una entrada nueva acá tiene que tener su razón escrita.
  */
 const SIN_PANTALLA = ["entregas"];
 
