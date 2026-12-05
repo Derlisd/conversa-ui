@@ -157,19 +157,35 @@ test("tras un error el formulario CONSERVA lo escrito: no hay que retipear el to
   }
 });
 
-test("con los valores EN el formulario, nada del servidor los lleva de vuelta: ni el HTML, ni la respuesta de la acción", async ({ page }) => {
-  const respuestas: string[] = [];
-  let pedidoConToken = false;
-  page.on("request", (r) => {
-    if ((r.postData() ?? "").includes(TOKEN)) pedidoConToken = true;
-  });
-  page.on("response", async (r) => {
-    try {
-      respuestas.push(await r.text());
-    } catch {
-      // una redirección o un recurso sin cuerpo
-    }
-  });
+/**
+ * Qué protege cada aserción de fuga (y por qué no hay una del DOM):
+ *   - la RESPUESTA de la acción (servidor -> cliente): que el servidor no repita lo escrito, ni en un error. Falla si la
+ *     acción mete un valor en lo que devuelve. Se espera la respuesta del POST con `waitForResponse` ANTES de afirmar.
+ *   - la URL (cliente): que el envío no ponga las credenciales en la query string. Falla si el `<form>` pierde su `action`.
+ * Un `page.content()` sobre el DOM NO se afirma: serializa atributos, no la propiedad `.value` de un input rellenado, así
+ * que no podía fallar nunca; y lo que el cliente tiene en sus propios inputs no es una fuga. Que los valores sobreviven al
+ * error lo afirma el test de arriba, con `inputValue()`.
+ */
+test("con los valores EN el formulario, la respuesta de la acción no los lleva de vuelta", async ({ page }) => {
+  try {
+    await page.goto("/canales");
+    const f = ficha(page, ident.sano);
+    await f.getByText("Renovar credenciales").click();
+    await f.getByLabel("Access token").fill(TOKEN);
+    const pedido = page.waitForResponse((r) => r.request().method() === "POST");
+    await f.getByRole("button", { name: "Reemplazar todas las credenciales" }).click();
+    const respuesta = await pedido;
+    const cuerpo = await respuesta.text();
+    // Controles de que el testigo mira algo: el pedido SÍ llevó el token y la respuesta es la de la acción (el error).
+    expect((respuesta.request().postData() ?? "").includes(TOKEN)).toBe(true);
+    expect(cuerpo.includes("Faltan: App secret")).toBe(true);
+    expect(cuerpo.includes(TOKEN)).toBe(false);
+  } finally {
+    await page.goto("about:blank");
+  }
+});
+
+test("el envío no pone las credenciales en la URL, ni siquiera con el valor a la vista", async ({ page }) => {
   try {
     await page.goto("/canales");
     const f = ficha(page, ident.sano);
@@ -177,16 +193,32 @@ test("con los valores EN el formulario, nada del servidor los lleva de vuelta: n
     await f.getByLabel("Access token").fill(TOKEN);
     await f.getByRole("button", { name: "Reemplazar todas las credenciales" }).click();
     await f.getByRole("alert").waitFor();
-    // Control de que el testigo puede ver: el valor SÍ está en el formulario, y la acción SÍ lo recibió.
-    expect((await f.getByLabel("Access token").inputValue()) === TOKEN).toBe(true);
-    expect(pedidoConToken).toBe(true);
-    expect(respuestas.length).toBeGreaterThan(2);
-    // Y lo que importa: ni una respuesta (el documento, el payload de la acción) ni el DOM lo repiten.
-    expect(respuestas.some((r) => r.includes(TOKEN))).toBe(false);
-    expect((await page.content()).includes(TOKEN)).toBe(false);
+    expect(page.url().includes(TOKEN)).toBe(false);
   } finally {
     await page.goto("about:blank");
   }
+});
+
+test.describe("sin hidratar (lo que pasa si se envía antes de que cargue el JavaScript)", () => {
+  test("el formulario manda un POST y las credenciales no viajan por la URL", async ({ page }) => {
+    const pedidos: { metodo: string; url: string }[] = [];
+    page.on("request", (r) => pedidos.push({ metodo: r.method(), url: r.url() }));
+    // El HTML llega (y los scripts inline de streaming lo completan), pero ningún bundle: React no hidrata.
+    await page.route("**/_next/static/**/*.js", (r) => r.abort());
+    try {
+      await page.goto("/canales");
+      const f = ficha(page, ident.sano);
+      await f.getByText("Renovar credenciales").click(); // <details> abre sin hidratar
+      await f.getByLabel("Access token").fill(TOKEN);
+      await f.getByRole("button", { name: "Reemplazar todas las credenciales" }).click();
+      await page.waitForLoadState("load");
+      await expect.poll(() => pedidos.some((p) => p.metodo === "POST")).toBe(true);
+      expect(pedidos.some((p) => p.url.includes(TOKEN))).toBe(false);
+      expect(page.url().includes(TOKEN)).toBe(false);
+    } finally {
+      await page.goto("about:blank");
+    }
+  });
 });
 
 test("una renovación exitosa vacía el formulario", async ({ page }) => {
