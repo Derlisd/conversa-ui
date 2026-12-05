@@ -1,7 +1,6 @@
-import { readdirSync } from "node:fs";
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { config } from "../proxy";
+import { seccionesConRuta } from "./pantallas-de-app";
 
 /**
  * El matcher de `proxy.ts` es una lista a mano: una pantalla nueva que no esté ahí no redirige a `/entrar` sin cookie. Este test la
@@ -22,23 +21,9 @@ const SIN_PROXY = new Set(["entrar", "sin-acceso"]);
  */
 const SIN_PANTALLA = ["entregas"];
 
-function seccionesConPagina(dir: string): string[] {
-  const hijos = readdirSync(dir, { withFileTypes: true });
-  return hijos.flatMap((e) => {
-    if (!e.isDirectory()) return [];
-    const ruta = join(dir, e.name);
-    // Un grupo de rutas `(consola)` no es un segmento de la URL: se baja a sus hijos.
-    if (/^\(.+\)$/.test(e.name)) return seccionesConPagina(ruta);
-    return tienePagina(ruta) ? [e.name] : [];
-  });
-}
-function tienePagina(dir: string): boolean {
-  return readdirSync(dir, { withFileTypes: true }).some((e) => (e.isFile() && e.name === "page.tsx") || (e.isDirectory() && tienePagina(join(dir, e.name))));
-}
-
 describe("el matcher de proxy.ts", () => {
-  const raices = ["app", "app/(consola)", "app/(panel)"];
-  const secciones = [...new Set(raices.flatMap((r) => (r === "app" ? readdirSync(r, { withFileTypes: true }).filter((e) => e.isDirectory() && !/^\(.+\)$/.test(e.name) && tienePagina(join(r, e.name))).map((e) => e.name) : seccionesConPagina(r))))]
+  // Toda `app/`, sin lista de grupos: ver `lib/pantallas-de-app.ts` (la mutación que tiene que ponerlo rojo es `app/(grupo-nuevo)/x/page.tsx`).
+  const secciones = seccionesConRuta("app")
     .filter((s) => !SIN_PROXY.has(s))
     .sort();
 
