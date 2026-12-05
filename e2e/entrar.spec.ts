@@ -205,7 +205,10 @@ test.describe("una ADMIN sin es_operador, con la sesión del global-setup (que y
     // P2-G de verdad: con sesión viva y sin es_operador, /hoy da 404 de colección y la consola manda al panel.
     await page.goto("/hoy");
     await expect(page).toHaveURL(/\/mi-empresa$/);
+    // Las DOS mitades: el riel del operador no está, y el del panel sí. Sin la segunda, el día que el panel pierda su
+    // navegación este test seguiría verde y diría que todo está bien (el panel volvió a ser un viaje de ida).
     await expect(page.getByRole("navigation", { name: "Secciones" })).toHaveCount(0);
+    await expect(page.getByRole("navigation", { name: "Panel de tu empresa" })).toBeVisible();
   });
 
   test("ofrece salir: tira la cookie y vuelve al primer paso", async ({ page, context }) => {
