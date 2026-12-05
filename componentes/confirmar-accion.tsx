@@ -15,6 +15,9 @@ import estilos from "./confirmar-accion.module.css";
  * persona veía la pantalla cruda de Next. Si sale bien, el resultado va en un `role="status"` (que aparece con el mensaje: una región vacía por ficha ensuciaría el árbol de accesibilidad de toda la lista): después de revocar o quitar el
  * foco se cae a `<body>` y nada lo anunciaba.
  *
+ * La acción que llega es `(id) => Promise<EstadoAccion>` ya con el id bound: React le pasa además el estado previo y el `FormData`,
+ * que no usa (no hay campos: el id no viaja del navegador).
+ *
  * `terminada`: la ficha sigue en la lista tras la acción (una llave revocada queda a la vista, marcada). Se sigue montando
  * este componente, SIN el botón, para que el mensaje del resultado no se desmonte con él. Una ficha que desaparece de la lista
  * (un host, un webhook) no puede anunciar desde adentro: lo anuncia una región viva de la página (ver `hosts/page.tsx`).

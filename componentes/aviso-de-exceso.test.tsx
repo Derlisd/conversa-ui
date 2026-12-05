@@ -20,6 +20,9 @@ describe("AvisoDeExceso", () => {
   it.each([[100, 100], [86, 100], [500, null], [500, 0]])("%i enviados con techo %s: nada", (c, t) => {
     expect(render(c, t)).toBe("");
   });
+  it("contesta que los mensajes siguen saliendo: el techo no corta nada", () => {
+    expect(render(150, 100)).toContain("Tus mensajes siguen saliendo");
+  });
   it("separa los miles con es-PY", () => {
     expect(render(3500, 2000)).toContain("por 1.500 mensajes.");
   });

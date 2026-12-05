@@ -2,6 +2,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { BarraDeTecho } from "@/componentes/barra-techo";
 import { AvisoDeExceso } from "@/componentes/aviso-de-exceso";
+import { AvisoDeSuspension } from "@/componentes/aviso-de-suspension";
 import { leerMiEmpresa } from "@/lib/panel";
 import estilos from "../panel.module.css";
 
@@ -18,11 +19,11 @@ export default async function MiEmpresa() {
     <>
       <h1 className={estilos.titulo}>{empresa.nombre}</h1>
       <p className={estilos.sub}>El panel de tu empresa.</p>
+      <AvisoDeSuspension empresa={empresa} />
       <section className={estilos.tarjeta} aria-label="Consumo del mes">
         <h2 className={estilos.subtitulo}>Consumo de este mes</h2>
         <BarraDeTecho nombre={empresa.nombre} enviados={empresa.consumo_del_mes} techo={empresa.techo_mensual} />
         <AvisoDeExceso empresa={empresa} />
-        {empresa.estado === "SUSPENDIDO" ? <p className={estilos.estado}>Tu empresa está suspendida.</p> : null}
       </section>
       <p className={estilos.estado}>
         <Link href="/canales">Ver los canales de tu empresa</Link>
