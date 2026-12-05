@@ -1,49 +1,14 @@
-import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
-import { psql } from "./semilla.ts";
 
 /**
- * El panel del tenant contra la API y la base de verdad (Task 7).
+ * El panel del tenant contra la API y la base de verdad (Task 7). El ruteo (ADMIN -> panel, AGENTE -> /sin-acceso, el selector
+ * sin las empresas de AGENTE) se afirma donde se entra por la pantalla: `e2e/global-setup.ts` (el ADMIN cae en el panel) y
+ * `e2e/entrar.spec.ts`. Acá: el marco del panel, con la sesión del ADMIN que produce el global-setup. **0 logins.**
  *
- * El ruteo (ADMIN -> panel, AGENTE -> /sin-acceso, el selector sin las empresas de AGENTE) se afirma donde se
- * entra por la pantalla: `e2e/global-setup.ts` (el ADMIN cae en el panel) y `e2e/entrar.spec.ts`. Acá: el
- * contenido del panel, con la sesión del ADMIN que produce el global-setup. **0 logins.**
- *
- * La empresa del ADMIN (techo 100, 86 mensajes este mes) la crea y la borra el global-setup. Los tests son SERIALES:
- * el segundo y el tercero cambian su techo por SQL y el `afterAll` lo deja en 100.
+ * **Nada de lo que toca el techo ni el consumo de la empresa del ADMIN vive acá**: eso está en `panel-consumo.spec.ts`, por una
+ * carrera. Ver ahí.
  */
 test.use({ storageState: "e2e/.auth/admin.json" });
-test.describe.configure({ mode: "serial" });
-
-const { tenantId, nombre } = JSON.parse(readFileSync("e2e/.auth/admin-datos.json", "utf8")) as { tenantId: string; nombre: string };
-if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(tenantId)) throw new Error("admin-datos.json: tenantId que no es un UUID");
-
-test.afterAll(() => {
-  psql(`UPDATE tenants SET techo_mensual = 100 WHERE id = '${tenantId}';`);
-});
-
-test("el panel muestra el nombre de la empresa y su consumo contra el techo", async ({ page }) => {
-  await page.goto("/mi-empresa");
-  await expect(page.getByRole("heading", { name: nombre, level: 1 })).toBeVisible();
-  await expect(page.getByText("86", { exact: true })).toBeVisible();
-  await expect(page.getByText(/de 100 mensajes/)).toBeVisible();
-  await expect(page.getByRole("meter")).toHaveAttribute("aria-valuetext", "86%");
-});
-
-test("un techo 0 se muestra como ilimitado, no como '0 permitidos'", async ({ page }) => {
-  psql(`UPDATE tenants SET techo_mensual = 0 WHERE id = '${tenantId}';`);
-  await page.goto("/mi-empresa");
-  await expect(page.getByText("Sin techo")).toBeVisible();
-  await expect(page.getByRole("meter")).toHaveCount(0);
-  await expect(page.getByText(/de 0 mensajes/)).toHaveCount(0);
-});
-
-test("un techo null también es ilimitado", async ({ page }) => {
-  psql(`UPDATE tenants SET techo_mensual = NULL WHERE id = '${tenantId}';`);
-  await page.goto("/mi-empresa");
-  await expect(page.getByText("Sin techo")).toBeVisible();
-  await expect(page.getByRole("meter")).toHaveCount(0);
-});
 
 test.describe("un operador", () => {
   test.use({ storageState: "e2e/.auth/operador.json" });

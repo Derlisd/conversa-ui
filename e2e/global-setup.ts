@@ -41,7 +41,8 @@ import { denunciarThrottle } from "./throttle";
  *   - operador: `e2e/.auth/operador.json` (es el `storageState` por defecto).
  *   - ADMIN de una empresa: `e2e/.auth/admin.json`; sus datos (empresa, email) en `e2e/.auth/admin-datos.json`.
  *     Usalo con `test.use({ storageState: "e2e/.auth/admin.json" })`. Su empresa tiene techo 100 y 86 mensajes
- *     este mes; un spec que le cambie el techo lo deja como estaba.
+ *     este mes. Todo spec que lea o cambie ese techo o ese consumo va en `panel-consumo.spec.ts` (un solo archivo serial: dos
+ *     archivos corren en workers distintos y se pisarían; ver el porqué ahí).
  */
 export default async function globalSetup(config: FullConfig) {
   const email = process.env.E2E_OPERADOR_EMAIL;
