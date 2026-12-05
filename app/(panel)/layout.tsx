@@ -19,6 +19,9 @@ async function ExigirSesion({ children }: { children: React.ReactNode }) {
   return children;
 }
 
+/** Lo que dice la pestaña y quien comparte el enlace: el panel de la empresa, no la consola del operador del layout raíz (cada pantalla pone su `title`). */
+export const metadata = { description: "El panel de tu empresa en Conversa: canales, consumo, llaves de API, hosts permitidos y webhooks." };
+
 export default function LayoutPanel({ children }: { children: React.ReactNode }) {
   return (
     <div className={estilos.marco}>
