@@ -1,5 +1,6 @@
 import { connection } from "next/server";
 import { ConfirmarAccion } from "@/componentes/confirmar-accion";
+import { RegionDeResultado } from "@/componentes/foco-tras-accion";
 import { formatearFecha } from "@/lib/formato";
 import { leerMisHosts } from "@/lib/panel";
 import panel from "../panel.module.css";
@@ -24,11 +25,11 @@ export default async function Hosts() {
       {/* Región viva: este párrafo pasa de "sólo a los hosts de esta lista" a "cualquier destino público" cuando se quita el último
           host, y eso es un cambio de POLÍTICA que no puede pasar en silencio. Es también el aviso del resultado de quitar: la ficha
           del host quitado desaparece, y con ella cualquier mensaje que llevara adentro. */}
-      <p className={estilos.nota} role="status">
+      <RegionDeResultado clave={String(hosts.length)} className={estilos.nota}>
         {hosts.length === 0
           ? "Tu lista está vacía: se puede mandar a cualquier destino público. Si agregás un host, sólo se podrá mandar a los de la lista."
-          : "Sólo se puede mandar a los hosts de esta lista. Quitar el último vuelve a permitir cualquier destino público."}
-      </p>
+          : `Sólo se puede mandar a los hosts de esta lista (${hosts.length === 1 ? "1 host" : `${hosts.length} hosts`}). Quitar el último vuelve a permitir cualquier destino público.`}
+      </RegionDeResultado>
       {hosts.length === 0 ? null : (
         <ul className={estilos.lista} aria-label="Hosts">
           {hosts.map((h) => (

@@ -1,5 +1,6 @@
 import { connection } from "next/server";
 import { ConfirmarAccion } from "@/componentes/confirmar-accion";
+import { RegionDeResultado } from "@/componentes/foco-tras-accion";
 import { formatearFecha } from "@/lib/formato";
 import { leerMisWebhooks, type WebhookDelPanel } from "@/lib/panel";
 import panel from "../panel.module.css";
@@ -76,13 +77,13 @@ export default async function Webhooks() {
       <p className={panel.sub}>A qué direcciones tuyas les avisamos cuando llega un mensaje o cambia el estado de un envío.</p>
       {/* Región viva: la ficha de un endpoint quitado desaparece con cualquier mensaje que llevara adentro, así que el resultado de
           quitar lo dice este recuento (que cambia) y no la ficha. */}
-      <div role="status">
+      <RegionDeResultado clave={String(webhooks.length)}>
         {webhooks.length === 0 ? (
           <p className={estilos.vacio}>Tu empresa todavía no tiene ningún endpoint.</p>
         ) : (
           <p className={estilos.nota}>{webhooks.length === 1 ? "Tenés 1 endpoint registrado." : `Tenés ${webhooks.length} endpoints registrados.`}</p>
         )}
-      </div>
+      </RegionDeResultado>
       {webhooks.length === 0 ? null : (
         <ul className={estilos.lista} aria-label="Endpoints">
           {webhooks.map((w) => (

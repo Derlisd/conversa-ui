@@ -1,8 +1,9 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect, useRef } from "react";
 import type { EstadoAccion } from "@/lib/formulario";
 import { BotonEnvio } from "./boton-envio";
+import { marcarAccion, soltarAccion } from "./foco-tras-accion";
 import estilos from "./confirmar-accion.module.css";
 
 /**
@@ -38,22 +39,39 @@ export function ConfirmarAccion({
   terminada?: boolean;
 }) {
   const [estado, enviar] = useActionState<EstadoAccion, FormData>(accion, {});
+  const alerta = useRef<HTMLParagraphElement>(null);
+  const resultado = useRef<HTMLParagraphElement>(null);
+  const enfocado = useRef<EstadoAccion | null>(null);
+  // El foco va a lo que se anuncia (ver `foco-tras-accion.tsx`). Un error: acá, en la ficha, que sobrevive a una acción fallida.
+  // Un resultado bueno: acá sólo si la ficha sigue (`terminada`); si desaparece, lo recibe la región de la página.
+  useEffect(() => {
+    if (enfocado.current === estado) return;
+    if (estado.error) {
+      enfocado.current = estado;
+      soltarAccion();
+      alerta.current?.focus();
+    } else if (estado.hecho && terminada) {
+      enfocado.current = estado;
+      soltarAccion();
+      resultado.current?.focus();
+    }
+  }, [estado, terminada]);
   return (
     <div>
       {estado.error ? (
-        <p role="alert" className={estilos.resultado}>
+        <p ref={alerta} tabIndex={-1} role="alert" className={estilos.resultado}>
           {estado.error}
         </p>
       ) : null}
       {estado.hecho ? (
-        <p role="status" className={`${estilos.resultado} ${estilos.bien}`}>
+        <p ref={resultado} tabIndex={-1} role="status" className={`${estilos.resultado} ${estilos.bien}`}>
           {estado.hecho}
         </p>
       ) : null}
       {terminada ? null : (
         <details className={estilos.confirmar}>
           <summary>{etiqueta}</summary>
-          <form action={enviar}>
+          <form action={enviar} onSubmit={() => marcarAccion()}>
             <p className={estilos.consecuencia}>{consecuencia}</p>
             <BotonEnvio enCurso={enCurso} className={estilos.confirma}>
               {confirmar}

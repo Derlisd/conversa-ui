@@ -260,6 +260,10 @@ test.describe("sin hidratar (lo que pasa si se envía antes de que cargue el Jav
   });
 });
 
+/** El elemento con el foco, como `{ rol, texto }`: el foco tiene que estar en lo mismo que se anuncia, no en `<body>` (M7). */
+const conFoco = (page: Page) =>
+  page.evaluate(() => ({ rol: document.activeElement?.getAttribute("role") ?? document.activeElement?.tagName ?? "", texto: document.activeElement?.textContent ?? "" }));
+
 test("una llave revocada sigue en la lista, marcada, y no ofrece revocarse otra vez", async ({ page }) => {
   await page.goto("/llaves");
   const f = ficha(page, llaves.revocada);
@@ -278,6 +282,9 @@ test("revocar pide confirmación que dice qué pasa, y sólo al confirmar la rev
   expect(psql(`SELECT revocada_en IS NULL FROM api_keys WHERE id = '${sembradas.activa}';`).trim()).toBe("t");
   await f.getByRole("button", { name: "Sí, revocar" }).click();
   await expect(f).toContainText("Revocada el");
+  // M7: el foco no se cae a <body>: va al resultado, que es lo que se anuncia.
+  await expect(f.getByRole("status")).toContainText("Revocaste la llave");
+  expect(await conFoco(page)).toEqual({ rol: "status", texto: "Revocaste la llave: ya no puede entrar." });
   expect(psql(`SELECT revocada_en IS NOT NULL FROM api_keys WHERE id = '${sembradas.activa}';`).trim()).toBe("t");
 });
 
@@ -333,6 +340,8 @@ test("agregar un host y quitarlo funciona con la sesión; el último dice que se
   await ficha(page, host).getByRole("button", { name: "Sí, quitar" }).click();
   await expect(ficha(page, host)).toHaveCount(0);
   expect(idPor("hosts_permitidos", "host", host)).toBe("");
+  // M7: la ficha se fue con el foco; va a la región viva de la página (que no se va), con el recuento nuevo.
+  await expect(page.getByRole("status").filter({ hasText: "(1 host)" })).toBeFocused();
 
   // El ÚLTIMO: la confirmación nombra la consecuencia (fail-open), con esas palabras.
   const ultimo = ficha(page, hostSembrado);
@@ -394,6 +403,8 @@ test("un endpoint nuevo muestra su secreto UNA vez, y quitarlo lo borra", async 
   await ficha(page, urlNuevo).getByRole("button", { name: "Sí, quitar" }).click();
   await expect(ficha(page, urlNuevo)).toHaveCount(0);
   expect(idPor("webhooks_salientes", "url", urlNuevo)).toBe("");
+  // M7: el foco no queda en <body>: va al recuento (región viva) de la lista, que sigue ahí.
+  await expect(page.getByRole("status").filter({ hasText: /endpoints? registrados?/ })).toBeFocused();
 });
 
 test("ninguna de las tres pantallas trae un secreto en el HTML servido", async ({ page }) => {
