@@ -1,13 +1,14 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { BotonEnvio } from "@/componentes/boton-envio";
 import estilos from "../accesos.module.css";
 import { agregarHostAction, type EstadoHost } from "./acciones";
 
 /** Un host no es un secreto. `action={accion}` directo (ver `CrearLlave`): sin él, un envío antes de hidratar sería un GET. */
 export function AgregarHost() {
   const [host, setHost] = useState("");
-  const [estado, accion, pendiente] = useActionState<EstadoHost, FormData>(agregarHostAction, {});
+  const [estado, accion] = useActionState<EstadoHost, FormData>(agregarHostAction, {});
   const [visto, setVisto] = useState(estado);
   if (estado !== visto) {
     setVisto(estado);
@@ -32,9 +33,9 @@ export function AgregarHost() {
         </label>
         <input id="host-nuevo" name="host" value={host} onChange={(e) => setHost(e.target.value)} placeholder="cdn.ejemplo.com" autoComplete="off" spellCheck={false} className={estilos.entrada} />
       </div>
-      <button type="submit" disabled={pendiente} className={estilos.primario}>
-        {pendiente ? "Agregando…" : "Agregar host"}
-      </button>
+      <BotonEnvio enCurso="Agregando…" className={estilos.primario}>
+        Agregar host
+      </BotonEnvio>
     </form>
   );
 }

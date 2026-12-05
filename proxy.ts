@@ -57,8 +57,6 @@ export const config = {
     "/empresas/:path*",
     "/canales",
     "/canales/:path*",
-    "/entregas",
-    "/entregas/:path*",
     "/consumo",
     "/consumo/:path*",
     "/cuenta",
@@ -71,5 +69,9 @@ export const config = {
     "/hosts/:path*",
     "/webhooks",
     "/webhooks/:path*",
+    "/entregas",
+    "/entregas/:path*",
+    "/limite",
+    "/limite/:path*",
   ],
 };

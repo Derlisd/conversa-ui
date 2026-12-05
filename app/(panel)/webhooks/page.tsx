@@ -1,4 +1,5 @@
 import { connection } from "next/server";
+import { ConfirmarAccion } from "@/componentes/confirmar-accion";
 import { formatearFecha } from "@/lib/formato";
 import { leerMisWebhooks, type WebhookDelPanel } from "@/lib/panel";
 import panel from "../panel.module.css";
@@ -45,11 +46,19 @@ function Endpoint({ webhook }: { webhook: WebhookDelPanel }) {
           <dd className={estilos.mono}>{formatearFecha(webhook.creado_en)}</dd>
         </div>
       </dl>
-      <form action={quitarWebhookAction.bind(null, webhook.id)}>
-        <button type="submit" className={estilos.quitar}>
-          Quitar
-        </button>
-      </form>
+      {dadoDeBaja ? (
+        // Un endpoint que dimos de baja NO se ofrece para quitar: `DELETE` borra la fila entera, con la constancia de la baja
+        // (quién y por qué), y no habría forma de que la API distinga a quien lo quita de quien lo dio de baja. El arreglo de fondo es de la API.
+        <p className={estilos.nota}>Este endpoint no se puede quitar desde acá.</p>
+      ) : (
+        <ConfirmarAccion
+          etiqueta="Quitar"
+          consecuencia="Dejamos de avisarle a esta URL y se borra el endpoint, con su secreto y sus entregas. No se puede deshacer: para volver a usarla hay que registrarla de nuevo y se genera otro secreto."
+          confirmar="Sí, quitar"
+          enCurso="Quitando…"
+          accion={quitarWebhookAction.bind(null, webhook.id)}
+        />
+      )}
     </li>
   );
 }

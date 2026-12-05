@@ -1,4 +1,5 @@
 import { connection } from "next/server";
+import { ConfirmarAccion } from "@/componentes/confirmar-accion";
 import { formatearFecha } from "@/lib/formato";
 import { leerMisHosts } from "@/lib/panel";
 import panel from "../panel.module.css";
@@ -33,11 +34,17 @@ export default async function Hosts() {
                 <h2 className={estilos.mono}>{h.host}</h2>
                 <span className={estilos.marca}>Desde {formatearFecha(h.creado_en)}</span>
               </div>
-              <form action={quitarHostAction.bind(null, h.id)}>
-                <button type="submit" className={estilos.quitar}>
-                  Quitar
-                </button>
-              </form>
+              <ConfirmarAccion
+                etiqueta="Quitar"
+                consecuencia={
+                  hosts.length === 1
+                    ? "Es el último host de la lista. Si lo quitás, tu lista queda vacía y Conversa podrá mandar a CUALQUIER destino público, no sólo al que elegiste."
+                    : `Conversa dejará de poder mandar a ${h.host}. Los demás hosts de la lista siguen permitidos.`
+                }
+                confirmar="Sí, quitar"
+                enCurso="Quitando…"
+                accion={quitarHostAction.bind(null, h.id)}
+              />
             </li>
           ))}
         </ul>

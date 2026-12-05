@@ -1,0 +1,7 @@
+.confirmar summary { cursor: pointer; font-size: 12.5px; padding: 5px 11px; border: 1px solid var(--borde); border-radius: 3px; width: fit-content; list-style: none; }
+.confirmar summary::-webkit-details-marker { display: none; }
+.confirmar summary:focus-visible, .confirma:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+.confirmar form { margin-top: 10px; display: grid; gap: 10px; max-width: 460px; }
+.consecuencia { margin: 0; font-size: 13.5px; border-left: 3px solid var(--mal); background: var(--panel-2); padding: 10px 12px; border-radius: 0 3px 3px 0; }
+.confirma { font: inherit; font-size: 13px; font-weight: 600; width: fit-content; padding: 7px 13px; background: var(--mal); color: var(--fondo); border: 1px solid var(--mal); border-radius: 3px; cursor: pointer; }
+.confirma:disabled { opacity: 0.6; cursor: progress; }

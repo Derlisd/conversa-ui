@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { BotonEnvio } from "@/componentes/boton-envio";
 import { SecretoUnaVez } from "@/componentes/secreto-una-vez";
 import estilos from "../accesos.module.css";
 import { crearWebhookAction, type EstadoWebhook } from "./acciones";
@@ -8,11 +9,16 @@ import { EVENTOS } from "./catalogo";
 
 /** Igual que `CrearLlave`: `action={accion}` directo, y el secreto de firma de la respuesta se pinta UNA vez. */
 export function CrearWebhook() {
+  // Ver `CrearLlave`: cerrar la caja remonta el formulario y descarta el estado con el secreto.
+  const [ronda, setRonda] = useState(0);
+  return <FormularioWebhook key={ronda} alCerrar={() => setRonda((r) => r + 1)} />;
+}
+
+function FormularioWebhook({ alCerrar }: { alCerrar: () => void }) {
   const [url, setUrl] = useState("");
   const [eventos, setEventos] = useState<string[]>([]);
-  const [estado, accion, pendiente] = useActionState<EstadoWebhook, FormData>(crearWebhookAction, {});
+  const [estado, accion] = useActionState<EstadoWebhook, FormData>(crearWebhookAction, {});
   const [visto, setVisto] = useState(estado);
-  const [cerrado, setCerrado] = useState<EstadoWebhook | null>(null);
   if (estado !== visto) {
     setVisto(estado);
     if (estado.creado) {
@@ -22,12 +28,12 @@ export function CrearWebhook() {
   }
   return (
     <>
-      {estado.creado && cerrado !== estado ? (
+      {estado.creado ? (
         <SecretoUnaVez
           titulo="Endpoint registrado"
           aviso="Este es el secreto con el que firmamos cada envío. Copialo ahora: es la única vez que se muestra, y si lo perdés hay que quitar el endpoint y registrarlo de nuevo."
           valor={estado.creado.secreto}
-          alCerrar={() => setCerrado(estado)}
+          alCerrar={alCerrar}
         />
       ) : null}
       <form action={accion} className={estilos.formulario}>
@@ -58,9 +64,9 @@ export function CrearWebhook() {
             </label>
           ))}
         </fieldset>
-        <button type="submit" disabled={pendiente} className={estilos.primario}>
-          {pendiente ? "Registrando…" : "Registrar endpoint"}
-        </button>
+        <BotonEnvio enCurso="Registrando…" className={estilos.primario}>
+          Registrar endpoint
+        </BotonEnvio>
       </form>
     </>
   );

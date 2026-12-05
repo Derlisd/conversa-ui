@@ -11,8 +11,9 @@ import { psql } from "./semilla.ts";
  *
  * Tests seriales: el de la fuga final usa los secretos que crearon los tests de la llave y del endpoint.
  *
- * **Los secretos nunca van en un matcher mientras están en pantalla** (un matcher que falla imprime el valor): se leen con
- * `textContent()` y se comparan como booleanos.
+ * **Los secretos nunca están en pantalla cuando un matcher puede fallar**: un matcher que falla imprime el valor, y Playwright
+ * escribe el snapshot ARIA de la página en `test-results/**\/error-context.md`. Por eso cada test lee el valor con `textContent()`,
+ * junta lo que necesita COMO BOOLEANOS, cierra la caja ("Ya la guardé") o sale de la página, y recién entonces afirma.
  */
 test.use({ storageState: "e2e/.auth/admin.json" });
 test.describe.configure({ mode: "serial" });
@@ -29,11 +30,17 @@ const urlActivo = `https://activo-${S}.example.org/hook`;
 const urlBaja = `https://baja-${S}.example.org/hook`;
 const urlNuevo = `https://example.com/t9-${S}`;
 const host = `t9-${S}.example.org`;
-/** Lo que la API NO manda y que la pantalla no puede mostrar: el hash de una llave, el secreto cifrado, el motivo y el autor de la baja. */
+/**
+ * CANARIO DEL CONTRATO CON LA API, no una protección de la consola: el hash de una llave, el secreto cifrado y el motivo y el
+ * autor de la baja NO pueden fallar por un error de la consola (la API no los manda y las tres pantallas son Server Components,
+ * que no serializan props). Se ponen rojos si la API EMPIEZA a mandarlos y la pantalla los pinta. Lo que SÍ cae por un error de
+ * la consola: el texto exacto de la baja, el secreto recién creado tras recargar o navegar, el JWT y la URL del envío.
+ */
 const MARCADORES = { hash: randomUUID(), secretoCifrado: randomUUID(), motivo: `motivo-${randomUUID()}` };
 
 /** Ids de lo que creó la pantalla; se borran por id en el `afterAll`. */
 const creados = { llaves: [] as string[], webhooks: [] as string[], hosts: [] as string[] };
+const hostSembrado = `t9b-${S}.example.org`;
 /** Secretos en claro que mostró la pantalla (de los tests que los crean), para afirmar que no quedaron en ningún lado. */
 const visto = { llave: "", secretoHook: "" };
 
@@ -73,12 +80,51 @@ test.afterAll(() => {
 
 const ficha = (page: Page, texto: string) => page.getByRole("listitem").filter({ hasText: texto });
 const secretoEnPantalla = async (page: Page) => (await page.locator("[data-secreto]").textContent()) ?? "";
+/** El primer paso de una confirmación: abrir el resumen ("Quitar", "Revocar"). Exacto: "Sí, quitar" contiene "quitar". */
+const abrirConfirmacion = (f: ReturnType<typeof ficha>, etiqueta: string) => f.getByText(etiqueta, { exact: true }).click();
+/** Cierra la caja del secreto: desde acá un matcher que falle ya no tiene el valor en la página. */
+const cerrarCaja = async (page: Page) => {
+  await page.getByRole("button", { name: "Ya la guardé" }).click();
+  await expect(page.locator("[data-secreto]")).toHaveCount(0);
+};
+/** ¿Algún hook del componente que contiene `#id` (o de sus ancestros) retiene `secreto` en su estado? Camina el árbol de React. */
+const estadoRetiene = (page: Page, id: string, secreto: string) =>
+  page.evaluate(
+    ([elId, s]) => {
+      const el = document.getElementById(elId) as unknown as Record<string, unknown> | null;
+      const clave = el && Object.keys(el).find((k) => k.startsWith("__reactFiber$"));
+      type Fibra = { memoizedState: unknown; return: Fibra | null; alternate: Fibra | null };
+      const visto = new WeakSet<object>();
+      let nodos = 0;
+      // Búsqueda dentro del estado de un hook, con visitados (el estado de la acción cuelga de varios lugares) y sin entrar a nodos del DOM.
+      const contiene = (v: unknown): boolean => {
+        if (typeof v === "string") return v.includes(s);
+        if (!v || typeof v !== "object" || visto.has(v) || ++nodos > 20_000 || v instanceof Node) return false;
+        visto.add(v);
+        for (const [k, x] of Object.entries(v)) if (!k.startsWith("__react") && contiene(x)) return true;
+        return false;
+      };
+      for (let f = clave ? (el![clave] as Fibra) : null; f; f = f.return) {
+        // `__reactFiber$` puede apuntar a la fibra vieja de un par (current/alternate): se miran las dos.
+        for (const g of [f, f.alternate]) {
+          let hook = g?.memoizedState as { next?: unknown } | null | undefined;
+          for (let n = 0; hook && typeof hook === "object" && "next" in hook && n < 100; n++) {
+            if (contiene(hook)) return true;
+            hook = hook.next as typeof hook;
+          }
+        }
+      }
+      return false;
+    },
+    [id, secreto],
+  );
+const irPorElRouter = (page: Page, ruta: string) => page.evaluate((r) => (window as unknown as { next: { router: { push(r: string): void } } }).next.router.push(r), ruta);
 
-async function crearLlave(page: Page, nombre: string) {
+async function crearLlave(page: Page, nombre: string, comoEs: "click" | "dblclick" = "click") {
   await page.getByLabel("Nombre", { exact: true }).fill(nombre);
   await page.getByLabel("Enviar mensajes").check();
   await page.getByLabel("WhatsApp").check();
-  await page.getByRole("button", { name: "Crear llave" }).click();
+  await page.getByRole("button", { name: "Crear llave" })[comoEs]();
 }
 
 test("las tres pantallas tienen su título", async ({ page }) => {
@@ -95,20 +141,20 @@ test("la llave recién creada se muestra UNA vez y después sólo su prefijo", a
   creados.llaves.push(idPor("api_keys", "nombre", llaves.nueva));
   const plaintext = await secretoEnPantalla(page);
   visto.llave = plaintext;
+  // Todo lo que necesita el valor, como booleanos y ANTES de cerrar; nada se afirma con la caja a la vista.
+  const guardado = psql(`SELECT key_hash || '|' || key_prefix FROM api_keys WHERE id = '${creados.llaves[0]}';`).trim();
+  const formaOk = /^convk_[0-9a-f]{64}$/.test(plaintext);
+  const guardadoOk = guardado === `${createHash("sha256").update(plaintext).digest("hex")}|${plaintext.slice(0, 14)}`;
+  await cerrarCaja(page);
 
   // Es una llave de verdad: tiene la forma, y su hash es el que quedó guardado (no el secreto).
-  expect(/^convk_[0-9a-f]{64}$/.test(plaintext)).toBe(true);
-  const guardado = psql(`SELECT key_hash || '|' || key_prefix FROM api_keys WHERE id = '${creados.llaves[0]}';`).trim();
-  expect(guardado).toBe(`${createHash("sha256").update(plaintext).digest("hex")}|${plaintext.slice(0, 14)}`);
-
+  expect(formaOk).toBe(true);
+  expect(guardadoOk).toBe(true);
   // En la lista de la misma pantalla aparece su prefijo y NO el secreto.
   const f = ficha(page, llaves.nueva);
   await expect(f).toContainText(`${plaintext.slice(0, 14)}…`);
   expect((await f.innerText()).includes(plaintext)).toBe(false);
 
-  // Se muestra una vez: "Ya la guardé" lo saca, y recargar también.
-  await page.getByRole("button", { name: "Ya la guardé" }).click();
-  await expect(page.locator("[data-secreto]")).toHaveCount(0);
   await page.reload();
   await expect(ficha(page, llaves.nueva)).toContainText(`${plaintext.slice(0, 14)}…`);
   await expect(page.locator("[data-secreto]")).toHaveCount(0);
@@ -124,6 +170,48 @@ test("la llave recién creada se muestra UNA vez y después sólo su prefijo", a
   }
 });
 
+test("tras 'Ya la guardé' el secreto no queda en el estado del cliente, ni vuelve al ir a otra pantalla y volver", async ({ page }) => {
+  await page.goto("/llaves");
+  const nombre = `Ida y vuelta ${S}`;
+  await crearLlave(page, nombre);
+  await page.locator("[data-secreto]").waitFor();
+  creados.llaves.push(idPor("api_keys", "nombre", nombre));
+  const plaintext = await secretoEnPantalla(page);
+  // Control: mientras la caja está abierta, el estado SÍ lo tiene (si no, la aserción de abajo no mira nada).
+  const conCaja = await estadoRetiene(page, "llave-nombre", plaintext);
+  const foco = await page.evaluate(() => document.activeElement?.hasAttribute("data-secreto") ?? false);
+  const anunciado = await page.getByRole("status").first().innerText();
+  await cerrarCaja(page);
+
+  expect(conCaja, "control: el estado retiene el secreto mientras se muestra").toBe(true);
+  // Anuncia el EVENTO, no el valor; el foco va al campo que lo contiene.
+  expect(foco).toBe(true);
+  expect(anunciado.includes("se muestra una sola vez")).toBe(true);
+  expect(anunciado.includes(plaintext)).toBe(false);
+  expect(await estadoRetiene(page, "llave-nombre", plaintext), "el estado de la acción sigue vivo tras cerrar").toBe(false);
+
+  // Ida y vuelta por el router del cliente (no una carga nueva: ésa descarta todo igual).
+  await irPorElRouter(page, "/hosts");
+  await page.waitForURL(/\/hosts$/);
+  await page.goBack();
+  await page.waitForURL(/\/llaves$/);
+  await expect(ficha(page, nombre)).toBeVisible();
+  await expect(page.locator("[data-secreto]")).toHaveCount(0);
+  expect((await page.locator("body").innerText()).includes(plaintext)).toBe(false);
+  expect(await estadoRetiene(page, "llave-nombre", plaintext), "tras volver").toBe(false);
+});
+
+test("un doble clic en 'Crear llave' crea UNA llave, no dos", async ({ page }) => {
+  await page.goto("/llaves");
+  const nombre = `Doble ${S}`;
+  await crearLlave(page, nombre, "dblclick");
+  await page.locator("[data-secreto]").waitFor();
+  await cerrarCaja(page);
+  const ids = psql(`SELECT id FROM api_keys WHERE tenant_id = '${tenantId}' AND nombre = '${nombre}';`).trim().split("\n").filter(Boolean);
+  creados.llaves.push(...ids);
+  expect(ids).toHaveLength(1);
+});
+
 test("el envío de la llave no pone los campos en la URL, ni siquiera con JavaScript", async ({ page }) => {
   await page.goto("/llaves");
   const nombre = `Url ${S}`;
@@ -131,8 +219,12 @@ test("el envío de la llave no pone los campos en la URL, ni siquiera con JavaSc
   // Lo que pase primero: la llave aparece (la acción corrió) o la URL cambia (un GET nativo, sin `action`). La URL se juzga ANTES
   // de esperar nada más, para que el rojo sea por la URL y no por un tiempo de espera.
   await Promise.race([page.locator("[data-secreto]").waitFor({ timeout: 15_000 }), page.waitForURL(/\?/, { timeout: 15_000 })]).catch(() => {});
-  expect(new URL(page.url()).search, "la URL del envío").toBe("");
-  await page.locator("[data-secreto]").waitFor();
+  const busqueda = new URL(page.url()).search;
+  if (busqueda === "") {
+    await page.locator("[data-secreto]").waitFor();
+    await cerrarCaja(page);
+  }
+  expect(busqueda, "la URL del envío").toBe("");
   creados.llaves.push(idPor("api_keys", "nombre", nombre));
 });
 
@@ -141,18 +233,30 @@ test.describe("sin hidratar (lo que pasa si se envía antes de que cargue el Jav
     const pedidos: { metodo: string; url: string }[] = [];
     page.on("request", (r) => pedidos.push({ metodo: r.method(), url: r.url() }));
     await page.route("**/_next/static/**/*.js", (r) => r.abort());
+    // Sin JavaScript no hay "Ya la guardé": la respuesta al POST trae la llave en la página. Se junta lo que se afirma y se SALE de
+    // la página antes de afirmar, para que un fallo no deje el secreto en el snapshot de `test-results`.
+    let hizoPost = false;
+    let getConCampos = true;
+    let busqueda = "?";
+    let id = "";
     try {
       await page.goto("/llaves");
       await crearLlave(page, llaves.sinHidratar);
       await page.waitForLoadState("load");
-      await expect.poll(() => pedidos.some((p) => p.metodo === "POST")).toBe(true);
-      await expect.poll(() => idPor("api_keys", "nombre", llaves.sinHidratar)).not.toBe("");
-      creados.llaves.push(idPor("api_keys", "nombre", llaves.sinHidratar));
-      expect(pedidos.filter((p) => p.metodo === "GET").every((p) => !p.url.includes("scopes=") && !p.url.includes("nombre="))).toBe(true);
-      expect(new URL(page.url()).search).toBe("");
+      await expect.poll(() => pedidos.some((p) => p.metodo === "POST")).toBe(true).catch(() => {});
+      await expect.poll(() => idPor("api_keys", "nombre", llaves.sinHidratar)).not.toBe("").catch(() => {});
+      id = idPor("api_keys", "nombre", llaves.sinHidratar);
+      hizoPost = pedidos.some((p) => p.metodo === "POST");
+      getConCampos = pedidos.filter((p) => p.metodo === "GET").some((p) => p.url.includes("scopes=") || p.url.includes("nombre="));
+      busqueda = new URL(page.url()).search;
     } finally {
       await page.goto("about:blank");
     }
+    if (id) creados.llaves.push(id);
+    expect(hizoPost, "hubo un POST").toBe(true);
+    expect(id, "la llave se creó").not.toBe("");
+    expect(getConCampos, "algún GET llevó los campos").toBe(false);
+    expect(busqueda).toBe("");
   });
 });
 
@@ -160,15 +264,20 @@ test("una llave revocada sigue en la lista, marcada, y no ofrece revocarse otra 
   await page.goto("/llaves");
   const f = ficha(page, llaves.revocada);
   await expect(f).toContainText("Revocada el 21 jun 2026");
-  await expect(f.getByRole("button", { name: "Revocar" })).toHaveCount(0);
+  await expect(f.getByText("Revocar", { exact: true })).toHaveCount(0);
   await expect(ficha(page, llaves.activa)).not.toContainText("Revocada");
-  await expect(ficha(page, llaves.activa).getByRole("button", { name: "Revocar" })).toBeVisible();
+  await expect(ficha(page, llaves.activa).getByText("Revocar", { exact: true })).toBeVisible();
 });
 
-test("revocar una llave activa la deja marcada y guardada en la base", async ({ page }) => {
+test("revocar pide confirmación que dice qué pasa, y sólo al confirmar la revoca", async ({ page }) => {
   await page.goto("/llaves");
-  await ficha(page, llaves.activa).getByRole("button", { name: "Revocar" }).click();
-  await expect(ficha(page, llaves.activa)).toContainText("Revocada el");
+  const f = ficha(page, llaves.activa);
+  await abrirConfirmacion(f, "Revocar");
+  await expect(f).toContainText("deja de poder entrar en el acto");
+  // Un clic en "Revocar" NO revoca: sigue activa en la base.
+  expect(psql(`SELECT revocada_en IS NULL FROM api_keys WHERE id = '${sembradas.activa}';`).trim()).toBe("t");
+  await f.getByRole("button", { name: "Sí, revocar" }).click();
+  await expect(f).toContainText("Revocada el");
   expect(psql(`SELECT revocada_en IS NOT NULL FROM api_keys WHERE id = '${sembradas.activa}';`).trim()).toBe("t");
 });
 
@@ -179,13 +288,17 @@ test("la lista de llaves dice cuándo se usó cada una por última vez", async (
   await expect(ficha(page, llaves.revocada)).toContainText("nunca se usó");
 });
 
-test("un endpoint dado de baja dice que lo dimos de baja y cuándo, sin más", async ({ page }) => {
+test("un endpoint dado de baja dice que lo dimos de baja y cuándo, sin más, y no se ofrece quitarlo", async ({ page }) => {
   await page.goto("/webhooks");
   const f = ficha(page, urlBaja);
   // EXACTO, no "contiene": "sin más" es que la marca diga eso y nada detrás (ni un motivo, ni un autor).
   await expect(f.getByText("Lo dimos de baja")).toHaveText("Lo dimos de baja el 17 may 2026");
   await expect(ficha(page, urlActivo)).not.toContainText("dimos de baja");
-  // Ni el motivo que escribió el operador ni quién fue: ni en lo que se ve ni en lo que sirve el servidor.
+  // Quitarlo borraría la constancia de la baja (quién y por qué): el cliente no puede.
+  await expect(f.getByText("Quitar", { exact: true })).toHaveCount(0);
+  await expect(f).toContainText("no se puede quitar desde acá");
+  await expect(ficha(page, urlActivo).getByText("Quitar", { exact: true })).toBeVisible();
+  // CANARIO DEL CONTRATO CON LA API (ver MARCADORES): ni el motivo ni el autor, en lo visible ni en lo que sirve el servidor.
   const bajaPor = psql(`SELECT baja_por FROM webhooks_salientes WHERE id = '${hooks.baja}';`).trim();
   expect(/^[0-9a-f-]{36}$/.test(bajaPor)).toBe(true);
   expect(psql(`SELECT baja_motivo FROM webhooks_salientes WHERE id = '${hooks.baja}';`).trim()).toBe(MARCADORES.motivo);
@@ -198,7 +311,7 @@ test("un endpoint dado de baja dice que lo dimos de baja y cuándo, sin más", a
   }
 });
 
-test("agregar un host y quitarlo funciona con la sesión", async ({ page }) => {
+test("agregar un host y quitarlo funciona con la sesión; el último dice que se abre a cualquier destino", async ({ page }) => {
   await page.goto("/hosts");
   await expect(page.getByText("Tu lista está vacía")).toBeVisible();
   await page.getByLabel("Host", { exact: true }).fill(host.toUpperCase());
@@ -208,9 +321,28 @@ test("agregar un host y quitarlo funciona con la sesión", async ({ page }) => {
   await expect(ficha(page, host)).toBeVisible();
   await expect(page.getByText("Sólo se puede mandar a los hosts de esta lista")).toBeVisible();
 
-  await ficha(page, host).getByRole("button", { name: "Quitar" }).click();
+  // Con dos hosts, quitar uno es quitar uno: la confirmación lo dice y NO habla de abrir la política.
+  psql(`INSERT INTO hosts_permitidos (tenant_id, host) VALUES ('${tenantId}', '${hostSembrado}');`);
+  creados.hosts.push(idPor("hosts_permitidos", "host", hostSembrado));
+  await page.reload();
+  await abrirConfirmacion(ficha(page, host), "Quitar");
+  await expect(ficha(page, host)).toContainText(`dejará de poder mandar a ${host}`);
+  await expect(ficha(page, host)).not.toContainText("CUALQUIER");
+  expect(idPor("hosts_permitidos", "host", host)).not.toBe(""); // abrir la confirmación no quita nada
+  await ficha(page, host).getByRole("button", { name: "Sí, quitar" }).click();
   await expect(ficha(page, host)).toHaveCount(0);
   expect(idPor("hosts_permitidos", "host", host)).toBe("");
+
+  // El ÚLTIMO: la confirmación nombra la consecuencia (fail-open), con esas palabras.
+  const ultimo = ficha(page, hostSembrado);
+  await abrirConfirmacion(ultimo, "Quitar");
+  await expect(ultimo).toContainText("último host de la lista");
+  await expect(ultimo).toContainText("CUALQUIER destino público");
+  expect(idPor("hosts_permitidos", "host", hostSembrado)).not.toBe("");
+  await ultimo.getByRole("button", { name: "Sí, quitar" }).click();
+  await expect(ultimo).toHaveCount(0);
+  await expect(page.getByText("Tu lista está vacía")).toBeVisible();
+  expect(idPor("hosts_permitidos", "host", hostSembrado)).toBe("");
 });
 
 test("un host inválido se explica y no se guarda", async ({ page }) => {
@@ -219,6 +351,14 @@ test("un host inválido se explica y no se guarda", async ({ page }) => {
   await page.getByRole("button", { name: "Agregar host" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "sin https://" })).toBeVisible();
   expect(psql(`SELECT count(*) FROM hosts_permitidos WHERE tenant_id = '${tenantId}' AND host LIKE 'https%';`).trim()).toBe("0");
+});
+
+test("quitar un endpoint pide confirmación que dice qué se pierde", async ({ page }) => {
+  await page.goto("/webhooks");
+  const f = ficha(page, urlActivo);
+  await abrirConfirmacion(f, "Quitar");
+  await expect(f).toContainText("se borra el endpoint, con su secreto y sus entregas");
+  expect(psql(`SELECT count(*) FROM webhooks_salientes WHERE id = '${hooks.activo}';`).trim()).toBe("1");
 });
 
 test("un endpoint nuevo muestra su secreto UNA vez, y quitarlo lo borra", async ({ page }) => {
@@ -230,9 +370,16 @@ test("un endpoint nuevo muestra su secreto UNA vez, y quitarlo lo borra", async 
   creados.webhooks.push(idPor("webhooks_salientes", "url", urlNuevo));
   const secreto = await secretoEnPantalla(page);
   visto.secretoHook = secreto;
-  expect(secreto.length >= 32).toBe(true);
+  const largoOk = secreto.length >= 32;
   // El que se muestra no es lo que quedó guardado: en la base va cifrado.
-  expect(psql(`SELECT secreto_cifrado FROM webhooks_salientes WHERE id = '${creados.webhooks[0]}';`).includes(secreto)).toBe(false);
+  const cifradoOk = !psql(`SELECT secreto_cifrado FROM webhooks_salientes WHERE id = '${creados.webhooks[0]}';`).includes(secreto);
+  const retenido = await estadoRetiene(page, "webhook-url", secreto);
+  await cerrarCaja(page);
+
+  expect(largoOk).toBe(true);
+  expect(cifradoOk).toBe(true);
+  expect(retenido, "control: el estado lo tiene mientras se muestra").toBe(true);
+  expect(await estadoRetiene(page, "webhook-url", secreto), "tras cerrar").toBe(false);
   expect((await ficha(page, urlNuevo).innerText()).includes(secreto)).toBe(false);
 
   await page.reload();
@@ -240,19 +387,21 @@ test("un endpoint nuevo muestra su secreto UNA vez, y quitarlo lo borra", async 
   await expect(page.locator("[data-secreto]")).toHaveCount(0);
   expect((await page.content()).includes(secreto)).toBe(false);
 
-  await ficha(page, urlNuevo).getByRole("button", { name: "Quitar" }).click();
+  await abrirConfirmacion(ficha(page, urlNuevo), "Quitar");
+  await ficha(page, urlNuevo).getByRole("button", { name: "Sí, quitar" }).click();
   await expect(ficha(page, urlNuevo)).toHaveCount(0);
   expect(idPor("webhooks_salientes", "url", urlNuevo)).toBe("");
 });
 
 test("ninguna de las tres pantallas trae un secreto en el HTML servido", async ({ page }) => {
-  // Los secretos que mostraron los dos tests de arriba tienen que existir: si no, esta aserción no mira nada.
+  // Los secretos que mostraron los tests de arriba tienen que existir: si no, esta aserción no mira nada.
   expect(visto.llave.startsWith("convk_")).toBe(true);
   expect(visto.secretoHook.length >= 32).toBe(true);
   const jwt = (JSON.parse(readFileSync("e2e/.auth/admin.json", "utf8")) as { cookies: { name: string; value: string }[] }).cookies.find((c) => c.name === "conversa_sesion")?.value ?? "";
   expect(jwt.split(".").length).toBe(3);
 
-  const secretos = { llave: visto.llave, secretoHook: visto.secretoHook, jwt, ...MARCADORES };
+  // Los de la CONSOLA (pueden fallar por un error suyo) y el CANARIO del contrato con la API (ver MARCADORES).
+  const secretos = { "secreto de la llave recién creada": visto.llave, "secreto del endpoint recién creado": visto.secretoHook, jwt, "canario API: hash": MARCADORES.hash, "canario API: secreto cifrado": MARCADORES.secretoCifrado, "canario API: motivo": MARCADORES.motivo };
   const controles: Record<string, string[]> = {
     "/llaves": [llaves.usada, "convk_bbbb2222"],
     "/hosts": ["Hosts permitidos"],

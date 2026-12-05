@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { BotonEnvio } from "@/componentes/boton-envio";
 import { SecretoUnaVez } from "@/componentes/secreto-una-vez";
 import estilos from "../accesos.module.css";
 import { crearLlaveAction, type EstadoLlave } from "./acciones";
@@ -15,12 +16,17 @@ import { PERMISOS, TIPOS_DE_CANAL } from "./catalogo";
  * pasa por la URL ni por ningún estado persistente: sólo se pinta, y "Ya la guardé" (o recargar) lo saca.
  */
 export function CrearLlave() {
+  // Cerrar la caja del secreto REMONTA el formulario (`key` nuevo): el estado de `useActionState`, con el secreto adentro, se descarta.
+  const [ronda, setRonda] = useState(0);
+  return <FormularioLlave key={ronda} alCerrar={() => setRonda((r) => r + 1)} />;
+}
+
+function FormularioLlave({ alCerrar }: { alCerrar: () => void }) {
   const [nombre, setNombre] = useState("");
   const [scopes, setScopes] = useState<string[]>([]);
   const [tipos, setTipos] = useState<string[]>([]);
-  const [estado, accion, pendiente] = useActionState<EstadoLlave, FormData>(crearLlaveAction, {});
+  const [estado, accion] = useActionState<EstadoLlave, FormData>(crearLlaveAction, {});
   const [visto, setVisto] = useState(estado);
-  const [cerrada, setCerrada] = useState<EstadoLlave | null>(null);
   if (estado !== visto) {
     setVisto(estado);
     if (estado.creada) {
@@ -33,12 +39,12 @@ export function CrearLlave() {
 
   return (
     <>
-      {estado.creada && cerrada !== estado ? (
+      {estado.creada ? (
         <SecretoUnaVez
           titulo={`Llave creada: ${estado.creada.nombre}`}
           aviso="Copiala ahora: es la única vez que se muestra. Después sólo vas a ver su comienzo, y si la perdés hay que crear otra."
           valor={estado.creada.plaintext}
-          alCerrar={() => setCerrada(estado)}
+          alCerrar={alCerrar}
         />
       ) : null}
       <form action={accion} className={estilos.formulario}>
@@ -72,9 +78,9 @@ export function CrearLlave() {
             </label>
           ))}
         </fieldset>
-        <button type="submit" disabled={pendiente} className={estilos.primario}>
-          {pendiente ? "Creando…" : "Crear llave"}
-        </button>
+        <BotonEnvio enCurso="Creando…" className={estilos.primario}>
+          Crear llave
+        </BotonEnvio>
       </form>
     </>
   );

@@ -1,4 +1,5 @@
 import { connection } from "next/server";
+import { ConfirmarAccion } from "@/componentes/confirmar-accion";
 import { formatearFecha } from "@/lib/formato";
 import { leerMisLlaves, type LlaveDelPanel } from "@/lib/panel";
 import panel from "../panel.module.css";
@@ -46,11 +47,13 @@ function Llave({ llave }: { llave: LlaveDelPanel }) {
         </div>
       </dl>
       {revocada ? null : (
-        <form action={revocarLlaveAction.bind(null, llave.id)}>
-          <button type="submit" className={estilos.quitar}>
-            Revocar
-          </button>
-        </form>
+        <ConfirmarAccion
+          etiqueta="Revocar"
+          consecuencia="El sistema que use esta llave deja de poder entrar en el acto, y no se puede deshacer: habría que crear otra llave."
+          confirmar="Sí, revocar"
+          enCurso="Revocando…"
+          accion={revocarLlaveAction.bind(null, llave.id)}
+        />
       )}
     </li>
   );
