@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ErrorApi, apiFetch } from "@/lib/api";
 import { etiquetaDeClave } from "@/lib/credenciales";
+import { texto, UUID } from "@/lib/formulario";
 import { leerMisCanales } from "@/lib/panel";
 import { leerSesion } from "@/lib/sesion";
 
@@ -24,13 +25,6 @@ import { leerSesion } from "@/lib/sesion";
  * adivinar cuál de los dos motivos fue sería decir algo que no sabemos.
  */
 export type EstadoRenovar = { error?: string; hecho?: boolean };
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-function texto(formData: FormData, nombre: string): string {
-  const valor = formData.get(nombre);
-  return typeof valor === "string" ? valor : "";
-}
 
 export async function renovarCredencialesAction(canalId: string, _previo: EstadoRenovar, formData: FormData): Promise<EstadoRenovar> {
   if (!(await leerSesion())) redirect("/entrar");
