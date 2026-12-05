@@ -54,3 +54,18 @@ test.describe("un operador", () => {
     await expect(page.getByRole("heading", { name: "Hoy", level: 1 })).toBeVisible();
   });
 });
+
+test("sin JavaScript el panel no queda en un 'Cargando…' eterno: dice por qué (Ruling P2-H, el mismo mecanismo que la consola)", async ({ browser, baseURL }) => {
+  const contexto = await browser.newContext({ javaScriptEnabled: false, storageState: "e2e/.auth/admin.json" });
+  try {
+    const pagina = await contexto.newPage();
+    await pagina.goto(`${baseURL}/mi-empresa`);
+    const lienzo = pagina.getByRole("main");
+    // `locator`, no `getByText`: el <noscript> se renderiza y se ve, pero getByText no lo encuentra.
+    await expect(lienzo.locator("noscript p")).toBeVisible();
+    await expect(lienzo.locator("noscript p")).toContainText("necesita JavaScript");
+    await expect(lienzo.locator("p", { hasText: "Cargando…" })).toBeHidden();
+  } finally {
+    await contexto.close();
+  }
+});

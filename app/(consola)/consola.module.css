@@ -116,23 +116,6 @@
   }
 }
 
-/* Ruling P2-H: el lienzo mientras la sesión se resuelve (y para siempre sin JavaScript). */
-.cargando {
-  color: var(--apagado);
-  font-size: 14px;
-  margin: 0;
-}
-
-.sinJs {
-  color: var(--texto);
-  max-width: 52ch;
-  margin: 0;
-}
-
-.soloConJs {
-  margin: 0;
-}
-
 .falla p {
   color: var(--apagado);
   max-width: 56ch;

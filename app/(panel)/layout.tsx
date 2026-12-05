@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { Cargando } from "@/componentes/cargando";
 import { salir } from "@/app/entrar/acciones";
 import { leerSesion } from "@/lib/sesion";
 import estilos from "./panel.module.css";
@@ -31,7 +32,7 @@ export default function LayoutPanel({ children }: { children: React.ReactNode })
         </form>
       </header>
       <main className={estilos.lienzo}>
-        <Suspense fallback={<p role="status" className={estilos.cargando}>Cargando…</p>}>
+        <Suspense fallback={<Cargando sinJs="Este panel necesita JavaScript para mostrar tus datos. Activalo en el navegador y recargá la página." />}>
           <ExigirSesion>{children}</ExigirSesion>
         </Suspense>
       </main>

@@ -1,0 +1,15 @@
+.cargando {
+  color: var(--apagado);
+  font-size: 14px;
+  margin: 0;
+}
+
+.sinJs {
+  color: var(--texto);
+  max-width: 52ch;
+  margin: 0;
+}
+
+.soloConJs {
+  margin: 0;
+}

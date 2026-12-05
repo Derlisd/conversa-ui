@@ -37,10 +37,6 @@
   padding: 32px 24px;
 }
 
-.cargando {
-  color: var(--apagado);
-}
-
 .titulo {
   font-family: var(--fuente-display), sans-serif;
   font-size: 26px;
