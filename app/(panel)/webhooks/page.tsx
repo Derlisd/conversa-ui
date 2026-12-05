@@ -1,0 +1,80 @@
+import { connection } from "next/server";
+import { formatearFecha } from "@/lib/formato";
+import { leerMisWebhooks, type WebhookDelPanel } from "@/lib/panel";
+import panel from "../panel.module.css";
+import estilos from "../accesos.module.css";
+import { quitarWebhookAction } from "./acciones";
+import { etiquetaDeEvento } from "./catalogo";
+import { CrearWebhook } from "./crear";
+
+export const metadata = { title: "Webhooks — Conversa" };
+
+/**
+ * Lo que la pantalla dice de un endpoint dado de baja: que lo dimos de baja y cuándo, SIN MÁS. No hay motivo ni autor: los
+ * escribió una persona nuestra, y la API ni los manda (`WebhookDelPanel` no los tiene). Este texto es fijo a propósito.
+ */
+const TEXTO_DE_BAJA = "Lo dimos de baja";
+
+function Endpoint({ webhook }: { webhook: WebhookDelPanel }) {
+  const dadoDeBaja = webhook.baja_en !== null;
+  return (
+    <li className={`${estilos.ficha} ${webhook.activo ? "" : estilos.revocada}`}>
+      <div className={estilos.cabeza}>
+        <h2 className={estilos.mono}>{webhook.url}</h2>
+        {dadoDeBaja ? (
+          <span className={`${estilos.marca} ${estilos.marcaMala}`}>
+            {TEXTO_DE_BAJA} el {formatearFecha(webhook.baja_en!)}
+          </span>
+        ) : (
+          <span className={estilos.marca}>{webhook.activo ? "Activo" : "Inactivo"}</span>
+        )}
+      </div>
+      <dl className={estilos.datos}>
+        <div>
+          <dt>Eventos</dt>
+          <dd>{webhook.eventos.map(etiquetaDeEvento).join(", ")}</dd>
+        </div>
+        <div>
+          <dt>Entregas</dt>
+          <dd className={estilos.mono}>
+            {webhook.entregas.pendientes} pendientes, {webhook.entregas.rendidas} rendidas, {webhook.entregas.canceladas} canceladas
+          </dd>
+        </div>
+        <div>
+          <dt>Registrado</dt>
+          <dd className={estilos.mono}>{formatearFecha(webhook.creado_en)}</dd>
+        </div>
+      </dl>
+      <form action={quitarWebhookAction.bind(null, webhook.id)}>
+        <button type="submit" className={estilos.quitar}>
+          Quitar
+        </button>
+      </form>
+    </li>
+  );
+}
+
+/**
+ * Los endpoints de webhook saliente de MI empresa: a quién le avisa Conversa cuando algo pasa. Una lectura
+ * (`GET /mi-empresa/webhooks-salientes`): la API no manda el secreto de firma, sólo sus contadores de entregas.
+ */
+export default async function Webhooks() {
+  await connection();
+  const webhooks = await leerMisWebhooks();
+  return (
+    <>
+      <h1 className={panel.titulo}>Webhooks</h1>
+      <p className={panel.sub}>A qué direcciones tuyas les avisamos cuando llega un mensaje o cambia el estado de un envío.</p>
+      {webhooks.length === 0 ? (
+        <p className={estilos.vacio}>Tu empresa todavía no tiene ningún endpoint.</p>
+      ) : (
+        <ul className={estilos.lista} aria-label="Endpoints">
+          {webhooks.map((w) => (
+            <Endpoint key={w.id} webhook={w} />
+          ))}
+        </ul>
+      )}
+      <CrearWebhook />
+    </>
+  );
+}

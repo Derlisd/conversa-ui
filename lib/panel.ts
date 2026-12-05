@@ -55,3 +55,50 @@ export async function leerMisCanales(): Promise<CanalDelPanel[]> {
     throw error;
   }
 }
+
+/**
+ * Lo que la API manda de una llave (`ApiKeyPublica`): `key_prefix` es lo único que identifica la llave en pantalla; el
+ * hash y el secreto en claro NO viajan nunca. Las revocadas siguen en la lista, con `revocada_en`.
+ */
+export type LlaveDelPanel = {
+  id: string;
+  nombre: string;
+  key_prefix: string;
+  scopes: string[];
+  tipos_canal: string[];
+  ultimo_uso_en: string | null;
+  revocada_en: string | null;
+  creado_en: string;
+};
+
+/** Un host del allowlist de salida. La API también manda `tenant_id`: no se tipa porque la pantalla no lo usa. */
+export type HostDelPanel = { id: string; host: string; creado_en: string };
+
+/**
+ * Un endpoint de webhook saliente tal como lo ve su dueño. **No tiene `baja_por` ni `baja_motivo`, y no es un olvido**: la
+ * API no los manda (los escribió un operador nuestro, y el panel no los lee). Si algún día aparecieran acá, que la
+ * pantalla los muestre tiene que ser una decisión, no un efecto de tiparlos.
+ */
+export type WebhookDelPanel = {
+  id: string;
+  url: string;
+  eventos: string[];
+  activo: boolean;
+  creado_en: string;
+  entregas: { pendientes: number; rendidas: number; canceladas: number };
+  baja_en: string | null;
+};
+
+/** Lee una colección de la empresa de la sesión. 403 = la persona no es ADMIN (`RolGuard`): `/sin-acceso`. */
+async function leerDelPanel<T>(ruta: string): Promise<T> {
+  try {
+    return await apiFetch<T>(ruta);
+  } catch (error) {
+    if (error instanceof ErrorApi && error.status === 403) redirect("/sin-acceso");
+    throw error;
+  }
+}
+
+export const leerMisLlaves = () => leerDelPanel<LlaveDelPanel[]>("/api-keys");
+export const leerMisHosts = () => leerDelPanel<HostDelPanel[]>("/hosts-permitidos");
+export const leerMisWebhooks = () => leerDelPanel<WebhookDelPanel[]>("/mi-empresa/webhooks-salientes");

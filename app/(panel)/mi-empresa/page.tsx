@@ -25,6 +25,10 @@ export default async function MiEmpresa() {
       <p className={estilos.estado}>
         <Link href="/canales">Ver los canales de tu empresa</Link>
       </p>
+      <p className={estilos.estado}>
+        Quién puede mandar en tu nombre: <Link href="/llaves">llaves de API</Link>, <Link href="/hosts">hosts permitidos</Link> y{" "}
+        <Link href="/webhooks">webhooks</Link>.
+      </p>
     </>
   );
 }

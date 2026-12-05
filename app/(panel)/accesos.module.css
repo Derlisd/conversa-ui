@@ -1,0 +1,28 @@
+/* Las tres pantallas de "quién puede mandar en mi nombre" comparten la forma: una lista de fichas y un formulario para agregar. */
+.lista { display: grid; gap: 10px; list-style: none; padding: 0; margin: 0 0 28px; }
+.ficha { background: var(--superficie); border: 1px solid var(--borde); border-radius: 3px; padding: 13px 16px; display: grid; gap: 8px; }
+.revocada { opacity: 0.7; }
+.cabeza { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.cabeza h2 { font-family: var(--fuente-display), sans-serif; font-size: 15px; margin: 0; overflow-wrap: anywhere; }
+.marca { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.11em; color: var(--hilo-3); font-weight: 600; }
+.marcaMala { color: var(--mal); }
+.datos { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px 20px; margin: 0; }
+.datos dt { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.11em; color: var(--hilo-3); font-weight: 600; margin-bottom: 2px; }
+.datos dd { margin: 0; overflow-wrap: anywhere; }
+.mono { font-family: var(--fuente-datos), monospace; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.vacio { background: var(--superficie); border: 1px solid var(--borde); border-radius: 3px; padding: 18px 16px; color: var(--apagado); margin: 0 0 28px; }
+.nota { color: var(--apagado); font-size: 13px; margin: 0 0 14px; }
+.baja { color: var(--mal); font-size: 13px; margin: 0; }
+
+.formulario { max-width: 460px; display: grid; gap: 14px; }
+.formulario h2 { font-family: var(--fuente-display), sans-serif; font-size: 16px; margin: 0; }
+.campo { display: grid; gap: 6px; border: 0; padding: 0; margin: 0; min-width: 0; }
+.etiqueta { font-size: 11px; text-transform: uppercase; letter-spacing: 0.13em; color: var(--apagado); font-weight: 600; padding: 0; }
+.entrada { font-family: var(--fuente-datos), monospace; font-size: 15px; color: var(--texto); background: var(--fondo); border: 1px solid var(--borde); border-radius: 3px; padding: 10px 12px; width: 100%; }
+.casilla { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.aviso { border-left: 3px solid var(--mal); background: var(--panel-2); font-size: 13.5px; padding: 10px 12px; margin: 0; border-radius: 0 3px 3px 0; }
+.bien { border-left-color: var(--bien); }
+.primario { font-family: var(--fuente-cuerpo), sans-serif; font-size: 13.5px; font-weight: 600; border-radius: 3px; padding: 9px 15px; cursor: pointer; background: var(--acento); border: 1px solid var(--acento); color: var(--fondo); width: fit-content; }
+.primario:disabled { opacity: 0.6; cursor: progress; }
+.quitar { font: inherit; font-size: 12.5px; padding: 5px 11px; background: transparent; color: inherit; border: 1px solid var(--borde); border-radius: 3px; cursor: pointer; width: fit-content; }
+.entrada:focus-visible, .primario:focus-visible, .quitar:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }

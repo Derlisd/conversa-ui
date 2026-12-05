@@ -65,5 +65,11 @@ export const config = {
     "/cuenta/:path*",
     "/mi-empresa",
     "/mi-empresa/:path*",
+    "/llaves",
+    "/llaves/:path*",
+    "/hosts",
+    "/hosts/:path*",
+    "/webhooks",
+    "/webhooks/:path*",
   ],
 };

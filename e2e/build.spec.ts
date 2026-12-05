@@ -60,6 +60,9 @@ const PANTALLAS: { ruta: string; identidad: string[] }[] = [
   { ruta: "/cuenta", identidad: ["Quién está usando esta consola."] },
   { ruta: "/mi-empresa", identidad: ["Consumo de este mes"] },
   { ruta: "/canales", identidad: ["Por dónde habla tu empresa"] },
+  { ruta: "/llaves", identidad: ["Con una llave, un sistema tuyo puede usar Conversa"] },
+  { ruta: "/hosts", identidad: ["A qué destinos puede mandar Conversa"] },
+  { ruta: "/webhooks", identidad: ["A qué direcciones tuyas les avisamos"] },
 ];
 
 let servidor: ChildProcess | undefined;
