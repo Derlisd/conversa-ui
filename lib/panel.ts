@@ -25,8 +25,8 @@ export type MiEmpresa = {
  * es ilimitado (`null` o `0`) lo decide `porcentajeDeTecho`, la única lectura; acá se resta, nada más.
  */
 export function excesoDeTecho(enviados: number, techo: number | null): number | null {
-  if (porcentajeDeTecho(enviados, techo) === null) return null;
-  const exceso = enviados - (techo as number);
+  if (techo === null || porcentajeDeTecho(enviados, techo) === null) return null;
+  const exceso = enviados - techo;
   return exceso > 0 ? exceso : null;
 }
 
