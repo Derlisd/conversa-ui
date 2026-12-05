@@ -29,6 +29,8 @@ test("sin JavaScript el panel no queda en un 'Cargando…' eterno: dice por qué
     // `locator`, no `getByText`: el <noscript> se renderiza y se ve, pero getByText no lo encuentra.
     await expect(lienzo.locator("noscript p")).toBeVisible();
     await expect(lienzo.locator("noscript p")).toContainText("necesita JavaScript");
+    // `toBeHidden()` también se cumple con CERO elementos: sin `toHaveCount(1)` borrar el <p> dejaría el test verde por ausencia.
+    await expect(lienzo.locator("p", { hasText: "Cargando…" })).toHaveCount(1);
     await expect(lienzo.locator("p", { hasText: "Cargando…" })).toBeHidden();
   } finally {
     await contexto.close();

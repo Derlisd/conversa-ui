@@ -258,6 +258,29 @@ test.describe("sin hidratar (lo que pasa si se envía antes de que cargue el Jav
     expect(getConCampos, "algún GET llevó los campos").toBe(false);
     expect(busqueda).toBe("");
   });
+
+  // M-4: las tres acciones destructivas pasaron de `<form action={accion}>` a `useActionState`, otro mecanismo para el envío sin
+  // hidratar. Quitar un host (los hosts sembrados no son secretos: se puede mirar la página) por el camino de un cliente que
+  // confirma antes de que cargue el JavaScript: el POST sale y la fila se va de la base.
+  test("confirmar 'Sí, quitar' en un host manda un POST y lo quita", async ({ page }) => {
+    const hostPropio = `t9c-${S}.example.org`;
+    const idPropio = randomUUID();
+    psql(`INSERT INTO hosts_permitidos (id, tenant_id, host) VALUES ('${idPropio}', '${tenantId}', '${hostPropio}');`);
+    creados.hosts.push(idPropio);
+    const pedidos: string[] = [];
+    page.on("request", (r) => pedidos.push(r.method()));
+    await page.route("**/_next/static/**/*.js", (r) => r.abort());
+    try {
+      await page.goto("/hosts");
+      await abrirConfirmacion(ficha(page, hostPropio), "Quitar"); // un <details> abre sin JavaScript
+      await ficha(page, hostPropio).getByRole("button", { name: "Sí, quitar" }).click();
+      await page.waitForLoadState("load");
+      await expect.poll(() => psql(`SELECT count(*) FROM hosts_permitidos WHERE id = '${idPropio}';`).trim()).toBe("0");
+      expect(pedidos.filter((m) => m === "POST").length, "hubo un POST").toBeGreaterThanOrEqual(1);
+    } finally {
+      await page.goto("about:blank");
+    }
+  });
 });
 
 /** El elemento con el foco, como `{ rol, texto }`: el foco tiene que estar en lo mismo que se anuncia, no en `<body>` (M7). */
@@ -328,6 +351,11 @@ test("agregar un host y quitarlo funciona con la sesión; el último dice que se
   creados.hosts.push(idPor("hosts_permitidos", "host", host));
   await expect(ficha(page, host)).toBeVisible();
   await expect(page.getByText("Sólo se puede mandar a los hosts de esta lista")).toBeVisible();
+  // M-1: AGREGAR cambia la región de política igual que quitar, pero el foco no es suyo (es del aviso del alta). Es lo único que
+  // prueba el guardia `hayAccionPendiente()` de `RegionDeResultado`: sin él, el foco salta acá. Un "no enfocado" necesita dejar
+  // pasar el efecto (corre después de pintar): la pausa es a propósito.
+  await page.waitForTimeout(300);
+  await expect(page.getByRole("status").filter({ hasText: "Sólo se puede mandar a los hosts de esta lista" })).not.toBeFocused();
 
   // Con dos hosts, quitar uno es quitar uno: la confirmación lo dice y NO habla de abrir la política.
   psql(`INSERT INTO hosts_permitidos (tenant_id, host) VALUES ('${tenantId}', '${hostSembrado}');`);

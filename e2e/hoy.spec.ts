@@ -181,6 +181,9 @@ test("sin JavaScript el lienzo no queda en blanco: dice por qué (Ruling P2-H)",
     await expect(lienzo.locator("noscript p")).toBeVisible();
     await expect(lienzo.locator("noscript p")).toContainText("necesita JavaScript");
     // El "Cargando…" sería mentira (nunca va a terminar): el <noscript> lo esconde.
+    // Se agregó `toHaveCount(1)`: `toBeHidden()` también se cumple con CERO elementos, así que borrar el <p> "Cargando…" dejaba este
+    // test verde por ausencia. No cambia qué se prueba (el "Cargando…" existe y está escondido); le devuelve la capacidad de fallar.
+    await expect(lienzo.locator("p", { hasText: "Cargando…" })).toHaveCount(1);
     await expect(lienzo.locator("p", { hasText: "Cargando…" })).toBeHidden();
   } finally {
     await contexto.close();
