@@ -155,7 +155,7 @@ test("con email y contraseña del operador entra y llega a Hoy", async ({ page }
   await llenar(page, email!, password!);
   // Una sola membresía: entra directo, sin pantalla de elegir (§11.2).
   await expect(page).toHaveURL(/\/hoy$/);
-  await expect(page.getByRole("heading", { name: "Hoy" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Hoy", level: 1 })).toBeVisible();
 
   // El riel: cuatro secciones; ni Plantillas ni Canales (anti-objetivo §5, ruling P2-K).
   const riel = page.getByRole("navigation", { name: "Secciones" });

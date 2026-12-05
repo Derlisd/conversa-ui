@@ -51,6 +51,6 @@ test.describe("un operador", () => {
   test("sigue cayendo en /hoy", async ({ page }) => {
     await page.goto("/hoy");
     await expect(page).toHaveURL(/\/hoy$/);
-    await expect(page.getByRole("heading", { name: "Hoy" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Hoy", level: 1 })).toBeVisible();
   });
 });

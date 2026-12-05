@@ -139,7 +139,7 @@ test.describe("con sesión", () => {
     });
     page.on("pageerror", (e) => errores.push(String(e)));
     await page.goto("/hoy");
-    await expect(page.getByRole("heading", { name: "Hoy" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Hoy", level: 1 })).toBeVisible();
     await page.waitForTimeout(1500);
     expect(errores, "errores en /hoy").toEqual([]);
   });
