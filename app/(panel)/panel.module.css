@@ -71,3 +71,31 @@
   font-size: 13px;
   margin: 0;
 }
+
+/* Las pantallas de error del panel (`error.tsx`, `not-found.tsx`): mismas formas que las de la consola. */
+.falla p {
+  color: var(--apagado);
+  max-width: 56ch;
+}
+
+.reintentar {
+  font-family: var(--fuente-cuerpo), sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  background: transparent;
+  color: var(--texto);
+  border: 1px solid var(--borde);
+  border-radius: 3px;
+  padding: 7px 13px;
+  cursor: pointer;
+  display: inline-block;
+}
+
+.reintentar:hover {
+  border-color: var(--hilo-3);
+}
+
+.reintentar:focus-visible {
+  outline: 2px solid var(--acento);
+  outline-offset: 2px;
+}
