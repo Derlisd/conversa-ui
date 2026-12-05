@@ -89,7 +89,7 @@ describe("crearWebhookAction", () => {
 });
 
 describe("quitarWebhookAction", () => {
-  const quitar = (id: string) => quitarWebhookAction(id, {}, new FormData());
+  const quitar = (id: string) => quitarWebhookAction(id);
   it("manda DELETE al endpoint de la empresa y dice que quitó", async () => {
     mocks.apiFetch.mockResolvedValue(undefined);
     const r = await quitar(ID);

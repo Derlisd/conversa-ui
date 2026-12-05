@@ -47,7 +47,7 @@ describe("agregarHostAction", () => {
 });
 
 describe("quitarHostAction", () => {
-  const quitar = (id: string) => quitarHostAction(id, {}, new FormData());
+  const quitar = (id: string) => quitarHostAction(id);
   it("manda DELETE, relee y dice que quitó", async () => {
     mocks.apiFetch.mockResolvedValue(undefined);
     const r = await quitar(ID);

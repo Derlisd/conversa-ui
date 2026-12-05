@@ -42,7 +42,7 @@ export async function crearWebhookAction(_previo: EstadoWebhook, formData: FormD
 }
 
 /** Quita un endpoint (se borra, con sus entregas). Uno que ya no está (404) no es un error: la lista se relee y se dice. */
-export async function quitarWebhookAction(webhookId: string, _previo: EstadoAccion, _formData: FormData): Promise<EstadoAccion> {
+export async function quitarWebhookAction(webhookId: string): Promise<EstadoAccion> {
   if (!(await leerSesion())) redirect("/entrar");
   if (!UUID.test(webhookId)) return { error: "Ese endpoint no es válido." };
   return borrarDelPanel({

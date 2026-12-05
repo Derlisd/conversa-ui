@@ -34,7 +34,7 @@ export async function agregarHostAction(_previo: EstadoHost, formData: FormData)
 }
 
 /** Quita un host. Uno que ya no está (404) no es un error: la lista se relee y se dice. */
-export async function quitarHostAction(hostId: string, _previo: EstadoAccion, _formData: FormData): Promise<EstadoAccion> {
+export async function quitarHostAction(hostId: string): Promise<EstadoAccion> {
   if (!(await leerSesion())) redirect("/entrar");
   if (!UUID.test(hostId)) return { error: "Ese host no es válido." };
   return borrarDelPanel({

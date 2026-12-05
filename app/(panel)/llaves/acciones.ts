@@ -40,7 +40,7 @@ export async function crearLlaveAction(_previo: EstadoLlave, formData: FormData)
 }
 
 /** Revoca una llave de la empresa. Una llave que ya no está (404) no es un error: la lista se relee y deja de mostrarla activa. */
-export async function revocarLlaveAction(llaveId: string, _previo: EstadoAccion, _formData: FormData): Promise<EstadoAccion> {
+export async function revocarLlaveAction(llaveId: string): Promise<EstadoAccion> {
   if (!(await leerSesion())) redirect("/entrar");
   if (!UUID.test(llaveId)) return { error: "Esa llave no es válida." };
   return borrarDelPanel({

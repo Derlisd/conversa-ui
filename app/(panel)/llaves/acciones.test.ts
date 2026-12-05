@@ -75,7 +75,7 @@ describe("crearLlaveAction", () => {
 });
 
 describe("revocarLlaveAction", () => {
-  const revocar = (id: string) => revocarLlaveAction(id, {}, new FormData());
+  const revocar = (id: string) => revocarLlaveAction(id);
   it("manda DELETE a la llave, relee la lista y dice que revocó", async () => {
     mocks.apiFetch.mockResolvedValue(undefined);
     const r = await revocar(ID);
