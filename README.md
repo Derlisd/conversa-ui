@@ -27,6 +27,8 @@ que sembró `pnpm seed` en el repo de la API; `playwright.config.ts` las carga).
   una corrida completa gasta 6. Dos corridas seguidas en menos de un minuto dan
   429; el error lo dice. Esperá un minuto.
 
+- `e2e/bandeja.spec.ts` (sección Bandeja) está **fuera de la red normal**: sólo corre con `E2E_CHATWOOT_STUB=1` y una API desechable apuntada al Chatwoot de mentira que levanta el propio spec (puerto 3299). Los pasos exactos están en el encabezado del spec. Sin la variable se salta.
+
 - **`pnpm captura`** rehace `docs/capturas/hoy.png`, `empresas.png`, `empresas-persona.png`, `canales.png`, `entregas.png` y `consumo.png` (siembra demo y una persona ya existente, así ninguna captura puede mostrar una contraseña generada; build de producción, tema oscuro, limpia y verifica que la base quedó igual; gasta 1 login y usa el puerto 3010; compila en `.next-captura`, así que NO hace falta parar `pnpm dev`; no correrlo pegado a Playwright). Es también lo único que atrapa que el riel necesite `Suspense` en rutas dinámicas: `next dev` no lo avisa, `pnpm build` sí. Rehacerla cuando cambie la pantalla.
 
 ## La sesión

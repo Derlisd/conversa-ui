@@ -1,19 +1,30 @@
 import { randomUUID } from "node:crypto";
+import { createServer, type Server } from "node:http";
 import { expect, test, type Page } from "@playwright/test";
 import { limpiar, limpiarPersonas, nuevaEmpresa, psql, sembrarEmpresa, sembrarPersona } from "./semilla.ts";
 
 /**
  * La sección "Bandeja" de una empresa, contra la API y la base de verdad (etapa 1c, Task 6).
  *
- * Hace 0 logins: usa el `storageState` del operador (`e2e/.auth/operador.json`).
+ * **Sólo corre con `E2E_CHATWOOT_STUB=1`** (si no, se salta entero): necesita una API con la integración con Chatwoot
+ * ENCENDIDA cuyo `CHATWOOT_URL` apunte al Chatwoot de mentira que este mismo spec levanta en el puerto 3299 (usuario 1 ->
+ * un enlace; cualquier otro -> 500). Contra la API viva con el Chatwoot real (o con la integración apagada) los tests de
+ * esta pantalla no pueden pasar, por eso está fuera de la red normal. Con la integración apagada la pantalla dice
+ * "La bandeja no está habilitada en este servidor." (lo cubre `page.test.tsx`).
  *
- * Hace falta una API con la integración con Chatwoot ENCENDIDA y un Chatwoot que responda: este spec se corre contra una
- * API aparte cuyo `CHATWOOT_URL` apunta a un servidor de mentira (usuario 1 -> un enlace; cualquier otro -> 500). No
- * necesita el Chatwoot real: lo que se prueba es la pantalla y su manejo de errores. Con la integración apagada la
- * pantalla dice "La bandeja no está habilitada en este servidor." (lo cubre `page.test.tsx`).
+ * Cómo correrlo (0 logins gastados por el spec; el `globalSetup` gasta 2 contra la API que le toque):
+ *   1. API desechable (en el repo de la API): compilar aparte, para no pisar `dist/`:
+ *      `./node_modules/.bin/tsc -p tsconfig.build.json --outDir dist-tmp --tsBuildInfoFile dist-tmp/.tsbuildinfo`, y
+ *      `CHATWOOT_URL=http://localhost:3299 CHATWOOT_PLATFORM_TOKEN=token-del-stub CHATWOOT_WEBHOOK_BASE_URL=http://localhost:3101 PORT=3101 node dist-tmp/main`
+ *      (el stub lo levanta el spec, así que la API puede arrancar antes: sólo lo usa al pedir un enlace).
+ *   2. Consola aparte (otro `distDir`, para no chocar con `pnpm dev`):
+ *      `NEXT_DIST_DIR=.next-bandeja API_URL=http://localhost:3101/api/v1 pnpm exec next dev -p 3001`
+ *   3. `E2E_CHATWOOT_STUB=1 CONSOLA_URL=http://localhost:3001 pnpm exec playwright test e2e/bandeja.spec.ts`
+ *   4. Apagar todo, borrar `dist-tmp` y `.next-bandeja`, y revertir `tsconfig.json` (Next lo reescribe).
+ * La API desechable comparte Redis y base con la viva: correrla poco tiempo.
  *
- * Los tests son SERIALES. El enlace del stub es un valor inventado (no un secreto real), pero se trata igual: un solo test lo
- * ve, y después se lo saca de la pantalla.
+ * Los tests son SERIALES. El enlace del stub es un valor inventado (no un secreto real), pero se trata igual: un solo test
+ * lo ve, y después se lo saca de la pantalla.
  */
 
 const SUFIJO = randomUUID().slice(0, 8);
@@ -27,6 +38,20 @@ const AGENTE = `e2e-bandeja-agente-${SUFIJO}@example.com`;
 const URL_PANTALLA = `/empresas/${E.id}/bandeja`;
 
 test.describe.configure({ mode: "serial" });
+test.skip(process.env.E2E_CHATWOOT_STUB !== "1", "Sólo con E2E_CHATWOOT_STUB=1 y una API apuntada al stub (ver el encabezado).");
+
+/** El Chatwoot de mentira: `GET /platform/api/v1/users/1/login` da un enlace; cualquier otra cosa, 500. */
+let stub: Server | undefined;
+test.beforeAll(async () => {
+  stub = createServer((req, res) => {
+    res.setHeader("content-type", "application/json");
+    if (/^\/platform\/api\/v1\/users\/1\/login$/.test(req.url ?? "")) return void res.end(JSON.stringify({ url: "https://bandeja.stub.example/login?sso=ENLACE-CENTINELA" }));
+    res.statusCode = 500;
+    res.end('{"error":"boom"}');
+  });
+  await new Promise<void>((ok) => stub!.listen(3299, ok));
+});
+test.afterAll(() => void stub?.close());
 
 test.beforeAll(() => {
   sembrarEmpresa(creadas, E, 0, 0);
