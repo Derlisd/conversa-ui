@@ -1,5 +1,7 @@
 import { execFileSync } from "node:child_process";
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { createCipheriv, createHash, randomBytes, randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 
 /**
  * Siembra y limpieza de empresas de prueba para "Hoy", compartida por
@@ -24,6 +26,62 @@ export function psql(sql: string): string {
   );
 }
 
+/**
+ * Credenciales de mentira, **cifradas de verdad**, para un canal sembrado.
+ *
+ * No es cosmética: de esto depende que la sonda deje el canal en paz. La sonda (cada 5 minutos, todos los canales vivos de
+ * todas las empresas, sin forma de excluirse) primero RESUELVE el canal, y resolver descifra. Con el texto plano que se
+ * sembraba antes ('no-es-una-credencial') el descifrado tiraba, y eso es `FALLA_INTERNA`: "no pudimos ni preguntar", que
+ * alerta en el acto y sin plazo de gracia. Con un cifrado válido la sonda pasa de ahí y llega al único chequeo que importa:
+ * META_CLOUD no implementa `estadoSesion` —no hay a quién preguntarle por una sesión de la nube de Meta— así que el canal es
+ * `NO_SONDEABLE`, que se escribe UNA vez, no mide nada, no sale a la red y **no alerta**. Que es exactamente lo que un canal
+ * sembrado tiene que ser para la consola: invisible.
+ *
+ * La clave es la misma que usa la API (`CIFRADO_KEY`, AES-256-GCM, formato `iv:tag:datos` en hex — ver
+ * `src/common/cifrado.util.ts` del repo `conversa`). Se lee del entorno o del `.env` de la API; si no está, esto **tira con
+ * un mensaje que lo dice**, en vez de dejar pasar en silencio un cifrado inválido y devolver los intermitentes. El valor
+ * nunca se imprime, ni siquiera en el error.
+ */
+export function cifrarCredenciales(credenciales: Record<string, string>): string {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", claveDeCifrado(), iv);
+  const datos = Buffer.concat([cipher.update(JSON.stringify(credenciales), "utf8"), cipher.final()]);
+  return `${iv.toString("hex")}:${cipher.getAuthTag().toString("hex")}:${datos.toString("hex")}`;
+}
+
+/** Lo que lleva un canal META_CLOUD sembrado: los nombres que el proveedor lee, con valores que no sirven para nada. */
+export const CREDENCIALES_DE_MENTIRA = { access_token: "no-es-un-token", app_secret: "no-es-un-secreto" };
+
+let claveEnMemoria: Buffer | null = null;
+
+function claveDeCifrado(): Buffer {
+  if (claveEnMemoria) return claveEnMemoria;
+  const hex = process.env.CIFRADO_KEY ?? delEnvDeLaApi();
+  if (!/^[0-9a-f]{64}$/i.test(hex)) {
+    throw new Error("CIFRADO_KEY no son 64 hex: la semilla no puede cifrar credenciales válidas (el valor no se imprime).");
+  }
+  claveEnMemoria = Buffer.from(hex, "hex");
+  return claveEnMemoria;
+}
+
+/**
+ * El `.env` de la API, al lado de este repo. Una sola fuente de verdad para la clave: copiarla acá sería un secreto más
+ * que mantener. La ruta sale de `process.cwd()` y no de `import.meta.url` porque este módulo lo cargan los dos mundos:
+ * Playwright lo transpila a CommonJS (donde `import.meta` es un error de sintaxis) y Node lo corre como ESM.
+ */
+function delEnvDeLaApi(): string {
+  const ruta = process.env.CONVERSA_API_ENV ?? resolve(process.cwd(), "../conversa/.env");
+  let contenido: string;
+  try {
+    contenido = readFileSync(ruta, "utf8");
+  } catch {
+    throw new Error(`No se pudo leer el .env de la API (${ruta}). Pasá CIFRADO_KEY o CONVERSA_API_ENV al correr los e2e.`);
+  }
+  const linea = /^CIFRADO_KEY=(.+)$/m.exec(contenido);
+  if (!linea) throw new Error("El .env de la API no tiene CIFRADO_KEY.");
+  return linea[1].trim().replace(/^["']|["']$/g, "");
+}
+
 export type EmpresaSembrada = { id: string; nombre: string; slug: string };
 
 export function nuevaEmpresa(nombre: string, slugBase: string): EmpresaSembrada {
@@ -33,11 +91,9 @@ export function nuevaEmpresa(nombre: string, slugBase: string): EmpresaSembrada 
 type Opciones = { ruc?: string; diasDeAlta?: number };
 
 /**
- * **Un canal sembrado se vuelve una alerta a los pocos minutos.** Su `credenciales_cifradas` es un texto que no se puede
- * descifrar, así que la sonda —que corre cada 5 minutos— lo marca `FALLA_INTERNA`, y eso genera la alerta `canal-falla`
- * (`lib/alertas.ts`), sin plazo de gracia y con el botón "Ver canales". O sea que **contar TODAS las alertas de una empresa
- * sembrada es una carrera contra la sonda**: el resultado depende de si pasó entre la siembra y la aserción. Afirmá sobre la
- * alerta que te importa, por su texto. Costó dos intermitentes encontrarlo: ver la deuda 35 de la API.
+ * El canal lleva credenciales de mentira pero **cifradas de verdad** (`cifrarCredenciales`), y de eso depende que la sonda
+ * lo deje en paz: ver ahí por qué. Aun así, **no cuentes TODAS las alertas de una empresa sembrada**: afirmá sobre la que
+ * te importa, por su texto. Es lo que costó dos intermitentes (deuda 35 de la API).
  *
  * Una empresa con un canal de WhatsApp y `mensajes` salientes de hoy, de los
  * cuales `fallidos` están FALLIDOS (cuentan también en `mensajes`, igual que el
@@ -61,7 +117,7 @@ export function sembrarEmpresa(
     INSERT INTO tenants (id, nombre, slug, ruc, techo_mensual, creado_en)
       VALUES ('${e.id}', '${e.nombre}', '${e.slug}', '${ruc}', ${techo}, now() - interval '${diasDeAlta} days');
     INSERT INTO canales (id, tenant_id, tipo, proveedor, identificador, credenciales_cifradas)
-      VALUES ('${canal}', '${e.id}', 'WHATSAPP', 'META_CLOUD', 'sembrado-${e.id.slice(0, 8)}', 'no-es-una-credencial');
+      VALUES ('${canal}', '${e.id}', 'WHATSAPP', 'META_CLOUD', 'sembrado-${e.id.slice(0, 8)}', '${cifrarCredenciales(CREDENCIALES_DE_MENTIRA)}');
     INSERT INTO contactos (id, tenant_id, telefono_e164) VALUES ('${contacto}', '${e.id}', '+595981${Math.floor(100000 + Math.random() * 899999)}');
     INSERT INTO conversaciones (id, tenant_id, canal_id, contacto_id) VALUES ('${conversacion}', '${e.id}', '${canal}', '${contacto}');
     INSERT INTO mensajes (tenant_id, conversacion_id, direccion, tipo, texto, estado, fecha)
