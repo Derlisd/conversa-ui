@@ -47,7 +47,7 @@ describe("agregarHostAction", () => {
 });
 
 describe("quitarHostAction", () => {
-  const quitar = (id: string) => quitarHostAction(id);
+  const quitar = (id: string) => quitarHostAction(id, false);
   it("manda DELETE, relee y dice que quitó", async () => {
     mocks.apiFetch.mockResolvedValue(undefined);
     const r = await quitar(ID);
@@ -55,6 +55,30 @@ describe("quitarHostAction", () => {
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/hosts");
     expect(r.hecho).toContain("Quitaste");
     expect(r.error).toBeUndefined();
+  });
+  describe("el último host (deuda 31)", () => {
+    it("ligado en true, manda la confirmación a la API", async () => {
+      mocks.apiFetch.mockResolvedValue(undefined);
+      await quitarHostAction(ID, true);
+      expect(mocks.apiFetch).toHaveBeenCalledWith(`/hosts-permitidos/${ID}?confirmo_apertura=true`, { method: "DELETE" });
+    });
+    it("ligado sólo con el id, NO confirma: el estado previo que React pasa después (`{}`, truthy) no cuenta como sí", async () => {
+      // Lo que pasaría con `quitarHostAction.bind(null, h.id)`: `ConfirmarAccion` llama con (estadoPrevio, formData).
+      mocks.apiFetch.mockResolvedValue(undefined);
+      const comoLaLlamaReact = quitarHostAction as unknown as (id: string, previo: object, datos: FormData) => Promise<unknown>;
+      await comoLaLlamaReact(ID, {}, new FormData());
+      expect(mocks.apiFetch).toHaveBeenCalledWith(`/hosts-permitidos/${ID}`, { method: "DELETE" });
+    });
+    it("un 409 (era el último y la página estaba vieja) dice la consecuencia, no 'probá de nuevo', y relee", async () => {
+      mocks.apiFetch.mockRejectedValueOnce(new ErrorApi(409, { message: "detalle-inventado" }, "/x"));
+      const r = await quitar(ID);
+      expect(r.error).toContain("es el último host");
+      expect(r.error).toContain("CUALQUIER destino público");
+      expect(r.error).not.toContain("Probá de nuevo");
+      expect(JSON.stringify(r)).not.toContain("detalle-inventado");
+      // Releer es lo que hace que la ficha se redibuje con la advertencia del último.
+      expect(mocks.revalidatePath).toHaveBeenCalledWith("/hosts");
+    });
   });
   it("un id que no es UUID no llega a la API", async () => {
     expect((await quitar("x/../y")).error).toBeDefined();

@@ -418,6 +418,37 @@ test("el aviso del alta no sobrevive a que el host que nombra se vaya de la list
   await expect(page.getByText("Tu lista está vacía")).toBeVisible();
 });
 
+test("la página vieja no abre la política en silencio: quitar el que en realidad es el último pide confirmarlo (deuda 31)", async ({ page }) => {
+  // El escenario de la deuda, tal cual: la página se dibuja con DOS hosts, así que ninguna ficha advierte nada. Mientras
+  // tanto otra pestaña (acá, la base) quita uno. La persona quita "el otro" creyendo que no es el último. Antes la API lo
+  // borraba y la política se abría sin que nadie lo confirmara. Ahora la API, que sabe que es el último, dice que no.
+  const viejo = `t9e-${S}.example.org`;
+  const queda = `t9f-${S}.example.org`;
+  psql(`INSERT INTO hosts_permitidos (tenant_id, host) VALUES ('${tenantId}', '${viejo}'), ('${tenantId}', '${queda}');`);
+  creados.hosts.push(idPor("hosts_permitidos", "host", viejo), idPor("hosts_permitidos", "host", queda));
+  await page.goto("/hosts");
+  await expect(ficha(page, queda)).toBeVisible();
+
+  psql(`DELETE FROM hosts_permitidos WHERE id = '${idPor("hosts_permitidos", "host", viejo)}';`); // "la otra pestaña"
+
+  await abrirConfirmacion(ficha(page, queda), "Quitar");
+  await expect(ficha(page, queda)).not.toContainText("CUALQUIER"); // la página vieja cree que no es el último
+  await ficha(page, queda).getByRole("button", { name: "Sí, quitar" }).click();
+
+  // No se quitó, y se dice por qué con la consecuencia; la lista se releyó, así que la ficha ya advierte de verdad.
+  await expect(page.getByRole("alert").filter({ hasText: "es el último host" })).toContainText("CUALQUIER destino público");
+  expect(idPor("hosts_permitidos", "host", queda)).not.toBe("");
+  // La confirmación queda ABIERTA, y ahora con la advertencia de verdad a la vista (`toBeVisible`, no `toContainText`: el
+  // texto de un <details> cerrado también está en el DOM, y afirmarlo así pasaría con la advertencia escondida).
+  await expect(ficha(page, queda).getByText("Es el último host de la lista")).toBeVisible();
+
+  // Y confirmando con esa advertencia a la vista, se quita: no es un callejón sin salida. Esto además prueba que el botón
+  // usa la acción RELIGADA por el redibujo (en `true`) y no la vieja: con la vieja, volvería a dar 409 para siempre.
+  await ficha(page, queda).getByRole("button", { name: "Sí, quitar" }).click();
+  await expect(page.getByText("Tu lista está vacía")).toBeVisible();
+  expect(idPor("hosts_permitidos", "host", queda)).toBe("");
+});
+
 test("un host inválido se explica y no se guarda", async ({ page }) => {
   await page.goto("/hosts");
   await page.getByLabel("Host", { exact: true }).fill("https://malo.example.org/ruta");

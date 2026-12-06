@@ -33,15 +33,28 @@ export async function agregarHostAction(_previo: EstadoHost, formData: FormData)
   return { agregado: typeof guardado.host === "string" ? guardado.host : host.toLowerCase() };
 }
 
-/** Quita un host. Uno que ya no está (404) no es un error: la lista se relee y se dice. */
-export async function quitarHostAction(hostId: string): Promise<EstadoAccion> {
+/**
+ * Quita un host. Uno que ya no está (404) no es un error: la lista se relee y se dice.
+ *
+ * `confirmoApertura` lo liga la página en `true` SÓLO sobre el último host, que es donde mostró la advertencia de que la
+ * lista vacía deja mandar a cualquier destino (deuda 31). Si la página estaba vieja —se dibujó con 2 y otra pestaña ya quitó
+ * uno— llega en `false` sobre el que en realidad es el último, la API responde 409 sin tocar nada, y acá se dice la
+ * consecuencia y se relee la lista: al redibujarse, la ficha ya muestra la advertencia y la persona decide con la verdad.
+ *
+ * **`=== true`, no un truthy, a propósito.** `ConfirmarAccion` llama a la acción con `(estadoPrevio, formData)` DESPUÉS de
+ * los argumentos ligados: si alguien la ligara sólo con el id, este parámetro recibiría el estado previo (`{}`), que es
+ * truthy, y la confirmación se daría sola. Con el chequeo estricto ese error falla cerrado (pide confirmar), no abierto.
+ */
+export async function quitarHostAction(hostId: string, confirmoApertura: boolean): Promise<EstadoAccion> {
   if (!(await leerSesion())) redirect("/entrar");
   if (!UUID.test(hostId)) return { error: "Ese host no es válido." };
   return borrarDelPanel({
-    ruta: `/hosts-permitidos/${hostId}`,
+    ruta: `/hosts-permitidos/${hostId}${confirmoApertura === true ? "?confirmo_apertura=true" : ""}`,
     revalidar: "/hosts",
     hecho: "Quitaste el host de la lista.",
     yaNoEstaba: "Ese host ya no estaba en la lista.",
     fallo: "No pudimos quitar el host ahora. Probá de nuevo en un momento.",
+    conflicto:
+      "No lo quitamos: es el último host de tu lista (alguien quitó otro mientras tenías la página abierta). Si lo quitás, Conversa podrá mandar a CUALQUIER destino público. Ya actualizamos la lista: si querés hacerlo igual, confirmalo de nuevo.",
   });
 }

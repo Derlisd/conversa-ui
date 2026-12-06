@@ -47,7 +47,8 @@ export default async function Hosts() {
                 }
                 confirmar="Sí, quitar"
                 enCurso="Quitando…"
-                accion={quitarHostAction.bind(null, h.id)}
+                // `true` sólo donde la consecuencia de arriba dice "CUALQUIER destino": la confirmación viaja con lo que se mostró.
+                accion={quitarHostAction.bind(null, h.id, hosts.length === 1)}
               />
             </li>
           ))}
