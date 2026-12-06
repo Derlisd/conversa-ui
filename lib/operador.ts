@@ -211,3 +211,35 @@ export function darDeBajaWebhook(tenantId: string, webhookId: string, motivo: st
     body: JSON.stringify({ motivo }),
   });
 }
+
+/** Respuesta de `GET /operador/empresas/:tenantId/bandeja` (Chatwoot). Sin enlaces ni secretos: sólo el estado. */
+export type Bandeja = {
+  habilitada: boolean;
+  cuenta_creada: boolean;
+  administradores: { usuario_id: string; email: string; en_chatwoot: boolean }[];
+};
+
+/**
+ * Recurso concreto: un 404 acá es legítimo (empresa ajena o inexistente). La API lee sólo la base de Conversa, así que
+ * con Chatwoot caído esta pantalla sigue funcionando.
+ */
+export async function leerBandeja(tenantId: string): Promise<Bandeja> {
+  try {
+    return await apiFetch<Bandeja>(`/operador/empresas/${tenantId}/bandeja`);
+  } catch (error) {
+    sinCupo(error);
+    if (error instanceof ErrorApi && error.status === 404) notFound();
+    throw error;
+  }
+}
+
+/**
+ * Pide el enlace de ingreso de un ADMIN. **Es un secreto**: quien llama lo muestra una vez y no lo guarda ni lo registra.
+ * Un error se propaga con su status (la Server Action elige qué decir).
+ */
+export function generarEnlaceDeBandeja(tenantId: string, usuarioId: string): Promise<{ url: string }> {
+  return apiFetch<{ url: string }>(`/operador/empresas/${tenantId}/bandeja/enlaces`, {
+    method: "POST",
+    body: JSON.stringify({ usuario_id: usuarioId }),
+  });
+}

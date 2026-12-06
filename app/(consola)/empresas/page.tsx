@@ -61,6 +61,9 @@ export default async function Empresas() {
                       <Link href={`/empresas/${e.id}/canales`} className={estilos.secundario}>
                         Canales
                       </Link>{" "}
+                      <Link href={`/empresas/${e.id}/bandeja`} className={estilos.secundario}>
+                        Bandeja
+                      </Link>{" "}
                       <Link href={`/empresas/${e.id}/personas`} className={estilos.secundario}>
                         Dar de alta una persona
                       </Link>

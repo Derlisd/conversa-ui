@@ -17,7 +17,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { ErrorApi } from "@/lib/api";
-import { darDeBajaWebhook, leerTablero, leerWebhooksSalientes } from "./operador";
+import { darDeBajaWebhook, generarEnlaceDeBandeja, leerBandeja, leerTablero, leerWebhooksSalientes } from "./operador";
 
 beforeEach(() => vi.clearAllMocks());
 
@@ -88,5 +88,37 @@ describe("darDeBajaWebhook", () => {
   it("un error de la API se propaga con su status (la acción decide qué decir)", async () => {
     mocks.apiFetch.mockRejectedValue(new ErrorApi(400, null, "x"));
     await expect(darDeBajaWebhook(EMPRESA, WEBHOOK, "abc")).rejects.toMatchObject({ status: 400 });
+  });
+});
+
+describe("leerBandeja", () => {
+  it("pide la bandeja de ESA empresa y devuelve lo que la API dijo", async () => {
+    const cuerpo = { habilitada: true, cuenta_creada: true, administradores: [] };
+    mocks.apiFetch.mockResolvedValue(cuerpo);
+    await expect(leerBandeja(EMPRESA)).resolves.toEqual(cuerpo);
+    expect(mocks.apiFetch).toHaveBeenCalledWith(`/operador/empresas/${EMPRESA}/bandeja`);
+  });
+  it("un 404 es una empresa que no existe (not found), no un redirect al panel", async () => {
+    mocks.apiFetch.mockRejectedValue(new ErrorApi(404, null, "x"));
+    await expect(leerBandeja(EMPRESA)).rejects.toThrow("NOT_FOUND");
+  });
+  it("un 429 va a /limite y un 500 se propaga", async () => {
+    mocks.apiFetch.mockRejectedValue(new ErrorApi(429, null, "x"));
+    await expect(leerBandeja(EMPRESA)).rejects.toThrow("REDIRECT /limite");
+    mocks.apiFetch.mockRejectedValue(new ErrorApi(500, null, "x"));
+    await expect(leerBandeja(EMPRESA)).rejects.toMatchObject({ status: 500 });
+  });
+});
+
+describe("generarEnlaceDeBandeja", () => {
+  it("POST con el usuario_id en el cuerpo, y el error se propaga con su status", async () => {
+    mocks.apiFetch.mockResolvedValue({ url: "https://x.example/l" });
+    await expect(generarEnlaceDeBandeja(EMPRESA, WEBHOOK)).resolves.toEqual({ url: "https://x.example/l" });
+    const [ruta, init] = mocks.apiFetch.mock.calls[0];
+    expect(ruta).toBe(`/operador/empresas/${EMPRESA}/bandeja/enlaces`);
+    expect(init.method).toBe("POST");
+    expect(JSON.parse(init.body)).toEqual({ usuario_id: WEBHOOK });
+    mocks.apiFetch.mockRejectedValue(new ErrorApi(502, null, "x"));
+    await expect(generarEnlaceDeBandeja(EMPRESA, WEBHOOK)).rejects.toMatchObject({ status: 502 });
   });
 });
