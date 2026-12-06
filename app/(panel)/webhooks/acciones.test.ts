@@ -114,4 +114,13 @@ describe("quitarWebhookAction", () => {
     expect(caido.error).toContain("No pudimos quitar el endpoint");
     expect(JSON.stringify([limite, caido])).not.toContain("detalle-inventado");
   });
+  it("un 409 (lo dimos de baja con la página abierta) dice que no se puede, NO 'probá de nuevo', y relee la lista", async () => {
+    mocks.apiFetch.mockRejectedValueOnce(new ErrorApi(409, { message: "detalle-inventado" }, "/x"));
+    const r = await quitar(ID);
+    expect(r.error).toContain("lo dimos de baja nosotros");
+    expect(r.error).not.toContain("Probá de nuevo");
+    expect(JSON.stringify(r)).not.toContain("detalle-inventado");
+    // Releer es lo que hace desaparecer el botón: sin esto la ficha seguiría ofreciendo algo que no se puede hacer.
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/webhooks");
+  });
 });

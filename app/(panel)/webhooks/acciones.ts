@@ -51,6 +51,9 @@ export async function quitarWebhookAction(webhookId: string): Promise<EstadoAcci
     hecho: "Quitaste el endpoint: dejamos de avisarle.",
     yaNoEstaba: "Ese endpoint ya no estaba en la lista.",
     fallo: "No pudimos quitar el endpoint ahora. Probá de nuevo en un momento.",
+    // La API no deja borrar uno que dimos de baja nosotros (deuda 30). La ficha no ofrece "Quitar" sobre esos, así que
+    // esto sólo pasa con la página vieja: se dio de baja después de dibujarla. Texto propio, no el de la API.
+    conflicto: "Ese endpoint lo dimos de baja nosotros mientras tenías la página abierta, y no se puede quitar desde acá. Ya actualizamos la lista.",
   });
 }
 
