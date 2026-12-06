@@ -385,6 +385,39 @@ test("agregar un host y quitarlo funciona con la sesión; el último dice que se
   expect(idPor("hosts_permitidos", "host", hostSembrado)).toBe("");
 });
 
+test("el aviso del alta no sobrevive a que el host que nombra se vaya de la lista", async ({ page }) => {
+  // Visto a ojo mirando la pantalla con datos reales, no por un test: el aviso "Ahora se puede mandar a X" vive en el estado
+  // del formulario, que NO se desmonta cuando la lista cambia. Agregar X y quitarlo después dejaba el aviso en pantalla,
+  // debajo de una lista sin X y de un párrafo de política que decía lo contrario. En la pantalla que decide a qué destinos
+  // se puede mandar, dos mensajes que se contradicen no son un detalle.
+  //
+  // **Sin recargar en el medio, a propósito**: una recarga remonta el formulario y borra el estado, así que el test pasaría
+  // sin probar nada. El segundo alta es lo que mantiene vivo el aviso hasta el momento de quitar.
+  const a = `t9c-${S}.example.org`;
+  const b = `t9d-${S}.example.org`;
+  await page.goto("/hosts");
+  for (const h of [a, b]) {
+    await page.getByLabel("Host", { exact: true }).fill(h);
+    await page.getByRole("button", { name: "Agregar host" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Ahora se puede mandar a" })).toContainText(h);
+    creados.hosts.push(idPor("hosts_permitidos", "host", h));
+  }
+  await abrirConfirmacion(ficha(page, b), "Quitar");
+  await ficha(page, b).getByRole("button", { name: "Sí, quitar" }).click();
+  await expect(ficha(page, b)).toHaveCount(0);
+  await expect(page.getByRole("status").filter({ hasText: "Ahora se puede mandar a" })).toHaveCount(0);
+  // Y el que sigue en la lista sigue estando: lo que se fue es el aviso, no el host.
+  await expect(ficha(page, a)).toBeVisible();
+
+  // Devolver la lista a vacía ANTES de terminar, no en el `afterAll`: mientras haya un host permitido, registrar un webhook
+  // a cualquier otro destino falla (la API lo exige, y la pantalla lo explica). Este archivo es serial, así que un host
+  // olvidado acá se lo come el test de webhooks de más abajo —y se vería como un fallo de ESE test, no de éste.
+  await abrirConfirmacion(ficha(page, a), "Quitar");
+  await ficha(page, a).getByRole("button", { name: "Sí, quitar" }).click();
+  await expect(ficha(page, a)).toHaveCount(0);
+  await expect(page.getByText("Tu lista está vacía")).toBeVisible();
+});
+
 test("un host inválido se explica y no se guarda", async ({ page }) => {
   await page.goto("/hosts");
   await page.getByLabel("Host", { exact: true }).fill("https://malo.example.org/ruta");

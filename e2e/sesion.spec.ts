@@ -85,6 +85,20 @@ test("después de un login real, el navegador no puede alcanzar el token", async
 test.describe("sin sesión", () => {
   test.use({ storageState: SIN_SESION });
 
+  test("una URL que no existe se dice en castellano y con salida, no con el 404 de fábrica", async ({ page }) => {
+    // Los `not-found.tsx` de `(consola)` y `(panel)` sólo atienden al `notFound()` de una pantalla DE SU GRUPO: una URL que
+    // no existe no pertenece a ningún segmento y caía en el 404 por defecto de Next —"This page could not be found", en
+    // inglés, sin salida— en un producto escrito entero en castellano. Lo vi a ojo en `/llaves/23` y en `/hoy/23`.
+    // Sin sesión A PROPÓSITO: una ruta inexistente no la toca el matcher del proxy, así que no redirige, y el 404 es el
+    // mismo para cualquiera. Que siga siendo 404 importa tanto como el texto: es lo que hace que una ruta que no existe y
+    // una que existe pero no es tuya se vean igual desde afuera.
+    const respuesta = await page.goto("/una-ruta-que-no-existe-" + Date.now());
+    expect(respuesta?.status()).toBe(404);
+    await expect(page.getByRole("heading", { name: "No encontramos esa página", level: 1 })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Volver al inicio" })).toBeVisible();
+    await expect(page.getByText("This page could not be found")).toHaveCount(0);
+  });
+
   test("una sección de la consola manda a /entrar", async ({ page }) => {
     // `proxy.ts`: comodidad de navegación. No prueba autorización — eso lo hace
     // la API con 404 — prueba que el matcher cubre la sección.

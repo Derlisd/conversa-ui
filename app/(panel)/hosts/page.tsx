@@ -53,7 +53,7 @@ export default async function Hosts() {
           ))}
         </ul>
       )}
-      <AgregarHost />
+      <AgregarHost hosts={hosts.map((h) => h.host)} />
     </>
   );
 }
