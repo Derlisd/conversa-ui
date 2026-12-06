@@ -33,6 +33,12 @@ export function nuevaEmpresa(nombre: string, slugBase: string): EmpresaSembrada 
 type Opciones = { ruc?: string; diasDeAlta?: number };
 
 /**
+ * **Un canal sembrado se vuelve una alerta a los pocos minutos.** Su `credenciales_cifradas` es un texto que no se puede
+ * descifrar, así que la sonda —que corre cada 5 minutos— lo marca `FALLA_INTERNA`, y eso genera la alerta `canal-falla`
+ * (`lib/alertas.ts`), sin plazo de gracia y con el botón "Ver canales". O sea que **contar TODAS las alertas de una empresa
+ * sembrada es una carrera contra la sonda**: el resultado depende de si pasó entre la siembra y la aserción. Afirmá sobre la
+ * alerta que te importa, por su texto. Costó dos intermitentes encontrarlo: ver la deuda 35 de la API.
+ *
  * Una empresa con un canal de WhatsApp y `mensajes` salientes de hoy, de los
  * cuales `fallidos` están FALLIDOS (cuentan también en `mensajes`, igual que el
  * tablero). `creadas` recibe el id ANTES de insertar: si el insert falla a

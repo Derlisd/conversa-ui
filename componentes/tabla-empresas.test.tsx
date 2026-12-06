@@ -39,6 +39,16 @@ describe("TablaEmpresas: la barra de techo usa el umbral de las alertas", () => 
     expect(/_alta_/.test(clases)).toBe(alta);
   });
 
+  it("pasado el 100% el dibujo se queda en 100 y el texto dice el porcentaje real", () => {
+    // El tope tenía red en `BarraDeTecho` y no acá, aunque las dos copian el mismo `Math.min(pct, 100)`. Lo único que lo
+    // cubría era el bucle de `hoy.spec.ts`, que recorre TODAS las barras de la página pero sólo puede fallar si por
+    // casualidad pasa por ahí una empresa excedida: cobertura que depende de datos ajenos no es cobertura (deuda 35).
+    const html = render(fila({ techo_mensual: 100, mensajes_enviados: 130 }));
+    expect(html).toContain('aria-valuenow="100"');
+    expect(html).toContain('aria-valuetext="130%"');
+    expect(html).toContain("width:100%");
+  });
+
   it("techo 0 y techo null dicen 'sin techo' y no dibujan barra", () => {
     for (const techo of [0, null]) {
       const html = render(fila({ techo_mensual: techo, mensajes_enviados: 500 }));

@@ -89,7 +89,11 @@ test("entregas rendidas hace una semana, ninguna hoy: la alerta SIGUE y dice las
 
 test("un canal con un mensaje fallido hoy avisa, con su botón, y su chip se dibuja roto", async ({ page }) => {
   await abrirHoy(page);
-  const alerta = alertasDeHoy(page).filter({ hasText: D.nombre });
+  // Acotado a LA alerta que este test prueba (la del canal que falla), no a "todas las de esta empresa": la sonda corre cada
+  // 5 minutos y marca `FALLA_INTERNA` cualquier canal sembrado (su credencial es de mentira), y eso es una segunda alerta,
+  // legítima, con el mismo botón "Ver canales". Contar todas hacía que este test dependiera de si la sonda pasó entre la
+  // siembra y la aserción: falló así, con "Expected: 1 / Received: 2". Ver la deuda 35.
+  const alerta = alertasDeHoy(page).filter({ hasText: D.nombre }).filter({ hasText: "está fallando" });
   await expect(alerta).toHaveCount(1);
   await expect(alerta).toContainText("Un canal de");
   const boton = alerta.getByRole("link", { name: "Ver canales" });
@@ -135,9 +139,12 @@ test("el encabezado cuenta empresas, y las que necesitan algo van primero en la 
   expect(iEntregas).toBeLessThan(iTecho);
 });
 
-test("una empresa con techo 0 es ilimitada: sin alerta y la barra dice 'sin techo' (Review Focus 3)", async ({ page }) => {
+test("una empresa con techo 0 es ilimitada: sin alerta de techo y la barra dice 'sin techo' (Review Focus 3)", async ({ page }) => {
   await abrirHoy(page);
-  await expect(alertasDeHoy(page).filter({ hasText: C.nombre })).toHaveCount(0);
+  // Lo que este test prueba es que el 0 NO se lea como un techo real: eso se vería como una alerta de techo sobre C. Se afirma
+  // sobre esa alerta y no sobre "ninguna alerta de C", porque la sonda le agrega a cualquier empresa sembrada una alerta de
+  // canal que no tiene nada que ver con el techo, y hacerlo dependía de si la sonda pasó a tiempo (deuda 35).
+  await expect(alertasDeHoy(page).filter({ hasText: C.nombre }).filter({ hasText: "techo mensual" })).toHaveCount(0);
   const fila = page.getByRole("row").filter({ hasText: C.nombre });
   await expect(fila).toContainText("sin techo");
   await expect(fila.getByRole("meter")).toHaveCount(0);
