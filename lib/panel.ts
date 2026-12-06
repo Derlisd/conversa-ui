@@ -50,7 +50,25 @@ async function leerDelPanel<T>(ruta: string): Promise<T> {
   }
 }
 
-/** `GET /mi-empresa`. Espejo de `leerColeccionDeOperador` (ruling P2-G): ver `irASinAccesoSi403`. */
+/**
+ * Lee una SECCIÓN del panel (canales, llaves, hosts, webhooks). Además del 403, un 401 lleva a `/mi-empresa` (deuda 33):
+ * con la sesión todavía viva para la consola (`leerSesion` ya miró el `exp`), un 401 de una sección significa que la API
+ * no la deja pasar — el caso que importa es la empresa SUSPENDIDA, cuya sesión sólo abre `GET /mi-empresa`, y esa pantalla
+ * dice por qué. Sin esto, la persona veía "no pudimos leer los datos", que la manda a reintentar algo que nunca va a andar.
+ *
+ * `/mi-empresa` NO hace esto (usa `leerDelPanel`): un 401 ahí se propaga, así que no hay bucle. Si la causa del 401 es otra
+ * (le quitaron la membresía), termina en la pantalla de error de siempre, igual que antes.
+ */
+async function leerSeccionDelPanel<T>(ruta: string): Promise<T> {
+  try {
+    return await leerDelPanel<T>(ruta);
+  } catch (error) {
+    if (error instanceof ErrorApi && error.status === 401) redirect(RUTA_DEL_PANEL);
+    throw error;
+  }
+}
+
+/** `GET /mi-empresa`. Espejo de `leerColeccionDeOperador` (ruling P2-G): ver `irASinAccesoSi403`. Un 401 se propaga (ver `leerSeccionDelPanel`). */
 export const leerMiEmpresa = () => leerDelPanel<MiEmpresa>("/mi-empresa");
 
 /** Un canal tal como lo ve su dueño (`GET /mi-empresa/canales`): sin credenciales ni verify token, nunca. */
@@ -67,7 +85,7 @@ export type CanalDelPanel = CanalTablero & {
 };
 
 /** `GET /mi-empresa/canales`: los canales de la empresa de la sesión, con lo que midió la sonda. */
-export const leerMisCanales = () => leerDelPanel<CanalDelPanel[]>("/mi-empresa/canales");
+export const leerMisCanales = () => leerSeccionDelPanel<CanalDelPanel[]>("/mi-empresa/canales");
 
 /**
  * Lo que la API manda de una llave (`ApiKeyPublica`): `key_prefix` es lo único que identifica la llave en pantalla; el
@@ -102,6 +120,6 @@ export type WebhookDelPanel = {
   baja_en: string | null;
 };
 
-export const leerMisLlaves = () => leerDelPanel<LlaveDelPanel[]>("/api-keys");
-export const leerMisHosts = () => leerDelPanel<HostDelPanel[]>("/hosts-permitidos");
-export const leerMisWebhooks = () => leerDelPanel<WebhookDelPanel[]>("/mi-empresa/webhooks-salientes");
+export const leerMisLlaves = () => leerSeccionDelPanel<LlaveDelPanel[]>("/api-keys");
+export const leerMisHosts = () => leerSeccionDelPanel<HostDelPanel[]>("/hosts-permitidos");
+export const leerMisWebhooks = () => leerSeccionDelPanel<WebhookDelPanel[]>("/mi-empresa/webhooks-salientes");

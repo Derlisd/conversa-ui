@@ -4,10 +4,9 @@ import estilos from "./aviso-de-exceso.module.css"; // el mismo estilo de aviso,
 /**
  * "Tu empresa está suspendida", o nada. No habla de consumo, así que NO va dentro de la sección "Consumo del mes".
  *
- * **Hoy esta rama es inalcanzable**: `JwtStrategy` exige `estado: ACTIVO` en CADA request, así que una empresa suspendida da 401
- * antes de llegar a esta pantalla (la persona ve el login, no esto). La deuda está en la API: el día que se quiera que el
- * cliente suspendido vea su panel y SEPA por qué, la API tiene que dejarlo pasar a `GET /mi-empresa` y recién entonces este
- * aviso se ve. Mientras tanto queda, escrito y con test, para que ese cambio no se encuentre con una pantalla muda.
+ * Se ve de verdad desde la deuda 33: una empresa suspendida entra al panel, pero su sesión sólo abre `GET /mi-empresa`. Por
+ * eso el aviso dice las dos consecuencias que la persona va a encontrar: las llaves de API no funcionan (`ApiKeyGuard`
+ * rechaza el tenant suspendido) y las demás secciones del panel no se abren (las manda de vuelta acá).
  *
  * No promete un canal de contacto ("escribinos a…"): el panel no tiene ninguno, y inventarlo sería prometer algo que no existe.
  */
@@ -16,6 +15,7 @@ export function AvisoDeSuspension({ empresa }: { empresa: Pick<MiEmpresa, "estad
   return (
     <div className={estilos.aviso} role="status">
       <p>Tu empresa está suspendida.</p>
+      <p>Mientras lo esté, tus llaves de API no funcionan, y de este panel sólo podés ver esta pantalla.</p>
     </div>
   );
 }

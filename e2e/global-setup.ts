@@ -35,8 +35,10 @@ import { denunciarThrottle } from "./throttle";
 /**
  * ## Cuántos logins cuesta la suite (LÍMITE: 10 por minuto por IP, `@Throttle` de `POST /auth/login`)
  *
- * Una corrida completa gasta **8**: 2 de este archivo (el operador y el ADMIN de empresa) + 6 de
- * `e2e/entrar.spec.ts` (el único que entra por la pantalla a propósito). Un login más en cualquier spec acerca la
+ * Una corrida completa gasta **9**: 2 de este archivo (el operador y el ADMIN de empresa) + 6 de
+ * `e2e/entrar.spec.ts` (el único que entra por la pantalla a propósito) + 1 de `e2e/panel-suspendida.spec.ts` (una
+ * empresa suspendida tiene que entrar por la pantalla: es lo que se prueba, y la del `admin.json` no se puede
+ * suspender sin tirar a los specs que corren a la vez con esa sesión). Un login más en cualquier spec acerca la
  * suite al 429, que no se parece en nada a su causa. **No agregues logins: reusá los estados de sesión de acá.**
  *   - operador: `e2e/.auth/operador.json` (es el `storageState` por defecto).
  *   - ADMIN de una empresa: `e2e/.auth/admin.json`; sus datos (empresa, email) en `e2e/.auth/admin-datos.json`.

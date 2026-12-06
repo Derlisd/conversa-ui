@@ -25,13 +25,19 @@ export default async function MiEmpresa() {
         <BarraDeTecho nombre={empresa.nombre} enviados={empresa.consumo_del_mes} techo={empresa.techo_mensual} />
         <AvisoDeExceso empresa={empresa} />
       </section>
-      <p className={estilos.estado}>
-        <Link href="/canales">Ver los canales de tu empresa</Link>
-      </p>
-      <p className={estilos.estado}>
-        Quién puede mandar en tu nombre: <Link href="/llaves">llaves de API</Link>, <Link href="/hosts">hosts permitidos</Link> y{" "}
-        <Link href="/webhooks">webhooks</Link>.
-      </p>
+      {/* Suspendida, estas secciones no se abren (la API sólo le deja leer esta pantalla): ofrecerlas sería mandarla a un
+          enlace que la trae de vuelta acá. */}
+      {empresa.estado === "SUSPENDIDO" ? null : (
+        <>
+          <p className={estilos.estado}>
+            <Link href="/canales">Ver los canales de tu empresa</Link>
+          </p>
+          <p className={estilos.estado}>
+            Quién puede mandar en tu nombre: <Link href="/llaves">llaves de API</Link>, <Link href="/hosts">hosts permitidos</Link> y{" "}
+            <Link href="/webhooks">webhooks</Link>.
+          </p>
+        </>
+      )}
     </>
   );
 }

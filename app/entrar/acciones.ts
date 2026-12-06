@@ -24,7 +24,8 @@ import { empresasParaElegir } from "./empresas";
  *   (no abre ninguna ruta de la consola).
  */
 
-export type Empresa = { tenant_id: string; nombre: string; slug: string; rol: string };
+/** `estado`: una empresa SUSPENDIDA se ofrece igual (deuda 33) y el selector lo dice antes de elegirla. */
+export type Empresa = { tenant_id: string; nombre: string; slug: string; rol: string; estado: "ACTIVO" | "SUSPENDIDO" };
 
 /** Lo que el primer paso le devuelve a su formulario. */
 export type EstadoEntrar = {

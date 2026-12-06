@@ -85,7 +85,7 @@ describe("elegirEmpresa: el segundo paso", () => {
 });
 
 describe("empresasParaElegir: el selector sólo ofrece donde la persona puede usar el panel", () => {
-  const e = (tenant_id: string, rol: string) => ({ tenant_id, nombre: tenant_id, slug: tenant_id, rol });
+  const e = (tenant_id: string, rol: string) => ({ tenant_id, nombre: tenant_id, slug: tenant_id, rol, estado: "ACTIVO" as const });
 
   it("saca las empresas donde es AGENTE", () => {
     expect(empresasParaElegir([e("a", "ADMIN"), e("b", "AGENTE"), e("c", "ADMIN")]).map((x) => x.tenant_id)).toEqual(["a", "c"]);

@@ -15,7 +15,7 @@ vi.mock("next/navigation", () => ({
 
 import { ErrorApi } from "@/lib/api";
 import { porcentajeDeTecho, nivelDeTecho } from "./alertas";
-import { excesoDeTecho, leerMiEmpresa, leerMisHosts, leerMisLlaves, leerMisWebhooks, RUTA_DEL_PANEL } from "./panel";
+import { excesoDeTecho, leerMiEmpresa, leerMisCanales, leerMisHosts, leerMisLlaves, leerMisWebhooks, RUTA_DEL_PANEL } from "./panel";
 
 beforeEach(() => vi.clearAllMocks());
 
@@ -48,6 +48,7 @@ it("el panel vive en /mi-empresa", () => {
 });
 
 describe.each([
+  ["canales", leerMisCanales, "/mi-empresa/canales"],
   ["llaves", leerMisLlaves, "/api-keys"],
   ["hosts", leerMisHosts, "/hosts-permitidos"],
   ["webhooks", leerMisWebhooks, "/mi-empresa/webhooks-salientes"],
@@ -57,11 +58,15 @@ describe.each([
     await expect(leer()).resolves.toEqual([]);
     expect(mocks.apiFetch).toHaveBeenCalledWith(ruta);
   });
-  it("un 403 manda a /sin-acceso y un 401 se propaga", async () => {
+  it("un 403 manda a /sin-acceso, y un 401 a /mi-empresa (la empresa suspendida sólo puede leer ésa: deuda 33)", async () => {
     mocks.apiFetch.mockRejectedValueOnce(new ErrorApi(403, null, ruta));
     await expect(leer()).rejects.toThrow("REDIRECT /sin-acceso");
     mocks.apiFetch.mockRejectedValueOnce(new ErrorApi(401, null, ruta));
-    await expect(leer()).rejects.toMatchObject({ status: 401 });
+    await expect(leer()).rejects.toThrow("REDIRECT /mi-empresa");
+  });
+  it.each([404, 429, 500])("un %i se propaga", async (status) => {
+    mocks.apiFetch.mockRejectedValueOnce(new ErrorApi(status, null, ruta));
+    await expect(leer()).rejects.toMatchObject({ status });
   });
 });
 

@@ -9,6 +9,8 @@ describe("AvisoDeSuspension", () => {
     const html = render("SUSPENDIDO");
     expect(html).toContain('role="status"');
     expect(html).toContain("Tu empresa está suspendida.");
+    expect(html).toContain("tus llaves de API no funcionan");
+    expect(html).toContain("sólo podés ver esta pantalla");
     expect(html).not.toMatch(/escribinos|contactanos|@/i);
   });
   it("una activa no dice nada", () => {

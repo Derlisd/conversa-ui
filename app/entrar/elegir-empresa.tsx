@@ -21,7 +21,7 @@ export function ElegirEmpresa({ tokenSeleccion, empresas }: { tokenSeleccion: st
         {empresas.map((empresa) => (
           <button key={empresa.tenant_id} type="submit" name="tenant_id" value={empresa.tenant_id} className={estilos.empresa}>
             <span>{empresa.nombre}</span>
-            <span className={estilos.rol}>{empresa.rol}</span>
+            <span className={estilos.rol}>{empresa.estado === "SUSPENDIDO" ? `${empresa.rol} · Suspendida` : empresa.rol}</span>
           </button>
         ))}
       </div>
