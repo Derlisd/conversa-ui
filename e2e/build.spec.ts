@@ -58,6 +58,7 @@ const PANTALLAS: { ruta: string; identidad: string[] }[] = [
   { ruta: "/empresas/:id/entregas", identidad: ["cada hilo tiene su propia escala"] },
   { ruta: "/empresas/:id/webhooks", identidad: ["← Empresas", "desactiva el endpoint y cancela sus entregas pendientes y rendidas"] },
   { ruta: "/empresas/:id/personas", identidad: ["Dar de alta una persona"] },
+  { ruta: "/empresas/:id/bandeja", identidad: ["← Empresas", "Bandeja de la empresa"] },
   { ruta: "/consumo", identidad: ["Consumo y techo"] },
   { ruta: "/cuenta", identidad: ["Quién está usando esta consola."] },
   { ruta: "/mi-empresa", identidad: ["Consumo de este mes"] },
