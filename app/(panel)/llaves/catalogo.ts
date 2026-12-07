@@ -7,6 +7,7 @@ export const PERMISOS = [
   { valor: "MENSAJES_LEER", etiqueta: "Leer mensajes" },
   { valor: "CANALES_LEER", etiqueta: "Ver los canales" },
   { valor: "WEBHOOKS_ADMIN", etiqueta: "Administrar webhooks" },
+  { valor: "ERP_CONECTAR", etiqueta: "Conectar el ERP" },
 ] as const;
 
 export const TIPOS_DE_CANAL = [
