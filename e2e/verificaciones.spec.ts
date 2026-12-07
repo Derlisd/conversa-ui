@@ -219,7 +219,7 @@ test("§11.4 — ninguna pantalla estática con sesión contiene un secreto: HTM
     { ruta: "/empresas/nueva", marca: "Dar de alta la empresa" },
     { ruta: `/empresas/${S.id}/personas`, marca: "Dar de alta a la persona" },
     { ruta: `/empresas/${S.id}/canales`, marca: `sembrado-${S.id.slice(0, 8)}` },
-    { ruta: `/empresas/${S.id}/canales/nuevo`, marca: 'name="cred_access_token"' },
+    { ruta: `/empresas/${S.id}/canales/nuevo`, marca: 'name="phone_number_id"' },
     { ruta: `/empresas/${S.id}/entregas?estado=todas`, marca: `data-entrega=` },
     { ruta: "/consumo", marca: S.nombre },
     { ruta: `/consumo?empresa=${S.id}`, marca: "Guardar techo" },

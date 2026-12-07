@@ -169,7 +169,7 @@ test("un proveedor que no corresponde al tipo se rechaza", async ({ page }) => {
     await page.getByLabel("Número de origen").locator("visible=true").fill("+595981000000");
     // Un formulario viejo o alterado: el tipo cambia por debajo, sin que el formulario ajuste el proveedor.
     await page.evaluate(() => {
-      (document.querySelector('select[name="tipo"]') as HTMLSelectElement).value = "EMAIL";
+      (document.querySelector('input[name="tipo"]') as HTMLInputElement).value = "EMAIL";
     });
     await page.getByRole("button", { name: "Dar de alta el canal" }).locator("visible=true").click();
     const alerta = page.getByRole("alert").filter({ hasText: /\S/ }); // el anunciador de rutas de Next también es un alert, vacío
