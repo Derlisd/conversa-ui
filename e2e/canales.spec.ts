@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
-import { limpiar, nuevaEmpresa, psql, sembrarEmpresa } from "./semilla.ts";
+import { crearCanalMetaPorApi, limpiar, nuevaEmpresa, psql, sembrarEmpresa } from "./semilla.ts";
 
 /**
  * Canales contra la API y la base de verdad (Task 10): la pantalla más sensible de la consola.
  *
- * **Los tests son SERIALES e interdependientes** (el alta crea el canal que renuevan y leen los
+ * **Los tests son SERIALES e interdependientes** (un test crea por la API el canal que renuevan y leen los
  * siguientes; comparten `canalId`, `verifyTokenDeLaBase`...): correr uno solo con `-g` espera un
  * canal que nunca se creó y da un timeout mudo. Se corre el ARCHIVO entero.
  *
@@ -34,6 +34,7 @@ const B = nuevaEmpresa(`E2E Canales B ${SUFIJO}`, `e2e-canales-b-${SUFIJO}`);
 
 const IDENT = `e2e-wa-${SUFIJO}`;
 const EXTERNO = `1${Math.floor(Math.random() * 1e12)}${SUFIJO.replace(/\D/g, "")}`;
+const IDENT_EVO = `e2e-evo-${SUFIJO}`; // el alta por el formulario de credenciales: NO contiene IDENT
 const IDENT_SMS = `e2e-sms-${SUFIJO}`; // NO contiene IDENT: `ficha(page, IDENT)` tiene que seguir dando una sola
 const ACCESS = `EAAG-${randomUUID()}`;
 const APP = `app-${randomUUID()}`;
@@ -86,7 +87,10 @@ test("lista los canales de una empresa, con sus identificadores en mono", async 
   await expect(page.getByRole("heading", { name: "No encontramos eso", level: 1 })).toBeVisible();
 });
 
-test("da de alta un canal META_CLOUD", async ({ page }) => {
+test("da de alta un canal EVOLUTION_CLOUD por el formulario de credenciales", async ({ page }) => {
+  // Desde la Task 6, WhatsApp/META_CLOUD tiene su alta guiada (comprueba contra Meta: no se hace sin Meta). El formulario de
+  // credenciales sigue siendo el de los demás proveedores, y es el que se prueba acá: las credenciales tipeadas, el alta y que
+  // ningún secreto vuelva. `ACCESS` hace de API key.
   const respuestas: string[] = [];
   page.on("response", async (r) => {
     if (r.request().method() === "POST") respuestas.push(await r.text().catch(() => ""));
@@ -97,10 +101,11 @@ test("da de alta un canal META_CLOUD", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Dar de alta un canal", level: 1 })).toBeVisible();
   try {
     // VENTANA PELIGROSA: las credenciales están tipeadas. Sin matchers de `expect`.
-    await page.getByLabel("Identificador", { exact: true }).locator("visible=true").fill(IDENT);
-    await page.getByLabel("Identificador externo").locator("visible=true").fill(EXTERNO);
-    await page.getByLabel("Access token").locator("visible=true").fill(ACCESS);
-    await page.getByLabel("App secret").locator("visible=true").fill(APP);
+    await page.getByLabel("Proveedor").locator("visible=true").selectOption("EVOLUTION_CLOUD");
+    await page.getByLabel("Identificador", { exact: true }).locator("visible=true").fill(IDENT_EVO);
+    await page.getByLabel("URL base").locator("visible=true").fill("https://evolution.invalid");
+    await page.getByLabel("API key").locator("visible=true").fill(ACCESS);
+    await page.getByLabel("Instancia").locator("visible=true").fill(`inst-${SUFIJO}`);
     await page.getByRole("button", { name: "Dar de alta el canal" }).locator("visible=true").click();
     await page.waitForURL(new RegExp(`/empresas/${A.id}/canales\\?alta=1$`), { timeout: 15_000 });
     await page.getByRole("status").filter({ hasText: "Canal dado de alta" }).waitFor({ timeout: 10_000 });
@@ -110,15 +115,43 @@ test("da de alta un canal META_CLOUD", async ({ page }) => {
   }
   cuerposDelAlta = respuestas;
 
-  canalId = escalar(`SELECT id FROM canales WHERE tenant_id = '${A.id}' AND identificador = '${IDENT}';`);
-  expect(canalId, "el canal quedó en la base, en la empresa A").toMatch(/^[0-9a-f-]{36}$/);
-  expect(escalar(`SELECT proveedor || '/' || tipo || '/' || identificador_externo FROM canales WHERE id = '${canalId}';`)).toBe(`META_CLOUD/WHATSAPP/${EXTERNO}`);
+  const evoId = escalar(`SELECT id FROM canales WHERE tenant_id = '${A.id}' AND identificador = '${IDENT_EVO}';`);
+  expect(evoId, "el canal quedó en la base, en la empresa A").toMatch(/^[0-9a-f-]{36}$/);
+  expect(escalar(`SELECT proveedor || '/' || tipo FROM canales WHERE id = '${evoId}';`)).toBe("EVOLUTION_CLOUD/WHATSAPP");
+  expect(escalar(`SELECT count(*) FROM canales WHERE credenciales_cifradas LIKE '%${ACCESS}%';`), "las credenciales están cifradas en la base").toBe("0");
 
+  await page.goto(URL_LISTA);
+  const nuevo = ficha(page, IDENT_EVO);
+  await expect(nuevo).toHaveCount(1);
+  await expect(nuevo).toContainText("De la empresa");
+});
+
+test("un canal META_CLOUD (creado por la API) aparece en la lista, con su verify token ya generado", async ({ page }) => {
+  // Es el canal que renuevan y leen los tests siguientes: la consola ya no lo da de alta con credenciales a mano.
+  canalId = await crearCanalMetaPorApi(A.id, { identificador: IDENT, externo: EXTERNO, accessToken: ACCESS, appSecret: APP });
+  expect(escalar(`SELECT proveedor || '/' || tipo || '/' || identificador_externo FROM canales WHERE id = '${canalId}';`)).toBe(`META_CLOUD/WHATSAPP/${EXTERNO}`);
   await page.goto(URL_LISTA);
   const nuevo = ficha(page, IDENT);
   await expect(nuevo).toHaveCount(1);
   await expect(nuevo).toContainText(EXTERNO);
   await expect(nuevo).toContainText("De la empresa");
+});
+
+test("con WhatsApp/META_CLOUD el alta es la guiada: id de la cuenta, id del número y el token como contraseña", async ({ page }) => {
+  await page.goto(`${URL_LISTA}/nuevo`);
+  // WhatsApp y META_CLOUD son lo que viene elegido; no se envía nada a Meta.
+  await expect(page.getByLabel("Tipo").locator("visible=true")).toHaveValue("WHATSAPP");
+  await expect(page.getByLabel("Proveedor").locator("visible=true")).toHaveValue("META_CLOUD");
+  await expect(page.getByLabel("Id de la cuenta de WhatsApp (WABA)").locator("visible=true")).toHaveAttribute("name", "waba_id");
+  await expect(page.getByLabel("Id del número").locator("visible=true")).toHaveAttribute("name", "phone_number_id");
+  await expect(page.getByLabel("Token del negocio del cliente").locator("visible=true")).toHaveAttribute("type", "password");
+  await expect(page.getByRole("button", { name: "Conectar el número" }).locator("visible=true")).toBeVisible();
+  // Y ya no pide las credenciales a mano.
+  await expect(page.getByLabel("App secret")).toHaveCount(0);
+  // Con otro proveedor vuelve el formulario de credenciales.
+  await page.getByLabel("Proveedor").locator("visible=true").selectOption("EVOLUTION_CLOUD");
+  await expect(page.getByLabel("API key").locator("visible=true")).toBeVisible();
+  await expect(page.getByLabel("Token del negocio del cliente")).toHaveCount(0);
 });
 
 test("un proveedor que no corresponde al tipo se rechaza", async ({ page }) => {
@@ -298,7 +331,7 @@ test("ningún secreto aparece en el HTML de la página", async ({ page }) => {
   // del grupo, el 404 incluido; un barrido sobre la página equivocada parece probar algo y no prueba nada.
   const barrido = [
     { ruta: URL_LISTA, marca: IDENT, que: "la lista trae el canal de la prueba" },
-    { ruta: `${URL_LISTA}/nuevo`, marca: 'name="cred_access_token"', que: "el formulario trae el campo de la credencial" },
+    { ruta: `${URL_LISTA}/nuevo`, marca: 'name="access_token"', que: "el alta guiada trae el campo del token" },
     { ruta: `${URL_LISTA}?alta=1`, marca: "Canal dado de alta", que: "el aviso del alta" },
   ];
   for (const { ruta, marca, que } of barrido) {

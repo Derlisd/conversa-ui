@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { createCipheriv, createHash, randomBytes, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { NOMBRE_COOKIE_SESION } from "../lib/nombre-cookie.ts";
 
 /**
  * Siembra y limpieza de empresas de prueba para "Hoy", compartida por
@@ -312,4 +313,32 @@ export function contarFilas(): string {
       || ' hosts_permitidos=' || (SELECT count(*) FROM hosts_permitidos)
       || ' usuarios=' || (SELECT count(*) FROM usuarios)
       || ' membresias=' || (SELECT count(*) FROM membresias);`).trim();
+}
+
+/**
+ * Un canal META_CLOUD REAL, creado por la API (`POST /operador/empresas/:id/canales`) con la sesión del operador del
+ * `globalSetup`. Desde la Task 6 la consola ya no da de alta WhatsApp/Meta con credenciales a mano (tiene su alta guiada,
+ * que comprueba contra Meta y no se puede hacer sin Meta), pero la API conserva esa ruta y es la que deja el canal con
+ * su verify token generado, que es lo que los e2e de canales necesitan. Ni el cuerpo ni el token salen en los mensajes.
+ */
+export async function crearCanalMetaPorApi(tenantId: string, c: { identificador: string; externo: string; accessToken: string; appSecret: string }): Promise<string> {
+  const base = process.env.API_URL ?? "http://localhost:3100/api/v1";
+  const estado = JSON.parse(readFileSync("e2e/.auth/operador.json", "utf8")) as { cookies: { name: string; value: string }[] };
+  const token = estado.cookies.find((k) => k.name === NOMBRE_COOKIE_SESION)?.value;
+  if (!token) throw new Error("No hay cookie de sesión del operador en e2e/.auth/operador.json (¿corrió el globalSetup?).");
+  const r = await fetch(`${base}/operador/empresas/${tenantId}/canales`, {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+    body: JSON.stringify({
+      tipo: "WHATSAPP",
+      proveedor: "META_CLOUD",
+      identificador: c.identificador,
+      identificador_externo: c.externo,
+      credenciales: { access_token: c.accessToken, app_secret: c.appSecret },
+    }),
+  });
+  if (r.status !== 201) throw new Error(`la API no creó el canal META_CLOUD de prueba (status ${r.status})`);
+  const { id } = (await r.json()) as { id: string };
+  if (!UUID.test(id)) throw new Error("la API devolvió un id de canal que no es un UUID");
+  return id;
 }

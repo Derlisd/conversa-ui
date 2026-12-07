@@ -163,12 +163,14 @@ try {
     await pagina.getByRole("row").filter({ hasText: farmacia.nombre }).getByRole("link", { name: "Canales", exact: true }).click();
     await pagina.getByRole("link", { name: "Dar de alta un canal" }).click();
     const credAccess = `EAAG-${randomUUID()}`;
-    const credApp = `app-${randomUUID()}`;
+    const credApp = `inst-${randomUUID().slice(0, 8)}`;
     const visible = (nombre: string, exacto = false) => pagina.getByLabel(nombre, { exact: exacto }).locator("visible=true");
+    // WhatsApp/META_CLOUD tiene su alta guiada (necesita a Meta): la foto usa WhatsApp por Evolution, con el formulario de credenciales.
+    await visible("Proveedor").selectOption("EVOLUTION_CLOUD");
     await visible("Identificador", true).fill("+595 981 555 012");
-    await visible("Identificador externo").fill(`1${Math.floor(Math.random() * 1e11)}`);
-    await visible("Access token").fill(credAccess);
-    await visible("App secret").fill(credApp);
+    await visible("URL base").fill("https://evolution.invalid");
+    await visible("API key").fill(credAccess);
+    await visible("Instancia").fill(credApp);
     await pagina.getByRole("button", { name: "Dar de alta el canal" }).locator("visible=true").click();
     await pagina.getByRole("status").filter({ hasText: "Canal dado de alta" }).waitFor();
     // Red: ninguna credencial tipeada ni verify token en lo servido (HTML con payload RSC y DOM, incluido lo oculto): si no, NO se saca la foto.

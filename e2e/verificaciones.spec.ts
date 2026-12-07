@@ -105,21 +105,22 @@ test("§11.1 — alta de empresa, de persona y de canal por la pantalla, sin toc
 
   // Canal (VENTANA PELIGROSA: credenciales tipeadas).
   const access = `EAAG-${randomUUID()}`;
-  const app = `app-${randomUUID()}`;
   await page.goto(`/empresas/${tenantId}/canales/nuevo`);
   try {
+    // WhatsApp/META_CLOUD tiene su alta guiada (necesita a Meta): el canal de esta prueba es WhatsApp por Evolution.
+    await page.getByLabel("Proveedor").locator("visible=true").selectOption("EVOLUTION_CLOUD");
     await page.getByLabel("Identificador", { exact: true }).locator("visible=true").fill(identificador);
-    await page.getByLabel("Identificador externo").locator("visible=true").fill(`1${Math.floor(Math.random() * 1e12)}`);
-    await page.getByLabel("Access token").locator("visible=true").fill(access);
-    await page.getByLabel("App secret").locator("visible=true").fill(app);
+    await page.getByLabel("URL base").locator("visible=true").fill("https://evolution.invalid");
+    await page.getByLabel("API key").locator("visible=true").fill(access);
+    await page.getByLabel("Instancia").locator("visible=true").fill("inst-e2e");
     await page.getByRole("button", { name: "Dar de alta el canal" }).locator("visible=true").click();
     await page.waitForURL(new RegExp(`/empresas/${tenantId}/canales\\?alta=1$`), { timeout: 15_000 });
     await page.getByRole("status").filter({ hasText: "Canal dado de alta" }).waitFor({ timeout: 10_000 });
   } finally {
     await page.goto("about:blank");
   }
-  expect(escalar(`SELECT count(*) FROM canales WHERE tenant_id = '${tenantId}' AND identificador = '${identificador}' AND proveedor = 'META_CLOUD';`), "el canal quedó en la empresa").toBe("1");
-  expect(escalar(`SELECT count(*) FROM canales WHERE credenciales_cifradas LIKE '%${access}%' OR credenciales_cifradas LIKE '%${app}%';`), "las credenciales están cifradas en la base").toBe("0");
+  expect(escalar(`SELECT count(*) FROM canales WHERE tenant_id = '${tenantId}' AND identificador = '${identificador}' AND proveedor = 'EVOLUTION_CLOUD';`), "el canal quedó en la empresa").toBe("1");
+  expect(escalar(`SELECT count(*) FROM canales WHERE credenciales_cifradas LIKE '%${access}%';`), "las credenciales están cifradas en la base").toBe("0");
 
   // Y la consola lo muestra, como lo vería una persona: la empresa en "Hoy" con su canal.
   await page.goto("/hoy");
