@@ -4,18 +4,20 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ErrorApi, apiFetch } from "@/lib/api";
 import { texto } from "@/lib/formulario";
-import { DIAS_DEL_BOT, irASinAccesoSi403, type HorarioDelBot } from "@/lib/panel";
+import { DIAS_DEL_BOT, RUBROS_DEL_BOT, irASinAccesoSi403, type HorarioDelBot, type RubroDelBot } from "@/lib/panel";
 import { leerSesion } from "@/lib/sesion";
 
 /**
  * Guardar la configuración del bot de la propia empresa (`PUT /panel/bot`). Reglas del archivo:
  * - La sesión se juzga por la cookie antes de llamar a la API; la empresa la pone la sesión.
  * - Un día marcado «Cerrado» (o sin horas) no viaja en el horario: la API entiende "ausente" como cerrado.
- * - El 422 de la API (activar sin ERP) trae un `message` pensado para la persona: es el único cuerpo que se muestra.
+ * - Las herramientas viajan como lista de nombres (`herramienta`); una no disponible pero prendida llega por un campo oculto y se conserva.
+ * - El 400/422 de la API trae un `message` pensado para la persona: es el único cuerpo que se muestra.
  */
 export type EstadoBot = { error?: string; guardado?: boolean };
 
 export const MAX_INSTRUCCIONES = 2000;
+export const MAX_INFORMACION = 8000;
 const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 export async function guardarBotAction(_previo: EstadoBot, formData: FormData): Promise<EstadoBot> {
@@ -23,6 +25,12 @@ export async function guardarBotAction(_previo: EstadoBot, formData: FormData): 
 
   const instrucciones = texto(formData, "instrucciones");
   if (instrucciones.length > MAX_INSTRUCCIONES) return { error: `Las instrucciones pueden tener hasta ${MAX_INSTRUCCIONES} caracteres.` };
+
+  const informacion = texto(formData, "informacion");
+  if (informacion.length > MAX_INFORMACION) return { error: `La información del negocio puede tener hasta ${MAX_INFORMACION} caracteres.` };
+  const rubro = (texto(formData, "rubro") || "OTRO") as RubroDelBot;
+  if (!RUBROS_DEL_BOT.includes(rubro)) return { error: "Elegí un rubro de la lista." };
+  const herramientas = [...new Set(formData.getAll("herramienta").filter((h): h is string => typeof h === "string" && h !== ""))];
 
   const horario: HorarioDelBot = {};
   for (const dia of DIAS_DEL_BOT) {
@@ -38,11 +46,11 @@ export async function guardarBotAction(_previo: EstadoBot, formData: FormData): 
   try {
     await apiFetch("/panel/bot", {
       method: "PUT",
-      body: JSON.stringify({ activo: formData.get("activo") !== null, instrucciones, horario }),
+      body: JSON.stringify({ activo: formData.get("activo") !== null, rubro, instrucciones, informacion, horario, herramientas }),
     });
   } catch (error) {
     irASinAccesoSi403(error);
-    if (error instanceof ErrorApi && error.status === 422) return { error: mensajeDe422(error.cuerpo) };
+    if (error instanceof ErrorApi && (error.status === 422 || error.status === 400)) return { error: mensajeDe422(error.cuerpo) };
     if (error instanceof ErrorApi && error.status === 429) return { error: "Demasiados intentos seguidos. Esperá un minuto y probá de nuevo." };
     return { error: "No pudimos guardar los cambios ahora. Probá de nuevo en un momento." };
   }

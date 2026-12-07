@@ -127,6 +127,20 @@ export const leerMisWebhooks = () => leerSeccionDelPanel<WebhookDelPanel[]>("/mi
 export const DIAS_DEL_BOT = ["lun", "mar", "mie", "jue", "vie", "sab", "dom"] as const;
 export type DiaDelBot = (typeof DIAS_DEL_BOT)[number];
 export type HorarioDelBot = Partial<Record<DiaDelBot, { desde: string; hasta: string }[]>>;
-/** `GET/PUT /panel/bot`: `erp_vinculado` lo calcula la API; sin ERP no se puede activar (422). */
-export type BotDelPanel = { activo: boolean; instrucciones: string; horario: HorarioDelBot; erp_vinculado: boolean };
+export const RUBROS_DEL_BOT = ["COMERCIO", "GASTRONOMIA", "SERVICIOS", "SALUD", "OTRO"] as const;
+export type RubroDelBot = (typeof RUBROS_DEL_BOT)[number];
+export type HerramientaDelBot = { nombre: string; etiqueta: string; descripcion: string; requiere: string[]; disponible: boolean };
+/** `GET/PUT /panel/bot`: `erp_vinculado` y `disponible` los calcula la API; el bot se puede activar sin ERP. */
+export type BotDelPanel = {
+  activo: boolean;
+  rubro: RubroDelBot;
+  instrucciones: string;
+  informacion: string;
+  horario: HorarioDelBot;
+  herramientas: string[];
+  herramientas_disponibles: HerramientaDelBot[];
+  erp_vinculado: boolean;
+};
+export type PlantillaDelBot = { nombre: string; instrucciones: string; herramientas: string[]; informacion: string };
 export const leerMiBot = () => leerSeccionDelPanel<BotDelPanel>("/panel/bot");
+export const leerPlantillasDelBot = () => leerSeccionDelPanel<Partial<Record<RubroDelBot, PlantillaDelBot>>>("/panel/bot/plantillas");

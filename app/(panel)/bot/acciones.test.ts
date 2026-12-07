@@ -36,14 +36,28 @@ describe("guardarBotAction", () => {
     expect(r).toEqual({ guardado: true });
     expect(mocks.apiFetch).toHaveBeenCalledWith("/panel/bot", {
       method: "PUT",
-      body: JSON.stringify({ activo: true, instrucciones: "Sé amable", horario: { lun: [{ desde: "08:00", hasta: "17:00" }] } }),
+      body: JSON.stringify({ activo: true, rubro: "OTRO", instrucciones: "Sé amable", informacion: "", horario: { lun: [{ desde: "08:00", hasta: "17:00" }] }, herramientas: [] }),
     });
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/bot");
   });
   it("sin casilla activo manda activo false", async () => {
     mocks.apiFetch.mockResolvedValue({});
     await guardarBotAction({}, form([["instrucciones", ""]]));
-    expect(JSON.parse(mocks.apiFetch.mock.calls[0][1].body)).toEqual({ activo: false, instrucciones: "", horario: {} });
+    expect(JSON.parse(mocks.apiFetch.mock.calls[0][1].body)).toEqual({ activo: false, rubro: "OTRO", instrucciones: "", informacion: "", horario: {}, herramientas: [] });
+  });
+  it("el PUT incluye rubro, información y herramientas; una no disponible pero prendida (campo oculto) se conserva", async () => {
+    mocks.apiFetch.mockResolvedValue({});
+    await guardarBotAction({}, form([["rubro", "SALUD"], ["informacion", "Dirección: Centro"], ["herramienta", "buscar_productos"], ["herramienta", "consultar_stock"], ["herramienta", "consultar_stock"]]));
+    expect(JSON.parse(mocks.apiFetch.mock.calls[0][1].body)).toMatchObject({ rubro: "SALUD", informacion: "Dirección: Centro", herramientas: ["buscar_productos", "consultar_stock"] });
+  });
+  it("rechaza rubro desconocido e información larga sin llamar a la API", async () => {
+    expect((await guardarBotAction({}, form([["rubro", "XX"]]))).error).toBeDefined();
+    expect((await guardarBotAction({}, form([["informacion", "x".repeat(8001)]]))).error).toContain("8000");
+    expect(mocks.apiFetch).not.toHaveBeenCalled();
+  });
+  it("un 400 de la API devuelve su mensaje", async () => {
+    mocks.apiFetch.mockRejectedValue(new ErrorApi(400, { message: "Herramienta desconocida." }, "/panel/bot"));
+    expect((await guardarBotAction({}, form([["herramienta", "zzz"]]))).error).toBe("Herramienta desconocida.");
   });
   it("rechaza horas inválidas o invertidas y instrucciones largas, sin llamar a la API", async () => {
     expect((await guardarBotAction({}, form([["lun_desde", "17:00"], ["lun_hasta", "08:00"]]))).error).toBeDefined();
