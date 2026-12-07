@@ -313,15 +313,24 @@ test("el verify token se muestra sólo cuando se lo pide explícitamente", async
   expect(verificaciones()).toBe(lecturasAntes + 1);
 });
 
-test("el alta de canal NO devuelve ni muestra el verify token", () => {
-  expect(verifyTokenDeLaBase.length > 20, "hay un verify token real contra el que comparar").toBe(true);
-  expect(htmlTrasElAlta.includes(IDENT), "la página tras el alta es la de canales (la prueba no es vacía)").toBe(true);
-  expect(htmlTrasElAlta.includes(verifyTokenDeLaBase), "no está en la pantalla del alta").toBe(false);
+test("el alta por el formulario no devuelve ninguna credencial, y la lista con el alta reciente no lleva el verify token", async ({ page }) => {
+  // (1) El alta Evolution (hecha en el primer test): ni su pantalla ni ninguna respuesta de la acción llevan la credencial tipeada.
+  expect(htmlTrasElAlta.includes(IDENT_EVO), "la página tras el alta es la de canales (la prueba no es vacía)").toBe(true);
   expect(cuerposDelAlta.length > 0, "se capturó la respuesta de la acción del alta").toBe(true);
-  expect(cuerposDelAlta.some((c) => c.includes(verifyTokenDeLaBase)), "no está en ninguna respuesta del alta").toBe(false);
-  // Ni el token entero ni su cola de 8 caracteres.
+  expect(contieneAlgunSecreto(htmlTrasElAlta) || cuerposDelAlta.some(contieneAlgunSecreto), "el alta no devuelve la credencial").toBe(false);
+
+  // (2) El canal META (con verify token real) ya existe: la lista tras un alta (`?alta=1`) lo ofrece detrás del botón y no lo trae.
+  expect(verifyTokenDeLaBase.length > 20, "hay un verify token real contra el que comparar").toBe(true);
   const cola = verifyTokenDeLaBase.slice(-8);
-  expect(htmlTrasElAlta.includes(cola) || cuerposDelAlta.some((c) => c.includes(cola)), "ni su cola").toBe(false);
+  const servido = await (await page.request.get(`${URL_LISTA}?alta=1`)).text();
+  await page.goto(`${URL_LISTA}?alta=1`);
+  const hidratado = await page.content();
+  await expect(ficha(page, IDENT).getByRole("button", { name: "Mostrar verify token" })).toBeVisible();
+  for (const [nombre, html] of [["servido", servido], ["hidratado", hidratado]] as const) {
+    expect(html.includes(IDENT), `${nombre}: es la lista con el canal META (la prueba no es vacía)`).toBe(true);
+    expect(html.includes(verifyTokenDeLaBase), `${nombre}: ni el verify token`).toBe(false);
+    expect(html.includes(cola), `${nombre}: ni su cola`).toBe(false);
+  }
 });
 
 test("ningún secreto aparece en el HTML de la página", async ({ page }) => {
