@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { AltaWhatsapp } from "./alta-whatsapp";
 import { altaCanal, type EstadoAlta } from "../acciones";
 import { CAMPOS, ETIQUETA_TIPO, PROVEEDORES_POR_TIPO, TIPOS, esProveedor, esTipo, type Proveedor, type Tipo } from "../campos";
 import estilos from "../../../empresas.module.css";
@@ -24,14 +25,12 @@ export function FormularioCanal({ tenantId }: { tenantId: string }) {
     if (!PROVEEDORES_POR_TIPO[nuevo].includes(proveedor)) setProveedor(PROVEEDORES_POR_TIPO[nuevo][0]);
   }
 
+  // WhatsApp por Meta tiene su alta guiada (con comprobación en Meta); el resto, el formulario de credenciales.
+  const conGuia = tipo === "WHATSAPP" && proveedor === "META_CLOUD";
+
   return (
-    <form action={accion} className={estilos.formulario}>
-      {estado.error ? (
-        <p role="alert" className={estilos.aviso}>
-          {estado.error}
-        </p>
-      ) : null}
-      <input type="hidden" name="tenant_id" value={tenantId} />
+    <>
+      <div className={estilos.formulario}>
       <div className={estilos.campo}>
         <label className={estilos.etiqueta} htmlFor="tipo">
           Tipo
@@ -59,6 +58,19 @@ export function FormularioCanal({ tenantId }: { tenantId: string }) {
           <p className={estilos.ayuda}>Este proveedor nunca envía solo: cada mensaje lo manda una persona.</p>
         ) : null}
       </div>
+      </div>
+      {conGuia ? (
+        <AltaWhatsapp tenantId={tenantId} />
+      ) : (
+    <form action={accion} className={estilos.formulario}>
+      {estado.error ? (
+        <p role="alert" className={estilos.aviso}>
+          {estado.error}
+        </p>
+      ) : null}
+      <input type="hidden" name="tenant_id" value={tenantId} />
+      <input type="hidden" name="tipo" value={tipo} />
+      <input type="hidden" name="proveedor" value={proveedor} />
       <div className={estilos.campo}>
         <label className={estilos.etiqueta} htmlFor="identificador">
           Identificador
@@ -104,5 +116,7 @@ export function FormularioCanal({ tenantId }: { tenantId: string }) {
         {pendiente ? "Dando de alta…" : "Dar de alta el canal"}
       </button>
     </form>
+      )}
+    </>
   );
 }

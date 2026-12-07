@@ -7,7 +7,7 @@ import { leerSesion } from "@/lib/sesion";
 import { CAMPOS, PROVEEDORES_POR_TIPO, esProveedor, esTipo, type Proveedor } from "./campos";
 
 /**
- * Las tres Server Actions de Canales: la pantalla más sensible de la consola, porque por acá
+ * Las Server Actions de Canales: la pantalla más sensible de la consola, porque por acá
  * pasan las credenciales de WhatsApp de cada empresa.
  *
  * Reglas del archivo (la regla de secretos es el trabajo, no un detalle):
@@ -28,6 +28,17 @@ export type EstadoAlta = {
   error?: string;
   /** Lo NO secreto que se escribió, para no obligar a escribirlo de nuevo tras un error. */
   valores?: { tipo: string; proveedor: string; identificador: string; identificador_externo: string };
+};
+
+export type CampoAltaWhatsapp = "waba_id" | "phone_number_id" | "access_token";
+
+export type EstadoAltaWhatsapp = {
+  error?: string;
+  /** El campo al que apunta el error, para marcarlo en el formulario. */
+  campo?: CampoAltaWhatsapp;
+  /** Los ids (NO secretos) que se escribieron. El token jamás vuelve. */
+  valores?: { waba_id: string; phone_number_id: string };
+  hecho?: { telefono: string; nombre_verificado: string | null; resultado: "CREADO" | "ACTUALIZADO" | "REACTIVADO"; avisos: string[] };
 };
 
 export type EstadoRenovar = { error?: string; hecho?: boolean };
@@ -163,5 +174,82 @@ export async function leerVerifyToken(_previo: EstadoVerifyToken, formData: Form
   } catch (error) {
     if (error instanceof ErrorApi && error.status === 404) return { error: "Ese canal ya no existe en esta empresa." };
     return { error: "No pudimos leer el verify token ahora. Probá de nuevo en un momento." };
+  }
+}
+
+type RespuestaAltaWhatsapp = {
+  telefono: string;
+  nombre_verificado: string | null;
+  resultado: "CREADO" | "ACTUALIZADO" | "REACTIVADO";
+  avisos: string[];
+};
+
+const SOLO_DIGITOS = /^\d{1,30}$/;
+const TEXTO_REVISAR_DATOS = "Revisá los datos: los ids son sólo números y el token no puede estar vacío.";
+
+/** Tabla propia por `codigo` de la API: nunca se muestra su `message`. */
+const ERRORES_ALTA_WHATSAPP: Record<string, { campo?: CampoAltaWhatsapp; texto: (estado: string) => string }> = {
+  NO_CONFIGURADO: { texto: () => "Falta configurar la app de Meta en el servidor (META_APP_ID, META_APP_SECRET y META_WEBHOOK_VERIFY_TOKEN)." },
+  TOKEN_INVALIDO: { campo: "access_token", texto: () => "El token no es válido o venció. Generá uno nuevo en el negocio del cliente." },
+  TOKEN_OTRA_APP: { campo: "access_token", texto: () => "Ese token es de otra app de Meta. Generalo para nuestra app." },
+  TOKEN_SIN_PERMISOS: {
+    campo: "access_token",
+    texto: () =>
+      "El token no tiene permiso sobre esa cuenta de WhatsApp. Revisá que el usuario de sistema tenga la cuenta asignada y los permisos whatsapp_business_management y whatsapp_business_messaging.",
+  },
+  NUMERO_NO_ENCONTRADO: { campo: "phone_number_id", texto: () => "Meta no encuentra ese número con este token. Revisá el id del número." },
+  NUMERO_DE_OTRA_WABA: { campo: "phone_number_id", texto: () => "Ese número no pertenece a esa cuenta de WhatsApp." },
+  NUMERO_SIN_REGISTRAR: {
+    campo: "phone_number_id",
+    texto: () => "El número todavía no está registrado. Registralo con el MCP (whatsapp_biz_register_phone_number) y volvé a intentar.",
+  },
+  NUMERO_NO_DISPONIBLE: { campo: "phone_number_id", texto: (estado) => `Meta muestra el número como ${estado}; no se puede conectar así.` },
+  SUSCRIPCION_FALLIDA: { texto: () => "No se pudo suscribir nuestra app a la cuenta de WhatsApp. Probá de nuevo; si sigue, revisá los permisos del token." },
+  META_NO_RESPONDE: { texto: () => "Meta no respondió. Probá de nuevo en un momento." },
+  NUMERO_DE_OTRA_EMPRESA: { campo: "phone_number_id", texto: () => "Ese número ya está conectado a otra empresa." },
+  NUMERO_EN_EMPRESA_DE_BAJA: { campo: "phone_number_id", texto: () => "Ese número figura en una empresa dada de baja; hay que liberarlo primero." },
+};
+
+function errorDeAltaWhatsapp(error: unknown): { error: string; campo?: CampoAltaWhatsapp } {
+  if (error instanceof ErrorApi) {
+    const cuerpo = (error.cuerpo ?? {}) as { codigo?: unknown; estado?: unknown };
+    const entrada = typeof cuerpo.codigo === "string" && Object.hasOwn(ERRORES_ALTA_WHATSAPP, cuerpo.codigo) ? ERRORES_ALTA_WHATSAPP[cuerpo.codigo] : undefined;
+    if (entrada) {
+      // El estado viene de Meta vía la API: sólo se muestra si parece un estado (MAYÚSCULAS y guiones bajos).
+      const estado = typeof cuerpo.estado === "string" && /^[A-Z_]{1,30}$/.test(cuerpo.estado) ? cuerpo.estado : "desconocido";
+      return { error: entrada.texto(estado), ...(entrada.campo ? { campo: entrada.campo } : {}) };
+    }
+    if (error.status === 400) return { error: TEXTO_REVISAR_DATOS };
+  }
+  return { error: "No pudimos dar de alta el número ahora. Probá de nuevo en un momento." };
+}
+
+export async function altaWhatsapp(_previo: EstadoAltaWhatsapp, formData: FormData): Promise<EstadoAltaWhatsapp> {
+  await exigirSesion();
+  const tenantId = texto(formData, "tenant_id");
+  const valores = { waba_id: texto(formData, "waba_id").trim(), phone_number_id: texto(formData, "phone_number_id").trim() };
+  // El token se recorta y se manda; no entra en `valores` ni en ningún estado devuelto.
+  const accessToken = texto(formData, "access_token").trim();
+  if (!UUID.test(tenantId)) return { valores, error: "Esa empresa no existe." };
+  if (!SOLO_DIGITOS.test(valores.waba_id)) return { valores, campo: "waba_id", error: TEXTO_REVISAR_DATOS };
+  if (!SOLO_DIGITOS.test(valores.phone_number_id)) return { valores, campo: "phone_number_id", error: TEXTO_REVISAR_DATOS };
+  if (!accessToken || accessToken.length > 4096) return { valores, campo: "access_token", error: TEXTO_REVISAR_DATOS };
+
+  try {
+    const r = await apiFetch<RespuestaAltaWhatsapp>(`/operador/empresas/${tenantId}/canales/whatsapp`, {
+      method: "POST",
+      body: JSON.stringify({ waba_id: valores.waba_id, phone_number_id: valores.phone_number_id, access_token: accessToken }),
+    });
+    // Se copian campo por campo: lo que la API agregue por su cuenta no pasa al navegador.
+    return {
+      hecho: {
+        telefono: r.telefono,
+        nombre_verificado: r.nombre_verificado ?? null,
+        resultado: r.resultado,
+        avisos: Array.isArray(r.avisos) ? r.avisos.filter((a): a is string => typeof a === "string") : [],
+      },
+    };
+  } catch (error) {
+    return { valores, ...errorDeAltaWhatsapp(error) };
   }
 }

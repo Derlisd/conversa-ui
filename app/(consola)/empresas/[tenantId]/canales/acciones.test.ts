@@ -17,7 +17,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { ErrorApi } from "@/lib/api";
-import { altaCanal, leerVerifyToken, renovarCredenciales } from "./acciones";
+import { altaCanal, altaWhatsapp, leerVerifyToken, renovarCredenciales } from "./acciones";
 
 const TENANT = "11111111-1111-4111-8111-111111111111";
 const CANAL = "22222222-2222-4222-8222-222222222222";
@@ -150,5 +150,95 @@ describe("verify token", () => {
   it("un canal ajeno da 'no existe', sin el cuerpo", async () => {
     mocks.apiFetch.mockRejectedValue(new ErrorApi(404, { message: "CUERPO" }, "/x"));
     expect(await leerVerifyToken({}, formulario(datos))).toEqual({ error: "Ese canal ya no existe en esta empresa." });
+  });
+});
+
+describe("alta guiada de WhatsApp", () => {
+  const RUTA = `/operador/empresas/${TENANT}/canales/whatsapp`;
+  const campos = { tenant_id: TENANT, waba_id: " 111222 ", phone_number_id: " 333444 ", access_token: `  ${TOKEN_INVENTADO}  ` };
+
+  it("manda waba_id, phone_number_id y access_token recortados a la ruta nueva", async () => {
+    mocks.apiFetch.mockResolvedValue({ telefono: "+595981000000", nombre_verificado: null, resultado: "CREADO", avisos: [] });
+    await altaWhatsapp({}, formulario(campos));
+    const [ruta, init] = mocks.apiFetch.mock.calls[0];
+    expect(ruta).toBe(RUTA);
+    expect(init.method).toBe("POST");
+    expect(JSON.parse(init.body)).toEqual({ waba_id: "111222", phone_number_id: "333444", access_token: TOKEN_INVENTADO });
+  });
+
+  it("al terminar devuelve sólo lo no secreto de la respuesta", async () => {
+    mocks.apiFetch.mockResolvedValue({
+      canal_id: CANAL,
+      telefono: "+595981000000",
+      nombre_verificado: "Tienda",
+      calidad: "GREEN",
+      estado: "CONNECTED",
+      resultado: "ACTUALIZADO",
+      avisos: ["aviso uno"],
+    });
+    expect(await altaWhatsapp({}, formulario(campos))).toEqual({
+      hecho: { telefono: "+595981000000", nombre_verificado: "Tienda", resultado: "ACTUALIZADO", avisos: ["aviso uno"] },
+    });
+  });
+
+  const casos: [number, Record<string, unknown>, string | undefined, string][] = [
+    [503, { codigo: "NO_CONFIGURADO" }, undefined, "Falta configurar la app de Meta en el servidor (META_APP_ID, META_APP_SECRET y META_WEBHOOK_VERIFY_TOKEN)."],
+    [401, { codigo: "TOKEN_INVALIDO" }, "access_token", "El token no es válido o venció. Generá uno nuevo en el negocio del cliente."],
+    [400, { codigo: "TOKEN_OTRA_APP" }, "access_token", "Ese token es de otra app de Meta. Generalo para nuestra app."],
+    [403, { codigo: "TOKEN_SIN_PERMISOS" }, "access_token", "El token no tiene permiso sobre esa cuenta de WhatsApp. Revisá que el usuario de sistema tenga la cuenta asignada y los permisos whatsapp_business_management y whatsapp_business_messaging."],
+    [404, { codigo: "NUMERO_NO_ENCONTRADO" }, "phone_number_id", "Meta no encuentra ese número con este token. Revisá el id del número."],
+    [400, { codigo: "NUMERO_DE_OTRA_WABA" }, "phone_number_id", "Ese número no pertenece a esa cuenta de WhatsApp."],
+    [400, { codigo: "NUMERO_SIN_REGISTRAR" }, "phone_number_id", "El número todavía no está registrado. Registralo con el MCP (whatsapp_biz_register_phone_number) y volvé a intentar."],
+    [400, { codigo: "NUMERO_NO_DISPONIBLE", estado: "BANNED" }, "phone_number_id", "Meta muestra el número como BANNED; no se puede conectar así."],
+    [502, { codigo: "SUSCRIPCION_FALLIDA" }, undefined, "No se pudo suscribir nuestra app a la cuenta de WhatsApp. Probá de nuevo; si sigue, revisá los permisos del token."],
+    [502, { codigo: "META_NO_RESPONDE" }, undefined, "Meta no respondió. Probá de nuevo en un momento."],
+    [409, { codigo: "NUMERO_DE_OTRA_EMPRESA" }, "phone_number_id", "Ese número ya está conectado a otra empresa."],
+    [409, { codigo: "NUMERO_EN_EMPRESA_DE_BAJA" }, "phone_number_id", "Ese número figura en una empresa dada de baja; hay que liberarlo primero."],
+    [400, { message: ["waba_id must match"] }, undefined, "Revisá los datos: los ids son sólo números y el token no puede estar vacío."],
+  ];
+  it.each(casos)("cada código de error (%i %j) → su texto y su campo", async (status, cuerpo, campo, texto) => {
+    mocks.apiFetch.mockRejectedValue(new ErrorApi(status, { ...cuerpo, message: "TEXTO DE LA API" }, RUTA));
+    const r = await altaWhatsapp({}, formulario(campos));
+    expect(r.error).toBe(texto);
+    expect(r.campo).toBe(campo);
+    expect(r.valores).toEqual({ waba_id: "111222", phone_number_id: "333444" });
+    expect(r.hecho).toBeUndefined();
+  });
+
+  it("un estado de número raro no se copia a la pantalla", async () => {
+    mocks.apiFetch.mockRejectedValue(new ErrorApi(400, { codigo: "NUMERO_NO_DISPONIBLE", estado: "<b>x</b> con espacios" }, RUTA));
+    const r = await altaWhatsapp({}, formulario(campos));
+    expect(r.error).toBe("Meta muestra el número como desconocido; no se puede conectar así.");
+  });
+
+  it("un error sin código conocido da un mensaje genérico", async () => {
+    mocks.apiFetch.mockRejectedValue(new ErrorApi(500, { message: "boom" }, RUTA));
+    expect((await altaWhatsapp({}, formulario(campos))).error).toBe("No pudimos dar de alta el número ahora. Probá de nuevo en un momento.");
+    mocks.apiFetch.mockRejectedValue(new Error("red"));
+    expect((await altaWhatsapp({}, formulario(campos))).error).toBe("No pudimos dar de alta el número ahora. Probá de nuevo en un momento.");
+  });
+
+  it("el token nunca está en el estado devuelto, ni tras un error ni tras el éxito", async () => {
+    mocks.apiFetch.mockRejectedValue(new ErrorApi(401, { codigo: "TOKEN_INVALIDO" }, RUTA));
+    expect(JSON.stringify(await altaWhatsapp({}, formulario(campos)))).not.toContain(TOKEN_INVENTADO);
+    mocks.apiFetch.mockResolvedValue({ telefono: "+1", nombre_verificado: null, resultado: "CREADO", avisos: [], access_token: TOKEN_INVENTADO });
+    expect(JSON.stringify(await altaWhatsapp({}, formulario(campos)))).not.toContain(TOKEN_INVENTADO);
+  });
+
+  it("valida en el servidor sin llamar a la API: ids no numéricos, token vacío, empresa inválida", async () => {
+    const malos = [
+      { ...campos, waba_id: "12ab" },
+      { ...campos, phone_number_id: "" },
+      { ...campos, access_token: "   " },
+      { ...campos, tenant_id: "nada" },
+    ];
+    for (const m of malos) expect((await altaWhatsapp({}, formulario(m))).error).toBeTruthy();
+    expect(mocks.apiFetch).not.toHaveBeenCalled();
+  });
+
+  it("sin sesión → redirect a /entrar", async () => {
+    mocks.leerSesion.mockResolvedValue(null);
+    await expect(altaWhatsapp({}, formulario(campos))).rejects.toThrow("REDIRECT /entrar");
+    expect(mocks.apiFetch).not.toHaveBeenCalled();
   });
 });
