@@ -14,12 +14,13 @@ import estilos from "./panel.module.css";
  * del panel que contenga "Secciones" dejaría esa prueba sin forma de fallar. Dos públicos distintos, dos landmarks
  * con nombres distintos.
  *
- * Son las cinco pantallas que hay. Una pantalla nueva del panel entra acá A MANO: no hay otra lista de las pantallas del panel
+ * Son las seis pantallas que hay. Una pantalla nueva del panel entra acá A MANO: no hay otra lista de las pantallas del panel
  * que la gobierne (el matcher de `proxy.ts` sí está atado por test, pero no dice cómo se llama cada una).
  */
 export const SECCIONES_DEL_PANEL = [
   { href: "/mi-empresa", nombre: "Mi empresa" },
   { href: "/canales", nombre: "Canales" },
+  { href: "/bot", nombre: "Bot" },
   { href: "/llaves", nombre: "Llaves de API" },
   { href: "/hosts", nombre: "Hosts permitidos" },
   { href: "/webhooks", nombre: "Webhooks" },

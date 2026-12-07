@@ -123,3 +123,10 @@ export type WebhookDelPanel = {
 export const leerMisLlaves = () => leerSeccionDelPanel<LlaveDelPanel[]>("/api-keys");
 export const leerMisHosts = () => leerSeccionDelPanel<HostDelPanel[]>("/hosts-permitidos");
 export const leerMisWebhooks = () => leerSeccionDelPanel<WebhookDelPanel[]>("/mi-empresa/webhooks-salientes");
+
+export const DIAS_DEL_BOT = ["lun", "mar", "mie", "jue", "vie", "sab", "dom"] as const;
+export type DiaDelBot = (typeof DIAS_DEL_BOT)[number];
+export type HorarioDelBot = Partial<Record<DiaDelBot, { desde: string; hasta: string }[]>>;
+/** `GET/PUT /panel/bot`: `erp_vinculado` lo calcula la API; sin ERP no se puede activar (422). */
+export type BotDelPanel = { activo: boolean; instrucciones: string; horario: HorarioDelBot; erp_vinculado: boolean };
+export const leerMiBot = () => leerSeccionDelPanel<BotDelPanel>("/panel/bot");
