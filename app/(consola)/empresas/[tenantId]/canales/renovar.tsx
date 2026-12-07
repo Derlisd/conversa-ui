@@ -25,6 +25,12 @@ export function RenovarCredenciales({ tenantId, canalId, proveedor }: { tenantId
         <p className={estilos.ayuda} style={{ marginBottom: 14 }}>
           Reemplaza todas las credenciales del canal: completá todos los campos. Lo anterior no se muestra ni se conserva.
         </p>
+        {proveedor === "META_CLOUD" ? (
+          <p className={estilos.ayuda} style={{ marginBottom: 14 }} data-testid="ayuda-alta-guiada">
+            Si este número se conectó con el alta guiada, para cambiar el token repetí el alta guiada con los mismos ids; acá el
+            App secret tiene que ser el de la app de la plataforma.
+          </p>
+        ) : null}
         {estado.error ? (
           <p role="alert" className={estilos.aviso}>
             {estado.error}
