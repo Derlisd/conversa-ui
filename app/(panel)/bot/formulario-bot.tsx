@@ -27,7 +27,7 @@ export function FormularioBot({ bot, plantillas }: { bot: BotDelPanel; plantilla
     setPrendidas([...plantilla.herramientas.filter((n) => disponibles.has(n)), ...conservadas]);
   };
   const [cerrados, setCerrados] = useState<Record<string, boolean>>(() =>
-    Object.fromEntries(DIAS_DEL_BOT.map((d) => [d, !bot.horario[d]?.[0]])),
+    Object.fromEntries(DIAS_DEL_BOT.map((d) => [d, !bot.horario[d]?.length])),
   );
   return (
     <form action={accion} className={estilos.formulario}>
@@ -119,13 +119,18 @@ export function FormularioBot({ bot, plantillas }: { bot: BotDelPanel; plantilla
       </fieldset>
       <fieldset className={estilos.campo}>
         <legend className={estilos.etiqueta}>Horario de atención</legend>
+        {DIAS_DEL_BOT.every((d) => cerrados[d]) ? <p className={estilos.nota}>Sin días cargados, el bot considera que siempre hay alguien del equipo.</p> : null}
         {DIAS_DEL_BOT.map((dia) => {
-          const rango = bot.horario[dia]?.[0];
+          const rangos = bot.horario[dia]?.length ? bot.horario[dia] : [{ desde: "08:00", hasta: "17:00" }];
           return (
             <div key={dia} className={estilos.casilla}>
               <span>{NOMBRE_DEL_DIA[dia]}</span>
-              <input type="time" name={`${dia}_desde`} defaultValue={rango?.desde ?? "08:00"} disabled={cerrados[dia]} aria-label={`${NOMBRE_DEL_DIA[dia]}, desde`} className={estilos.entrada} />
-              <input type="time" name={`${dia}_hasta`} defaultValue={rango?.hasta ?? "17:00"} disabled={cerrados[dia]} aria-label={`${NOMBRE_DEL_DIA[dia]}, hasta`} className={estilos.entrada} />
+              {rangos.map((rango, i) => (
+                <span key={i}>
+                  <input type="time" name={`${dia}_desde`} defaultValue={rango.desde} disabled={cerrados[dia]} aria-label={`${NOMBRE_DEL_DIA[dia]}, desde${rangos.length > 1 ? ` (tramo ${i + 1})` : ""}`} className={estilos.entrada} />
+                  <input type="time" name={`${dia}_hasta`} defaultValue={rango.hasta} disabled={cerrados[dia]} aria-label={`${NOMBRE_DEL_DIA[dia]}, hasta${rangos.length > 1 ? ` (tramo ${i + 1})` : ""}`} className={estilos.entrada} />
+                </span>
+              ))}
               <label className={estilos.casilla}>
                 <input type="checkbox" name={`${dia}_cerrado`} checked={cerrados[dia]} onChange={(e) => setCerrados((c) => ({ ...c, [dia]: e.target.checked }))} />
                 Cerrado

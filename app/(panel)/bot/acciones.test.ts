@@ -65,9 +65,10 @@ describe("guardarBotAction", () => {
     expect((await guardarBotAction({}, form([["instrucciones", "x".repeat(2001)]]))).error).toContain("2000");
     expect(mocks.apiFetch).not.toHaveBeenCalled();
   });
-  it("un 422 devuelve el mensaje de la API", async () => {
-    mocks.apiFetch.mockRejectedValue(new ErrorApi(422, { message: "Primero vinculá el ERP." }, "/panel/bot"));
-    expect((await guardarBotAction({}, form([["activo", "on"]]))).error).toBe("Primero vinculá el ERP.");
+  it("un día con dos tramos viaja completo en el PUT", async () => {
+    mocks.apiFetch.mockResolvedValue({});
+    await guardarBotAction({}, form([["lun_desde", "08:00"], ["lun_hasta", "12:00"], ["lun_desde", "14:00"], ["lun_hasta", "18:00"]]));
+    expect(JSON.parse(mocks.apiFetch.mock.calls[0][1].body).horario).toEqual({ lun: [{ desde: "08:00", hasta: "12:00" }, { desde: "14:00", hasta: "18:00" }] });
   });
   it("sin sesión va a /entrar; 403 a /sin-acceso; 401 y 500 dan texto propio sin el cuerpo", async () => {
     mocks.leerSesion.mockResolvedValueOnce(null);

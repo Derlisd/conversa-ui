@@ -12,7 +12,7 @@ import { leerSesion } from "@/lib/sesion";
  * - La sesión se juzga por la cookie antes de llamar a la API; la empresa la pone la sesión.
  * - Un día marcado «Cerrado» (o sin horas) no viaja en el horario: la API entiende "ausente" como cerrado.
  * - Las herramientas viajan como lista de nombres (`herramienta`); una no disponible pero prendida llega por un campo oculto y se conserva.
- * - El 400/422 de la API trae un `message` pensado para la persona: es el único cuerpo que se muestra.
+ * - El 400 de la API trae un `message` pensado para la persona: es el único cuerpo que se muestra.
  */
 export type EstadoBot = { error?: string; guardado?: boolean };
 
@@ -35,12 +35,18 @@ export async function guardarBotAction(_previo: EstadoBot, formData: FormData): 
   const horario: HorarioDelBot = {};
   for (const dia of DIAS_DEL_BOT) {
     if (formData.get(`${dia}_cerrado`) !== null) continue;
-    const desde = texto(formData, `${dia}_desde`);
-    const hasta = texto(formData, `${dia}_hasta`);
-    if (!desde && !hasta) continue;
-    if (!HORA.test(desde) || !HORA.test(hasta)) return { error: "Completá las horas de cada día abierto, o marcalo como cerrado." };
-    if (desde >= hasta) return { error: "En cada día, la hora de apertura tiene que ser anterior a la de cierre." };
-    horario[dia] = [{ desde, hasta }];
+    const desdes = formData.getAll(`${dia}_desde`).map((v) => (typeof v === "string" ? v : ""));
+    const hastas = formData.getAll(`${dia}_hasta`).map((v) => (typeof v === "string" ? v : ""));
+    const rangos: { desde: string; hasta: string }[] = [];
+    for (let i = 0; i < Math.max(desdes.length, hastas.length); i++) {
+      const desde = desdes[i] ?? "";
+      const hasta = hastas[i] ?? "";
+      if (!desde && !hasta) continue;
+      if (!HORA.test(desde) || !HORA.test(hasta)) return { error: "Completá las horas de cada día abierto, o marcalo como cerrado." };
+      if (desde >= hasta) return { error: "En cada día, la hora de apertura tiene que ser anterior a la de cierre." };
+      rangos.push({ desde, hasta });
+    }
+    if (rangos.length) horario[dia] = rangos;
   }
 
   try {
@@ -50,7 +56,7 @@ export async function guardarBotAction(_previo: EstadoBot, formData: FormData): 
     });
   } catch (error) {
     irASinAccesoSi403(error);
-    if (error instanceof ErrorApi && (error.status === 422 || error.status === 400)) return { error: mensajeDe422(error.cuerpo) };
+    if (error instanceof ErrorApi && error.status === 400) return { error: mensajeDe400(error.cuerpo) };
     if (error instanceof ErrorApi && error.status === 429) return { error: "Demasiados intentos seguidos. Esperá un minuto y probá de nuevo." };
     return { error: "No pudimos guardar los cambios ahora. Probá de nuevo en un momento." };
   }
@@ -58,7 +64,7 @@ export async function guardarBotAction(_previo: EstadoBot, formData: FormData): 
   return { guardado: true };
 }
 
-function mensajeDe422(cuerpo: unknown): string {
+function mensajeDe400(cuerpo: unknown): string {
   const m = typeof cuerpo === "object" && cuerpo !== null ? (cuerpo as { message?: unknown }).message : undefined;
   const texto = Array.isArray(m) ? m.filter((x) => typeof x === "string").join(" ") : m;
   return typeof texto === "string" && texto ? texto : "No se pudo guardar: revisá los datos.";
