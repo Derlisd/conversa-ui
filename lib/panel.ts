@@ -121,7 +121,9 @@ export type WebhookDelPanel = {
   baja_en: string | null;
 };
 
-export const leerMisLlaves = () => leerSeccionDelPanel<LlaveDelPanel[]>("/api-keys");
+/** Qué llaves lista `GET /api-keys?estado=`: la API devuelve las activas si no se le dice nada. */
+export type EstadoDeLlaves = "activas" | "revocadas" | "todas";
+export const leerMisLlaves = (estado?: EstadoDeLlaves) => leerSeccionDelPanel<LlaveDelPanel[]>(estado ? `/api-keys?estado=${estado}` : "/api-keys");
 export const leerMisHosts = () => leerSeccionDelPanel<HostDelPanel[]>("/hosts-permitidos");
 export const leerMisWebhooks = () => leerSeccionDelPanel<WebhookDelPanel[]>("/mi-empresa/webhooks-salientes");
 
