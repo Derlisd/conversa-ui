@@ -62,6 +62,21 @@ describe("guardarBotAction", () => {
     await guardarBotAction({}, form([]));
     expect(JSON.parse(mocks.apiFetch.mock.calls[1][1].body)).not.toHaveProperty("max_pedidos_24h");
   });
+  it("los datos que pide al cliente viajan completos si el formulario los trae, y si no, no viajan", async () => {
+    mocks.apiFetch.mockResolvedValue({});
+    await guardarBotAction({}, form([["dc_cedula", "on"], ["dc_factura", "preguntar"], ["dc_ubicacion", "obligatoria"]]));
+    expect(JSON.parse(mocks.apiFetch.mock.calls[0][1].body).datos_cliente).toEqual({ cedula: true, factura: "preguntar", ubicacion: "obligatoria" });
+    await guardarBotAction({}, form([["dc_factura", "si_pide"], ["dc_ubicacion", "no"]]));
+    expect(JSON.parse(mocks.apiFetch.mock.calls[1][1].body).datos_cliente).toEqual({ cedula: false, factura: "si_pide", ubicacion: "no" });
+    await guardarBotAction({}, form([["instrucciones", ""]]));
+    expect(JSON.parse(mocks.apiFetch.mock.calls[2][1].body)).not.toHaveProperty("datos_cliente");
+  });
+  it("rechaza opciones inválidas de datos del cliente sin llamar a la API", async () => {
+    mocks.apiFetch.mockClear();
+    expect((await guardarBotAction({}, form([["dc_factura", "xx"], ["dc_ubicacion", "no"]]))).error).toBeDefined();
+    expect((await guardarBotAction({}, form([["dc_factura", "si_pide"], ["dc_ubicacion", "xx"]]))).error).toBeDefined();
+    expect(mocks.apiFetch).not.toHaveBeenCalled();
+  });
   it.each(["0", "21", "2.5", "abc", "", "-1"])("rechaza el tope «%s» con el texto de la API, sin llamar a la API", async (valor) => {
     const r = await guardarBotAction({}, form([["max_pedidos_24h", valor]]));
     expect(r.error).toBe("El tope de pedidos por cliente debe ser un número entero entre 1 y 20.");

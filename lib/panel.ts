@@ -142,7 +142,13 @@ export type BotDelPanel = {
   erp_vinculado: boolean;
   /** Pedidos por cliente en 24 h por el chat (1–20). Una API vieja no lo manda: se toma como 3. */
   max_pedidos_24h?: number;
+  /** Qué datos pide el bot al cliente nuevo. Una API vieja no lo manda: se toma el valor por defecto y no se envía. */
+  datos_cliente?: DatosClienteDelBot;
 };
+export type FacturaDelBot = "si_pide" | "preguntar";
+export type UbicacionDelBot = "no" | "pedir" | "obligatoria";
+export type DatosClienteDelBot = { cedula: boolean; factura: FacturaDelBot; ubicacion: UbicacionDelBot };
+export const DATOS_CLIENTE_POR_DEFECTO: DatosClienteDelBot = { cedula: false, factura: "si_pide", ubicacion: "no" };
 export type PlantillaDelBot = { nombre: string; instrucciones: string; herramientas: string[]; informacion: string };
 export const leerMiBot = () => leerSeccionDelPanel<BotDelPanel>("/panel/bot");
 export const leerPlantillasDelBot = () => leerSeccionDelPanel<Partial<Record<RubroDelBot, PlantillaDelBot>>>("/panel/bot/plantillas");
