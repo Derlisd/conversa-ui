@@ -19,7 +19,9 @@ export const metadata = { title: "Equipo — Novasis Conecta" };
  */
 export default async function Equipo({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await connection();
-  const consulta = leerConsulta(await searchParams);
+  const params = await searchParams;
+  const consulta = leerConsulta(params);
+  const emailInicial = typeof params.email === "string" ? params.email.slice(0, 200) : "";
   const lectura = await leerMisPersonas(consulta);
   const yo = (await leerSesion())?.usuarioId;
   // Una página que ya no existe (se quitó gente, o una URL vieja): se va a la última, no se pinta una tabla vacía.
@@ -38,7 +40,7 @@ export default async function Equipo({ searchParams }: { searchParams: Promise<R
     <div className="flex flex-col gap-6">
       <PageHeader eyebrow="Accesos" titulo="Equipo" descripcion="Las personas que entran al panel y a las conversaciones de tu empresa. Invitá, cambiá el rol o quitá a quien ya no lo necesite." />
       <TablaEquipo filas={filas} total={lectura.total} consulta={consulta} />
-      <InvitarPersona />
+      <InvitarPersona emailInicial={emailInicial} />
     </div>
   );
 }

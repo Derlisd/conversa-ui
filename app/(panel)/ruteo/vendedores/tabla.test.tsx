@@ -1,0 +1,46 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
+vi.mock("./acciones", () => ({ vincularAction: vi.fn(), desvincularAction: vi.fn(), confirmarSugeridasAction: vi.fn() }));
+
+import type { FilaVendedor, PersonaOpcion } from "@/lib/ruteo-tipos";
+import { FormularioVinculo, personaInicial } from "./tabla";
+
+afterEach(cleanup);
+
+const ANA = "11111111-1111-4111-8111-111111111111";
+const BETO = "22222222-2222-4222-8222-222222222222";
+const personas: PersonaOpcion[] = [
+  { usuario_id: ANA, email: "ana@x.co" },
+  { usuario_id: BETO, email: "beto@x.co" },
+];
+const sugerida: FilaVendedor = { vendedor_ref: "V1", nombre: "Juan", email: "beto@x.co", activo: true, clientes_con_telefono: 10, estado: "sugerido", vinculo: null, sugerencia: { usuario_id: BETO, email: "beto@x.co" } };
+
+describe("vendedores", () => {
+  it("la fila sugerida trae preseleccionado al sugerido", () => {
+    expect(personaInicial(sugerida)).toBe(BETO);
+    render(<FormularioVinculo fila={sugerida} personas={personas} accion={vi.fn()} />);
+    expect((screen.getByLabelText("Persona que atiende a Juan") as HTMLSelectElement).value).toBe(BETO);
+  });
+
+  it("confirmar una sugerida llama a la acción con el usuario sugerido", async () => {
+    const accion = vi.fn(async () => ({ hecho: "ok" }));
+    render(<FormularioVinculo fila={sugerida} personas={personas} accion={accion as never} />);
+    await userEvent.click(screen.getByRole("button", { name: "Confirmar" }));
+    await waitFor(() => expect(accion).toHaveBeenCalled());
+    const [ref, , datos] = accion.mock.calls[0] as unknown as [string, unknown, FormData];
+    expect(ref).toBe("V1");
+    expect(datos.get("usuario_id")).toBe(BETO);
+    expect(datos.get("respaldo_usuario_id")).toBe("");
+  });
+
+  it("una fila ya vinculada muestra a su persona y el botón dice Guardar", () => {
+    const f: FilaVendedor = { ...sugerida, estado: "vinculado", sugerencia: null, vinculo: { id: "v", usuario_id: ANA, usuario_email: "ana@x.co", codigo: "ABCD", respaldo_usuario_id: null, respaldo_equipo_id: null, politica: null, roto: false, confirmado_en: null } };
+    render(<FormularioVinculo fila={f} personas={personas} accion={vi.fn()} />);
+    expect((screen.getByLabelText("Persona que atiende a Juan") as HTMLSelectElement).value).toBe(ANA);
+    expect(screen.getByRole("button", { name: "Guardar" })).toBeTruthy();
+  });
+});
