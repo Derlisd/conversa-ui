@@ -34,7 +34,7 @@ function formasDelMedio(medio: MedioDePagoDeLaTienda | undefined): MetodoOnlineD
 
 const sinSuscripcion = () => () => {};
 
-export function FormularioBot({ bot, plantillas, pagos }: { bot: BotDelPanel; plantillas: Partial<Record<RubroDelBot, PlantillaDelBot>>; pagos: MedioDePagoDeLaTienda[] | null }) {
+export function FormularioBot({ bot, plantillas, pagos, avisoSinErp }: { bot: BotDelPanel; plantillas: Partial<Record<RubroDelBot, PlantillaDelBot>>; pagos: MedioDePagoDeLaTienda[] | null; avisoSinErp: string | null }) {
   const [estado, accion, enviando] = useActionState<EstadoBot, FormData>(guardarBotAction, {});
   // Falso en el servidor y hasta hidratar: antes de eso el formulario todavía no responde a sus controles.
   const hidratado = useSyncExternalStore(sinSuscripcion, () => true, () => false);
@@ -56,6 +56,10 @@ export function FormularioBot({ bot, plantillas, pagos }: { bot: BotDelPanel; pl
   // Un medio guardado que ya no está en la tienda se muestra como «Ninguno en especial».
   const [pagoMedio, setPagoMedio] = useState<string | null>(ps.medio_id !== null && pagos?.some((p) => p.id === ps.medio_id) ? ps.medio_id : null);
   const [pagoMetodo, setPagoMetodo] = useState<MetodoOnlineDelBot | null>(ps.metodo);
+  // Si el medio guardado ya no está en la tienda no se borra al guardar: se sigue enviando tal cual hasta que se toque la sección.
+  const medioPerdido = pagos !== null && ps.medio_id !== null && !pagos.some((p) => p.id === ps.medio_id);
+  const [pagoTocado, setPagoTocado] = useState(false);
+  const conservaPago = medioPerdido && !pagoTocado;
   const medioElegido = pagos?.find((p) => p.id === pagoMedio);
   const formas = formasDelMedio(medioElegido);
   // Si la forma ya no aplica al medio elegido, se manda sin preferencia.
@@ -316,15 +320,18 @@ export function FormularioBot({ bot, plantillas, pagos }: { bot: BotDelPanel; pl
           <CardDescription>Cómo le propone el bot pagar el pedido al cliente.</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-5">
-          {pagos === null ? (
+          {pagos === null && avisoSinErp ? (
+            <Nota tono="info">{avisoSinErp}</Nota>
+          ) : pagos === null ? (
             <Nota tono="bad">No pudimos leer los medios de pago de la tienda.</Nota>
           ) : (
             <>
               <Campo etiqueta="Medio de pago que sugiere el bot" ayuda="El bot lo ofrece primero. El cliente puede elegir otro de los que tiene la tienda." className="max-w-xs">
-                {enviaPago ? <input type="hidden" name="pago_medio" value={pagoMedio ?? ""} /> : null}
+                {enviaPago ? <input type="hidden" name="pago_medio" value={conservaPago ? (ps.medio_id ?? "") : (pagoMedio ?? "")} /> : null}
                 <Select
                   value={pagoMedio ?? NINGUNO}
                   onValueChange={(v) => {
+                    setPagoTocado(true);
                     setPagoMedio(v === NINGUNO ? null : v);
                     setPagoMetodo(null);
                   }}
@@ -342,10 +349,14 @@ export function FormularioBot({ bot, plantillas, pagos }: { bot: BotDelPanel; pl
                   </SelectContent>
                 </Select>
               </Campo>
+              {conservaPago ? <p className="-mt-3 text-xs text-muted-foreground">El medio guardado ya no está en la tienda.</p> : null}
               {formas.length > 0 ? (
                 <Campo etiqueta="Forma de pago online que recomienda" ayuda="Solo aparecen las formas que ese medio ofrece." className="max-w-xs">
-                  {enviaPago ? <input type="hidden" name="pago_metodo" value={metodoVigente ?? ""} /> : null}
-                  <Select value={metodoVigente ?? SIN_PREFERENCIA} onValueChange={(v) => setPagoMetodo(v === SIN_PREFERENCIA ? null : (v as MetodoOnlineDelBot))}>
+                  {enviaPago ? <input type="hidden" name="pago_metodo" value={conservaPago ? (ps.metodo ?? "") : (metodoVigente ?? "")} /> : null}
+                  <Select value={metodoVigente ?? SIN_PREFERENCIA} onValueChange={(v) => {
+                      setPagoTocado(true);
+                      setPagoMetodo(v === SIN_PREFERENCIA ? null : (v as MetodoOnlineDelBot));
+                    }}>
                     <SelectTrigger className="w-full">
                       <SelectValue />
                     </SelectTrigger>
@@ -360,7 +371,7 @@ export function FormularioBot({ bot, plantillas, pagos }: { bot: BotDelPanel; pl
                   </Select>
                 </Campo>
               ) : enviaPago ? (
-                <input type="hidden" name="pago_metodo" value="" />
+                <input type="hidden" name="pago_metodo" value={conservaPago ? (ps.metodo ?? "") : ""} />
               ) : null}
             </>
           )}

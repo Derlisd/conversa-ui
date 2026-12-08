@@ -8,6 +8,7 @@ vi.mock("next/navigation", () => ({ unstable_rethrow: () => {}, redirect: vi.fn(
 vi.mock("@/lib/panel", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/panel")>()), leerMiBot: mocks.leerMiBot, leerPlantillasDelBot: mocks.leerPlantillasDelBot, leerPagosDelBot: mocks.leerPagosDelBot }));
 vi.mock("./acciones", () => ({ guardarBotAction: vi.fn() }));
 
+import { ErrorApi } from "@/lib/api";
 import Bot from "./page";
 
 const BOT = { activo: true, rubro: "OTRO", instrucciones: "", informacion: "", herramientas: [], herramientas_disponibles: [], erp_vinculado: false, horario: {} };
@@ -130,7 +131,7 @@ describe("pantalla Bot", () => {
     });
     it("con medio manual, ninguno o desconocido no muestra la forma y la manda vacía", async () => {
       mocks.leerPagosDelBot.mockResolvedValue(PAGOS);
-      for (const medio_id of ["m2", null, "borrado"]) {
+      for (const medio_id of ["m2", null]) {
         mocks.leerMiBot.mockResolvedValue({ ...BOT, pago_sugerido: { medio_id, metodo: "qr" } });
         const html = await render();
         expect(html).not.toContain("Forma de pago online que recomienda");
@@ -149,6 +150,22 @@ describe("pantalla Bot", () => {
       html = await render();
       expect(html).toContain("Medio de pago que sugiere el bot");
       expect(html).not.toContain('name="pago_medio"');
+    });
+    it("sin ERP (409 SIN_ERP) muestra el aviso de la API como nota neutra y no envía pago_sugerido", async () => {
+      mocks.leerPagosDelBot.mockRejectedValue(new ErrorApi(409, { codigo: "SIN_ERP", message: "Conectá tu tienda para elegir el medio de pago que sugiere el bot." }, "/panel/bot/pagos"));
+      mocks.leerMiBot.mockResolvedValue({ ...BOT, pago_sugerido: { medio_id: "m1", metodo: null } });
+      const html = await render();
+      expect(html).toContain("Conectá tu tienda para elegir el medio de pago que sugiere el bot.");
+      expect(html).not.toContain("No pudimos leer");
+      expect(html).not.toContain('name="pago_medio"');
+    });
+    it("un medio guardado que ya no está se muestra como ninguno con su nota y se sigue enviando tal cual", async () => {
+      mocks.leerPagosDelBot.mockResolvedValue(PAGOS);
+      mocks.leerMiBot.mockResolvedValue({ ...BOT, pago_sugerido: { medio_id: "borrado", metodo: "qr" } });
+      const html = await render();
+      expect(html).toContain("El medio guardado ya no está en la tienda.");
+      expect(html).toMatch(/<input[^>]*name="pago_medio"[^>]*value="borrado"/);
+      expect(html).toMatch(/<input[^>]*name="pago_metodo"[^>]*value="qr"/);
     });
   });
 });
