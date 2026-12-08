@@ -42,7 +42,7 @@ function AccionesPersona({ tenantId, p, propia }: { tenantId: string; p: FilaPer
       boton="Restablecer contraseña"
       contexto={p.email}
       titulo="Restablecer la contraseña"
-      mensaje={<>Se genera una contraseña nueva para {p.email}, la anterior deja de servir y se cierran las sesiones que tenga abiertas. Se muestra una sola vez.</>}
+      mensaje={<>Se genera una contraseña nueva para {p.email}, la anterior deja de servir y se cierran las sesiones que tenga abiertas en Conversa (la de la bandeja de Chatwoot no se cierra). Se muestra una sola vez.</>}
       confirmar="Restablecer la contraseña"
       enCurso="Restableciendo…"
       secreto={{ titulo: "Contraseña nueva", aviso: "Es la única vez que se muestra: pasásela a la persona ahora.", etiqueta: "Contraseña nueva" }}
