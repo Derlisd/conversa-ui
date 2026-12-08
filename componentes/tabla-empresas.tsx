@@ -1,10 +1,14 @@
 "use client";
 
+import type { ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import { Building2 } from "lucide-react";
-import { DataTable, EmptyState, Etiqueta, cn, type Columna } from "@/components/ui";
+import { BarraListado, DataTable, EmptyState, Etiqueta, cn, type Columna } from "@/components/ui";
 import { nivelDeTecho, porcentajeDeTecho, type FilaTablero } from "@/lib/alertas";
 import { formatearFecha, formatearNumero } from "@/lib/formato";
+import { hayBusqueda, type Consulta } from "@/lib/listado";
 import { ChipCanal } from "./chip-canal";
+import { useListado } from "./usar-listado";
 
 const DATO = "font-mono text-[12.5px] tabular-nums";
 
@@ -80,7 +84,18 @@ const COLUMNAS: Columna<FilaTablero>[] = [
   { id: "alta", encabezado: "Alta", prioridad: 3, celda: (f) => <span className={DATO}>{formatearFecha(f.creado_en)}</span> },
 ];
 
-export function TablaEmpresas({ filas }: { filas: FilaTablero[] }) {
+type Extra = {
+  barra?: ReactNode;
+  paginacion?: { pagina: number; totalPaginas: number; onCambiar: (pagina: number) => void };
+  filasPorPagina?: { valor: number; opciones: number[]; alCambiar: (n: number) => void };
+  total?: number;
+  cargando?: boolean;
+  vacio?: ReactNode;
+};
+
+const VACIO = <EmptyState icono={<Building2 className="size-5" aria-hidden />} titulo="Todavía no hay ninguna empresa dada de alta." />;
+
+function Tabla({ filas, barra, paginacion, filasPorPagina, total, cargando, vacio = VACIO }: { filas: FilaTablero[] } & Extra) {
   return (
     <section aria-labelledby="titulo-empresas" className="flex flex-col gap-2">
       <h2 id="titulo-empresas" className="font-mono text-[11px] font-medium tracking-[0.13em] text-muted-foreground uppercase">
@@ -92,12 +107,51 @@ export function TablaEmpresas({ filas }: { filas: FilaTablero[] }) {
         datos={filas}
         getFilaId={(f) => f.id}
         menuColumnas={false}
-        vacio={<EmptyState icono={<Building2 className="size-5" aria-hidden />} titulo="Todavía no hay ninguna empresa dada de alta." />}
+        barra={barra}
+        paginacion={paginacion}
+        filasPorPagina={filasPorPagina}
+        total={total}
+        cargando={cargando}
+        vacio={vacio}
       />
       <p className="m-0 text-[12.5px] leading-relaxed text-muted-foreground [&_b]:font-semibold [&_b]:text-ink">
         Los <b>fallados</b> ya están contados dentro de los mensajes: es la misma cifra que muestra Consumo. Las
         alertas de arriba miran siempre las últimas 24 horas; estas columnas, lo que va del mes (el techo es mensual).
       </p>
     </section>
+  );
+}
+
+/** La tabla sin paginar (todas las filas que se le pasan). */
+export function TablaEmpresas({ filas }: { filas: FilaTablero[] }) {
+  return <Tabla filas={filas} />;
+}
+
+/** La tabla de «Hoy»: paginada en el servidor, con búsqueda en la URL (las empresas con alertas vienen primero). */
+export function TablaEmpresasPaginada({ filas, consulta, total }: { filas: FilaTablero[]; consulta: Consulta; total: number }) {
+  const router = useRouter();
+  const lista = useListado({ ruta: "/hoy", consulta, total });
+  const buscando = hayBusqueda(consulta);
+  return (
+    <Tabla
+      filas={filas}
+      total={total}
+      cargando={lista.pendiente}
+      paginacion={lista.paginacion}
+      filasPorPagina={lista.filasPorPagina}
+      barra={<BarraListado busqueda={lista.busqueda("Buscar por nombre, identificador o RUC", "Buscar empresas")} conteo={buscando ? `${total} ${total === 1 ? "resultado" : "resultados"}` : `${total} empresas`} />}
+      vacio={
+        buscando ? (
+          <EmptyState
+            icono={<Building2 className="size-5" aria-hidden />}
+            titulo="Ninguna empresa coincide con la búsqueda."
+            descripcion="Probá con otro nombre o RUC."
+            accion={{ etiqueta: "Limpiar la búsqueda", onClick: () => router.push("/hoy") }}
+          />
+        ) : (
+          VACIO
+        )
+      }
+    />
   );
 }

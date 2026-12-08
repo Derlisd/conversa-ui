@@ -6,7 +6,7 @@ import { BarraListado, Campo, DataTable, EmptyState, Etiqueta, Select, SelectCon
 import { hayBusqueda, type Consulta } from "@/lib/listado";
 import { AccionConDialogo } from "../../accion-con-dialogo";
 import { DATO } from "../../estilos";
-import { useListado } from "../../usar-listado";
+import { useListado } from "@/componentes/usar-listado";
 import { bloquearPersona, cambiarRol, desbloquearPersona, quitarPersona, restablecerContrasena } from "./acciones-personas";
 import { CONFIG_PERSONAS } from "./config";
 import { SelectorRol } from "./selector-rol";

@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { ChevronLeft } from "lucide-react";
 import { Button, Card, Nota, PageHeader, cn } from "@/components/ui";

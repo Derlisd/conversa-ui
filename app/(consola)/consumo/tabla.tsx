@@ -9,7 +9,7 @@ import { formatearNumero } from "@/lib/formato";
 import { hayBusqueda, type Consulta } from "@/lib/listado";
 import type { FilaConsumo } from "@/lib/operador";
 import { DATO } from "../estilos";
-import { useListado } from "../usar-listado";
+import { useListado } from "@/componentes/usar-listado";
 import { CONFIG_CONSUMO, ETIQUETA_NIVEL, NIVELES } from "./config";
 
 const TODOS = "todos";

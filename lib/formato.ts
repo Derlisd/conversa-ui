@@ -121,13 +121,18 @@ export function rangoDePeriodo(cual: PeriodoDeConsumo, ahora: Date): { desde: Da
 
 /**
  * El encabezado de "Hoy": cuántas empresas hay y cuántas (empresas, no alertas) necesitan algo. `servicioConAlerta`: hay
- * una alerta que no es de ninguna empresa (la sonda). No cuenta como empresa, pero el texto no puede afirmar que nada
+ * una alerta que no es de ninguna empresa (la sonda). `completo` false: la lista está paginada y sólo se conocen las de la página. No cuenta como empresa, pero el texto no puede afirmar que nada
  * necesita atención con una alerta urgente justo debajo.
  */
-export function resumenDeHoy(empresas: number, conAlerta: number, servicioConAlerta = false): string {
+export function resumenDeHoy(empresas: number, conAlerta: number, servicioConAlerta = false, completo = true): string {
   if (empresas === 0) return "Todavía no hay ninguna empresa dada de alta.";
   const total = empresas === 1 ? "Una empresa conectada." : `${cantidadEnPalabras(empresas)} empresas conectadas.`;
   const servicio = servicioConAlerta ? " El servicio también necesita que hagas algo." : "";
+  // Con la lista paginada sólo se conocen las alertas de la página (las empresas con alertas vienen primero): no se afirma de las demás.
+  if (!completo) {
+    if (conAlerta === 0) return `${total} Ninguna de las primeras necesita que hagas algo.${servicio}`;
+    return `${total} ${conAlerta === 1 ? "Una" : cantidadEnPalabras(conAlerta)} de las primeras ${conAlerta === 1 ? "necesita" : "necesitan"} que hagas algo.${servicio}`;
+  }
   if (conAlerta === 0) return servicioConAlerta ? `${total} Ninguna empresa necesita que hagas algo, pero el servicio sí.` : `${total} Ninguna necesita que hagas algo.`;
   if (conAlerta === 1) return `${total} Una necesita que hagas algo.${servicio}`;
   return `${total} ${cantidadEnPalabras(conAlerta)} necesitan que hagas algo.${servicio}`;

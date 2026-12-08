@@ -6,7 +6,7 @@ import { Building2 } from "lucide-react";
 import { BarraListado, Campo, DataTable, EmptyState, Etiqueta, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, type Columna } from "@/components/ui";
 import { hayBusqueda, type Consulta } from "@/lib/listado";
 import { DATO } from "../estilos";
-import { useListado } from "../usar-listado";
+import { useListado } from "@/componentes/usar-listado";
 import { CONFIG_EMPRESAS } from "./config";
 
 export type FilaEmpresa = { id: string; nombre: string; slug: string; ruc: string | null; suspendida: boolean; canales: number; alta: string };

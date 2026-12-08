@@ -1,7 +1,11 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
+
 import type { CanalTablero, FilaTablero } from "@/lib/alertas";
-import { TablaEmpresas } from "./tabla-empresas";
+import { leerConsulta } from "@/lib/listado";
+import { TablaEmpresas, TablaEmpresasPaginada } from "./tabla-empresas";
 
 function fila(c: Partial<FilaTablero> = {}): FilaTablero {
   return {
@@ -78,5 +82,21 @@ describe("TablaEmpresas: el chip dice el estado de la sesión, no sólo si falla
   it("un canal NO_SONDEABLE dice que no se puede saber", () => {
     const html = render(fila({ canales: [canal({ estado: "NO_SONDEABLE", en: null, desde: null, rancio: false })] }));
     expect(html).toContain("? WA");
+  });
+});
+
+describe("TablaEmpresasPaginada", () => {
+  const dibujar = (filas: FilaTablero[], total: number, q: Record<string, string> = {}) =>
+    renderToStaticMarkup(<TablaEmpresasPaginada filas={filas} total={total} consulta={leerConsulta(q)} />);
+
+  it("trae el buscador y el conteo del total, no de la página", () => {
+    const h = dibujar([fila()], 45);
+    expect(h).toContain('aria-label="Buscar empresas"');
+    expect(h).toContain("45 empresas");
+  });
+  it("con búsqueda sin resultados lo dice y no afirma que no haya empresas", () => {
+    const h = dibujar([], 0, { q: "zzz" });
+    expect(h).toContain("Ninguna empresa coincide con la búsqueda.");
+    expect(h).not.toContain("Todavía no hay ninguna empresa");
   });
 });

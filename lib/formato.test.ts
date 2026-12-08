@@ -103,3 +103,11 @@ describe("rangoDePeriodo (el selector de Consumo usa meses calendario de Asunci√
     expect(r.hasta.toISOString()).toBe("2026-12-01T02:59:59.999Z");
   });
 });
+
+describe("resumenDeHoy con la lista paginada", () => {
+  it("no afirma nada de las empresas que no se ven", () => {
+    expect(resumenDeHoy(45, 0, false, false)).toBe("45 empresas conectadas. Ninguna de las primeras necesita que hagas algo.");
+    expect(resumenDeHoy(45, 2, false, false)).toBe("45 empresas conectadas. Dos de las primeras necesitan que hagas algo.");
+    expect(resumenDeHoy(45, 1, true, false)).toContain("Una de las primeras necesita que hagas algo. El servicio tambi√©n");
+  });
+});
