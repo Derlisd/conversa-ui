@@ -108,7 +108,7 @@ test("con Chatwoot caído sólo falla el enlace: mensaje legible, y el resto de 
   await expect(aviso).not.toContainText("boom");
   await page.goto("/empresas");
   await expect(page.getByRole("heading", { name: "Empresas", level: 1 })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Bandeja" }).first()).toBeVisible();
+  await expect(page.getByRole("table", { name: "Empresas" })).toBeVisible();
 });
 
 test("una empresa que no existe da 404", async ({ page }) => {

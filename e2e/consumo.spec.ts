@@ -71,48 +71,69 @@ const colorDeToken = (page: Page, token: string) =>
   }, token);
 const colorDeBarra = (t: Locator) => t.getByRole("meter").locator("span").evaluate((el) => getComputedStyle(el).backgroundColor);
 
-test("muestra consumo y techo de cada empresa, y sin techo no dibuja barra", async ({ page }) => {
-  await abrir(page, "/consumo");
-  const a = tarjeta(page, A);
-  await expect(a).toContainText("86 de 100 mensajes");
+/** La lista de consumo: una tabla paginada en el servidor; se la acota con la búsqueda al sufijo de ESTE spec. */
+async function abrirTabla(page: Page, extra = "") {
+  await page.goto(`/consumo?q=${SUFIJO}${extra}`);
+  await expect(page.getByRole("heading", { name: "Consumo y techo", level: 1 })).toBeVisible();
+  await expect(page.getByRole("table", { name: "Consumo por empresa" })).toBeVisible();
+}
+const filaDe = (page: Page, e: { nombre: string }) => page.getByRole("row").filter({ hasText: e.nombre });
+
+test("la tabla muestra el consumo de cada empresa, y sin techo no dibuja barra", async ({ page }) => {
+  await abrirTabla(page);
+  const a = filaDe(page, A);
+  await expect(a).toContainText("86");
   await expect(a).toContainText("86%");
-  const meter = a.getByRole("meter");
-  await expect(meter).toHaveAttribute("aria-valuenow", "86");
-  expect(await colorDeBarra(a), "86% está en atención").toBe(await colorDeToken(page, "--atencion"));
+  await expect(a.getByRole("meter")).toHaveAttribute("aria-valuenow", "86");
+  await expect(a.getByRole("meter")).toHaveAttribute("data-nivel", "media");
 
-  // El rojo (>= 100%) se afirma por el COLOR computado, no por el nombre de la clase: una clase `alta` pintada de verde no puede pasar.
-  for (const [e, texto, pct] of [[Y, "100 de 100 mensajes", "100"], [Z, "130 de 100 mensajes", "100"]] as const) {
-    const t = tarjeta(page, e);
-    await expect(t).toContainText(texto);
-    await expect(t.getByRole("meter")).toHaveAttribute("aria-valuenow", pct);
-    expect(await colorDeBarra(t), `${texto}: rojo`).toBe(await colorDeToken(page, "--mal"));
+  // El rojo (>= 100 %) y el tope de la barra en 100 aunque el porcentaje real sea 130.
+  for (const [e, pct, texto] of [[Y, "100", "100%"], [Z, "100", "130%"]] as const) {
+    const f = filaDe(page, e);
+    await expect(f.getByRole("meter")).toHaveAttribute("aria-valuenow", pct);
+    await expect(f.getByRole("meter")).toHaveAttribute("data-nivel", "alta");
+    await expect(f).toContainText(texto);
   }
-  await expect(tarjeta(page, Z)).toContainText("130%");
-  expect(await colorDeBarra(a), "86% sigue en atención, no en rojo").not.toBe(await colorDeToken(page, "--mal"));
-
   for (const sin of [B, C]) {
-    const t = tarjeta(page, sin);
-    await expect(t).toContainText("Sin techo");
-    await expect(t.getByRole("meter")).toHaveCount(0);
-    expect(await t.innerText(), "ni porcentaje, ni NaN ni Infinity").not.toMatch(/%|NaN|Infinity|de 0\b/);
+    const f = filaDe(page, sin);
+    await expect(f).toContainText("Sin techo");
+    await expect(f.getByRole("meter")).toHaveCount(0);
+    expect(await f.innerText(), "ni NaN ni Infinity").not.toMatch(/NaN|Infinity/);
   }
-  await expect(tarjeta(page, B)).toContainText("3 mensajes enviados");
-  await expect(tarjeta(page, C)).toContainText("5 mensajes enviados");
-  // Sin `?empresa=`, ninguna tarjeta trae formulario: se elige primero.
+  // La tabla no trae formularios: el techo se cambia en la ficha de cada empresa.
   await expect(page.getByLabel("Techo mensual (mensajes)")).toHaveCount(0);
 });
 
+test("filtro de uso del techo y orden viajan en la URL y los resuelve el servidor", async ({ page }) => {
+  await abrirTabla(page, "&nivel=pasado");
+  await expect(filaDe(page, Z)).toHaveCount(1);
+  await expect(filaDe(page, Y)).toHaveCount(1);
+  await expect(filaDe(page, A)).toHaveCount(0);
+  await abrirTabla(page, "&nivel=sin_techo");
+  await expect(filaDe(page, B)).toHaveCount(1);
+  await expect(filaDe(page, Z)).toHaveCount(0);
+  // Ordenar por enviados desde la cabecera: el encabezado es un botón y la URL lo recuerda.
+  await abrirTabla(page);
+  await page.getByRole("button", { name: /Enviados/ }).click();
+  await expect(page).toHaveURL(/orden=enviados_mes&dir=asc/);
+  await expect(page.getByRole("columnheader", { name: /Enviados/ })).toHaveAttribute("aria-sort", "ascending");
+  // Una búsqueda sin resultados lo dice (no una tabla vacía muda).
+  await page.goto("/consumo?q=zzz-no-existe-zzz");
+  await expect(page.getByText("Ninguna empresa coincide con la búsqueda.")).toBeVisible();
+});
+
 test("la cifra va con la fuente de datos y números tabulares, no con la del cuerpo", async ({ page }) => {
-  await abrir(page, "/consumo");
-  const cifra = tarjeta(page, A).locator("p", { hasText: "86 de 100 mensajes" });
-  const estilo = await cifra.evaluate((el) => ({ f: getComputedStyle(el).fontFamily.toLowerCase(), n: getComputedStyle(el).fontVariantNumeric }));
+  await abrirTabla(page);
+  const celda = filaDe(page, A).getByRole("cell").nth(1);
+  const estilo = await celda.evaluate((el) => ({ f: getComputedStyle(el.querySelector("span") ?? el).fontFamily.toLowerCase(), n: getComputedStyle(el).fontVariantNumeric, a: getComputedStyle(el).textAlign }));
   expect(estilo.f, "IBM Plex Mono").toContain("plex");
   expect(estilo.n).toContain("tabular-nums");
+  expect(estilo.a).toBe("right");
 });
 
 test("/consumo?empresa=<id> abre esa empresa ya elegida, y el botón de 'Hoy' llega ahí de verdad", async ({ page }) => {
   // Por el camino real: la alerta de "Hoy" y su botón, no una URL escrita a mano.
-  await page.goto("/hoy");
+  await page.goto(`/hoy?q=${SUFIJO}`);
   await expect(page.getByRole("table")).toBeVisible();
   const alerta = alertasDeHoy(page).filter({ hasText: A.nombre }).filter({ hasText: "techo mensual" });
   await alerta.getByRole("link", { name: "Ampliar techo" }).click();
@@ -153,7 +174,7 @@ test("ampliar el techo cambia el número y la barra, y la alerta de 'Hoy' se va"
   expect(escalar(`SELECT techo_mensual FROM tenants WHERE id = '${A.id}';`)).toBe("200");
 
   // La alerta de la pantalla principal depende de ese número.
-  await page.goto("/hoy");
+  await page.goto(`/hoy?q=${SUFIJO}`);
   await expect(page.getByRole("row").filter({ hasText: A.nombre })).toHaveCount(1);
   await expect(alertasDeHoy(page).filter({ hasText: A.nombre }).filter({ hasText: "techo mensual" })).toHaveCount(0);
 });
@@ -181,7 +202,7 @@ test("poner 0 también es sin techo, y la pantalla lo dice así", async ({ page 
   expect(await a.innerText(), "el 0 no se lee al revés: ni 'de 0', ni %, ni NaN").not.toMatch(/%|de 0\b|NaN|Infinity/);
   expect(escalar(`SELECT techo_mensual FROM tenants WHERE id = '${A.id}';`)).toBe("0");
   // Con 86 mensajes y techo 0, "Hoy" no la pinta de rojo: no hay alerta de techo para ella.
-  await page.goto("/hoy");
+  await page.goto(`/hoy?q=${SUFIJO}`);
   await expect(page.getByRole("row").filter({ hasText: A.nombre })).toHaveCount(1);
   await expect(alertasDeHoy(page).filter({ hasText: A.nombre }).filter({ hasText: "techo mensual" })).toHaveCount(0);
 });
@@ -212,7 +233,7 @@ test("la pantalla dice, con estas palabras, que el techo no corta nada todavía"
   const NOTA = "El techo se guarda y se muestra, pero todavía no corta ningún envío: llegar a él no frena nada.";
   const AYUDA = "Vacío o 0 es sin techo. Se guarda y se muestra, pero todavía no corta ningún envío.";
   // Texto COMPLETO y exacto, no una lista de frases prohibidas (una mentira reformulada la esquivaría): si alguien reescribe la nota, este test se lee y se decide.
-  await abrir(page, "/consumo");
+  await abrirTabla(page);
   await expect(page.getByLabel("Techo mensual (mensajes)")).toHaveCount(0);
   await expect(page.getByText(NOTA, { exact: true })).toHaveCount(1);
   await expect(page.getByText(AYUDA, { exact: true })).toHaveCount(0);

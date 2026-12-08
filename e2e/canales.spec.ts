@@ -67,8 +67,9 @@ const verificaciones = () => Number(escalar(`SELECT count(*) FROM operador_audit
 const huellaDeCredenciales = (id: string) => escalar(`SELECT md5(credenciales_cifradas) FROM canales WHERE id = '${id}';`);
 
 test("lista los canales de una empresa, con sus identificadores en mono", async ({ page }) => {
-  await page.goto("/empresas");
-  await page.getByRole("row").filter({ hasText: A.nombre }).getByRole("link", { name: "Canales" }).click();
+  await page.goto(`/empresas?q=${encodeURIComponent(A.nombre)}`);
+  await page.getByRole("link", { name: A.nombre }).filter({ visible: true }).click();
+  await page.getByRole("navigation", { name: "Pestañas de la empresa" }).getByRole("link", { name: "Canales" }).click();
   await expect(page).toHaveURL(new RegExp(`/empresas/${A.id}/canales$`));
   await expect(page.getByRole("heading", { name: "Canales", level: 1 })).toBeVisible();
   await expect(page.locator("b", { hasText: A.nombre }).locator("visible=true")).toBeVisible();

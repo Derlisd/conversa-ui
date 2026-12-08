@@ -52,7 +52,7 @@ async function colores(page: Page, chip: import("@playwright/test").Locator) {
 
 test("el botón de la alerta lleva a los canales, y el que falla está marcado y el otro no", async ({ page }) => {
   // El chip roto de "Hoy": la vara contra la que se mide el de la pantalla de canales.
-  await page.goto("/hoy");
+  await page.goto(`/hoy?q=${encodeURIComponent(F.nombre)}`);
   await expect(page.getByRole("table")).toBeVisible();
   const alerta = alertasDeHoy(page).filter({ hasText: F.nombre }).filter({ hasText: "Un canal de" });
   await expect(alerta).toHaveCount(1);

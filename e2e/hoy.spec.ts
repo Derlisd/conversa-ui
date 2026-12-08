@@ -49,7 +49,8 @@ test.afterAll(() => limpiar(creadas));
 
 /** El stream tiene que TERMINAR antes de afirmar nada: el título viaja en el primer trozo y el error llega después. */
 async function abrirHoy(page: import("@playwright/test").Page) {
-  await page.goto("/hoy");
+  // «Hoy» pagina en el servidor: se busca por el sufijo de ESTE spec para ver exactamente las empresas que sembró.
+  await page.goto(`/hoy?q=${SUFIJO}`);
   await expect(page.getByRole("table")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Hoy", level: 1 })).toBeVisible();
 }
