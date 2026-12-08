@@ -18,3 +18,4 @@ export function leerTopePedidos(valor: string): number | null {
 
 export const FACTURAS_DEL_BOT = ["si_pide", "preguntar"] as const;
 export const UBICACIONES_DEL_BOT = ["no", "pedir", "obligatoria"] as const;
+export const METODOS_ONLINE_DEL_BOT = ["qr", "tarjeta", "billetera"] as const;

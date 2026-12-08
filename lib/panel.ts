@@ -144,11 +144,17 @@ export type BotDelPanel = {
   max_pedidos_24h?: number;
   /** Qué datos pide el bot al cliente nuevo. Una API vieja no lo manda: se toma el valor por defecto y no se envía. */
   datos_cliente?: DatosClienteDelBot;
+  /** Medio de pago (y forma online) que el bot recomienda. Una API vieja no lo manda: se toma «ninguno» y no se envía. */
+  pago_sugerido?: PagoSugeridoDelBot;
 };
 export type FacturaDelBot = "si_pide" | "preguntar";
 export type UbicacionDelBot = "no" | "pedir" | "obligatoria";
 export type DatosClienteDelBot = { cedula: boolean; factura: FacturaDelBot; ubicacion: UbicacionDelBot };
-export const DATOS_CLIENTE_POR_DEFECTO: DatosClienteDelBot = { cedula: false, factura: "si_pide", ubicacion: "no" };
+export type MetodoOnlineDelBot = "qr" | "tarjeta" | "billetera";
+export type PagoSugeridoDelBot = { medio_id: string | null; metodo: MetodoOnlineDelBot | null };
+/** Un medio de pago de la tienda (`GET /panel/bot/pagos`). `metodos` sólo viene en los online. */
+export type MedioDePagoDeLaTienda = { id: string; nombre: string; tipo: "online" | "manual"; metodos?: (MetodoOnlineDelBot | "transferencia")[] };
 export type PlantillaDelBot = { nombre: string; instrucciones: string; herramientas: string[]; informacion: string };
 export const leerMiBot = () => leerSeccionDelPanel<BotDelPanel>("/panel/bot");
+export const leerPagosDelBot = () => leerSeccionDelPanel<{ pagos: MedioDePagoDeLaTienda[] }>("/panel/bot/pagos");
 export const leerPlantillasDelBot = () => leerSeccionDelPanel<Partial<Record<RubroDelBot, PlantillaDelBot>>>("/panel/bot/plantillas");

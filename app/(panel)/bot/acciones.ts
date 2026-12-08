@@ -4,9 +4,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ErrorApi, apiFetch } from "@/lib/api";
 import { texto } from "@/lib/formulario";
-import { DIAS_DEL_BOT, RUBROS_DEL_BOT, irASinAccesoSi403, type DatosClienteDelBot, type FacturaDelBot, type HorarioDelBot, type RubroDelBot, type UbicacionDelBot } from "@/lib/panel";
+import { DIAS_DEL_BOT, RUBROS_DEL_BOT, irASinAccesoSi403, type DatosClienteDelBot, type FacturaDelBot, type HorarioDelBot, type PagoSugeridoDelBot, type RubroDelBot, type UbicacionDelBot } from "@/lib/panel";
 import { leerSesion } from "@/lib/sesion";
-import { FACTURAS_DEL_BOT, MAX_INFORMACION, MAX_INSTRUCCIONES, MENSAJE_TOPE_PEDIDOS, UBICACIONES_DEL_BOT, leerTopePedidos } from "./limites";
+import { FACTURAS_DEL_BOT, MAX_INFORMACION, METODOS_ONLINE_DEL_BOT, MAX_INSTRUCCIONES, MENSAJE_TOPE_PEDIDOS, UBICACIONES_DEL_BOT, leerTopePedidos } from "./limites";
 
 /**
  * Guardar la configuración del bot de la propia empresa (`PUT /panel/bot`). Reglas del archivo:
@@ -15,6 +15,7 @@ import { FACTURAS_DEL_BOT, MAX_INFORMACION, MAX_INSTRUCCIONES, MENSAJE_TOPE_PEDI
  * - Las herramientas viajan como lista de nombres (`herramienta`); una no disponible pero prendida llega por un campo oculto y se conserva.
  * - El tope de pedidos por cliente es opcional en la API: si el formulario no lo manda, no viaja y se conserva el actual.
  * - Los datos que pide al cliente (`datos_cliente`) viajan completos sólo si el formulario los trae (`dc_factura`/`dc_ubicacion`); una API vieja no los manda y entonces no se envían.
+ * - El pago sugerido (`pago_medio`/`pago_metodo`, vacío = ninguno) viaja completo sólo si el formulario lo trae: sin lectura de los medios de la tienda, o con una API vieja, no se envía.
  * - El 400 de la API trae un `message` pensado para la persona: es el único cuerpo que se muestra.
  */
 export type EstadoBot = { error?: string; guardado?: boolean };
@@ -46,6 +47,14 @@ export async function guardarBotAction(_previo: EstadoBot, formData: FormData): 
     if (!(UBICACIONES_DEL_BOT as readonly unknown[]).includes(ubicacion)) return { error: "Elegí una opción válida para la ubicación de delivery." };
     datosCliente = { cedula: formData.get("dc_cedula") !== null, factura: factura as FacturaDelBot, ubicacion: ubicacion as UbicacionDelBot };
   }
+  let pagoSugerido: PagoSugeridoDelBot | undefined;
+  const pagoMedio = formData.get("pago_medio");
+  if (typeof pagoMedio === "string") {
+    const metodo = formData.get("pago_metodo");
+    const metodoTexto = typeof metodo === "string" ? metodo : "";
+    if (metodoTexto !== "" && !(METODOS_ONLINE_DEL_BOT as readonly string[]).includes(metodoTexto)) return { error: "Elegí una forma de pago online válida." };
+    pagoSugerido = { medio_id: pagoMedio === "" ? null : pagoMedio, metodo: pagoMedio === "" || metodoTexto === "" ? null : (metodoTexto as PagoSugeridoDelBot["metodo"]) };
+  }
   const herramientas = [...new Set(formData.getAll("herramienta").filter((h): h is string => typeof h === "string" && h !== ""))];
 
   const horario: HorarioDelBot = {};
@@ -68,7 +77,7 @@ export async function guardarBotAction(_previo: EstadoBot, formData: FormData): 
   try {
     await apiFetch("/panel/bot", {
       method: "PUT",
-      body: JSON.stringify({ activo: formData.get("activo") !== null, rubro, instrucciones, informacion, horario, herramientas, ...(tope === undefined ? {} : { max_pedidos_24h: tope }), ...(datosCliente ? { datos_cliente: datosCliente } : {}) }),
+      body: JSON.stringify({ activo: formData.get("activo") !== null, rubro, instrucciones, informacion, horario, herramientas, ...(tope === undefined ? {} : { max_pedidos_24h: tope }), ...(datosCliente ? { datos_cliente: datosCliente } : {}), ...(pagoSugerido ? { pago_sugerido: pagoSugerido } : {}) }),
     });
   } catch (error) {
     irASinAccesoSi403(error);
