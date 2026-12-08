@@ -47,6 +47,11 @@ function Cuerpo({ accion, boton, contexto, titulo, mensaje, confirmar, enCurso, 
     setVisto(estado);
     if (estado.ok && !estado.secreto && !estado.aviso) setAbierto(false);
   }
+  // Cerrar el aviso o el secreto cierra también el diálogo de confirmación: si no, al ocultarlo reaparece la pregunta ya respondida.
+  const ocultar = () => {
+    setOcultado(estado);
+    setAbierto(false);
+  };
   const hidratado = useHidratado();
   const id = useId();
   const verSecreto = !!secreto && !!estado.secreto && ocultado !== estado;
@@ -65,7 +70,7 @@ function Cuerpo({ accion, boton, contexto, titulo, mensaje, confirmar, enCurso, 
 
   if (estado.ok && estado.aviso && ocultado !== estado) {
     return (
-      <Dialog open onOpenChange={(a) => !a && setOcultado(estado)}>
+      <Dialog open onOpenChange={(a) => !a && ocultar()}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{titulo}</DialogTitle>
@@ -75,7 +80,7 @@ function Cuerpo({ accion, boton, contexto, titulo, mensaje, confirmar, enCurso, 
             <Nota tono="warn">{estado.aviso}</Nota>
           </div>
           <DialogFooter>
-            <Button type="button" onClick={() => setOcultado(estado)}>
+            <Button type="button" onClick={ocultar}>
               Entendido
             </Button>
           </DialogFooter>
@@ -86,13 +91,13 @@ function Cuerpo({ accion, boton, contexto, titulo, mensaje, confirmar, enCurso, 
 
   if (verSecreto && secreto) {
     return (
-      <Dialog open onOpenChange={(a) => !a && setOcultado(estado)}>
+      <Dialog open onOpenChange={(a) => !a && ocultar()}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{titulo}</DialogTitle>
             <DialogDescription>{contexto}</DialogDescription>
           </DialogHeader>
-          <CajaSecreto titulo={secreto.titulo} aviso={secreto.aviso} valor={estado.secreto!} etiquetaValor={secreto.etiqueta} alCerrar={() => setOcultado(estado)} />
+          <CajaSecreto titulo={secreto.titulo} aviso={secreto.aviso} valor={estado.secreto!} etiquetaValor={secreto.etiqueta} alCerrar={ocultar} />
         </DialogContent>
       </Dialog>
     );

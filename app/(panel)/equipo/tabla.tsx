@@ -266,7 +266,14 @@ export function TablaEquipo({ filas, total, consulta }: { filas: FilaPersona[]; 
         paginacion={{ pagina: consulta.pagina, totalPaginas, onCambiar: (pagina) => ir({ pagina }) }}
         filasPorPagina={{ valor: consulta.tamanio, opciones: [...TAMANIOS], alCambiar: (tamanio) => ir({ tamanio, pagina: 1 }) }}
         vacio={
-          hayFiltro ? (
+          total > 0 ? (
+            <EmptyState
+              icono={<Users className="size-5" aria-hidden />}
+              titulo="Esta página está vacía."
+              descripcion="Te pasaste del final de la lista: volvé a la primera página."
+              accion={{ etiqueta: "Ir a la primera página", onClick: () => (hidratado ? ir({ pagina: 1 }) : undefined) }}
+            />
+          ) : hayFiltro ? (
             <EmptyState
               icono={<Users className="size-5" aria-hidden />}
               titulo="Ninguna persona coincide con la búsqueda."

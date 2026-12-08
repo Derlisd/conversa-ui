@@ -97,8 +97,8 @@ export default async function CanalesDeEmpresa({
         <Card className={FICHA}>
           <EmptyState
             icono={<Radio className="size-5" aria-hidden />}
-            titulo={estado === "baja" ? "Esta empresa no tiene canales dados de baja." : "Esta empresa todavía no tiene ningún canal."}
-            descripcion={estado === "baja" ? undefined : "Dá de alta el primero para que pueda recibir y enviar mensajes."}
+            titulo={estado === "baja" ? "Esta empresa no tiene canales dados de baja." : estado === "activos" ? "Esta empresa no tiene canales activos." : "Esta empresa todavía no tiene ningún canal."}
+            descripcion={estado === "baja" ? undefined : "Dá de alta uno para que pueda recibir y enviar mensajes; los dados de baja están en «De baja»."}
           />
         </Card>
       ) : (

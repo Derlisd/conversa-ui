@@ -35,18 +35,18 @@ export function TablaPersonas({ tenantId, personas, consulta, total }: { tenantI
       orden: "email",
       celda: (p) => (
         <div className="flex flex-wrap items-center gap-2 font-semibold text-ink">
-          <span className="break-all">{p.email}</span>
+          <span className="whitespace-nowrap">{p.email}</span>
           {p.bloqueada ? <Etiqueta tono="bad">Bloqueada</Etiqueta> : null}
         </div>
       ),
     },
     { id: "rol", encabezado: "Rol", prioridad: 1, orden: "rol", celda: (p) => <span className={`${DATO} text-[12.5px]`}>{p.rol}</span> },
-    { id: "alta", encabezado: "Alta", prioridad: 3, orden: "alta", celda: (p) => <span className={`${DATO} text-[12.5px]`}>{p.alta}</span> },
+    { id: "alta", encabezado: "Alta", prioridad: 3, orden: "alta", celda: (p) => <span className={`${DATO} whitespace-nowrap text-[12.5px]`}>{p.alta}</span> },
     {
       id: "ingreso",
       encabezado: "Último ingreso",
       prioridad: 3,
-      celda: (p) => (p.ultimoIngreso ? <span className={`${DATO} text-[12.5px]`}>{p.ultimoIngreso}</span> : <span className="text-muted-foreground">Nunca</span>),
+      celda: (p) => (p.ultimoIngreso ? <span className={`${DATO} whitespace-nowrap text-[12.5px]`}>{p.ultimoIngreso}</span> : <span className="text-muted-foreground">Nunca</span>),
     },
     {
       id: "acciones",
@@ -91,6 +91,7 @@ export function TablaPersonas({ tenantId, personas, consulta, total }: { tenantI
             confirmar={p.bloqueada ? "Desbloquear" : "Bloquear"}
             enCurso={p.bloqueada ? "Desbloqueando…" : "Bloqueando…"}
             destructivo={!p.bloqueada}
+            variante="outline"
           />
           <AccionConDialogo
             accion={quitarPersona.bind(null, tenantId, p.usuario_id)}
@@ -101,6 +102,7 @@ export function TablaPersonas({ tenantId, personas, consulta, total }: { tenantI
             confirmar="Quitar de la empresa"
             enCurso="Quitando…"
             destructivo
+            variante="outline"
           />
         </div>
       ),
@@ -156,7 +158,14 @@ export function TablaPersonas({ tenantId, personas, consulta, total }: { tenantI
       filasPorPagina={lista.filasPorPagina}
       orden={lista.orden}
       vacio={
-        hayBusqueda(consulta) ? (
+        total > 0 ? (
+          <EmptyState
+            icono={<Users className="size-5" aria-hidden />}
+            titulo="Esta página está vacía."
+            descripcion="Te pasaste del final de la lista: volvé a la primera página."
+            accion={{ etiqueta: "Ir a la primera página", onClick: () => lista.ir({ pagina: 1 }) }}
+          />
+        ) : hayBusqueda(consulta) ? (
           <EmptyState
             icono={<Users className="size-5" aria-hidden />}
             titulo="Ninguna persona coincide con la búsqueda."

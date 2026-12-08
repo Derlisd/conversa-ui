@@ -97,7 +97,14 @@ export function ListaEmpresas({ empresas, consulta, total }: { empresas: FilaEmp
       filasPorPagina={lista.filasPorPagina}
       orden={lista.orden}
       vacio={
-        hayBusqueda(consulta) ? (
+        total > 0 ? (
+          <EmptyState
+            icono={<Building2 className="size-5" aria-hidden />}
+            titulo="Esta página está vacía."
+            descripcion="Te pasaste del final de la lista: volvé a la primera página."
+            accion={{ etiqueta: "Ir a la primera página", onClick: () => lista.ir({ pagina: 1 }) }}
+          />
+        ) : hayBusqueda(consulta) ? (
           <EmptyState
             icono={<Building2 className="size-5" aria-hidden />}
             titulo="Ninguna empresa coincide con la búsqueda."
