@@ -26,7 +26,7 @@ Los colores salen de clases de token (`bg-surface`, `text-ink`, `text-muted-fore
 ### Desvíos de la anatomía (a propósito)
 
 - **Entregas**: los filtros son un `nav` de botones (cambian de vista y de URL), no una `BarraListado`.
-- **Consumo**: tarjetas con el uso de cada cuota; no hay `MetricStrip` ni `DataTable` porque no es un listado ni hay filas que ordenar.
+- **Consumo**: la lista es un `DataTable` con `BarraListado` (sin `MetricStrip`); la ficha de UNA empresa (`?empresa=`) sigue siendo una tarjeta con su barra y el formulario del techo.
 - **Hoy**: un `h2` eyebrow encima del `DataTable` para nombrar el bloque; el único `h1` sigue siendo el de `PageHeader`.
 
 ## Reglas

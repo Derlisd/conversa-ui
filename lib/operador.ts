@@ -77,10 +77,6 @@ export type EmpresaListada = {
   cantidad_canales: number;
 };
 
-export function leerEmpresas() {
-  return leerColeccionDeOperador<EmpresaListada[]>("/operador/empresas");
-}
-
 /** `GET /operador/empresas` paginado en el servidor (búsqueda, filtros `estado`/`canales`, orden). */
 export async function leerEmpresasPagina(consulta: Consulta): Promise<Pagina<EmpresaListada>> {
   const crudo = await leerColeccionDeOperador<Pagina<EmpresaListada> | EmpresaListada[]>(`/operador/empresas?${consultaParaApi(consulta)}`);
