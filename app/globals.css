@@ -1,117 +1,291 @@
 /*
- * Tokens del sistema de diseño (§7). Los nombres son contrato para las pantallas.
+ * Tema y tokens de conversa-ui: el sistema de diseño del ERP Novasis (UI v2), portado de
+ * novasispy-erp/src/components/_standards/{theme/tailwind.css,tokens/tokens.ts}.
+ * Los valores --nv-* son lo que `resolverTema({ marca: "indigo" })` da del ERP, en claro y oscuro, escritos a mano
+ * (acá no hay selector de marca ni de tema). Si el ERP cambia sus tokens, se regeneran desde allá.
  *
- * MAPA mockup -> consola (docs/mockup-consola.html usa los nombres de la izquierda;
- * al portar una pantalla, traducir):
- *   --tinta   -> --fondo
- *   --panel   -> --superficie
- *   --hilo    -> --texto
- *   --hilo-2  -> --apagado
- *   --senal   -> --acento
- *   --bien, --atencion, --mal           -> igual
- *   --panel-2, --borde, --hilo-3, --quieto -> igual (sin equivalente nuevo)
- *   --f-display -> --fuente-display  (Chivo; el mockup usa Archivo Black, el brief manda Chivo)
- *   --f-cuerpo  -> --fuente-cuerpo   (Archivo)
- *   --f-dato    -> --fuente-datos    (IBM Plex Mono: RUC, teléfonos, UUID y wamid se alinean)
- *   --rail, --max -> igual (layout, abajo)
- * Las tres fuentes las define next/font en app/layout.tsx, no este archivo.
- * Nada del mockup quedó sin mapear ni omitido.
+ * Tema: oscuro por defecto; claro por prefers-color-scheme (salvo data-theme="dark") o por elección explícita con
+ * data-theme="light"|"dark". Es la misma regla que tenía la consola antes del kit.
  *
- * Temas: oscuro por defecto; claro por prefers-color-scheme (guardado con
- * :not([data-theme="dark"])) o por elección explícita con data-theme="light"|"dark".
- * El claro redefine los tokens, no invierte (§7).
+ * Las clases de Tailwind se usan SOLO con los tokens (bg-surface, text-ink, border-line, text-muted-foreground…).
  */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+/* source(none): Tailwind no escanea todo el repo (docs, e2e, mockups); solo el código de la UI, abajo. */
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+/* Animaciones de entrada/salida de Dialog, menús y Tooltip. */
+@import "tw-animate-css";
+@source "../app";
+@source "../components";
+
+/* dark: = el tema oscuro, sea por elección (data-theme) o por defecto (todo lo que no sea prefers light). */
+@custom-variant dark {
+  &:where([data-theme="dark"], [data-theme="dark"] *) {
+    @slot;
+  }
+  @media not (prefers-color-scheme: light) {
+    &:where(:root:not([data-theme="light"]) *) {
+      @slot;
+    }
+  }
+}
+
+/* Reset del kit, SOLO dentro de [data-ui="nueva"] (y su portal): el preflight de Tailwind acotado. :where() deja la
+   especificidad en cero, y al ir en @layer base cualquier utilidad (y el CSS sin capa de las pantallas viejas) lo pisa. */
+@layer base {
+  :where([data-ui="nueva"]) *,
+  :where([data-ui="nueva"]) ::before,
+  :where([data-ui="nueva"]) ::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    border: 0 solid var(--color-line);
+  }
+  :where([data-ui="nueva"]) :is(h1, h2, h3, h4, h5, h6) { font-size: inherit; font-weight: inherit; }
+  :where([data-ui="nueva"]) :is(ol, ul, menu) { list-style: none; }
+  :where([data-ui="nueva"]) a { color: inherit; text-decoration: inherit; }
+  :where([data-ui="nueva"]) :is(img, svg, video, canvas) { display: block; max-width: 100%; height: auto; }
+  :where([data-ui="nueva"]) :is(button, input, select, textarea) {
+    font: inherit;
+    color: inherit;
+    background-color: transparent;
+    border-radius: 0;
+  }
+  :where([data-ui="nueva"]) :is(button, [role="button"]) { cursor: pointer; }
+  :where([data-ui="nueva"]) :disabled { cursor: default; }
+  :where([data-ui="nueva"]) { font-family: var(--font-sans); color: var(--color-ink); }
+}
+
+@theme inline {
+  --color-canvas: var(--nv-canvas);
+  --color-surface: var(--nv-surface);
+  --color-ink: var(--nv-ink);
+  /* Convención shadcn: muted = fondo suave; muted-foreground = texto secundario. */
+  --color-muted: var(--nv-subtle);
+  --color-muted-foreground: var(--nv-muted);
+  --color-background: var(--nv-background);
+  --color-foreground: var(--nv-foreground);
+  --color-card: var(--nv-card);
+  --color-card-foreground: var(--nv-cardForeground);
+  --color-secondary: var(--nv-secondary);
+  --color-secondary-foreground: var(--nv-secondaryForeground);
+  --color-border: var(--nv-border);
+  --color-line: var(--nv-line);
+  --color-brand: var(--nv-brand);
+  --color-brand-light: var(--nv-brandLight);
+  --color-brand-dark: var(--nv-brandDark);
+  --color-primary: var(--nv-primary);
+  --color-primary-foreground: var(--nv-primaryForeground);
+  --color-accent: var(--nv-accent);
+  --color-accent-foreground: var(--nv-accentForeground);
+  --color-destructive: var(--nv-destructive);
+  --color-destructive-foreground: var(--nv-destructiveForeground);
+  --color-ring: var(--nv-ring);
+  --color-input: var(--nv-input);
+  --color-popover: var(--nv-popover);
+  --color-popover-foreground: var(--nv-popoverForeground);
+  --color-ok: var(--nv-ok);
+  --color-ok-soft: var(--nv-okSoft);
+  --color-warn: var(--nv-warn);
+  --color-warn-soft: var(--nv-warnSoft);
+  --color-bad: var(--nv-bad);
+  --color-bad-soft: var(--nv-badSoft);
+  --color-info: var(--nv-info);
+  --color-info-soft: var(--nv-infoSoft);
+  --color-ok-ink: var(--nv-okInk);
+  --color-warn-ink: var(--nv-warnInk);
+  --color-bad-ink: var(--nv-badInk);
+  --color-info-ink: var(--nv-infoInk);
+  /* Tipografía del kit (mismos valores que TIPOGRAFIA en tokens.ts). */
+  --font-display: var(--fuente-display), system-ui, sans-serif;
+  --font-sans: var(--fuente-cuerpo), system-ui, sans-serif;
+  --font-mono: var(--fuente-datos), ui-monospace, monospace;
+}
+
+/* Tokens: oscuro por defecto. */
 :root {
-  --fondo: #0f131c;
-  --superficie: #161b27;
-  --texto: #e9e4d8;
-  --apagado: #8e94a6;
-  --acento: #e0a32e;
-  --bien: #5a9e78;
-  --atencion: #cf8438;
-  --mal: #c9544f;
-  --panel-2: #1c2231;
-  --borde: #262d3e;
-  --hilo-3: #5c6478;
-  --quieto: #4a5266;
+  color-scheme: dark light;
+  --nv-canvas: #0a0a0a;
+  --nv-surface: #0a0a0a;
+  --nv-ink: #f1f5f9;
+  --nv-muted: #94a3b8;
+  --nv-line: #1e293b;
+  --nv-brand: #6366f1;
+  --nv-brandLight: #818cf8;
+  --nv-brandDark: #4f46e5;
+  --nv-background: #0a0a0a;
+  --nv-foreground: #f1f5f9;
+  --nv-card: #141414;
+  --nv-cardForeground: #f1f5f9;
+  --nv-secondary: #141414;
+  --nv-secondaryForeground: #f1f5f9;
+  --nv-border: #1e293b;
+  --nv-subtle: #141414;
+  --nv-primary: #7375f2;
+  --nv-primaryForeground: #000000;
+  --nv-accent: #1e293b;
+  --nv-accentForeground: #f1f5f9;
+  --nv-destructive: #f44336;
+  --nv-destructiveForeground: #000000;
+  --nv-ring: #6366f1;
+  --nv-input: #334155;
+  --nv-popover: #141414;
+  --nv-popoverForeground: #f1f5f9;
+  --nv-ok: #66bb6a;
+  --nv-okSoft: rgba(102, 187, 106, 0.12);
+  --nv-warn: #ffa726;
+  --nv-warnSoft: rgba(255, 167, 38, 0.12);
+  --nv-bad: #f44336;
+  --nv-badSoft: rgba(244, 67, 54, 0.12);
+  --nv-info: #29b6f6;
+  --nv-infoSoft: rgba(41, 182, 246, 0.12);
+  --nv-okInk: #66bb6a;
+  --nv-warnInk: #ffa726;
+  --nv-badInk: #f44336;
+  --nv-infoInk: #29b6f6;
+  --nv-novasis: #00CAE1;
+  --nv-novasisLuz: #00F7F8;
+  --nv-novasisNoche: #03122C;
+  --nv-novasisTexto: #FFFFFF;
+  --nv-novasisTenue: #9fa5af;
+  --nv-novasisAccion: #00cae1;
+  --nv-novasisAccionTexto: #000000;
 
   /* Layout */
-  --rail: 72px;
   --max: 1280px;
 }
 
 :root[data-theme="light"] {
-  --fondo: #f2f0ea;
-  --superficie: #ffffff;
-  --texto: #161b27;
-  --apagado: #5c6478;
-  /* Desvío deliberado del mockup (#a9711a, 3,64:1 sobre --fondo: no pasa 4,5:1
-     para texto). #8f5f12 da 4,83:1; mismo tono, apenas más oscuro. */
-  --acento: #8f5f12;
-  --bien: #3f7a5a;
-  --atencion: #a2641f;
-  --mal: #a33c38;
-  --panel-2: #f7f5ef;
-  --borde: #dfdace;
-  --hilo-3: #8e94a6;
-  --quieto: #a8aebe;
+  color-scheme: light;
+  --nv-canvas: #f1f5f9;
+  --nv-surface: #ffffff;
+  --nv-ink: #1e293b;
+  --nv-muted: #617087;
+  --nv-line: #e2e8f0;
+  --nv-brand: #6366f1;
+  --nv-brandLight: #818cf8;
+  --nv-brandDark: #4f46e5;
+  --nv-background: #ffffff;
+  --nv-foreground: #1e293b;
+  --nv-card: #ffffff;
+  --nv-cardForeground: #1e293b;
+  --nv-secondary: #f1f5f9;
+  --nv-secondaryForeground: #1e293b;
+  --nv-border: #e2e8f0;
+  --nv-subtle: #f1f5f9;
+  --nv-primary: #5457cd;
+  --nv-primaryForeground: #ffffff;
+  --nv-accent: #e2e8f0;
+  --nv-accentForeground: #1e293b;
+  --nv-destructive: #d32f2f;
+  --nv-destructiveForeground: #ffffff;
+  --nv-ring: #6366f1;
+  --nv-input: #cbd5e1;
+  --nv-popover: #ffffff;
+  --nv-popoverForeground: #1e293b;
+  --nv-ok: #2e7d32;
+  --nv-okSoft: rgba(46, 125, 50, 0.12);
+  --nv-warn: #ed6c02;
+  --nv-warnSoft: rgba(237, 108, 2, 0.12);
+  --nv-bad: #d32f2f;
+  --nv-badSoft: rgba(211, 47, 47, 0.12);
+  --nv-info: #0288d1;
+  --nv-infoSoft: rgba(2, 136, 209, 0.12);
+  --nv-okInk: #29712d;
+  --nv-warnInk: #a64c01;
+  --nv-badInk: #be2a2a;
+  --nv-infoInk: #02669d;
+  --nv-novasis: #00CAE1;
+  --nv-novasisLuz: #00F7F8;
+  --nv-novasisNoche: #03122C;
+  --nv-novasisTexto: #FFFFFF;
+  --nv-novasisTenue: #9fa5af;
+  --nv-novasisAccion: #007987;
+  --nv-novasisAccionTexto: #ffffff;
 }
 
 @media (prefers-color-scheme: light) {
   :root:not([data-theme="dark"]) {
-    --fondo: #f2f0ea;
-    --superficie: #ffffff;
-    --texto: #161b27;
-    --apagado: #5c6478;
-    /* Desvío deliberado del mockup (#a9711a, 3,64:1 sobre --fondo: no pasa 4,5:1
-       para texto). #8f5f12 da 4,83:1; mismo tono, apenas más oscuro. */
-    --acento: #8f5f12;
-    --bien: #3f7a5a;
-    --atencion: #a2641f;
-    --mal: #a33c38;
-    --panel-2: #f7f5ef;
-    --borde: #dfdace;
-    --hilo-3: #8e94a6;
-    --quieto: #a8aebe;
+    color-scheme: light;
+    --nv-canvas: #f1f5f9;
+    --nv-surface: #ffffff;
+    --nv-ink: #1e293b;
+    --nv-muted: #617087;
+    --nv-line: #e2e8f0;
+    --nv-brand: #6366f1;
+    --nv-brandLight: #818cf8;
+    --nv-brandDark: #4f46e5;
+    --nv-background: #ffffff;
+    --nv-foreground: #1e293b;
+    --nv-card: #ffffff;
+    --nv-cardForeground: #1e293b;
+    --nv-secondary: #f1f5f9;
+    --nv-secondaryForeground: #1e293b;
+    --nv-border: #e2e8f0;
+    --nv-subtle: #f1f5f9;
+    --nv-primary: #5457cd;
+    --nv-primaryForeground: #ffffff;
+    --nv-accent: #e2e8f0;
+    --nv-accentForeground: #1e293b;
+    --nv-destructive: #d32f2f;
+    --nv-destructiveForeground: #ffffff;
+    --nv-ring: #6366f1;
+    --nv-input: #cbd5e1;
+    --nv-popover: #ffffff;
+    --nv-popoverForeground: #1e293b;
+    --nv-ok: #2e7d32;
+    --nv-okSoft: rgba(46, 125, 50, 0.12);
+    --nv-warn: #ed6c02;
+    --nv-warnSoft: rgba(237, 108, 2, 0.12);
+    --nv-bad: #d32f2f;
+    --nv-badSoft: rgba(211, 47, 47, 0.12);
+    --nv-info: #0288d1;
+    --nv-infoSoft: rgba(2, 136, 209, 0.12);
+    --nv-okInk: #29712d;
+    --nv-warnInk: #a64c01;
+    --nv-badInk: #be2a2a;
+    --nv-infoInk: #02669d;
+    --nv-novasis: #00CAE1;
+    --nv-novasisLuz: #00F7F8;
+    --nv-novasisNoche: #03122C;
+    --nv-novasisTexto: #FFFFFF;
+    --nv-novasisTenue: #9fa5af;
+    --nv-novasisAccion: #007987;
+    --nv-novasisAccionTexto: #ffffff;
   }
 }
 
-:root[data-theme="dark"] {
-  --fondo: #0f131c;
-  --superficie: #161b27;
-  --texto: #e9e4d8;
-  --apagado: #8e94a6;
-  --acento: #e0a32e;
-  --bien: #5a9e78;
-  --atencion: #cf8438;
-  --mal: #c9544f;
-  --panel-2: #1c2231;
-  --borde: #262d3e;
-  --hilo-3: #5c6478;
-  --quieto: #4a5266;
+/* Nombres de la consola anteriores al kit, para las pantallas que todavía los usan (módulos CSS). Apuntan a los tokens
+   nuevos: así lo viejo y lo nuevo se ven del mismo tema. Se borran cuando la última pantalla pase al kit. */
+:root {
+  --fondo: var(--nv-canvas);
+  --superficie: var(--nv-surface);
+  --texto: var(--nv-ink);
+  --apagado: var(--nv-muted);
+  --acento: var(--nv-primary);
+  --bien: var(--nv-okInk);
+  --atencion: var(--nv-warnInk);
+  --mal: var(--nv-badInk);
+  --panel-2: var(--nv-subtle);
+  --borde: var(--nv-line);
+  --hilo-3: var(--nv-muted);
+  --quieto: var(--nv-muted);
 }
 
-* {
-  box-sizing: border-box;
-}
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
 
-html {
-  color-scheme: dark light;
-}
-
-body {
-  margin: 0;
-  background-color: var(--fondo);
-  color: var(--texto);
-  font-family: var(--fuente-cuerpo), "Segoe UI", Roboto, system-ui, sans-serif;
-  font-size: 15px;
-  line-height: 1.5;
-  -webkit-font-smoothing: antialiased;
-}
-
-:focus-visible {
-  outline: 2px solid var(--acento);
-  outline-offset: 2px;
+  body {
+    margin: 0;
+    background-color: var(--nv-canvas);
+    color: var(--nv-ink);
+    font-family: var(--font-sans), "Segoe UI", Roboto, system-ui, sans-serif;
+    font-size: 15px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
