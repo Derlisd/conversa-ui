@@ -1,23 +1,22 @@
 "use client";
 
 import { useActionState } from "react";
-import estilos from "../../empresas.module.css";
-import propios from "./entregas.module.css";
+import { Button } from "@/components/ui";
 import { reintentarLote, reintentarUna, type EstadoReintento } from "./acciones";
 
 /** Reintentar UNA entrega rendida: un botón por fila. El éxito redirige (ver `acciones.ts`). */
 export function ReintentarUna({ tenantId, entregaId, filtro }: { tenantId: string; entregaId: string; filtro: string }) {
   const [estado, accion, pendiente] = useActionState<EstadoReintento, FormData>(reintentarUna, {});
   return (
-    <form action={accion} className={propios.accionFila}>
+    <form action={accion} className="grid justify-items-end gap-1.5 @max-[40rem]:justify-items-start">
       <input type="hidden" name="tenant_id" value={tenantId} />
       <input type="hidden" name="entrega_id" value={entregaId} />
       <input type="hidden" name="estado" value={filtro} />
-      <button type="submit" disabled={pendiente} className={estilos.secundario}>
+      <Button type="submit" variant="outline" size="sm" disabled={pendiente}>
         {pendiente ? "Reintentando…" : "Reintentar"}
-      </button>
+      </Button>
       {estado.error ? (
-        <p role="alert" className={propios.error}>
+        <p role="alert" className="m-0 max-w-70 text-xs text-bad-ink">
           {estado.error}
         </p>
       ) : null}
@@ -49,17 +48,17 @@ export function ReintentarLote({
   const hay = ids.length + omitidas + fueraDePagina;
   const etiqueta = omitidas > 0 ? `Reintentar las primeras ${ids.length} (hay ${hay})` : fueraDePagina > 0 ? `Reintentar las ${ids.length} de esta página (hay ${hay})` : `Reintentar las ${ids.length}`;
   return (
-    <form action={accion} className={propios.lote}>
+    <form action={accion} className="grid justify-items-end gap-2">
       <input type="hidden" name="tenant_id" value={tenantId} />
       <input type="hidden" name="estado" value={filtro} />
       {ids.map((id) => (
         <input key={id} type="hidden" name="entrega_ids" value={id} />
       ))}
-      <button type="submit" disabled={pendiente} className={estilos.primario}>
+      <Button type="submit" disabled={pendiente}>
         {pendiente ? "Reintentando…" : etiqueta}
-      </button>
+      </Button>
       {estado.error ? (
-        <p role="alert" className={propios.error}>
+        <p role="alert" className="m-0 max-w-70 text-xs text-bad-ink">
           {estado.error}
         </p>
       ) : null}
