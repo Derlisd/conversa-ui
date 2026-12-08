@@ -1,7 +1,7 @@
 import "server-only";
 import { notFound, redirect } from "next/navigation";
 import { apiFetch, ErrorApi } from "./api";
-import { RUTA_DEL_PANEL } from "./panel";
+import { RUTA_DEL_PANEL, type BotDelPanel, type MedioDePagoDeLaTienda, type PlantillaDelBot, type RubroDelBot } from "./panel";
 import type { FilaTablero } from "./alertas";
 import { inicioDeMes } from "./formato";
 import { comoPagina, consultaParaApi, type Consulta, type Pagina } from "./listado";
@@ -354,3 +354,18 @@ export function generarEnlaceDeBandeja(tenantId: string, usuarioId: string): Pro
     body: JSON.stringify({ usuario_id: usuarioId }),
   });
 }
+
+/** Una lectura de recurso concreto del bot de la empresa (`/operador/empresas/:id/bot…`): 404 = empresa que no existe. */
+async function leerDelBotDeEmpresa<T>(tenantId: string, sufijo: string): Promise<T> {
+  if (!UUID.test(tenantId)) notFound();
+  try {
+    return await apiFetch<T>(`/operador/empresas/${tenantId}/bot${sufijo}`);
+  } catch (error) {
+    sinCupo(error);
+    if (error instanceof ErrorApi && error.status === 404) notFound();
+    throw error;
+  }
+}
+export const leerBotDeEmpresa = (tenantId: string) => leerDelBotDeEmpresa<BotDelPanel>(tenantId, "");
+export const leerPagosDelBotDeEmpresa = (tenantId: string) => leerDelBotDeEmpresa<{ pagos: MedioDePagoDeLaTienda[] }>(tenantId, "/pagos");
+export const leerPlantillasDelBotDeEmpresa = (tenantId: string) => leerDelBotDeEmpresa<Partial<Record<RubroDelBot, PlantillaDelBot>>>(tenantId, "/plantillas");

@@ -241,6 +241,7 @@ export function limpiar(creadas: string[]) {
     DELETE FROM conversaciones WHERE tenant_id = ANY(${ids});
     DELETE FROM contactos WHERE tenant_id = ANY(${ids});
     DELETE FROM canales WHERE tenant_id = ANY(${ids});
+    DELETE FROM bot_config WHERE tenant_id = ANY(${ids});
     DELETE FROM operador_audit WHERE tenant_objetivo = ANY(${ids});
     DELETE FROM membresias WHERE tenant_id = ANY(${ids});
     DELETE FROM tenants WHERE id = ANY(${ids});
