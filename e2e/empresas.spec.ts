@@ -82,11 +82,13 @@ test("da de alta una empresa con nombre, slug y ruc", async ({ page }) => {
   await expect(fila).toContainText(SLUG_A);
   const ruc = fila.getByRole("cell").nth(1);
   await expect(ruc).toHaveText(RUC_A);
-  const estilo = await ruc.evaluate((el) => ({ f: getComputedStyle(el).fontFamily.toLowerCase(), n: getComputedStyle(el).fontVariantNumeric }));
-  expect(estilo.f, "RUC en la fuente de datos (IBM Plex Mono), no en el fallback genérico").toContain("plex");
-  expect(estilo.n).toContain("tabular-nums");
-  const canales = await fila.getByRole("cell").nth(2).evaluate((el) => ({ f: getComputedStyle(el).fontFamily.toLowerCase(), a: getComputedStyle(el).textAlign }));
+  // La fuente de datos va en el valor de la celda; los dígitos tabulares y la alineación, en la celda (DataTable).
+  const valor = (celda: typeof ruc) => celda.evaluate((el) => ({ f: getComputedStyle(el.querySelector("span") ?? el).fontFamily.toLowerCase(), n: getComputedStyle(el).fontVariantNumeric, a: getComputedStyle(el).textAlign }));
+  const estiloRuc = await valor(ruc);
+  expect(estiloRuc.f, "RUC en la fuente de datos (IBM Plex Mono), no en el fallback genérico").toContain("plex");
+  const canales = await valor(fila.getByRole("cell").nth(2));
   expect(canales.f, "cifra en la fuente de datos").toContain("plex");
+  expect(canales.n).toContain("tabular-nums");
   expect(canales.a).toBe("right");
 
   // El tablero la lista. OJO: esto prueba que "Hoy" muestra la empresa nueva, NO la línea
