@@ -1,7 +1,6 @@
 import { redirect } from "next/navigation";
+import { Button, Campo, PageHeader, SeccionFormulario } from "@/components/ui";
 import { leerSesion } from "@/lib/sesion";
-import estilos from "../empresas/empresas.module.css";
-import propios from "../consumo/consumo.module.css";
 import { salir } from "./acciones";
 
 export const metadata = { title: "Tu cuenta — Conversa" };
@@ -14,25 +13,19 @@ export default async function Cuenta() {
   const sesion = await leerSesion();
   if (!sesion) redirect("/entrar");
   return (
-    <>
-      <div className={estilos.encabezado}>
-        <div>
-          <h1>Tu cuenta</h1>
-          <p className={estilos.sub}>Quién está usando esta consola.</p>
-        </div>
-      </div>
-      <div className={propios.cuenta}>
-        <div className={estilos.campo}>
-          <span className={estilos.etiqueta}>Email</span>
-          <p className={propios.dato}>{sesion.email}</p>
-        </div>
-        <form action={salir}>
-          <button type="submit" className={estilos.secundario}>
+    <div className="flex max-w-xl flex-col gap-4">
+      <PageHeader titulo="Tu cuenta" descripcion="Quién está usando esta consola." />
+      <SeccionFormulario titulo="Sesión" minCampo="100%">
+        <Campo etiqueta="Email">
+          <p className="font-mono text-[15px] text-ink">{sesion.email}</p>
+        </Campo>
+        <form action={salir} className="flex flex-col items-start gap-1.5">
+          <Button type="submit" variant="outline">
             Salir
-          </button>
+          </Button>
+          <p className="text-xs text-muted-foreground">Salir cierra la sesión en este navegador.</p>
         </form>
-        <p className={estilos.ayuda}>Salir cierra la sesión en este navegador.</p>
-      </div>
-    </>
+      </SeccionFormulario>
+    </div>
   );
 }

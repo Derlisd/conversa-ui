@@ -1,5 +1,6 @@
 import Link from "next/link";
-import estilos from "../consola.module.css";
+import { Gauge } from "lucide-react";
+import { Button, PantallaMensaje } from "@/components/ui";
 
 export const metadata = { title: "Demasiadas consultas — Conversa" };
 
@@ -10,15 +11,16 @@ export const metadata = { title: "Demasiadas consultas — Conversa" };
  */
 export default function Limite() {
   return (
-    <div role="alert" className={estilos.falla}>
-      <h1>Demasiadas consultas en este minuto</h1>
-      <p>
-        La API limitó el ritmo de la consola (error 429, throttle de /operador). No es una falla de los datos ni de tu
-        sesión, y NO significa que no haya problemas: todavía no pudimos mirarlos. Esperá un minuto y volvé a intentar.
-      </p>
-      <Link href="/hoy" className={estilos.reintentar}>
-        Volver a Hoy
-      </Link>
-    </div>
+    <PantallaMensaje
+      role="alert"
+      tono="warn"
+      icono={<Gauge />}
+      titulo="Demasiadas consultas en este minuto"
+      descripcion="La API limitó el ritmo de la consola (error 429, throttle de /operador). No es una falla de los datos ni de tu sesión, y NO significa que no haya problemas: todavía no pudimos mirarlos. Esperá un minuto y volvé a intentar."
+    >
+      <Button asChild variant="outline">
+        <Link href="/hoy">Volver a Hoy</Link>
+      </Button>
+    </PantallaMensaje>
   );
 }
