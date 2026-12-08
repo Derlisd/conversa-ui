@@ -46,7 +46,7 @@ export type FilaPersona = {
 
 const rolOpuesto = (rol: FilaPersona["rol"]) => (rol === "ADMIN" ? "AGENTE" : "ADMIN");
 const CONSECUENCIA_QUITAR = "La persona deja de poder entrar a tu empresa en el acto. Su cuenta y sus otras empresas no se tocan; podés volver a invitarla.";
-const CONSECUENCIA_CLAVE = "Se genera una contraseña nueva y la actual deja de servir. Te la mostramos una sola vez: pasásela a la persona.";
+const CONSECUENCIA_CLAVE = "Se genera una contraseña nueva, la actual deja de servir y se cierran las sesiones que tenga abiertas. Te la mostramos una sola vez: pasásela a la persona.";
 
 /** El resultado de una acción, dicho en una región viva que recibe el foco (la fila puede desaparecer). */
 function Resultado({ region, resultado }: { region: (el: HTMLDivElement | null) => void; resultado: string | null }) {
