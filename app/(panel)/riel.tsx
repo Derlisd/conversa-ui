@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
+import { Bot, Building2, Globe, KeyRound, MessageSquare, Webhook } from "lucide-react";
 import { usePathname } from "next/navigation";
-import estilos from "./panel.module.css";
+import { Navegacion } from "@/components/shell/navegacion";
 
 /**
  * La navegación del panel: sin ella el panel era un viaje de ida (desde Canales, Llaves, Hosts o Webhooks la única salida era
@@ -14,40 +14,25 @@ import estilos from "./panel.module.css";
  * del panel que contenga "Secciones" dejaría esa prueba sin forma de fallar. Dos públicos distintos, dos landmarks
  * con nombres distintos.
  *
- * Son las seis pantallas que hay. Una pantalla nueva del panel entra acá A MANO: no hay otra lista de las pantallas del panel
+ * Son las seis pantallas que hay; cada una lleva su ícono de lucide. Una pantalla nueva del panel entra acá A MANO: no hay otra lista de las pantallas del panel
  * que la gobierne (el matcher de `proxy.ts` sí está atado por test, pero no dice cómo se llama cada una).
  */
 export const SECCIONES_DEL_PANEL = [
-  { href: "/mi-empresa", nombre: "Mi empresa" },
-  { href: "/canales", nombre: "Canales" },
-  { href: "/bot", nombre: "Bot" },
-  { href: "/llaves", nombre: "Llaves de API" },
-  { href: "/hosts", nombre: "Hosts permitidos" },
-  { href: "/webhooks", nombre: "Webhooks" },
+  { href: "/mi-empresa", nombre: "Mi empresa", icono: Building2 },
+  { href: "/canales", nombre: "Canales", icono: MessageSquare },
+  { href: "/bot", nombre: "Bot", icono: Bot },
+  { href: "/llaves", nombre: "Llaves de API", icono: KeyRound },
+  { href: "/hosts", nombre: "Hosts permitidos", icono: Globe },
+  { href: "/webhooks", nombre: "Webhooks", icono: Webhook },
 ] as const;
 
+const ETIQUETA = "Panel de tu empresa";
+
 export function RielDelPanel() {
-  const ruta = usePathname();
-  return (
-    <nav className={estilos.riel} aria-label="Panel de tu empresa">
-      {SECCIONES_DEL_PANEL.map(({ href, nombre }) => (
-        <Link key={href} href={href} className={estilos.enlace} aria-current={ruta === href || ruta.startsWith(`${href}/`) ? "page" : undefined}>
-          {nombre}
-        </Link>
-      ))}
-    </nav>
-  );
+  return <Navegacion etiqueta={ETIQUETA} secciones={SECCIONES_DEL_PANEL} ruta={usePathname()} />;
 }
 
-/** Lo que se ve mientras `usePathname()` se resuelve: el mismo `<nav>` sin la sección marcada, para que el marco no salte. */
+/** Lo que se ve mientras `usePathname()` se resuelve: la misma navegación sin la sección marcada, para que el marco no salte. */
 export function RielDelPanelVacio() {
-  return (
-    <nav className={estilos.riel} aria-label="Panel de tu empresa">
-      {SECCIONES_DEL_PANEL.map(({ href, nombre }) => (
-        <Link key={href} href={href} className={estilos.enlace}>
-          {nombre}
-        </Link>
-      ))}
-    </nav>
-  );
+  return <Navegacion etiqueta={ETIQUETA} secciones={SECCIONES_DEL_PANEL} />;
 }

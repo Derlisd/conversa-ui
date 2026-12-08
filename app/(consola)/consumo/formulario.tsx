@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import estilos from "../empresas/empresas.module.css";
+import { Button, Campo, Input, Nota } from "@/components/ui";
 import { cambiarTecho, type EstadoTecho } from "./acciones";
 
 /**
@@ -11,33 +11,26 @@ import { cambiarTecho, type EstadoTecho } from "./acciones";
 export function FormularioTecho({ tenantId, techo, periodo }: { tenantId: string; techo: number | null; periodo: string }) {
   const [estado, accion, pendiente] = useActionState<EstadoTecho, FormData>(cambiarTecho, {});
   return (
-    <form action={accion} className={estilos.formulario}>
-      {estado.error ? (
-        <p role="alert" className={estilos.aviso}>
-          {estado.error}
-        </p>
-      ) : null}
+    <form action={accion} className="flex max-w-md flex-col gap-3">
+      {estado.error ? <Nota tono="bad">{estado.error}</Nota> : null}
       <input type="hidden" name="tenant_id" value={tenantId} />
       <input type="hidden" name="periodo" value={periodo} />
-      <div className={estilos.campo}>
-        <label className={estilos.etiqueta} htmlFor="techo">
-          Techo mensual (mensajes)
-        </label>
-        <input
+      <Campo etiqueta="Techo mensual (mensajes)" id={`techo-${tenantId}`} ayuda="Vacío o 0 es sin techo. Se guarda y se muestra, pero todavía no corta ningún envío.">
+        <Input
           key={`${techo}-${estado.valor ?? ""}`}
-          id="techo"
           name="techo"
           type="text"
           inputMode="numeric"
           autoComplete="off"
           defaultValue={estado.valor ?? (techo === null ? "" : String(techo))}
-          className={`${estilos.entrada} ${estilos.datos}`}
+          className="font-mono"
         />
-        <p className={estilos.ayuda}>Vacío o 0 es sin techo. Se guarda y se muestra, pero todavía no corta ningún envío.</p>
+      </Campo>
+      <div>
+        <Button type="submit" disabled={pendiente}>
+          {pendiente ? "Guardando…" : "Guardar techo"}
+        </Button>
       </div>
-      <button type="submit" className={estilos.primario} disabled={pendiente}>
-        {pendiente ? "Guardando…" : "Guardar techo"}
-      </button>
     </form>
   );
 }

@@ -1,11 +1,11 @@
 import { connection } from "next/server";
+import { Radio } from "lucide-react";
 import { ChipCanal } from "@/componentes/chip-canal";
+import { Card, CardContent, CardHeader, CardTitle, EmptyState, Etiqueta, Nota, PageHeader } from "@/components/ui";
 import { nombreDeProveedor, nombreDeTipo } from "@/lib/alertas";
 import { formatearFecha } from "@/lib/formato";
 import { etiquetaDeClave } from "@/lib/credenciales";
 import { leerMisCanales, type CanalDelPanel } from "@/lib/panel";
-import panel from "../panel.module.css";
-import estilos from "./canales.module.css";
 import { RenovarCredenciales } from "./renovar";
 
 export const metadata = { title: "Canales — Conversa" };
@@ -13,11 +13,11 @@ export const metadata = { title: "Canales — Conversa" };
 /** Lo que la persona puede hacer con SUS credenciales, dicho antes de que lo intente. */
 function Renovacion({ canal }: { canal: CanalDelPanel }) {
   if (canal.credencial_modo === "PLATAFORMA") {
-    return <p className={estilos.nota}>Las credenciales de este canal las administra Conversa: no hay nada que renovar desde acá.</p>;
+    return <p className="text-[13px] text-muted-foreground">Las credenciales de este canal las administra Conversa: no hay nada que renovar desde acá.</p>;
   }
   if (!canal.renovable) {
     return (
-      <p className={estilos.nota}>
+      <p className="text-[13px] text-muted-foreground">
         Las credenciales de este canal las renueva el equipo de Conversa: escribinos y las cambiamos. Hay que cambiarlas todas juntas (
         {canal.credenciales_requeridas.map(etiquetaDeClave).join(", ")}).
       </p>
@@ -26,56 +26,62 @@ function Renovacion({ canal }: { canal: CanalDelPanel }) {
   return <RenovarCredenciales canalId={canal.id} claves={canal.credenciales_requeridas} />;
 }
 
+function Dato({ etiqueta, children }: { etiqueta: string; children: React.ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <dt className="mb-1 font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">{etiqueta}</dt>
+      <dd className="m-0 font-mono text-[12.5px] tabular-nums [overflow-wrap:anywhere]">{children}</dd>
+    </div>
+  );
+}
+
 /**
  * Los canales de MI empresa, con el estado que midió la sonda (el mismo chip que ve el operador). Una sola lectura
  * (`GET /mi-empresa/canales`): ninguna credencial viaja en ella, y la empresa la pone la sesión, no la URL.
+ * Cada canal es una tarjeta (no una fila de tabla): lleva su estado, sus datos y un formulario propio de renovación.
+ * Si la lectura falla, `../error.tsx` muestra el estado de error con Reintentar; `loading.tsx` es el de carga.
  */
 export default async function Canales() {
   await connection();
   const canales = await leerMisCanales();
   return (
-    <>
-      <h1 className={panel.titulo}>Canales</h1>
-      <p className={panel.sub}>Por dónde habla tu empresa, y cómo está cada uno según lo último que medimos.</p>
+    <div className="flex flex-col gap-5">
+      <PageHeader titulo="Canales" descripcion="Por dónde habla tu empresa, y cómo está cada uno según lo último que medimos." />
       {canales.length === 0 ? (
-        <p className={estilos.vacio}>Tu empresa todavía no tiene ningún canal.</p>
+        <Card className="py-2">
+          <EmptyState icono={<Radio className="size-5" aria-hidden />} titulo="Tu empresa todavía no tiene ningún canal." descripcion="Cuando el equipo de Conversa dé de alta uno, lo vas a ver acá con su estado." />
+        </Card>
       ) : (
-        <ul className={estilos.lista} aria-label="Canales">
+        <ul className="grid gap-4" aria-label="Canales">
           {canales.map((c) => (
-            <li key={c.id} className={estilos.ficha}>
-              <div className={estilos.cabeza}>
-                <h2>{nombreDeProveedor(c.proveedor)}</h2>
-                <span className={estilos.tipo}>{nombreDeTipo(c.tipo)}</span>
-                <ChipCanal tipo={c.tipo} fallando={c.fallando} chequeo={c.chequeo} />
-              </div>
-              {c.fallando ? <p className={estilos.falla}>Este canal tiene mensajes fallidos en las últimas 24 horas.</p> : null}
-              <dl className={estilos.datos}>
-                <div>
-                  <dt>Identificador</dt>
-                  <dd className={estilos.mono}>{c.identificador}</dd>
-                </div>
-                <div>
-                  <dt>Medido</dt>
-                  <dd className={estilos.mono}>{c.chequeo.en ? formatearFecha(c.chequeo.en) : "nunca"}</dd>
-                </div>
-                {c.recibe_entrantes ? (
-                  <div>
-                    <dt>Último mensaje recibido</dt>
-                    <dd className={estilos.mono}>{c.ultimo_entrante_en ? formatearFecha(c.ultimo_entrante_en) : "ninguno todavía"}</dd>
+            <li key={c.id}>
+              <Card className="gap-4 py-5">
+                <CardHeader>
+                  <CardTitle className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                    <h2 className="font-display text-base font-semibold">{nombreDeProveedor(c.proveedor)}</h2>
+                    <Etiqueta tono="neutro">{nombreDeTipo(c.tipo)}</Etiqueta>
+                    <ChipCanal tipo={c.tipo} fallando={c.fallando} chequeo={c.chequeo} />
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="flex flex-col gap-4">
+                  {c.fallando ? <Nota tono="warn">Este canal tiene mensajes fallidos en las últimas 24 horas.</Nota> : null}
+                  <dl className="m-0 grid grid-cols-[repeat(auto-fill,minmax(min(100%,11rem),1fr))] gap-x-6 gap-y-3">
+                    <Dato etiqueta="Identificador">{c.identificador}</Dato>
+                    <Dato etiqueta="Medido">{c.chequeo.en ? formatearFecha(c.chequeo.en) : "nunca"}</Dato>
+                    {c.recibe_entrantes ? (
+                      <Dato etiqueta="Último mensaje recibido">{c.ultimo_entrante_en ? formatearFecha(c.ultimo_entrante_en) : "ninguno todavía"}</Dato>
+                    ) : null}
+                    <Dato etiqueta="Alta">{formatearFecha(c.creado_en)}</Dato>
+                  </dl>
+                  <div className="border-t border-line pt-4">
+                    <Renovacion canal={c} />
                   </div>
-                ) : null}
-                <div>
-                  <dt>Alta</dt>
-                  <dd className={estilos.mono}>{formatearFecha(c.creado_en)}</dd>
-                </div>
-              </dl>
-              <div className={estilos.acciones}>
-                <Renovacion canal={c} />
-              </div>
+                </CardContent>
+              </Card>
             </li>
           ))}
         </ul>
       )}
-    </>
+    </div>
   );
 }

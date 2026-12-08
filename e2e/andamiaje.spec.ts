@@ -6,22 +6,27 @@ import { test, expect } from "@playwright/test";
 // y las fuentes existen. `/entrar` se mira sin sesión, como la ve quien llega.
 test.use({ storageState: { cookies: [], origins: [] } });
 
-// [token, oscuro, claro]
+// [token, oscuro, claro]: los --nv-* del kit (los que resuelve el tema del ERP), no los nombres viejos de la consola.
 const TOKENS: [string, string, string][] = [
-  ["--fondo", "#0f131c", "#f2f0ea"],
-  ["--superficie", "#161b27", "#fff"] /* el minificador lo acorta */,
-  ["--texto", "#e9e4d8", "#161b27"],
-  ["--apagado", "#8e94a6", "#5c6478"],
-  ["--acento", "#e0a32e", "#8f5f12"],
-  ["--bien", "#5a9e78", "#3f7a5a"],
-  ["--atencion", "#cf8438", "#a2641f"],
-  ["--mal", "#c9544f", "#a33c38"],
-  ["--panel-2", "#1c2231", "#f7f5ef"],
-  ["--borde", "#262d3e", "#dfdace"],
-  ["--hilo-3", "#5c6478", "#8e94a6"],
-  ["--quieto", "#4a5266", "#a8aebe"],
+  ["--nv-canvas", "#0a0a0a", "#f1f5f9"],
+  ["--nv-surface", "#0a0a0a", "#fff"] /* el minificador lo acorta */,
+  ["--nv-ink", "#f1f5f9", "#1e293b"],
+  ["--nv-muted", "#94a3b8", "#617087"],
+  ["--nv-primary", "#7375f2", "#5457cd"],
+  ["--nv-ok", "#66bb6a", "#2e7d32"],
+  ["--nv-warn", "#ffa726", "#ed6c02"],
+  ["--nv-bad", "#f44336", "#d32f2f"],
+  ["--nv-subtle", "#141414", "#f1f5f9"],
+  ["--nv-line", "#1e293b", "#e2e8f0"],
+  ["--nv-card", "#141414", "#fff"],
+  ["--nv-ring", "#6366f1", "#6366f1"],
 ];
-const FONDO_RGB = { dark: "rgb(15, 19, 28)", light: "rgb(242, 240, 234)" };
+// Los alias viejos (--fondo, --texto…) apuntan a los tokens nuevos: lo que queda por migrar se ve del mismo tema.
+const ALIAS: [string, string, string][] = [
+  ["--fondo", "#0a0a0a", "#f1f5f9"],
+  ["--texto", "#f1f5f9", "#1e293b"],
+];
+const FONDO_RGB = { dark: "rgb(10, 10, 10)", light: "rgb(241, 245, 249)" };
 
 for (const tema of ["dark", "light"] as const) {
   test.describe(`tema ${tema}`, () => {
@@ -33,12 +38,15 @@ for (const tema of ["dark", "light"] as const) {
       for (const [token, oscuro, claro] of TOKENS) {
         await expect(raiz, token).toHaveCSS(token, tema === "dark" ? oscuro : claro);
       }
+      for (const [token, oscuro, claro] of ALIAS) {
+        await expect(raiz, token).toHaveCSS(token, tema === "dark" ? oscuro : claro);
+      }
       await expect(page.locator("body")).toHaveCSS("background-color", FONDO_RGB[tema]);
 
       const familia = await page.locator("body").evaluate((e) => getComputedStyle(e).fontFamily);
-      expect(familia).toContain("Archivo");
-      await expect(raiz, "--fuente-display").toHaveCSS("--fuente-display", /Chivo/);
-      await expect(raiz, "--fuente-cuerpo").toHaveCSS("--fuente-cuerpo", /Archivo/);
+      expect(familia).toContain("Geist");
+      await expect(raiz, "--fuente-display").toHaveCSS("--fuente-display", /Space Grotesk/);
+      await expect(raiz, "--fuente-cuerpo").toHaveCSS("--fuente-cuerpo", /Geist/);
       await expect(raiz, "--fuente-datos").toHaveCSS("--fuente-datos", /IBM Plex Mono/);
     });
   });
@@ -50,7 +58,7 @@ test.describe("data-theme explícito", () => {
   test("data-theme=dark gana a un sistema en claro", async ({ page }) => {
     await page.goto("/entrar");
     await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
-    await expect(page.locator(":root")).toHaveCSS("--fondo", "#0f131c");
+    await expect(page.locator(":root")).toHaveCSS("--nv-canvas", "#0a0a0a");
   });
 });
 test.describe("data-theme explícito (2)", () => {
@@ -58,6 +66,6 @@ test.describe("data-theme explícito (2)", () => {
   test("data-theme=light gana a un sistema en oscuro", async ({ page }) => {
     await page.goto("/entrar");
     await page.evaluate(() => document.documentElement.setAttribute("data-theme", "light"));
-    await expect(page.locator(":root")).toHaveCSS("--fondo", "#f2f0ea");
+    await expect(page.locator(":root")).toHaveCSS("--nv-canvas", "#f1f5f9");
   });
 });

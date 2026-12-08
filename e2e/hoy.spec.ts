@@ -162,10 +162,12 @@ test("la tabla alinea las cifras: tabular-nums y mono en RUC, cifras y fechas (�
   await abrirHoy(page);
   const fila = page.getByRole("row").filter({ hasText: A.nombre });
   const celdas = fila.getByRole("cell");
+  // La alineación y los dígitos tabulares son de la celda (DataTable); la fuente de datos, del valor que lleva adentro.
   const estilo = (i: number) =>
     celdas.nth(i).evaluate((el) => {
       const s = getComputedStyle(el);
-      return { numeros: s.fontVariantNumeric, fuente: s.fontFamily, alineado: s.textAlign };
+      const valor = getComputedStyle(el.querySelector("span") ?? el);
+      return { numeros: s.fontVariantNumeric, fuente: valor.fontFamily, alineado: s.textAlign };
     });
   for (const i of [2, 4]) {
     const e = await estilo(i);

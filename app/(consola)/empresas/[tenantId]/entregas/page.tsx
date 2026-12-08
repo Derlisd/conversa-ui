@@ -1,16 +1,20 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Send } from "lucide-react";
+import { Button, Card, EmptyState, Etiqueta, Nota, PageHeader, type Tono } from "@/components/ui";
 import { calcularHilo, Hilo } from "@/componentes/hilo";
 import { formatearFecha, formatearHoraConSegundos, formatearNumero } from "@/lib/formato";
 import { ENTREGAS_POR_PAGINA, leerEmpresas, leerEntregas, type EstadoEntrega } from "@/lib/operador";
-import estilos from "../../empresas.module.css";
+import { DATO } from "../../../estilos";
+import { Migas } from "../../../migas";
 import { textoDeAviso } from "./aviso";
-import propios from "./entregas.module.css";
 import { ETIQUETA_ESTADO, ETIQUETA_EVENTO, ETIQUETA_FILTRO, FILTROS, filtroValido } from "./filtro";
 import { prepararLote } from "./lote";
 import { ReintentarLote, ReintentarUna } from "./reintentar";
 
 export const metadata = { title: "Entregas de la empresa — Conversa" };
+
+const TONO_ESTADO: Record<EstadoEntrega, Tono> = { RENDIDA: "bad", ENTREGADA: "ok", PENDIENTE: "warn", CANCELADA: "warn" };
 
 /**
  * Las entregas de webhooks salientes de UNA empresa, cada una con su hilo: la línea de tiempo de sus
@@ -46,84 +50,99 @@ export default async function EntregasDeEmpresa({
   const href = (f: string, p = 1) => `/empresas/${empresa.id}/entregas?estado=${f}${p > 1 ? `&pagina=${p}` : ""}`;
 
   return (
-    <>
-      <Link href="/empresas" className={estilos.atras}>
-        ← Empresas
-      </Link>
-      <div className={estilos.encabezado}>
-        <div>
-          <h1>Entregas</h1>
-          <p className={estilos.sub}>
+    <div className="flex flex-col gap-4">
+      <PageHeader
+        eyebrow={<Migas href="/empresas">Empresas</Migas>}
+        titulo="Entregas"
+        descripcion={
+          <>
             de <b>{empresa.nombre}</b> · cada hilo tiene su propia escala: no se comparan largos entre filas
-          </p>
-        </div>
-        {lote.enviar.length > 0 ? <ReintentarLote tenantId={empresa.id} ids={lote.enviar} omitidas={lote.omitidas} fueraDePagina={filtro === "RENDIDA" ? total - filas.length : 0} filtro={filtro} /> : null}
-      </div>
+          </>
+        }
+        acciones={lote.enviar.length > 0 ? <ReintentarLote tenantId={empresa.id} ids={lote.enviar} omitidas={lote.omitidas} fueraDePagina={filtro === "RENDIDA" ? total - filas.length : 0} filtro={filtro} /> : null}
+      />
 
       {aviso ? (
-        <p role="status" className={`${estilos.aviso} ${estilos.bien}`}>
-          {aviso}
-        </p>
+        <div role="status">
+          <Nota tono="ok">{aviso}</Nota>
+        </div>
       ) : null}
 
-      <nav aria-label="Filtrar por estado" className={propios.filtros}>
+      <nav aria-label="Filtrar por estado" className="flex flex-wrap gap-1.5">
         {FILTROS.map((f) => (
-          <Link key={f} href={href(f)} aria-current={f === filtro ? "page" : undefined} className={f === filtro ? `${propios.filtro} ${propios.activo}` : propios.filtro}>
-            {ETIQUETA_FILTRO[f]}
-          </Link>
+          <Button key={f} asChild size="sm" variant={f === filtro ? "default" : "outline"}>
+            <Link href={href(f)} aria-current={f === filtro ? "page" : undefined}>
+              {ETIQUETA_FILTRO[f]}
+            </Link>
+          </Button>
         ))}
       </nav>
 
       {filas.length === 0 ? (
-        <p className={propios.vacio} role="status">
-          {total > 0
-            ? "No hay entregas en esta página."
-            : filtro === "RENDIDA"
-              ? "Ninguna entrega se rindió. Los webhooks de esta empresa están recibiendo sus avisos."
-              : filtro === "todas"
-                ? "Esta empresa todavía no tiene ninguna entrega."
-                : `No hay entregas ${ETIQUETA_FILTRO[filtro].toLowerCase()}.`}
-        </p>
+        <Card className="gap-0 rounded-2xl border-line bg-surface py-0 shadow-none" role="status">
+          <EmptyState
+            icono={<Send className="size-5" aria-hidden />}
+            titulo={
+              total > 0
+                ? "No hay entregas en esta página."
+                : filtro === "RENDIDA"
+                  ? "Ninguna entrega se rindió. Los webhooks de esta empresa están recibiendo sus avisos."
+                  : filtro === "todas"
+                    ? "Esta empresa todavía no tiene ninguna entrega."
+                    : `No hay entregas ${ETIQUETA_FILTRO[filtro].toLowerCase()}.`
+            }
+          />
+        </Card>
       ) : (
-        <section className={propios.caja} aria-label="Entregas">
-          <p className={propios.cuenta}>
+        <section className="@container overflow-hidden rounded-2xl border border-line bg-surface" aria-label="Entregas">
+          <p className={`${DATO} m-0 border-b border-line px-4 py-2.5 text-xs text-muted-foreground`}>
             {total > filas.length ? `Mostrando ${formatearNumero(desde)}–${formatearNumero(hasta)} de ${formatearNumero(total)}.` : `${formatearNumero(total)} ${total === 1 ? "entrega" : "entregas"}.`}
           </p>
-          <ul className={propios.lista}>
+          <ul className="m-0 list-none divide-y divide-line p-0">
             {filas.map((f) => {
               const recibida = new Date(f.creado_en);
               return (
-                <li key={f.id} className={propios.fila} data-entrega={f.id}>
-                  <div className={propios.quien}>
-                    <div className={propios.n}>{ETIQUETA_EVENTO[f.evento] ?? "Evento"}</div>
-                    <div className={propios.q}>
+                <li key={f.id} data-entrega={f.id} className="grid items-center gap-3 px-4 py-3.5 transition-colors hover:bg-muted/40 @min-[48rem]:grid-cols-[13rem_minmax(0,1fr)_auto] @min-[48rem]:gap-5">
+                  <div>
+                    <div className="text-[13.5px] font-semibold text-ink">{ETIQUETA_EVENTO[f.evento] ?? "Evento"}</div>
+                    <div className={`${DATO} mt-0.5 text-[11.5px] text-muted-foreground`}>
                       {formatearFecha(f.creado_en)} · {formatearHoraConSegundos(recibida)}
                     </div>
-                    <div className={propios.q}>
-                      <span className={propios.estado} data-estado={f.estado}>
-                        {ETIQUETA_ESTADO[f.estado]}
-                      </span>{" "}
-                      · {calcularHilo({ intentos: f.intentos_detalle, creadoEn: f.creado_en, estado: f.estado, contados: f.intentos }).resumen}
+                    <div className={`${DATO} mt-0.5 flex flex-wrap items-center gap-1.5 text-[11.5px] text-muted-foreground`}>
+                      <Etiqueta tono={TONO_ESTADO[f.estado]}>
+                        <span data-estado={f.estado}>{ETIQUETA_ESTADO[f.estado]}</span>
+                      </Etiqueta>
+                      <span>· {calcularHilo({ intentos: f.intentos_detalle, creadoEn: f.creado_en, estado: f.estado, contados: f.intentos }).resumen}</span>
                     </div>
-                    <div className={propios.q}>{f.id.slice(0, 8)}</div>
+                    <div className={`${DATO} mt-0.5 text-[11.5px] text-muted-foreground`}>{f.id.slice(0, 8)}</div>
                   </div>
                   <Hilo intentos={f.intentos_detalle} creadoEn={f.creado_en} estado={f.estado} contados={f.intentos} ultimoError={f.ultimo_error} />
-                  <div className={propios.accion}>{f.estado === "RENDIDA" ? <ReintentarUna tenantId={empresa.id} entregaId={f.id} filtro={filtro} /> : null}</div>
+                  <div className="min-w-24">{f.estado === "RENDIDA" ? <ReintentarUna tenantId={empresa.id} entregaId={f.id} filtro={filtro} /> : null}</div>
                 </li>
               );
             })}
           </ul>
-          <p className={propios.nota}>
+          <p className="m-0 border-t border-line px-4 py-2.5 text-[12.5px] leading-relaxed text-muted-foreground [&_b]:font-semibold [&_b]:text-ink">
             Cada punto es el <b>cierre</b> de un intento, medido desde que se recibió el evento: incluye lo que tardó el destino en contestar. Dentro de una fila la separación es tiempo real, no un dibujo parejo; <b>cada hilo tiene su propia escala</b>, así que dos filas de igual largo pueden haber durado 31 s y 1 min 23 s: el tiempo está escrito bajo cada punto.
           </p>
           {pagina > 1 || hayMas ? (
-            <nav aria-label="Páginas" className={propios.paginas}>
-              {pagina > 1 ? <Link href={href(filtro, pagina - 1)}>← Anteriores</Link> : <span />}
-              {hayMas ? <Link href={href(filtro, pagina + 1)}>Siguientes →</Link> : null}
+            <nav aria-label="Páginas" className="flex justify-between gap-2 border-t border-line px-4 py-2.5">
+              {pagina > 1 ? (
+                <Button asChild variant="outline" size="sm">
+                  <Link href={href(filtro, pagina - 1)}>← Anteriores</Link>
+                </Button>
+              ) : (
+                <span />
+              )}
+              {hayMas ? (
+                <Button asChild variant="outline" size="sm">
+                  <Link href={href(filtro, pagina + 1)}>Siguientes →</Link>
+                </Button>
+              ) : null}
             </nav>
           ) : null}
         </section>
       )}
-    </>
+    </div>
   );
 }

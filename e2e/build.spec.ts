@@ -52,13 +52,13 @@ const PANTALLAS: { ruta: string; identidad: string[] }[] = [
   { ruta: "/hoy", identidad: ["Necesita tu atención"] },
   { ruta: "/limite", identidad: ["Demasiadas consultas en este minuto"] },
   { ruta: "/empresas", identidad: ["Las empresas clientes y las personas"] },
-  { ruta: "/empresas/nueva", identidad: ["Después vas a poder dar de alta a su primera persona."] },
-  { ruta: "/empresas/:id/canales", identidad: ["← Empresas", "Dar de alta un canal"] },
-  { ruta: "/empresas/:id/canales/nuevo", identidad: ["← Canales", "Dar de alta un canal"] },
+  { ruta: "/empresas/nueva", identidad: ["Nueva empresa — Conversa"] },
+  { ruta: "/empresas/:id/canales", identidad: ["Canales", "Dar de alta un canal"] },
+  { ruta: "/empresas/:id/canales/nuevo", identidad: ["Dar de alta un canal — Conversa"] },
   { ruta: "/empresas/:id/entregas", identidad: ["cada hilo tiene su propia escala"] },
-  { ruta: "/empresas/:id/webhooks", identidad: ["← Empresas", "desactiva el endpoint y cancela sus entregas pendientes y rendidas"] },
+  { ruta: "/empresas/:id/webhooks", identidad: ["Ver entregas", "desactiva el endpoint y cancela sus entregas pendientes y rendidas"] },
   { ruta: "/empresas/:id/personas", identidad: ["Dar de alta una persona"] },
-  { ruta: "/empresas/:id/bandeja", identidad: ["← Empresas", "Bandeja de la empresa"] },
+  { ruta: "/empresas/:id/bandeja", identidad: ["Bandeja", "Bandeja de la empresa"] },
   { ruta: "/consumo", identidad: ["Consumo y techo"] },
   { ruta: "/cuenta", identidad: ["Quién está usando esta consola."] },
   { ruta: "/mi-empresa", identidad: ["Consumo de este mes"] },
@@ -66,6 +66,7 @@ const PANTALLAS: { ruta: string; identidad: string[] }[] = [
   { ruta: "/llaves", identidad: ["Con una llave, un sistema tuyo puede usar Conversa"] },
   { ruta: "/hosts", identidad: ["A qué destinos puede mandar Conversa"] },
   { ruta: "/webhooks", identidad: ["A qué direcciones tuyas les avisamos"] },
+  { ruta: "/bot", identidad: ["Un asistente que responde las consultas de tus clientes"] },
 ];
 
 let servidor: ChildProcess | undefined;

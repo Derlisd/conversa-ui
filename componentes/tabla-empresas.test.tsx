@@ -22,8 +22,8 @@ const RESTO = {
   webhook_verificado_en: null,
 };
 const render = (f: FilaTablero) => renderToStaticMarkup(<TablaEmpresas filas={[f]} />);
-// CSS modules en vitest: clases estables `<archivo>_<local>_<hash>`.
-const barra = (html: string) => /<div class="([^"]*)" role="meter"/.exec(html)?.[1] ?? "";
+/** El nivel con que se pinta la barra (`data-nivel`), o "" si no tiene (por debajo del umbral). */
+const nivel = (html: string) => /<div[^>]*data-nivel="(\w+)"[^>]*role="meter"/.exec(html)?.[1] ?? "";
 
 describe("TablaEmpresas: la barra de techo usa el umbral de las alertas", () => {
   it.each([
@@ -33,10 +33,10 @@ describe("TablaEmpresas: la barra de techo usa el umbral de las alertas", () => 
     [100, false, true],
     [130, false, true],
   ])("al %i%%: media=%s alta=%s", (pct, media, alta) => {
-    const clases = barra(render(fila({ techo_mensual: 100, mensajes_enviados: pct })));
-    expect(clases).toMatch(/barra/);
-    expect(/_media_/.test(clases)).toBe(media);
-    expect(/_alta_/.test(clases)).toBe(alta);
+    const html = render(fila({ techo_mensual: 100, mensajes_enviados: pct }));
+    expect(html).toContain('role="meter"');
+    expect(nivel(html) === "media").toBe(media);
+    expect(nivel(html) === "alta").toBe(alta);
   });
 
   it("pasado el 100% el dibujo se queda en 100 y el texto dice el porcentaje real", () => {

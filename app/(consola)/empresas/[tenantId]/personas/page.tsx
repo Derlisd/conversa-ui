@@ -1,7 +1,5 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { leerEmpresas } from "@/lib/operador";
-import estilos from "../../empresas.module.css";
 import { FormularioPersona } from "./formulario";
 
 export const metadata = { title: "Dar de alta una persona — Conversa" };
@@ -23,25 +21,5 @@ export default async function PersonasDeEmpresa({
   const empresa = (await leerEmpresas()).find((e) => e.id === tenantId);
   if (!empresa) notFound();
 
-  return (
-    <>
-      <Link href="/empresas" className={estilos.atras}>
-        ← Empresas
-      </Link>
-      <div className={estilos.encabezado}>
-        <div>
-          <h1>Dar de alta una persona</h1>
-          <p className={estilos.sub}>
-            en <b>{empresa.nombre}</b>
-          </p>
-        </div>
-      </div>
-      {nueva === "1" ? (
-        <p role="status" className={`${estilos.aviso} ${estilos.bien}`}>
-          Empresa dada de alta. Falta su primera persona.
-        </p>
-      ) : null}
-      <FormularioPersona tenantId={empresa.id} />
-    </>
-  );
+  return <FormularioPersona tenantId={empresa.id} nombreEmpresa={empresa.nombre} empresaNueva={nueva === "1"} />;
 }

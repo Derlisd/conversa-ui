@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import { entrar, type EstadoEntrar } from "./acciones";
 import { ElegirEmpresa } from "./elegir-empresa";
-import estilos from "./entrar.module.css";
+import { Button, Campo, Input, Nota } from "@/components/ui";
 
 /**
  * El primer paso. `<form action={entrar}>` con `useActionState`: sin
@@ -18,36 +18,17 @@ export function FormularioEntrar() {
   }
 
   return (
-    <form action={accion}>
-      {estado.error ? (
-        <p role="alert" className={estilos.aviso}>
-          {estado.error}
-        </p>
-      ) : null}
-      <div className={estilos.campo}>
-        <label className={estilos.etiqueta} htmlFor="email">
-          Email
-        </label>
-        <input
-          id="email"
-          name="email"
-          type="email"
-          autoComplete="username"
-          required
-          autoFocus
-          defaultValue={estado.email ?? ""}
-          className={estilos.entrada}
-        />
-      </div>
-      <div className={estilos.campo}>
-        <label className={estilos.etiqueta} htmlFor="password">
-          Contraseña
-        </label>
-        <input id="password" name="password" type="password" autoComplete="current-password" required className={estilos.entrada} />
-      </div>
-      <button type="submit" disabled={pendiente} className={estilos.boton}>
+    <form action={accion} className="flex flex-col gap-4">
+      {estado.error ? <Nota tono="bad">{estado.error}</Nota> : null}
+      <Campo etiqueta="Email" id="email">
+        <Input name="email" type="email" autoComplete="username" required autoFocus defaultValue={estado.email ?? ""} />
+      </Campo>
+      <Campo etiqueta="Contraseña" id="password">
+        <Input name="password" type="password" autoComplete="current-password" required />
+      </Campo>
+      <Button type="submit" disabled={pendiente} className="w-full">
         {pendiente ? "Entrando…" : "Entrar"}
-      </button>
+      </Button>
     </form>
   );
 }

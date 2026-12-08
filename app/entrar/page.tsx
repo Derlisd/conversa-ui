@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { AVISOS, type CodigoAviso } from "./avisos";
 import { FormularioEntrar } from "./formulario";
-import estilos from "./entrar.module.css";
+import { Card, CardContent, CardDescription, CardHeader, Nota } from "@/components/ui";
 
 export const metadata = { title: "Entrar — Conversa" };
 
@@ -14,27 +14,27 @@ export const metadata = { title: "Entrar — Conversa" };
 async function Aviso({ buscar }: { buscar: Promise<{ [clave: string]: string | string[] | undefined }> }) {
   const { aviso } = await buscar;
   if (typeof aviso !== "string" || !Object.hasOwn(AVISOS, aviso)) return null;
-  return (
-    <p role="alert" className={estilos.aviso}>
-      {AVISOS[aviso as CodigoAviso]}
-    </p>
-  );
+  return <Nota tono="bad">{AVISOS[aviso as CodigoAviso]}</Nota>;
 }
 
 export default function Entrar({ searchParams }: PageProps<"/entrar">) {
   return (
-    <main className={estilos.pantalla}>
-      <div className={estilos.tarjeta}>
-        <div className={estilos.marca} aria-hidden="true">
-          C
-        </div>
-        <h1 className={estilos.titulo}>Consola del operador</h1>
-        <p className={estilos.sub}>Entrá con tu email y tu contraseña.</p>
-        <Suspense fallback={null}>
-          <Aviso buscar={searchParams} />
-        </Suspense>
-        <FormularioEntrar />
-      </div>
+    <main className="grid min-h-dvh place-items-center px-4 py-10">
+      <Card className="w-full max-w-sm">
+        <CardHeader>
+          <span aria-hidden className="mb-2 grid size-10 place-items-center rounded-xl bg-primary font-display text-lg font-semibold text-primary-foreground">
+            C
+          </span>
+          <h1 className="font-display text-xl leading-none font-semibold text-ink">Consola del operador</h1>
+          <CardDescription>Entrá con tu email y tu contraseña.</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          <Suspense fallback={null}>
+            <Aviso buscar={searchParams} />
+          </Suspense>
+          <FormularioEntrar />
+        </CardContent>
+      </Card>
     </main>
   );
 }

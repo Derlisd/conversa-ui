@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
+import { elegir } from "./elegir.ts";
 import { idsDeEmpresasPorSlug, limpiar, limpiarPersonas } from "./semilla.ts";
 
 /**
@@ -55,9 +56,9 @@ test.afterAll(() => {
 
 async function altaEmpresa(page: Page, nombre: string, slug: string, ruc?: string) {
   await page.goto("/empresas/nueva");
-  await page.getByLabel("Nombre").fill(nombre);
-  await page.getByLabel("Slug").fill(slug);
-  if (ruc) await page.getByLabel("RUC (opcional)").fill(ruc);
+  await page.getByLabel("Nombre").locator("visible=true").fill(nombre);
+  await page.getByLabel("Slug").locator("visible=true").fill(slug);
+  if (ruc) await page.getByLabel("RUC (opcional)").locator("visible=true").fill(ruc);
   await page.getByRole("button", { name: "Dar de alta la empresa" }).click();
 }
 
@@ -73,7 +74,7 @@ test("da de alta una empresa con nombre, slug y ruc", async ({ page }) => {
   // Cae en el alta de su primera persona, ya con el nombre verdadero.
   await expect(page).toHaveURL(/\/empresas\/[0-9a-f-]{36}\/personas\?nueva=1$/);
   await expect(page.getByRole("status").filter({ hasText: "Empresa dada de alta" })).toBeVisible();
-  await expect(page.getByText(NOMBRE_A)).toBeVisible();
+  await expect(page.getByText(NOMBRE_A).locator("visible=true")).toBeVisible();
 
   // La lista la muestra, con el RUC y el slug en mono y las cifras alineadas (§7).
   await page.goto("/empresas");
@@ -82,11 +83,13 @@ test("da de alta una empresa con nombre, slug y ruc", async ({ page }) => {
   await expect(fila).toContainText(SLUG_A);
   const ruc = fila.getByRole("cell").nth(1);
   await expect(ruc).toHaveText(RUC_A);
-  const estilo = await ruc.evaluate((el) => ({ f: getComputedStyle(el).fontFamily.toLowerCase(), n: getComputedStyle(el).fontVariantNumeric }));
-  expect(estilo.f, "RUC en la fuente de datos (IBM Plex Mono), no en el fallback genérico").toContain("plex");
-  expect(estilo.n).toContain("tabular-nums");
-  const canales = await fila.getByRole("cell").nth(2).evaluate((el) => ({ f: getComputedStyle(el).fontFamily.toLowerCase(), a: getComputedStyle(el).textAlign }));
+  // La fuente de datos va en el valor de la celda; los dígitos tabulares y la alineación, en la celda (DataTable).
+  const valor = (celda: typeof ruc) => celda.evaluate((el) => ({ f: getComputedStyle(el.querySelector("span") ?? el).fontFamily.toLowerCase(), n: getComputedStyle(el).fontVariantNumeric, a: getComputedStyle(el).textAlign }));
+  const estiloRuc = await valor(ruc);
+  expect(estiloRuc.f, "RUC en la fuente de datos (IBM Plex Mono), no en el fallback genérico").toContain("plex");
+  const canales = await valor(fila.getByRole("cell").nth(2));
   expect(canales.f, "cifra en la fuente de datos").toContain("plex");
+  expect(canales.n).toContain("tabular-nums");
   expect(canales.a).toBe("right");
 
   // El tablero la lista. OJO: esto prueba que "Hoy" muestra la empresa nueva, NO la línea
@@ -131,7 +134,7 @@ async function esperarQueSeOculte(page: Page) {
 
 async function enviarPersona(page: Page, email: string, rol: "ADMIN" | "AGENTE") {
   await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Rol").selectOption(rol);
+  await elegir(page, "Rol", rol);
   await page.getByRole("button", { name: "Dar de alta a la persona" }).click();
 }
 

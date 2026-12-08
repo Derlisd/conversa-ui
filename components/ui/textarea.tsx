@@ -1,0 +1,21 @@
+"use client"
+
+import * as React from "react"
+import { cn } from "./cn"
+import { usePropsCampo } from "./campoContexto"
+
+function Textarea({ className, ...resto }: React.ComponentProps<"textarea">) {
+  const props = usePropsCampo(resto)
+  return (
+    <textarea
+      data-slot="textarea"
+      className={cn(
+        "flex field-sizing-content min-h-20 w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink transition-[color,box-shadow,border-color] outline-none placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/15 disabled:cursor-not-allowed disabled:bg-muted disabled:opacity-60 aria-invalid:border-bad aria-invalid:ring-2 aria-invalid:ring-bad/15",
+        className
+      )}
+      {...props}
+    />
+  )
+}
+
+export { Textarea }

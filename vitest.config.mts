@@ -26,7 +26,9 @@ export default defineConfig({
     },
   },
   test: {
-    include: ["lib/**/*.test.ts", "app/**/*.test.{ts,tsx}", "componentes/**/*.test.{ts,tsx}"],
+    include: ["lib/**/*.test.ts", "app/**/*.test.{ts,tsx}", "componentes/**/*.test.{ts,tsx}", "components/**/*.test.{ts,tsx}"],
     environment: "node",
+    // jest-dom, limpieza del DOM y los stubs que Radix pide a jsdom. Los tests del kit eligen jsdom con el docblock.
+    setupFiles: ["./components/ui/test-setup.ts"],
   },
 });

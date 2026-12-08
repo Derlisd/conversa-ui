@@ -6,8 +6,7 @@ const mocks = vi.hoisted(() => ({ leerMiBot: vi.fn(), leerPlantillasDelBot: vi.f
 vi.mock("next/server", () => ({ connection: async () => {} }));
 vi.mock("next/navigation", () => ({ unstable_rethrow: () => {}, redirect: vi.fn() }));
 vi.mock("@/lib/panel", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/panel")>()), leerMiBot: mocks.leerMiBot, leerPlantillasDelBot: mocks.leerPlantillasDelBot }));
-vi.mock("./acciones", () => ({ guardarBotAction: vi.fn(), MAX_INFORMACION: 8000, MAX_INSTRUCCIONES: 2000 }));
-vi.mock("@/componentes/boton-envio", () => ({ BotonEnvio: ({ children }: { children: unknown }) => <button>{children as string}</button> }));
+vi.mock("./acciones", () => ({ guardarBotAction: vi.fn() }));
 
 import Bot from "./page";
 
@@ -29,6 +28,60 @@ describe("pantalla Bot", () => {
   it("sin días cargados avisa que el bot considera que siempre hay alguien", async () => {
     mocks.leerPlantillasDelBot.mockResolvedValue({});
     expect(await render()).toContain("Sin días cargados, el bot considera que siempre hay alguien del equipo.");
+  });
+  it("muestra el tope de pedidos por cliente con su ayuda; sin el campo en la respuesta toma 3", async () => {
+    mocks.leerPlantillasDelBot.mockResolvedValue({});
+    let html = await render();
+    expect(html).toContain("Pedidos por cliente en 24 horas");
+    expect(html).toContain("el bot lo pasa con una persona.");
+    expect(html).toMatch(/<input[^>]*name="max_pedidos_24h"[^>]*value="3"/);
+    mocks.leerMiBot.mockResolvedValue({ ...BOT, max_pedidos_24h: 7 });
+    html = await render();
+    expect(html).toMatch(/<input[^>]*name="max_pedidos_24h"[^>]*value="7"/);
+  });
+  it("agrupa las herramientas y deja las no disponibles apagadas bajo «Necesitan el ERP vinculado»", async () => {
+    mocks.leerPlantillasDelBot.mockResolvedValue({});
+    mocks.leerMiBot.mockResolvedValue({
+      ...BOT,
+      herramientas: ["buscar_productos"],
+      herramientas_disponibles: [
+        { nombre: "buscar_productos", etiqueta: "Buscar productos", descripcion: "Busca en el catálogo.", requiere: [], disponible: true },
+        { nombre: "consultar_stock", etiqueta: "Consultar stock", descripcion: "Mira el stock.", requiere: ["erp"], disponible: false },
+      ],
+    });
+    const html = await render();
+    expect(html).toContain("Busca en el catálogo.");
+    expect(html).toContain("Mira el stock.");
+    expect(html).toContain("Necesitan el ERP vinculado");
+  });
+  it("cada día tiene un interruptor «Abierto»: el día cerrado viaja como <dia>_cerrado y el abierto no", async () => {
+    mocks.leerPlantillasDelBot.mockResolvedValue({});
+    mocks.leerMiBot.mockResolvedValue({ ...BOT, horario: { lun: [{ desde: "08:00", hasta: "12:00" }] } });
+    const html = await render();
+    expect(html).not.toContain("Cerrado");
+    expect(html.match(/>Abierto</g)).toHaveLength(7);
+    expect(html).not.toContain('name="lun_cerrado"');
+    expect(html).toContain('name="mar_cerrado"');
+  });
+  it("el HTML del servidor ya trae los campos ocultos de activo, rubro y herramientas prendidas, y el botón de guardar deshabilitado", async () => {
+    mocks.leerPlantillasDelBot.mockResolvedValue({});
+    mocks.leerMiBot.mockResolvedValue({
+      ...BOT,
+      rubro: "SALUD",
+      herramientas: ["buscar_productos", "consultar_stock"],
+      herramientas_disponibles: [
+        { nombre: "buscar_productos", etiqueta: "Buscar productos", descripcion: "a", requiere: [], disponible: true },
+        { nombre: "otra", etiqueta: "Otra", descripcion: "b", requiere: [], disponible: true },
+        { nombre: "consultar_stock", etiqueta: "Consultar stock", descripcion: "c", requiere: ["erp"], disponible: false },
+      ],
+    });
+    const html = await render();
+    expect(html).toMatch(/<input[^>]*type="hidden"[^>]*name="activo"/);
+    expect(html).toMatch(/<input[^>]*type="hidden"[^>]*name="rubro"[^>]*value="SALUD"/);
+    expect(html).toMatch(/name="herramienta"[^>]*value="buscar_productos"/);
+    expect(html).toMatch(/name="herramienta"[^>]*value="consultar_stock"/);
+    expect(html).not.toMatch(/name="herramienta"[^>]*value="otra"/);
+    expect(html).toMatch(/<button[^>]*disabled[^>]*>\s*Guardar cambios/);
   });
   it("un día con dos tramos muestra los dos pares de horas", async () => {
     mocks.leerPlantillasDelBot.mockResolvedValue({});

@@ -55,7 +55,9 @@ test.beforeAll(() => {
 });
 test.afterAll(() => limpiar(creadas));
 
-const ficha = (page: Page, id: string) => page.locator(`[data-webhook="${id}"]`);
+const ficha = (page: Page, id: string) => page.locator(`[data-webhook="${id}"]`).locator("visible=true");
+/** La baja se confirma en un diálogo (va a un portal, fuera de la ficha). */
+const dialogo = (page: Page) => page.getByRole("dialog");
 const cuenta = (page: Page, id: string, nombre: string) => ficha(page, id).locator("dt", { hasText: nombre }).locator("xpath=following-sibling::dd[1]");
 const estados = (webhook: string) => psql(`SELECT estado || ':' || count(*) FROM webhook_entregas WHERE webhook_id = '${webhook}' GROUP BY estado ORDER BY estado::text;`).trim().split("\n").join(" ");
 
@@ -78,10 +80,10 @@ test("lista los endpoints de ESA empresa con sus contadores, y no los de otra", 
 
 test("la pantalla dice qué va a pasar ANTES de la baja, y no pide una confirmación a ciegas", async ({ page }) => {
   await abrir(page);
-  await expect(page.getByText("desactiva el endpoint y cancela sus entregas pendientes y rendidas")).toBeVisible();
-  await ficha(page, MUERTO).getByText("Dar de baja este endpoint").click();
-  await expect(ficha(page, MUERTO)).toContainText("cancelar sus entregas pendientes (1) y rendidas (2)");
-  await expect(ficha(page, MUERTO)).toContainText("tu nombre, la fecha y el motivo");
+  await expect(page.getByText("desactiva el endpoint y cancela sus entregas pendientes y rendidas").locator("visible=true")).toBeVisible();
+  await ficha(page, MUERTO).getByRole("button", { name: /Dar de baja este endpoint/ }).click();
+  await expect(dialogo(page)).toContainText("cancelar sus entregas pendientes (1) y rendidas (2)");
+  await expect(dialogo(page)).toContainText("tu nombre, la fecha y el motivo");
   expect(await page.locator("body").innerText()).not.toMatch(/¿Está seguro|¿Estás seguro/i);
 });
 
@@ -93,17 +95,17 @@ test("la pantalla no muestra la consulta de la URL (puede llevar un token)", asy
 
 test("el campo del motivo es obligatorio en la pantalla", async ({ page }) => {
   await abrir(page);
-  await ficha(page, MUERTO).getByText("Dar de baja este endpoint").click();
-  await expect(ficha(page, MUERTO).getByLabel("Motivo (obligatorio)")).toHaveAttribute("required", "");
+  await ficha(page, MUERTO).getByRole("button", { name: /Dar de baja este endpoint/ }).click();
+  await expect(dialogo(page).getByLabel("Motivo (obligatorio)")).toHaveAttribute("required", "");
 });
 
 test("enviar el motivo en blanco no da de baja nada y la pantalla lo dice", async ({ page }) => {
   await abrir(page);
-  await ficha(page, MUERTO).getByText("Dar de baja este endpoint").click();
+  await ficha(page, MUERTO).getByRole("button", { name: /Dar de baja este endpoint/ }).click();
   // Tres espacios pasan el `required` y el `minlength` del navegador: es la Server Action la que tiene que negarse.
-  await ficha(page, MUERTO).getByLabel("Motivo (obligatorio)").fill("   ");
-  await ficha(page, MUERTO).getByRole("button", { name: "Dar de baja y cancelar sus entregas" }).click();
-  await expect(ficha(page, MUERTO).getByRole("alert")).toContainText("Escribí el motivo de la baja");
+  await dialogo(page).getByLabel("Motivo (obligatorio)").fill("   ");
+  await dialogo(page).getByRole("button", { name: "Dar de baja y cancelar sus entregas" }).click();
+  await expect(dialogo(page).getByRole("alert")).toContainText("Escribí el motivo de la baja");
   await expect(ficha(page, MUERTO)).toContainText("Activo");
 });
 
@@ -114,9 +116,9 @@ test("con el motivo en blanco la base quedó intacta", () => {
 
 test("una baja con motivo deja el endpoint dado de baja y la pantalla dice cuántas entregas se cancelaron", async ({ page }) => {
   await abrir(page);
-  await ficha(page, MUERTO).getByText("Dar de baja este endpoint").click();
-  await ficha(page, MUERTO).getByLabel("Motivo (obligatorio)").fill(MOTIVO);
-  await ficha(page, MUERTO).getByRole("button", { name: "Dar de baja y cancelar sus entregas" }).click();
+  await ficha(page, MUERTO).getByRole("button", { name: /Dar de baja este endpoint/ }).click();
+  await dialogo(page).getByLabel("Motivo (obligatorio)").fill(MOTIVO);
+  await dialogo(page).getByRole("button", { name: "Dar de baja y cancelar sus entregas" }).click();
   await expect(page).toHaveURL(new RegExp(`/empresas/${A.id}/webhooks\\?baja=3$`));
   await expect(page.getByRole("status")).toContainText("Endpoint dado de baja. 3 entregas canceladas.");
   await expect(ficha(page, MUERTO)).toContainText("Dado de baja");
@@ -139,17 +141,17 @@ test("la pantalla muestra el registro de la baja: el motivo que se escribió, cu
 test("un endpoint ya dado de baja con entregas que quedaron dice qué va a pasar de verdad, y su registro de antes se ve", async ({ page }) => {
   await abrir(page);
   await expect(ficha(page, VIEJO)).toContainText(`Motivo: ${MOTIVO_VIEJO}`);
-  await ficha(page, VIEJO).locator("summary").click();
-  const texto = await ficha(page, VIEJO).locator("form").innerText();
+  await ficha(page, VIEJO).getByRole("button", { name: /Cancelar las entregas que le quedan/ }).click();
+  const texto = await dialogo(page).innerText();
   expect(texto).toContain("Este endpoint ya está dado de baja");
   expect(texto).not.toContain("desactivar");
 });
 
 test("dar de baja una segunda vez cancela lo que quedaba y NO pisa el registro de la primera", async ({ page }) => {
   await abrir(page);
-  await ficha(page, VIEJO).locator("summary").click();
-  await ficha(page, VIEJO).getByLabel("Motivo (obligatorio)").fill(MOTIVO_SEGUNDA);
-  await ficha(page, VIEJO).getByRole("button", { name: "Cancelar sus entregas" }).click();
+  await ficha(page, VIEJO).getByRole("button", { name: /Cancelar las entregas que le quedan/ }).click();
+  await dialogo(page).getByLabel("Motivo (obligatorio)").fill(MOTIVO_SEGUNDA);
+  await dialogo(page).getByRole("button", { name: "Cancelar sus entregas" }).click();
   await expect(page).toHaveURL(new RegExp(`baja=1$`));
   await expect(ficha(page, VIEJO)).toContainText(`Motivo: ${MOTIVO_VIEJO}`);
   await expect(ficha(page, VIEJO)).not.toContainText(MOTIVO_SEGUNDA);

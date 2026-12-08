@@ -61,7 +61,7 @@ describe("Alertas", () => {
     const otra: Alerta = { ...una, empresaId: "xyz" };
     const html = renderToStaticMarkup(<Alertas grupos={[grupo([una]), grupo([otra], "Empresa Xyz", "xyz")]} />);
     // un ítem de esa lista por grupo, y cada uno trae su encabezado
-    expect(html.match(/<li[^>]*class="[^"]*grupo[^"]*"/g)).toHaveLength(2);
+    expect(html.match(/<li[^>]*data-grupo/g)).toHaveLength(2);
   });
 
   it("dos alertas de la misma clase en una empresa no chocan (React no se queja de claves repetidas)", () => {
@@ -99,9 +99,7 @@ describe("Alertas", () => {
     expect(html).toContain("colas-dos");
   });
 
-  // El encabezado cierra justo después del nombre: sin `<span>` adentro. Afirmado así y no con un
-  // `not.toContain("slug")`, porque el nombre de la clase lo hashea CSS Modules y esa aserción podría
-  // pasar (o fallar) por el hash y no por el render.
+  // El encabezado cierra justo después del nombre: sin `<span>` adentro.
   it("el grupo del servicio no muestra ningún slug (no tiene)", () => {
     const sonda: Alerta = { ...una, clase: "sonda", empresaId: null };
     const html = renderToStaticMarkup(<Alertas grupos={[grupo([sonda], "El servicio", null, null)]} />);

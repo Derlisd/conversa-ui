@@ -1,9 +1,9 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { Button, Campo, Input, Nota, useRemontarAlOcultarse } from "@/components/ui";
 import { esClaveSecreta, etiquetaDeClave } from "@/lib/credenciales";
 import { renovarCredencialesAction, type EstadoRenovar } from "./acciones";
-import estilos from "./canales.module.css";
 
 /**
  * Pide TODAS las claves que la API dice que el canal necesita: renovar las reemplaza juntas, y con una sola el canal
@@ -17,7 +17,13 @@ import estilos from "./canales.module.css";
  *
  * Sin `required` a propósito: un campo vacío lo dice la pantalla, con la lista de lo que falta.
  */
-export function RenovarCredenciales({ canalId, claves }: { canalId: string; claves: readonly string[] }) {
+export function RenovarCredenciales(props: { canalId: string; claves: readonly string[] }) {
+  // Al salir de la pantalla (Activity) se remonta: lo tipeado no queda esperando en el DOM oculto ni reaparece con «Atrás».
+  const ronda = useRemontarAlOcultarse();
+  return <Renovar key={ronda} {...props} />;
+}
+
+function Renovar({ canalId, claves }: { canalId: string; claves: readonly string[] }) {
   const [valores, setValores] = useState<Record<string, string>>({});
   // La Server Action va DIRECTA (bind), no envuelta en una función del cliente: sólo así React la deja como destino real del
   // `<form>` antes de hidratar (progressive enhancement). Una función del cliente quedaría como "form inesperadamente enviado".
@@ -30,43 +36,37 @@ export function RenovarCredenciales({ canalId, claves }: { canalId: string; clav
   }
 
   return (
-    <details className={estilos.renovar}>
-      <summary>Renovar credenciales</summary>
-      <form action={accion}>
-        <p className={estilos.ayuda}>
+    <details className="group">
+      <summary className="w-fit cursor-pointer rounded text-[13.5px] font-semibold text-primary outline-none focus-visible:ring-2 focus-visible:ring-primary/30">
+        Renovar credenciales
+      </summary>
+      <form action={accion} className="mt-4 flex max-w-md flex-col gap-4">
+        <p className="text-[12.5px] text-muted-foreground">
           Al guardar se reemplazan <b>todas</b> las credenciales de este canal por las que escribas acá: completá todos los campos, porque lo
           anterior no se conserva. No las probamos contra el proveedor; el estado de arriba se actualiza cuando lo vuelva a medir.
         </p>
-        {estado.error ? (
-          <p role="alert" className={`${estilos.aviso} ${estilos.mal}`}>
-            {estado.error}
-          </p>
-        ) : null}
+        {estado.error ? <Nota tono="bad">{estado.error}</Nota> : null}
         {estado.hecho ? (
-          <p role="status" className={`${estilos.aviso} ${estilos.bien}`}>
-            Guardamos las credenciales nuevas. Todavía no sabemos si funcionan: lo vas a ver arriba cuando se mida de nuevo.
-          </p>
+          <div role="status">
+            <Nota tono="ok">Guardamos las credenciales nuevas. Todavía no sabemos si funcionan: lo vas a ver arriba cuando se mida de nuevo.</Nota>
+          </div>
         ) : null}
         {claves.map((clave) => (
-          <div className={estilos.campo} key={clave}>
-            <label className={estilos.etiqueta} htmlFor={`${canalId}-${clave}`}>
-              {etiquetaDeClave(clave)}
-            </label>
-            <input
-              id={`${canalId}-${clave}`}
+          <Campo key={clave} etiqueta={etiquetaDeClave(clave)} id={`${canalId}-${clave}`}>
+            <Input
               name={`cred_${clave}`}
               type={esClaveSecreta(clave) ? "password" : "text"}
               autoComplete={esClaveSecreta(clave) ? "new-password" : "off"}
               value={valores[clave] ?? ""}
               onChange={(e) => setValores((v) => ({ ...v, [clave]: e.target.value }))}
               spellCheck={false}
-              className={estilos.entrada}
+              className="font-mono"
             />
-          </div>
+          </Campo>
         ))}
-        <button type="submit" disabled={pendiente} className={estilos.primario}>
+        <Button type="submit" disabled={pendiente} className="w-fit">
           {pendiente ? "Guardando…" : "Reemplazar todas las credenciales"}
-        </button>
+        </Button>
       </form>
     </details>
   );

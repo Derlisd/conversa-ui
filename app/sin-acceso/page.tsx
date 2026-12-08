@@ -1,5 +1,6 @@
 import { salir } from "../entrar/acciones";
-import estilos from "../entrar/entrar.module.css";
+import { LogOut, ShieldOff } from "lucide-react";
+import { Button, PantallaMensaje } from "@/components/ui";
 
 export const metadata = { title: "Sin acceso — Conversa" };
 
@@ -11,22 +12,21 @@ export const metadata = { title: "Sin acceso — Conversa" };
  */
 export default function SinAcceso() {
   return (
-    <main className={estilos.pantalla}>
-      <div className={estilos.tarjeta}>
-        <div className={estilos.marca} aria-hidden="true">
-          C
-        </div>
-        <h1 className={estilos.titulo}>Tu cuenta no tiene acceso al panel de tu empresa</h1>
-        <p className={estilos.sub}>
-          El panel es sólo para quien administra la empresa. Si creés que es un error, pedile a quien administra tu
-          empresa que te dé ese rol.
-        </p>
+    <main>
+      <PantallaMensaje
+        completa
+        tono="warn"
+        icono={<ShieldOff />}
+        titulo="Tu cuenta no tiene acceso al panel de tu empresa"
+        descripcion="El panel es sólo para quien administra la empresa. Si creés que es un error, pedile a quien administra tu empresa que te dé ese rol."
+      >
         <form action={salir}>
-          <button type="submit" className={estilos.boton}>
+          <Button type="submit">
+            <LogOut aria-hidden />
             Salir
-          </button>
+          </Button>
         </form>
-      </div>
+      </PantallaMensaje>
     </main>
   );
 }
