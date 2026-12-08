@@ -82,7 +82,11 @@ const ficha = (page: Page, texto: string) => page.getByRole("listitem").filter({
 /** Una fila de la tabla de llaves o de webhooks (las de hosts siguen siendo fichas de una lista). */
 const fila = (page: Page, texto: string) => page.getByRole("row").filter({ hasText: texto });
 /** El primer paso de borrar/revocar: el botón de la fila abre un diálogo (que vive fuera de la fila, en un portal). */
-const abrirDialogo = (f: ReturnType<typeof fila>, etiqueta: string) => f.getByText(etiqueta, { exact: true }).click();
+const abrirDialogo = async (f: ReturnType<typeof fila>, etiqueta: string) => {
+  // Antes de hidratar la fila trae un <details> (sin JavaScript): hay que esperar al botón de verdad.
+  await expect(f.locator("summary")).toHaveCount(0);
+  await f.getByText(etiqueta, { exact: true }).click();
+};
 const secretoEnPantalla = async (page: Page) => (await page.locator("[data-secreto]").textContent()) ?? "";
 /** El primer paso de una confirmación: abrir el resumen ("Quitar", "Revocar"). Exacto: "Sí, quitar" contiene "quitar". */
 const abrirConfirmacion = (f: ReturnType<typeof ficha>, etiqueta: string) => f.getByText(etiqueta, { exact: true }).click();
@@ -280,6 +284,49 @@ test.describe("sin hidratar (lo que pasa si se envía antes de que cargue el Jav
       await ficha(page, hostPropio).getByRole("button", { name: "Sí, quitar" }).click();
       await page.waitForLoadState("load");
       await expect.poll(() => psql(`SELECT count(*) FROM hosts_permitidos WHERE id = '${idPropio}';`).trim()).toBe("0");
+      expect(pedidos.filter((m) => m === "POST").length, "hubo un POST").toBeGreaterThanOrEqual(1);
+    } finally {
+      await page.goto("about:blank");
+    }
+  });
+
+  // Revocar una llave y quitar un endpoint: la fila ofrece, antes de hidratar, un <details> con un <form action> (ConfirmarSinJs).
+  test("confirmar 'Sí, revocar' en una llave manda un POST y la revoca", async ({ page }) => {
+    const nombre = `Sin JS revocar ${S}`;
+    const id = randomUUID();
+    psql(`INSERT INTO api_keys (id, tenant_id, nombre, key_hash, key_prefix, scopes, tipos_canal)
+          VALUES ('${id}', '${tenantId}', '${nombre}', 'h-${randomUUID()}', 'convk_dddd4444', ARRAY['MENSAJES_ENVIAR']::api_scope[], ARRAY['WHATSAPP']::canal_tipo[]);`);
+    creados.llaves.push(id);
+    const pedidos: string[] = [];
+    page.on("request", (r) => pedidos.push(r.method()));
+    await page.route("**/_next/static/**/*.js", (r) => r.abort());
+    try {
+      await page.goto("/llaves");
+      await fila(page, nombre).getByText("Revocar", { exact: true }).click(); // un <details> abre sin JavaScript
+      await fila(page, nombre).getByRole("button", { name: "Sí, revocar" }).click();
+      await page.waitForLoadState("load");
+      await expect.poll(() => psql(`SELECT revocada_en IS NOT NULL FROM api_keys WHERE id = '${id}';`).trim()).toBe("t");
+      expect(pedidos.filter((m) => m === "POST").length, "hubo un POST").toBeGreaterThanOrEqual(1);
+    } finally {
+      await page.goto("about:blank");
+    }
+  });
+
+  test("confirmar 'Sí, quitar' en un endpoint manda un POST y lo quita", async ({ page }) => {
+    const url = `https://sinjs-${S}.example.org/hook`;
+    const id = randomUUID();
+    psql(`INSERT INTO webhooks_salientes (id, tenant_id, url, secreto_cifrado, eventos)
+          VALUES ('${id}', '${tenantId}', '${url}', 'no-es-un-secreto', ARRAY['MENSAJE_RECIBIDO']::webhook_evento[]);`);
+    creados.webhooks.push(id);
+    const pedidos: string[] = [];
+    page.on("request", (r) => pedidos.push(r.method()));
+    await page.route("**/_next/static/**/*.js", (r) => r.abort());
+    try {
+      await page.goto("/webhooks");
+      await fila(page, url).getByText("Quitar", { exact: true }).click(); // un <details> abre sin JavaScript
+      await fila(page, url).getByRole("button", { name: "Sí, quitar" }).click();
+      await page.waitForLoadState("load");
+      await expect.poll(() => psql(`SELECT count(*) FROM webhooks_salientes WHERE id = '${id}';`).trim()).toBe("0");
       expect(pedidos.filter((m) => m === "POST").length, "hubo un POST").toBeGreaterThanOrEqual(1);
     } finally {
       await page.goto("about:blank");

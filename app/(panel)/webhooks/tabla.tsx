@@ -1,9 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
 import { Webhook } from "lucide-react";
 import { Button, CLASES_TONO, DataTable, DialogoConfirmar, EmptyState, Etiqueta, cn, type Columna } from "@/components/ui";
+import { ConfirmarSinJs, useHidratado } from "../confirmar-sin-js";
+import { useConfirmarFila } from "../useConfirmarFila";
 import { quitarWebhookAction } from "./acciones";
+
+const CONSECUENCIA = "Dejamos de avisarle a esta URL y se borra el endpoint, con su secreto y sus entregas. No se puede deshacer: para volver a usarla hay que registrarla de nuevo y se genera otro secreto.";
 
 /** Lo que la tabla pinta de un endpoint, ya formateado (ver `page.tsx`). */
 export type FilaWebhook = {
@@ -26,40 +29,8 @@ export type FilaWebhook = {
  * (`role="status"`) que NO se va, junto con el recuento, y recibe el foco (que si no caería a `<body>`).
  */
 export function TablaWebhooks({ filas }: { filas: FilaWebhook[] }) {
-  const [aQuitar, setAQuitar] = useState<FilaWebhook | null>(null);
-  const [error, setError] = useState<string | undefined>();
-  const [resultado, setResultado] = useState<{ texto: string; n: number } | null>(null);
-  const [enviando, iniciar] = useTransition();
-  const region = useRef<HTMLDivElement>(null);
-
-  // Con una espera corta: al cerrarse, el diálogo devuelve el foco al botón que lo abrió, y sin esperar eso pisaría al nuestro.
-  useEffect(() => {
-    if (!resultado) return;
-    const t = setTimeout(() => region.current?.focus(), 300);
-    return () => clearTimeout(t);
-  }, [resultado]);
-
-  const abrir = (fila: FilaWebhook) => {
-    setError(undefined);
-    setAQuitar(fila);
-  };
-  const cerrar = () => {
-    setAQuitar(null);
-    setError(undefined);
-  };
-  const confirmar = () => {
-    if (!aQuitar) return;
-    const id = aQuitar.id;
-    iniciar(async () => {
-      const r = await quitarWebhookAction(id);
-      if (r.error) {
-        setError(r.error);
-        return;
-      }
-      setAQuitar(null);
-      setResultado((previo) => ({ texto: r.hecho ?? "Quitaste el endpoint.", n: (previo?.n ?? 0) + 1 }));
-    });
-  };
+  const { region, ...c } = useConfirmarFila<FilaWebhook>(quitarWebhookAction, "Quitaste el endpoint.");
+  const hidratado = useHidratado();
 
   const columnas: Columna<FilaWebhook>[] = [
     { id: "url", encabezado: "URL", prioridad: 1, celda: (f) => <span className="font-mono text-[12.5px] break-all whitespace-normal">{f.url}</span> },
@@ -85,16 +56,19 @@ export function TablaWebhooks({ filas }: { filas: FilaWebhook[] }) {
       celda: (f) =>
         f.baja ? (
           <span className="text-xs whitespace-normal text-muted-foreground">Este endpoint no se puede quitar desde acá.</span>
-        ) : (
-          <Button type="button" variant="outline" size="sm" aria-label={`Quitar el endpoint ${f.url}`} onClick={() => abrir(f)}>
+        ) : hidratado ? (
+          <Button type="button" variant="outline" size="sm" aria-label={`Quitar el endpoint ${f.url}`} onClick={() => c.abrir(f)}>
             Quitar
           </Button>
+        ) : (
+          <ConfirmarSinJs etiqueta="Quitar" consecuencia={CONSECUENCIA} confirmar="Sí, quitar" enCurso="Quitando…" accion={quitarWebhookAction.bind(null, f.id)} />
         ),
     },
   ];
 
+  // Con la lista vacía el recuento calla: ya lo dice el estado vacío de la tabla.
   const recuento =
-    filas.length === 0 ? "Tu empresa todavía no tiene ningún endpoint." : filas.length === 1 ? "Tenés 1 endpoint registrado." : `Tenés ${filas.length} endpoints registrados.`;
+    filas.length === 0 ? "" : filas.length === 1 ? "Tenés 1 endpoint registrado." : `Tenés ${filas.length} endpoints registrados.`;
 
   return (
     <div className="flex flex-col gap-3">
@@ -102,9 +76,9 @@ export function TablaWebhooks({ filas }: { filas: FilaWebhook[] }) {
         ref={region}
         role="status"
         tabIndex={-1}
-        className={cn("rounded-xl px-3 py-2 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-primary/40", resultado ? CLASES_TONO.ok : "text-muted-foreground")}
+        className={cn("rounded-xl px-3 py-2 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-primary/40", c.resultado ? CLASES_TONO.ok : "text-muted-foreground")}
       >
-        {resultado ? <>{resultado.texto} </> : null}
+        {c.resultado ? <>{c.resultado} </> : null}
         {recuento}
       </div>
       <DataTable
@@ -121,23 +95,26 @@ export function TablaWebhooks({ filas }: { filas: FilaWebhook[] }) {
           />
         }
       />
-      {aQuitar ? (
+      {c.fila ? (
         <DialogoConfirmar
-          abierto
+          key={c.fila.id}
+          abierto={c.abierto}
           destructivo
           titulo="Quitar el endpoint"
           mensaje={
             <>
-              <span className="font-mono break-all">{aQuitar.url}</span>
+              <span className="font-mono break-all">{c.fila.url}</span>
               <br />
-              Dejamos de avisarle a esta URL y se borra el endpoint, con su secreto y sus entregas. No se puede deshacer: para volver a usarla hay que registrarla de nuevo y se genera otro secreto.
+              {CONSECUENCIA}
             </>
           }
           textoConfirmar="Sí, quitar"
-          enviando={enviando}
-          error={error}
-          onConfirmar={confirmar}
-          onCerrar={cerrar}
+          textoEnviando="Quitando…"
+          enviando={c.enviando}
+          error={c.error}
+          onConfirmar={c.confirmar}
+          onCerrar={c.cerrar}
+          alCerrarFoco={c.alCerrarFoco}
         />
       ) : null}
     </div>
