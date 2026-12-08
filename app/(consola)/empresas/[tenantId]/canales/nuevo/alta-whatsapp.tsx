@@ -50,9 +50,7 @@ export function AltaWhatsapp({ tenantId, onCancelar }: { tenantId: string; onCan
   return (
     <form action={accion} className="flex flex-col gap-4">
       {estado.error ? (
-        <div id="error-alta-whatsapp">
-          <Nota tono="bad">{estado.error}</Nota>
-        </div>
+        <Nota tono="bad">{estado.error}</Nota>
       ) : null}
       <input type="hidden" name="tenant_id" value={tenantId} />
       <SeccionFormulario titulo="Número de WhatsApp (Meta)">

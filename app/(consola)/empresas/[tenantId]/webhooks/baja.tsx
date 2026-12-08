@@ -50,13 +50,15 @@ export function DarDeBaja({
         <form action={accion} className="flex flex-col gap-4">
           <DialogHeader>
             <DialogTitle>{activo ? "Dar de baja este endpoint" : "Cancelar las entregas que le quedan"}</DialogTitle>
-            <DialogDescription id={idEfecto}>
+            <DialogDescription>
+              <span id={idEfecto}>
               {activo ? (
                 <>Va a desactivar este endpoint y a cancelar sus entregas pendientes ({pendientes}) y rendidas ({rendidas}).</>
               ) : (
                 <>Este endpoint ya está dado de baja. Va a cancelar las entregas que le quedan: pendientes ({pendientes}) y rendidas ({rendidas}). El registro de la baja anterior (quién, cuándo y por qué) no cambia.</>
               )}{" "}
               Queda registrado con tu nombre, la fecha y el motivo que escribas. Las entregas que ya llegaron no se tocan.
+              </span>
             </DialogDescription>
           </DialogHeader>
           {estado.error ? <Nota tono="bad">{estado.error}</Nota> : null}

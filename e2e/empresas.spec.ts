@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
+import { elegir } from "./elegir.ts";
 import { idsDeEmpresasPorSlug, limpiar, limpiarPersonas } from "./semilla.ts";
 
 /**
@@ -73,7 +74,7 @@ test("da de alta una empresa con nombre, slug y ruc", async ({ page }) => {
   // Cae en el alta de su primera persona, ya con el nombre verdadero.
   await expect(page).toHaveURL(/\/empresas\/[0-9a-f-]{36}\/personas\?nueva=1$/);
   await expect(page.getByRole("status").filter({ hasText: "Empresa dada de alta" })).toBeVisible();
-  await expect(page.getByText(NOMBRE_A)).toBeVisible();
+  await expect(page.getByText(NOMBRE_A).locator("visible=true")).toBeVisible();
 
   // La lista la muestra, con el RUC y el slug en mono y las cifras alineadas (§7).
   await page.goto("/empresas");
@@ -133,7 +134,7 @@ async function esperarQueSeOculte(page: Page) {
 
 async function enviarPersona(page: Page, email: string, rol: "ADMIN" | "AGENTE") {
   await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Rol").selectOption(rol);
+  await elegir(page, "Rol", rol);
   await page.getByRole("button", { name: "Dar de alta a la persona" }).click();
 }
 
