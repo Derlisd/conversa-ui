@@ -45,7 +45,7 @@ function Cuerpo({ accion, boton, contexto, titulo, mensaje, confirmar, enCurso, 
   // Cada respuesta de la acción es un objeto nuevo: al llegar una buena sin secreto, el diálogo se cierra solo.
   if (visto !== estado) {
     setVisto(estado);
-    if (estado.ok && !estado.secreto) setAbierto(false);
+    if (estado.ok && !estado.secreto && !estado.aviso) setAbierto(false);
   }
   const hidratado = useHidratado();
   const id = useId();
@@ -62,6 +62,27 @@ function Cuerpo({ accion, boton, contexto, titulo, mensaje, confirmar, enCurso, 
       ) : null}
     </>
   );
+
+  if (estado.ok && estado.aviso && ocultado !== estado) {
+    return (
+      <Dialog open onOpenChange={(a) => !a && setOcultado(estado)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{titulo}</DialogTitle>
+            <DialogDescription>{contexto}</DialogDescription>
+          </DialogHeader>
+          <div role="status">
+            <Nota tono="warn">{estado.aviso}</Nota>
+          </div>
+          <DialogFooter>
+            <Button type="button" onClick={() => setOcultado(estado)}>
+              Entendido
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    );
+  }
 
   if (verSecreto && secreto) {
     return (
@@ -85,6 +106,7 @@ function Cuerpo({ accion, boton, contexto, titulo, mensaje, confirmar, enCurso, 
           {sufijo}
         </summary>
         <form action={enviar} className="mt-2 flex max-w-md flex-col gap-3">
+          {estado.ok && estado.aviso ? <Nota tono="warn">{estado.aviso}</Nota> : null}
           <p className="text-xs text-muted-foreground">{mensaje}</p>
           {campos}
           <Button type="submit" variant={destructivo ? "destructive" : "default"} className="w-fit">

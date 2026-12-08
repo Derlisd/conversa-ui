@@ -145,7 +145,7 @@ export async function leerConsumoLista(consulta: Consulta): Promise<Pagina<FilaC
 }
 
 /** Una fila de `GET /operador/operadores`. */
-export type OperadorListado = { usuario_id: string; email: string; alta?: string; bloqueada?: boolean };
+export type OperadorListado = { usuario_id: string; email: string; bloqueado: boolean };
 
 export async function leerOperadores(consulta: Consulta): Promise<Pagina<OperadorListado>> {
   return comoPagina(await leerColeccionDeOperador<Pagina<OperadorListado> | OperadorListado[]>(`/operador/operadores?${consultaParaApi(consulta)}`), consulta);

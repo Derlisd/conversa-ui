@@ -1,5 +1,4 @@
 import { PageHeader } from "@/components/ui";
-import { formatearFecha } from "@/lib/formato";
 import { leerConsulta } from "@/lib/listado";
 import { leerOperadores } from "@/lib/operador";
 import { AltaOperador } from "./alta";
@@ -18,7 +17,7 @@ export default async function Operadores({ searchParams }: { searchParams: Promi
       <TablaOperadores
         consulta={consulta}
         total={pagina.total}
-        operadores={pagina.items.map((o) => ({ usuario_id: o.usuario_id, email: o.email, alta: o.alta ? formatearFecha(o.alta) : null, bloqueada: o.bloqueada === true }))}
+        operadores={pagina.items.map((o) => ({ usuario_id: o.usuario_id, email: o.email, bloqueado: o.bloqueado }))}
       />
       <AltaOperador />
     </div>

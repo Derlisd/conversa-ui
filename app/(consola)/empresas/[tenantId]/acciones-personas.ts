@@ -4,7 +4,7 @@
 import { revalidatePath } from "next/cache";
 import { apiFetch } from "@/lib/api";
 import { mensajeDeApi } from "@/lib/mensaje-api";
-import { UUID, exigirSesion, textoDe, type EstadoAccion } from "../../accion";
+import { UUID, avisoDeBandeja, exigirSesion, textoDe, type EstadoAccion } from "../../accion";
 
 /**
  * Las acciones sobre UNA persona de la empresa (Cambiar rol, Restablecer contraseña, Quitar de la empresa, Bloquear /
@@ -39,14 +39,16 @@ export async function cambiarRol(tenantId: string, usuarioId: string, _previo: E
   const r = await llamar(tenantId, usuarioId, `/operador/empresas/${tenantId}/personas/${usuarioId}`, { method: "PATCH", body: JSON.stringify({ rol }) }, "No pudimos cambiar el rol ahora. Probá de nuevo en un momento.");
   if ("estado" in r) return r.estado;
   refrescar(tenantId);
-  return { ok: true };
+  const aviso = avisoDeBandeja(r.cuerpo);
+  return aviso ? { ok: true, aviso } : { ok: true };
 }
 
 export async function quitarPersona(tenantId: string, usuarioId: string, _previo: EstadoAccion, _formData: FormData): Promise<EstadoAccion> {
   const r = await llamar(tenantId, usuarioId, `/operador/empresas/${tenantId}/personas/${usuarioId}`, { method: "DELETE" }, "No pudimos quitar a la persona ahora. Probá de nuevo en un momento.");
   if ("estado" in r) return r.estado;
   refrescar(tenantId);
-  return { ok: true };
+  const aviso = avisoDeBandeja(r.cuerpo);
+  return aviso ? { ok: true, aviso } : { ok: true };
 }
 
 export async function restablecerContrasena(tenantId: string, usuarioId: string, _previo: EstadoAccion, _formData: FormData): Promise<EstadoAccion> {
@@ -61,7 +63,8 @@ async function bloqueo(tenantId: string, usuarioId: string, accion: "bloquear" |
   const r = await llamar(tenantId, usuarioId, `/operador/personas/${usuarioId}/${accion}`, { method: "POST" }, `No pudimos ${accion} a la persona ahora. Probá de nuevo en un momento.`);
   if ("estado" in r) return r.estado;
   refrescar(tenantId);
-  return { ok: true };
+  const aviso = avisoDeBandeja(r.cuerpo);
+  return aviso ? { ok: true, aviso } : { ok: true };
 }
 
 export async function bloquearPersona(tenantId: string, usuarioId: string, _previo: EstadoAccion, _formData: FormData): Promise<EstadoAccion> {

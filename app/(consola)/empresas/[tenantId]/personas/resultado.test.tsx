@@ -92,3 +92,13 @@ describe("Resultado: persona que ya existía", () => {
     expect(contenedor.textContent).not.toContain("Pediste");
   });
 });
+
+describe("Resultado: persona bloqueada que vuelve a entrar", () => {
+  it("muestra la contraseña nueva (una vez) aunque no sea una persona creada", () => {
+    dibujar({ email: "ana@ejemplo.com", rol: "AGENTE", rolPedido: "AGENTE", creada: false, reactivada: true, passwordGenerada: INVENTADA });
+    const texto = contenedor.textContent ?? "";
+    expect(texto).toContain("Persona reactivada");
+    expect(texto).toContain("Estaba bloqueada");
+    expect(contenedor.querySelector("code")?.textContent).toBe(INVENTADA);
+  });
+});

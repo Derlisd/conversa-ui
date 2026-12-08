@@ -47,6 +47,17 @@ describe("cambiarRol", () => {
   });
 });
 
+describe("la bandeja que no se sincronizó", () => {
+  it("el cambio queda hecho pero se avisa (ok + aviso), sin cerrar en silencio", async () => {
+    mocks.apiFetch.mockResolvedValue({ usuario_id: U, bandeja: "error" });
+    const r = await quitarPersona(T, U, {}, form());
+    expect(r.ok).toBe(true);
+    expect(r.aviso).toContain("bandeja");
+    mocks.apiFetch.mockResolvedValue({ usuario_id: U, bandeja: "sincronizada" });
+    await expect(quitarPersona(T, U, {}, form())).resolves.toEqual({ ok: true });
+  });
+});
+
 describe("quitarPersona", () => {
   it("hace DELETE de la membresía", async () => {
     await expect(quitarPersona(T, U, {}, form())).resolves.toEqual({ ok: true });
