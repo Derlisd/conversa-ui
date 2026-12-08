@@ -1290,3 +1290,14 @@ describe("el encabezado cuenta empresas, no alertas, y no cuenta la del servicio
     expect([...empresasConAlerta(calcular(f))]).toEqual(["z"]);
   });
 });
+
+describe("nombreDeCanal", () => {
+  it("dice tipo y proveedor con palabras, y lo desconocido tal cual", async () => {
+    const { nombreDeCanal } = await import("./alertas");
+    expect(nombreDeCanal("WHATSAPP", "META_CLOUD")).toBe("WhatsApp (Meta)");
+    expect(nombreDeCanal("WHATSAPP", "EVOLUTION_BAILEYS")).toBe("WhatsApp (Evolution)");
+    expect(nombreDeCanal("SMS", "TWILIO_SMS")).toBe("SMS (Twilio)");
+    expect(nombreDeCanal("EMAIL", "SMTP")).toBe("Email (SMTP)");
+    expect(nombreDeCanal("OTRO", "RARO")).toBe("OTRO (RARO)");
+  });
+});

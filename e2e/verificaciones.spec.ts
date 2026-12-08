@@ -109,7 +109,7 @@ test("§11.1 — alta de empresa, de persona y de canal por la pantalla, sin toc
   await page.goto(`/empresas/${tenantId}/canales/nuevo`);
   try {
     // WhatsApp/META_CLOUD tiene su alta guiada (necesita a Meta): el canal de esta prueba es WhatsApp por Evolution.
-    await elegir(page, "Proveedor", "EVOLUTION_CLOUD");
+    await elegir(page, "Proveedor", "WhatsApp (Evolution Cloud)");
     await page.getByRole("textbox", { name: "Identificador", exact: true }).fill(identificador);
     await page.getByLabel("URL base").locator("visible=true").fill("https://evolution.invalid");
     await page.getByLabel("API key").locator("visible=true").fill(access);

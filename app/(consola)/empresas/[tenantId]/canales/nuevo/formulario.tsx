@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useActionState, useState } from "react";
 import { Radio } from "lucide-react";
 import { Button, Campo, Input, Nota, PaginaFormulario, Select, SelectContent, useRemontarAlOcultarse, SelectItem, SelectTrigger, SelectValue, SeccionFormulario } from "@/components/ui";
+import { nombreDeCanal } from "@/lib/alertas";
 import { AltaWhatsapp } from "./alta-whatsapp";
 import { altaCanal, type EstadoAlta } from "../acciones";
 import { CAMPOS, ETIQUETA_TIPO, PROVEEDORES_POR_TIPO, TIPOS, esProveedor, esTipo, type Proveedor, type Tipo } from "../campos";
@@ -63,13 +64,13 @@ export function FormularioCanal({ tenantId, nombreEmpresa }: { tenantId: string;
         </Campo>
         <Campo etiqueta="Proveedor" ayuda={proveedor === "EVOLUTION_BAILEYS" ? "Este proveedor nunca envía solo: cada mensaje lo manda una persona." : undefined}>
           <Select value={proveedor} onValueChange={(v) => setProveedor(v as Proveedor)}>
-            <SelectTrigger className="w-full font-mono">
+            <SelectTrigger className="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
               {PROVEEDORES_POR_TIPO[tipo].map((p) => (
                 <SelectItem key={p} value={p}>
-                  {p}
+                  {nombreDeCanal(tipo, p)}
                 </SelectItem>
               ))}
             </SelectContent>

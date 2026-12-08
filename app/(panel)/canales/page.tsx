@@ -1,8 +1,8 @@
 import { connection } from "next/server";
 import { Radio } from "lucide-react";
 import { ChipCanal } from "@/componentes/chip-canal";
-import { Card, CardContent, CardHeader, CardTitle, EmptyState, Etiqueta, Nota, PageHeader } from "@/components/ui";
-import { nombreDeProveedor, nombreDeTipo } from "@/lib/alertas";
+import { Card, CardContent, CardHeader, CardTitle, EmptyState, Nota, PageHeader } from "@/components/ui";
+import { nombreDeCanal } from "@/lib/alertas";
 import { formatearFecha } from "@/lib/formato";
 import { etiquetaDeClave } from "@/lib/credenciales";
 import { leerMisCanales, type CanalDelPanel } from "@/lib/panel";
@@ -58,8 +58,7 @@ export default async function Canales() {
               <Card className="gap-4 py-5">
                 <CardHeader>
                   <CardTitle className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                    <h2 className="font-display text-base font-semibold">{nombreDeProveedor(c.proveedor)}</h2>
-                    <Etiqueta tono="neutro">{nombreDeTipo(c.tipo)}</Etiqueta>
+                    <h2 className="font-display text-base font-semibold">{nombreDeCanal(c.tipo, c.proveedor)}</h2>
                     <ChipCanal tipo={c.tipo} fallando={c.fallando} chequeo={c.chequeo} />
                   </CardTitle>
                 </CardHeader>

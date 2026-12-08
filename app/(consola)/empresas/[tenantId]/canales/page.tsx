@@ -2,13 +2,14 @@ import Link from "next/link";
 import { Plus, Radio } from "lucide-react";
 import { Button, Card, EmptyState, Etiqueta, Nota, PageHeader } from "@/components/ui";
 import { ChipCanal } from "@/componentes/chip-canal";
+import { nombreDeCanal } from "@/lib/alertas";
 import { formatearFecha } from "@/lib/formato";
 import { leerCanales, leerEmpresa, leerFilaTablero, leerPlantillasAviso, type EstadoCanales } from "@/lib/operador";
 import { DATO, FICHA, LISTA_FICHAS } from "../../../estilos";
 import { Migas } from "../../../migas";
 import { PestanasEmpresa } from "../pestanas";
 import { BajaDeCanal } from "./baja";
-import { esProveedor, esTipo, ETIQUETA_TIPO } from "./campos";
+import { esProveedor } from "./campos";
 import { PlantillasAviso } from "./plantillas-aviso";
 import { RenovarCredenciales } from "./renovar";
 import { VerifyToken } from "./verify-token";
@@ -107,8 +108,7 @@ export default async function CanalesDeEmpresa({
             <li key={c.id} data-fallando={fallando.has(c.id) ? "si" : "no"}>
               <Card className={FICHA}>
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <h2 className="font-display text-base font-semibold text-ink">{c.proveedor}</h2>
-                  <Etiqueta tono="neutro">{esTipo(c.tipo) ? ETIQUETA_TIPO[c.tipo] : c.tipo}</Etiqueta>
+                  <h2 className="font-display text-base font-semibold text-ink">{nombreDeCanal(c.tipo, c.proveedor)}</h2>
                   {c.dado_de_baja ? <Etiqueta tono="warn">Dado de baja</Etiqueta> : null}
                   <ChipCanal tipo={c.tipo} fallando={fallando.has(c.id)} chequeo={delTablero.get(c.id)?.chequeo ?? SIN_MEDIR} />
                 </div>
