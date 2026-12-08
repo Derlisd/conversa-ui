@@ -53,7 +53,12 @@ export default async function FichaDeEmpresa({
           <Nota tono="ok">Cambios guardados.</Nota>
         </div>
       ) : null}
-      {suspendida ? <Nota tono="warn">Esta empresa está suspendida: sus personas no pueden entrar.</Nota> : null}
+      {suspendida ? (
+        <Nota tono="warn">
+          Esta empresa está suspendida{empresa.suspendido_en ? ` desde el ${formatearFecha(empresa.suspendido_en)}` : ""}: sus personas no pueden entrar.
+          {empresa.suspension_motivo ? <> Motivo: {empresa.suspension_motivo}</> : null}
+        </Nota>
+      ) : null}
       <PestanasEmpresa tenantId={empresa.id} actual="personas" />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-mono text-[11px] font-medium tracking-[0.13em] text-muted-foreground uppercase">Personas de la empresa</h2>

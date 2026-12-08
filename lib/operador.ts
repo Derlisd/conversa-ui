@@ -84,7 +84,13 @@ export async function leerEmpresasPagina(consulta: Consulta): Promise<Pagina<Emp
 }
 
 /** `GET /operador/empresas/:id`. */
-export type EmpresaDetalle = EmpresaListada & { cantidad_personas: number; techo_mensual: number | null };
+export type EmpresaDetalle = EmpresaListada & {
+  cantidad_personas: number;
+  techo_mensual: number | null;
+  /** Con la empresa suspendida: por qué y desde cuándo (ISO 8601); `null` si está activa. */
+  suspension_motivo?: string | null;
+  suspendido_en?: string | null;
+};
 
 /**
  * Recurso concreto: un 404 es legítimo (empresa que no existe o ajena) y NO manda a `/sin-acceso`. Quien llama ya
