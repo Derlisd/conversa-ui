@@ -3,7 +3,9 @@ import { Suspense } from "react";
 import { Cargando } from "@/componentes/cargando";
 import { salir } from "@/app/entrar/acciones";
 import { leerSesion } from "@/lib/sesion";
-import estilos from "./panel.module.css";
+import { MarcoApp } from "@/components/shell/marco-app";
+import { Button } from "@/components/ui";
+import { LogOut } from "lucide-react";
 import { RielDelPanel, RielDelPanelVacio } from "./riel";
 
 /**
@@ -24,26 +26,26 @@ export const metadata = { description: "El panel de tu empresa en Conversa: cana
 
 export default function LayoutPanel({ children }: { children: React.ReactNode }) {
   return (
-    <div className={estilos.marco}>
-      <header className={estilos.cabecera}>
-        <span className={estilos.marca} aria-hidden="true">
-          C
-        </span>
-        {/* `usePathname()` pide un Suspense (como el riel de la consola); el fallback es el mismo riel sin la sección marcada. */}
+    <MarcoApp
+      area="Panel de tu empresa"
+      navegacion={
+        /* `usePathname()` pide un Suspense (como el riel de la consola); el fallback es la misma navegación sin la sección marcada. */
         <Suspense fallback={<RielDelPanelVacio />}>
           <RielDelPanel />
         </Suspense>
+      }
+      acciones={
         <form action={salir}>
-          <button type="submit" className={estilos.salir}>
+          <Button type="submit" variant="outline" size="sm">
+            <LogOut aria-hidden />
             Salir
-          </button>
+          </Button>
         </form>
-      </header>
-      <main className={estilos.lienzo}>
-        <Suspense fallback={<Cargando sinJs="Este panel necesita JavaScript para mostrar tus datos. Activalo en el navegador y recargá la página." />}>
-          <ExigirSesion>{children}</ExigirSesion>
-        </Suspense>
-      </main>
-    </div>
+      }
+    >
+      <Suspense fallback={<Cargando sinJs="Este panel necesita JavaScript para mostrar tus datos. Activalo en el navegador y recargá la página." />}>
+        <ExigirSesion>{children}</ExigirSesion>
+      </Suspense>
+    </MarcoApp>
   );
 }
