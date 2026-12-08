@@ -38,4 +38,8 @@ Los colores salen de clases de token (`bg-surface`, `text-ink`, `text-muted-fore
    pero no puede pasarles funciones. Las server actions siguen yendo en `<form action>` o `useActionState`.
 8. Un componente nuevo que falte se agrega a `components/ui/` (con su test) y al barrel; no se arma ad hoc en la pantalla.
 
+Fuera del barrel (se importan por ruta relativa dentro del kit): `Badge`, `Popover`, `BotonIcono`, `tonoDeColorMui`,
+`useMostrarCarga`, `usePortalUiNueva`. Sin uso hoy en `app/` pero documentados como API: `Tabs`, `MetricStrip`, `BarraListado`,
+`StatusBadge` (los pide la anatomía de arriba); `DropdownMenu` y `Checkbox` los usa `DataTable` (menú de columnas, selección).
+
 Tests del kit: `components/ui/*.test.tsx` (jsdom por docblock; `pnpm test`).
