@@ -105,7 +105,7 @@ test.afterAll(() => limpiar(creadas));
 
 const escalar = (sql: string) => psql(sql).trim();
 const URL_A = `/empresas/${A.id}/entregas`;
-const fila = (page: Page, id: string) => page.locator(`li[data-entrega="${id}"]`);
+const fila = (page: Page, id: string) => page.locator(`li[data-entrega="${id}"]`).locator("visible=true");
 const hilo = (f: Locator) => f.getByRole("img");
 const etiqueta = async (f: Locator) => (await hilo(f).getAttribute("aria-label")) ?? "";
 const nodos = (f: Locator) => f.locator('svg [data-nodo="intento"]');
@@ -131,7 +131,7 @@ const trazo = (n: Locator) => n.evaluate((el) => getComputedStyle(el).stroke);
 
 test("la lista por defecto son las rendidas, y una sin ningún intento registrado se dibuja vacía y lo dice", async ({ page }) => {
   await abrir(page, URL_A);
-  await expect(page.locator("b", { hasText: A.nombre })).toBeVisible();
+  await expect(page.locator("b", { hasText: A.nombre }).locator("visible=true")).toBeVisible();
   const lista = page.getByRole("region", { name: "Entregas" });
   // Rendidas: la sin registro, la truncada y la reintentada. Ni la entregada, ni la pendiente, ni la cancelada.
   await expect(lista.getByRole("listitem")).toHaveCount(3);
@@ -163,8 +163,8 @@ test("una reintentada a mano: la columna dice 7 como el dibujo (no el contador 2
   await expect(f).toContainText("1 h 59 min después");
   expect(await etiqueta(f)).toContain("Entre el intento 5 y el 6 pasaron 1 h 59 min");
   // Cada hilo tiene su propia escala: la pantalla lo dice (en el encabezado y en la nota), para que nadie compare largos entre filas.
-  await expect(page.getByText("cada hilo tiene su propia escala: no se comparan largos entre filas")).toBeVisible();
-  await expect(page.getByText("dos filas de igual largo pueden haber durado 31 s y 1 min 23 s")).toBeVisible();
+  await expect(page.getByText("cada hilo tiene su propia escala: no se comparan largos entre filas").locator("visible=true")).toBeVisible();
+  await expect(page.getByText("dos filas de igual largo pueden haber durado 31 s y 1 min 23 s").locator("visible=true")).toBeVisible();
 });
 
 test("una entrega con 50 filas (el tope de la API) no afirma que son todas", async ({ page }) => {
@@ -343,7 +343,7 @@ test("con más de 100 rendidas el botón lo dice y manda sólo las primeras 100"
   test.setTimeout(120_000);
   await abrir(page, `/empresas/${D.id}/entregas`);
   await expect(page.getByRole("region", { name: "Entregas" }).getByRole("listitem")).toHaveCount(100);
-  await expect(page.getByText("Mostrando 1–100 de 105")).toBeVisible();
+  await expect(page.getByText("Mostrando 1–100 de 105").locator("visible=true")).toBeVisible();
   const boton = page.getByRole("button", { name: "Reintentar las 100 de esta página (hay 105)" });
   await expect(boton).toBeVisible();
   await expect(page.getByRole("link", { name: "Siguientes →" })).toBeVisible();
@@ -360,7 +360,7 @@ test("con más de 100 rendidas el botón lo dice y manda sólo las primeras 100"
   // La página 2 muestra las 5 que quedaron, y su botón dice que son 5 de esta página (hay 105), no "las 105".
   await abrir(page, `/empresas/${D.id}/entregas?estado=RENDIDA&pagina=2`);
   await expect(page.getByRole("region", { name: "Entregas" }).getByRole("listitem")).toHaveCount(5);
-  await expect(page.getByText("Mostrando 101–105 de 105")).toBeVisible();
+  await expect(page.getByText("Mostrando 101–105 de 105").locator("visible=true")).toBeVisible();
   await expect(page.getByRole("button", { name: "Reintentar las 5 de esta página (hay 105)" })).toBeVisible();
 });
 

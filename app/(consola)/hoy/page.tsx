@@ -1,10 +1,10 @@
 import { connection } from "next/server";
 import { Alertas } from "@/componentes/alerta";
 import { TablaEmpresas } from "@/componentes/tabla-empresas";
+import { PageHeader } from "@/components/ui";
 import { agruparPorEmpresa, calcularAlertas, empresasConAlerta } from "@/lib/alertas";
 import { formatearDiaLargo, formatearHora, resumenDeHoy } from "@/lib/formato";
 import { leerTablero } from "@/lib/operador";
-import estilos from "./hoy.module.css";
 
 export const metadata = { title: "Hoy — Conversa" };
 
@@ -33,25 +33,27 @@ export default async function Hoy() {
   const ordenadas = [...filas].sort((a, b) => Number(conAlerta.has(b.id)) - Number(conAlerta.has(a.id)));
 
   return (
-    <>
-      <div className={estilos.encabezado}>
-        <div>
-          <h1>Hoy</h1>
-          <p className={estilos.sub}>{resumenDeHoy(filas.length, conAlerta.size, alertas.some((a) => a.empresaId === null))}</p>
-        </div>
-        <p className={estilos.reloj}>
-          {formatearDiaLargo(ahora)}
-          <br />
-          {formatearHora(ahora)} — datos de este momento
-        </p>
-      </div>
+    <div className="flex flex-col gap-5">
+      <PageHeader
+        titulo="Hoy"
+        descripcion={resumenDeHoy(filas.length, conAlerta.size, alertas.some((a) => a.empresaId === null))}
+        acciones={
+          <p className="m-0 text-right font-mono text-xs leading-relaxed text-muted-foreground">
+            {formatearDiaLargo(ahora)}
+            <br />
+            {formatearHora(ahora)} — datos de este momento
+          </p>
+        }
+      />
 
-      <h2 id="titulo-alertas" className={estilos.ojo}>
-        Necesita tu atención
-      </h2>
-      <Alertas grupos={agruparPorEmpresa(alertas, filas)} />
+      <section className="flex flex-col gap-2.5">
+        <h2 id="titulo-alertas" className="font-mono text-[11px] font-medium tracking-[0.13em] text-muted-foreground uppercase">
+          Necesita tu atención
+        </h2>
+        <Alertas grupos={agruparPorEmpresa(alertas, filas)} />
+      </section>
 
       <TablaEmpresas filas={ordenadas} />
-    </>
+    </div>
   );
 }

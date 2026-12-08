@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { ResultadoPersona } from "../../acciones";
-import estilos from "../../empresas.module.css";
+import { Button, Nota } from "@/components/ui";
 
 /**
  * La contraseña generada se muestra UNA vez: vive sólo en el estado de este
@@ -22,40 +22,45 @@ export function Secreto({ password, alOcultar }: { password: string; alOcultar: 
   }
 
   return (
-    <>
-      <p className={estilos.advertencia}>Es la única vez que se muestra: no se va a poder volver a ver. Pasásela a la persona ahora.</p>
-      <div className={estilos.secreto}>
+    <div className="flex flex-col gap-2">
+      <Nota tono="warn">Es la única vez que se muestra: no se va a poder volver a ver. Pasásela a la persona ahora.</Nota>
+      <div className="flex flex-wrap items-center gap-2">
         {/* `aria-label` sobre <code> no es ARIA ideal (rol sin nombre), pero es el contrato con DOS consumidores:
             `resultado.test.tsx` y la guarda de `scripts/capturar.mts` (que aborta si lo ve). Quitarlo los deja ciegos. */}
-        <code aria-label="Contraseña inicial">{password}</code>
-        <button type="button" onClick={copiar} className={estilos.secundario}>
+        <code aria-label="Contraseña inicial" className="rounded-lg border border-primary bg-canvas px-3 py-2 font-mono text-[15px] break-all text-ink select-all">
+          {password}
+        </code>
+        <Button type="button" variant="outline" size="sm" onClick={copiar}>
           Copiar
-        </button>
-        <button type="button" onClick={alOcultar} className={estilos.secundario}>
+        </Button>
+        <Button type="button" variant="outline" size="sm" onClick={alOcultar}>
           Ya la guardé
-        </button>
+        </Button>
       </div>
-      <p role="status" className={estilos.ayuda}>
+      <p role="status" className="text-xs text-muted-foreground">
         {copiada === "si" ? "Copiada." : copiada === "fallo" ? "No se pudo copiar: seleccionala y copiala a mano." : ""}
       </p>
-    </>
+    </div>
   );
 }
+
+const MARCO = "flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4 text-sm text-ink";
+const DATO = "font-mono";
 
 export function Resultado({ r, oculta, alOcultar }: { r: ResultadoPersona; oculta: boolean; alOcultar: () => void }) {
   if (r.creada) {
     return (
-      <section className={estilos.resultado} aria-label="Resultado">
-        <h2>Persona nueva: {r.email}</h2>
+      <section className={MARCO} aria-label="Resultado">
+        <h2 className="font-display text-base font-semibold">Persona nueva: {r.email}</h2>
         <p>
-          Entra con el rol <b className={estilos.datos}>{r.rol}</b>.
+          Entra con el rol <b className={DATO}>{r.rol}</b>.
         </p>
         {oculta ? (
-          <p className={estilos.ayuda}>La contraseña inicial ya se mostró y no se puede volver a ver.</p>
+          <p className="text-xs text-muted-foreground">La contraseña inicial ya se mostró y no se puede volver a ver.</p>
         ) : r.passwordGenerada ? (
           <Secreto password={r.passwordGenerada} alOcultar={alOcultar} />
         ) : (
-          <p className={estilos.advertencia}>La API no devolvió una contraseña inicial.</p>
+          <Nota tono="warn">La API no devolvió una contraseña inicial.</Nota>
         )}
       </section>
     );
@@ -63,18 +68,17 @@ export function Resultado({ r, oculta, alOcultar }: { r: ResultadoPersona; ocult
 
   const distinto = r.rol !== r.rolPedido;
   return (
-    <section className={estilos.resultado} aria-label="Resultado">
-      <h2>Esa persona ya existía: {r.email}</h2>
+    <section className={MARCO} aria-label="Resultado">
+      <h2 className="font-display text-base font-semibold">Esa persona ya existía: {r.email}</h2>
       <p>
-        Quedó con acceso a esta empresa, con el rol <b className={estilos.datos}>{r.rol}</b>. Su contraseña no cambió: no hay ninguna para mostrar.
+        Quedó con acceso a esta empresa, con el rol <b className={DATO}>{r.rol}</b>. Su contraseña no cambió: no hay ninguna para mostrar.
       </p>
       {distinto ? (
-        <p className={estilos.advertencia}>
-          Pediste <span className={estilos.datos}>{r.rolPedido}</span>, pero ya tenía <span className={estilos.datos}>{r.rol}</span> en esta empresa y ese rol no se cambió.
+        <Nota tono="warn">
+          Pediste <span className={DATO}>{r.rolPedido}</span>, pero ya tenía <span className={DATO}>{r.rol}</span> en esta empresa y ese rol no se cambió.
           Para cambiar el rol de alguien que ya está todavía no hay camino.
-        </p>
+        </Nota>
       ) : null}
     </section>
   );
 }
-

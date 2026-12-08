@@ -1,10 +1,12 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useActionState, useState } from "react";
+import { Radio } from "lucide-react";
+import { Button, Campo, Input, Nota, PaginaFormulario, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, SeccionFormulario } from "@/components/ui";
 import { AltaWhatsapp } from "./alta-whatsapp";
 import { altaCanal, type EstadoAlta } from "../acciones";
 import { CAMPOS, ETIQUETA_TIPO, PROVEEDORES_POR_TIPO, TIPOS, esProveedor, esTipo, type Proveedor, type Tipo } from "../campos";
-import estilos from "../../../empresas.module.css";
 
 /**
  * El formulario sólo ofrece combinaciones tipo/proveedor posibles, pero la acción las valida igual
@@ -12,7 +14,8 @@ import estilos from "../../../empresas.module.css";
  * error: no vuelven del servidor. El verify token NO se pide ni se muestra acá: lo genera la API y
  * se lee después, con su botón, en la lista de canales.
  */
-export function FormularioCanal({ tenantId }: { tenantId: string }) {
+export function FormularioCanal({ tenantId, nombreEmpresa }: { tenantId: string; nombreEmpresa: string }) {
+  const router = useRouter();
   const [estado, accion, pendiente] = useActionState<EstadoAlta, FormData>(altaCanal, {});
   const [tipo, setTipo] = useState<Tipo>(esTipo(estado.valores?.tipo ?? "") ? (estado.valores!.tipo as Tipo) : "WHATSAPP");
   const [proveedor, setProveedor] = useState<Proveedor>(() => {
@@ -25,98 +28,104 @@ export function FormularioCanal({ tenantId }: { tenantId: string }) {
     if (!PROVEEDORES_POR_TIPO[nuevo].includes(proveedor)) setProveedor(PROVEEDORES_POR_TIPO[nuevo][0]);
   }
 
+  const volver = () => router.push(`/empresas/${tenantId}/canales`);
   // WhatsApp por Meta tiene su alta guiada (con comprobación en Meta); el resto, el formulario de credenciales.
   const conGuia = tipo === "WHATSAPP" && proveedor === "META_CLOUD";
 
   return (
-    <>
-      <div className={estilos.formulario}>
-      <div className={estilos.campo}>
-        <label className={estilos.etiqueta} htmlFor="tipo">
-          Tipo
-        </label>
-        <select id="tipo" name="tipo" value={tipo} onChange={(e) => cambiarTipo(e.target.value as Tipo)} className={estilos.entrada}>
-          {TIPOS.map((t) => (
-            <option key={t} value={t}>
-              {ETIQUETA_TIPO[t]}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div className={estilos.campo}>
-        <label className={estilos.etiqueta} htmlFor="proveedor">
-          Proveedor
-        </label>
-        <select id="proveedor" name="proveedor" value={proveedor} onChange={(e) => setProveedor(e.target.value as Proveedor)} className={`${estilos.entrada} ${estilos.datos}`}>
-          {PROVEEDORES_POR_TIPO[tipo].map((p) => (
-            <option key={p} value={p}>
-              {p}
-            </option>
-          ))}
-        </select>
-        {proveedor === "EVOLUTION_BAILEYS" ? (
-          <p className={estilos.ayuda}>Este proveedor nunca envía solo: cada mensaje lo manda una persona.</p>
-        ) : null}
-      </div>
-      </div>
+    <PaginaFormulario
+      className="px-0 pt-0"
+      eyebrow="Canales"
+      titulo="Dar de alta un canal"
+      descripcion={
+        <>
+          en <b>{nombreEmpresa}</b>
+        </>
+      }
+      etiquetaVolver="Volver a Canales"
+      onVolver={volver}
+    >
+      <SeccionFormulario titulo="Canal" icono={<Radio aria-hidden />}>
+        <Campo etiqueta="Tipo">
+          <Select value={tipo} onValueChange={(v) => cambiarTipo(v as Tipo)}>
+            <SelectTrigger className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {TIPOS.map((t) => (
+                <SelectItem key={t} value={t}>
+                  {ETIQUETA_TIPO[t]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Campo>
+        <Campo etiqueta="Proveedor" ayuda={proveedor === "EVOLUTION_BAILEYS" ? "Este proveedor nunca envía solo: cada mensaje lo manda una persona." : undefined}>
+          <Select value={proveedor} onValueChange={(v) => setProveedor(v as Proveedor)}>
+            <SelectTrigger className="w-full font-mono">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {PROVEEDORES_POR_TIPO[tipo].map((p) => (
+                <SelectItem key={p} value={p}>
+                  {p}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Campo>
+      </SeccionFormulario>
       {conGuia ? (
-        <AltaWhatsapp tenantId={tenantId} />
+        <AltaWhatsapp tenantId={tenantId} onCancelar={volver} />
       ) : (
-    <form action={accion} className={estilos.formulario}>
-      {estado.error ? (
-        <p role="alert" className={estilos.aviso}>
-          {estado.error}
-        </p>
-      ) : null}
-      <input type="hidden" name="tenant_id" value={tenantId} />
-      <input type="hidden" name="tipo" value={tipo} />
-      <input type="hidden" name="proveedor" value={proveedor} />
-      <div className={estilos.campo}>
-        <label className={estilos.etiqueta} htmlFor="identificador">
-          Identificador
-        </label>
-        <input id="identificador" name="identificador" required autoComplete="off" spellCheck={false} defaultValue={estado.valores?.identificador ?? ""} className={`${estilos.entrada} ${estilos.datos}`} />
-        <p className={estilos.ayuda}>Cómo se reconoce el canal: por ejemplo, el número de WhatsApp.</p>
-      </div>
-      <div className={estilos.campo}>
-        <label className={estilos.etiqueta} htmlFor="identificador_externo">
-          Identificador externo{proveedor === "META_CLOUD" ? "" : " (opcional)"}
-        </label>
-        <input
-          id="identificador_externo"
-          name="identificador_externo"
-          required={proveedor === "META_CLOUD"}
-          autoComplete="off"
-          spellCheck={false}
-          defaultValue={estado.valores?.identificador_externo ?? ""}
-          aria-describedby="ayuda-externo"
-          className={`${estilos.entrada} ${estilos.datos}`}
-        />
-        <p id="ayuda-externo" className={estilos.ayuda}>
-          El id con que el proveedor rutea los mensajes que entran (el phone_number_id de Meta). No puede repetirse en ninguna empresa.
-        </p>
-      </div>
-      {CAMPOS[proveedor].map((campo) => (
-        <div className={estilos.campo} key={`${proveedor}-${campo.clave}`}>
-          <label className={estilos.etiqueta} htmlFor={`cred_${campo.clave}`}>
-            {campo.etiqueta}
-          </label>
-          <input
-            id={`cred_${campo.clave}`}
-            name={`cred_${campo.clave}`}
-            type={campo.secreto ? "password" : "text"}
-            required
-            autoComplete={campo.secreto ? "new-password" : "off"}
-            spellCheck={false}
-            className={`${estilos.entrada} ${estilos.datos}`}
-          />
-        </div>
-      ))}
-      <button type="submit" disabled={pendiente} className={estilos.primario}>
-        {pendiente ? "Dando de alta…" : "Dar de alta el canal"}
-      </button>
-    </form>
+        <form action={accion} className="flex flex-col gap-4">
+          {estado.error ? <Nota tono="bad">{estado.error}</Nota> : null}
+          <input type="hidden" name="tenant_id" value={tenantId} />
+          <input type="hidden" name="tipo" value={tipo} />
+          <input type="hidden" name="proveedor" value={proveedor} />
+          <SeccionFormulario titulo="Identificación">
+            <Campo etiqueta="Identificador" requerido ayuda="Cómo se reconoce el canal: por ejemplo, el número de WhatsApp.">
+              <Input name="identificador" required autoComplete="off" spellCheck={false} defaultValue={estado.valores?.identificador ?? ""} className="font-mono" />
+            </Campo>
+            <Campo
+              etiqueta={`Identificador externo${proveedor === "META_CLOUD" ? "" : " (opcional)"}`}
+              requerido={proveedor === "META_CLOUD"}
+              ayuda="El id con que el proveedor rutea los mensajes que entran (el phone_number_id de Meta). No puede repetirse en ninguna empresa."
+            >
+              <Input
+                name="identificador_externo"
+                required={proveedor === "META_CLOUD"}
+                autoComplete="off"
+                spellCheck={false}
+                defaultValue={estado.valores?.identificador_externo ?? ""}
+                className="font-mono"
+              />
+            </Campo>
+          </SeccionFormulario>
+          <SeccionFormulario titulo="Credenciales">
+            {CAMPOS[proveedor].map((campo) => (
+              <Campo etiqueta={campo.etiqueta} requerido key={`${proveedor}-${campo.clave}`}>
+                <Input
+                  name={`cred_${campo.clave}`}
+                  type={campo.secreto ? "password" : "text"}
+                  required
+                  autoComplete={campo.secreto ? "new-password" : "off"}
+                  spellCheck={false}
+                  className="font-mono"
+                />
+              </Campo>
+            ))}
+          </SeccionFormulario>
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" onClick={volver}>
+              Cancelar
+            </Button>
+            <Button type="submit" disabled={pendiente}>
+              {pendiente ? "Dando de alta…" : "Dar de alta el canal"}
+            </Button>
+          </div>
+        </form>
       )}
-    </>
+    </PaginaFormulario>
   );
 }

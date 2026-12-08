@@ -3,7 +3,6 @@ import { Suspense } from "react";
 import { Cargando } from "@/componentes/cargando";
 import { leerSesion } from "@/lib/sesion";
 import { MarcoApp } from "@/components/shell/marco-app";
-import estilos from "./consola.module.css";
 import { Riel, RielVacio } from "./riel";
 
 /**
@@ -24,7 +23,6 @@ export default function LayoutConsola({ children }: { children: React.ReactNode 
   return (
     <MarcoApp
       area="Consola del operador"
-      claseLienzo={estilos.lienzo}
       navegacion={
         /* `usePathname()` en una ruta con segmento dinámico (`/empresas/[tenantId]/...`) pide un Suspense
            o el build falla (`blocking-prerender-client-hook`; `next dev` no lo avisa). El fallback es la

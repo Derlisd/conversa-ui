@@ -1,4 +1,4 @@
-import estilos from "./hoy.module.css";
+import { PageHeader, Esqueleto } from "@/components/ui";
 
 /**
  * El esqueleto de "Hoy" mientras el servidor lee el tablero. También es lo que
@@ -6,17 +6,13 @@ import estilos from "./hoy.module.css";
  * navegación hacia `/hoy` espera al dato entero (y Next lo avisa en dev).
  *
  * El título va ya, con el texto verdadero; lo que todavía no se sabe se dice
- * con palabras ("Mirando…"), no con una sección vacía.
+ * con palabras ("Mirando…"), y la tabla, con la forma que va a tener.
  */
 export default function CargandoHoy() {
   return (
-    <div role="status">
-      <div className={estilos.encabezado}>
-        <div>
-          <h1>Hoy</h1>
-          <p className={estilos.sub}>Mirando cómo está cada empresa…</p>
-        </div>
-      </div>
+    <div className="flex flex-col gap-5">
+      <PageHeader titulo="Hoy" descripcion="Mirando cómo está cada empresa…" />
+      <Esqueleto.Tabla columnas={5} filas={5} />
     </div>
   );
 }

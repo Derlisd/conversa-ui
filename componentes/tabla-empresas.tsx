@@ -1,7 +1,12 @@
+"use client";
+
+import { Building2 } from "lucide-react";
+import { DataTable, EmptyState, Etiqueta, cn, type Columna } from "@/components/ui";
 import { nivelDeTecho, porcentajeDeTecho, type FilaTablero } from "@/lib/alertas";
 import { formatearFecha, formatearNumero } from "@/lib/formato";
 import { ChipCanal } from "./chip-canal";
-import estilos from "./tabla-empresas.module.css";
+
+const DATO = "font-mono text-[12.5px] tabular-nums";
 
 /**
  * La barra de techo. **Con techo ilimitado (`null` o `0`) dice "sin techo"** y
@@ -14,13 +19,14 @@ import estilos from "./tabla-empresas.module.css";
 function Presupuesto({ fila }: { fila: FilaTablero }) {
   const pct = porcentajeDeTecho(fila.mensajes_enviados, fila.techo_mensual);
   if (pct === null) {
-    return <span className={estilos.ilimitado}>sin techo</span>;
+    return <span className="text-xs text-muted-foreground">sin techo</span>;
   }
   const nivel = nivelDeTecho(pct);
   return (
-    <div className={estilos.presu}>
+    <div className="grid min-w-32 gap-1">
       <div
-        className={nivel ? `${estilos.barra} ${estilos[nivel]}` : estilos.barra}
+        data-nivel={nivel ?? undefined}
+        className="h-1.5 overflow-hidden rounded-full bg-muted"
         role="meter"
         aria-label={`Consumo del techo mensual de ${fila.nombre}`}
         aria-valuemin={0}
@@ -28,74 +34,67 @@ function Presupuesto({ fila }: { fila: FilaTablero }) {
         aria-valuenow={Math.min(pct, 100)}
         aria-valuetext={`${pct}%`}
       >
-        <span style={{ width: `${Math.min(pct, 100)}%` }} />
+        <span className={cn("block h-full rounded-full", nivel === "alta" ? "bg-bad" : nivel === "media" ? "bg-warn" : "bg-ok")} style={{ width: `${Math.min(pct, 100)}%` }} />
       </div>
-      <div className={estilos.cifra}>
+      <div className={cn(DATO, "text-[11.5px] text-muted-foreground")}>
         {formatearNumero(fila.mensajes_enviados)} / {formatearNumero(fila.techo_mensual as number)}
       </div>
     </div>
   );
 }
 
+const COLUMNAS: Columna<FilaTablero>[] = [
+  {
+    id: "empresa",
+    encabezado: "Empresa",
+    prioridad: 1,
+    ocultable: false,
+    celda: (f) => (
+      <div>
+        <div className="flex items-center gap-2 font-semibold text-ink">
+          {f.nombre}
+          {f.estado === "SUSPENDIDO" ? <Etiqueta tono="warn">Suspendida</Etiqueta> : null}
+        </div>
+        {f.ruc ? <div className="font-mono text-xs text-muted-foreground">RUC {f.ruc}</div> : null}
+      </div>
+    ),
+  },
+  {
+    id: "canales",
+    encabezado: "Canales",
+    prioridad: 2,
+    celda: (f) =>
+      f.canales.length === 0 ? (
+        <span className="text-muted-foreground">sin canales</span>
+      ) : (
+        <div className="flex flex-wrap gap-1.5">
+          {f.canales.map((c) => (
+            <ChipCanal key={c.id} tipo={c.tipo} fallando={c.fallando} chequeo={c.chequeo} />
+          ))}
+        </div>
+      ),
+  },
+  { id: "mensajes", encabezado: "Mensajes (este mes)", prioridad: 2, alinear: "derecha", celda: (f) => <span className={DATO}>{formatearNumero(f.mensajes_enviados)}</span> },
+  { id: "techo", encabezado: "Techo mensual", prioridad: 2, celda: (f) => <Presupuesto fila={f} /> },
+  { id: "fallados", encabezado: "Fallados (este mes)", prioridad: 3, alinear: "derecha", celda: (f) => <span className={DATO}>{formatearNumero(f.mensajes_fallados)}</span> },
+  { id: "alta", encabezado: "Alta", prioridad: 3, celda: (f) => <span className={DATO}>{formatearFecha(f.creado_en)}</span> },
+];
+
 export function TablaEmpresas({ filas }: { filas: FilaTablero[] }) {
   return (
-    <section className={estilos.caja} aria-labelledby="titulo-empresas">
-      <div className={estilos.cab}>
-        <h2 id="titulo-empresas">Empresas</h2>
-      </div>
-      {filas.length === 0 ? (
-        <p className={estilos.vacia}>Todavía no hay ninguna empresa dada de alta.</p>
-      ) : (
-        <div className={estilos.scroll}>
-          <table className={estilos.tabla}>
-            <thead>
-              <tr>
-                <th scope="col">Empresa</th>
-                <th scope="col">Canales</th>
-                <th scope="col" className={estilos.num}>
-                  Mensajes (este mes)
-                </th>
-                <th scope="col">Techo mensual</th>
-                <th scope="col" className={estilos.num}>
-                  Fallados (este mes)
-                </th>
-                <th scope="col">Alta</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filas.map((f) => (
-                <tr key={f.id}>
-                  <td>
-                    <div className={estilos.empresa}>
-                      {f.nombre}
-                      {f.estado === "SUSPENDIDO" ? <span className={estilos.suspendida}>Suspendida</span> : null}
-                    </div>
-                    {f.ruc ? <div className={estilos.ruc}>RUC {f.ruc}</div> : null}
-                  </td>
-                  <td>
-                    {f.canales.length === 0 ? (
-                      <span className={estilos.sin}>sin canales</span>
-                    ) : (
-                      <div className={estilos.canales}>
-                        {f.canales.map((c) => (
-                          <ChipCanal key={c.id} tipo={c.tipo} fallando={c.fallando} chequeo={c.chequeo} />
-                        ))}
-                      </div>
-                    )}
-                  </td>
-                  <td className={`${estilos.num} ${estilos.mono}`}>{formatearNumero(f.mensajes_enviados)}</td>
-                  <td>
-                    <Presupuesto fila={f} />
-                  </td>
-                  <td className={`${estilos.num} ${estilos.mono}`}>{formatearNumero(f.mensajes_fallados)}</td>
-                  <td className={estilos.mono}>{formatearFecha(f.creado_en)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      <p className={estilos.nota}>
+    <section aria-labelledby="titulo-empresas" className="flex flex-col gap-2">
+      <h2 id="titulo-empresas" className="font-mono text-[11px] font-medium tracking-[0.13em] text-muted-foreground uppercase">
+        Empresas
+      </h2>
+      <DataTable
+        etiqueta="Empresas"
+        columnas={COLUMNAS}
+        datos={filas}
+        getFilaId={(f) => f.id}
+        menuColumnas={false}
+        vacio={<EmptyState icono={<Building2 className="size-5" aria-hidden />} titulo="Todavía no hay ninguna empresa dada de alta." />}
+      />
+      <p className="m-0 text-[12.5px] leading-relaxed text-muted-foreground [&_b]:font-semibold [&_b]:text-ink">
         Los <b>fallados</b> ya están contados dentro de los mensajes: es la misma cifra que muestra Consumo. Las
         alertas de arriba miran siempre las últimas 24 horas; estas columnas, lo que va del mes (el techo es mensual).
       </p>

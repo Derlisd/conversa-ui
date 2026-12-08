@@ -1,9 +1,8 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { Button, Nota } from "@/components/ui";
 import { leerVerifyToken, type EstadoVerifyToken } from "./acciones";
-import estilos from "../../empresas.module.css";
-import propios from "./canales.module.css";
 
 /**
  * El verify token se pide con un botón y SÓLO con un botón: cada lectura queda como una fila de
@@ -33,42 +32,41 @@ export function VerifyToken({ tenantId, canalId }: { tenantId: string; canalId: 
   }
 
   return (
-    <div>
-      {estado.error ? (
-        <p role="alert" className={estilos.aviso}>
-          {estado.error}
-        </p>
-      ) : null}
+    <div className="flex flex-col gap-2">
+      {estado.error ? <Nota tono="bad">{estado.error}</Nota> : null}
       {visible ? (
         <>
-          <div className={propios.token}>
-            <code aria-label="Verify token">{estado.token}</code>
-            <button type="button" onClick={copiar} className={estilos.secundario}>
+          <div className="flex flex-wrap items-center gap-2">
+            <code aria-label="Verify token" className="rounded-lg border border-primary bg-canvas px-3 py-2 font-mono text-sm break-all text-ink select-all">
+              {estado.token}
+            </code>
+            <Button type="button" variant="outline" size="sm" onClick={copiar}>
               Copiar
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant="outline"
+              size="sm"
               onClick={() => {
                 setOcultado(estado);
                 setCopiado("no");
               }}
-              className={estilos.secundario}
             >
               Ocultar
-            </button>
+            </Button>
           </div>
-          <p role="status" className={estilos.ayuda}>
+          <p role="status" className="text-xs text-muted-foreground">
             {copiado === "si" ? "Copiado." : copiado === "fallo" ? "No se pudo copiar: seleccionalo y copialo a mano." : ""}
           </p>
         </>
       ) : (
-        <form action={accion}>
+        <form action={accion} className="flex flex-col items-start gap-1.5">
           <input type="hidden" name="tenant_id" value={tenantId} />
           <input type="hidden" name="canal_id" value={canalId} />
-          <button type="submit" disabled={pendiente} className={estilos.secundario}>
+          <Button type="submit" variant="outline" size="sm" disabled={pendiente}>
             {pendiente ? "Leyendo…" : "Mostrar verify token"}
-          </button>
-          <p className={estilos.ayuda}>
+          </Button>
+          <p className="text-xs text-muted-foreground">
             {estado.token === null
               ? "Este canal no tiene verify token."
               : "Es lo que Meta pide pegar al verificar el webhook. Cada vez que se muestra queda registrado en la auditoría."}
