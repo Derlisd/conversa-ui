@@ -7,7 +7,7 @@ vi.mock("@/lib/sesion", () => ({ leerSesion: mocks.leerSesion }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect: (d: string) => { throw new Error(`REDIRECT ${d}`); } }));
 
-import { vincularAction } from "./acciones";
+import { darAccesoAction, vincularAction } from "./acciones";
 
 const ANA = "11111111-1111-4111-8111-111111111111";
 const EQ = "33333333-3333-4333-8333-333333333333";
@@ -26,6 +26,19 @@ describe("vincularAction", () => {
   it("respaldo igual a la persona o equipo inválido no llaman a la API", async () => {
     expect((await vincularAction("V1", {}, form({ usuario_id: ANA, respaldo_usuario_id: ANA }))).error).toBeTruthy();
     expect((await vincularAction("V1", {}, form({ usuario_id: ANA, respaldo_equipo_id: "x" }))).error).toBeTruthy();
+    expect(mocks.apiFetch).not.toHaveBeenCalled();
+  });
+});
+
+describe("darAccesoAction", () => {
+  it("hace POST a dar-acceso de esa persona", async () => {
+    const r = await darAccesoAction(ANA);
+    expect(mocks.apiFetch.mock.calls[0][0]).toBe(`/mi-empresa/ruteo/personas/${ANA}/dar-acceso`);
+    expect(mocks.apiFetch.mock.calls[0][1].method).toBe("POST");
+    expect(r.hecho).toBeTruthy();
+  });
+  it("un id inválido no llama a la API", async () => {
+    expect((await darAccesoAction("x")).error).toBeTruthy();
     expect(mocks.apiFetch).not.toHaveBeenCalled();
   });
 });

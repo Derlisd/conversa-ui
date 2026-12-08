@@ -44,6 +44,9 @@ export const textoRequisito = (r: string): string => (TEXTO_REQUISITO as Record<
 
 export type Pagina<T> = { items: T[]; total: number; pagina: number; tamanio: number };
 
+/** Si la persona puede entrar a la bandeja de Chatwoot. `no_disponible`: integración apagada o cuenta sin terminar (no se ofrece «Dar acceso»). */
+export type AccesoBandeja = "con_acceso" | "sin_acceso" | "no_disponible";
+
 export type EstadoVinculo = "vinculado" | "roto" | "sugerido" | "sin_vincular";
 export type FilaVendedor = {
   vendedor_ref: string;
@@ -62,8 +65,9 @@ export type FilaVendedor = {
     politica: PoliticaAusencia | null;
     roto: boolean;
     confirmado_en: string | null;
+    chatwoot_acceso?: AccesoBandeja;
   } | null;
-  sugerencia: { usuario_id: string; email: string } | null;
+  sugerencia: { usuario_id: string; email: string; chatwoot_acceso?: AccesoBandeja } | null;
 };
 export type Vinculos = Pagina<FilaVendedor> & {
   aviso: string | null;
@@ -105,6 +109,7 @@ export type AtencionPersona = {
   visible_para_clientes: boolean;
   horario: Record<string, { desde: string; hasta: string }[]>;
   con_chatwoot: boolean;
+  chatwoot_acceso?: AccesoBandeja;
   ausente_hasta: string | null;
 };
 

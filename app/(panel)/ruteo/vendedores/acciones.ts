@@ -57,3 +57,15 @@ export async function confirmarSugeridasAction(): Promise<EstadoConfirmar> {
   if (fallidos > 0) partes.push(`${fallidos} ${fallidos === 1 ? "falló" : "fallaron"}`);
   return { hecho: `Resultado: ${partes.join(", ")}.`, detalle: resultados.filter((x) => x.estado !== "confirmado").map(({ vendedor_ref, nombre, estado, motivo }) => ({ vendedor_ref, nombre, estado, motivo })), ...(fallidos > 0 && confirmados === 0 ? { error: "No se pudo confirmar ninguna." } : {}) };
 }
+
+/**
+ * Le da a la persona acceso a la bandeja de Chatwoot (solo ADMIN; la API es idempotente). Sin acceso no puede recibir
+ * conversaciones aunque esté vinculada a un vendedor.
+ */
+export async function darAccesoAction(usuarioId: string): Promise<EstadoAccion> {
+  if (!UUID.test(usuarioId)) return { error: "Esa persona no es válida." };
+  const r = await llamar("POST", `personas/${usuarioId}/dar-acceso`, undefined, "No pudimos dar el acceso ahora. Probá de nuevo en un momento.");
+  if (!r.ok) return { error: r.error };
+  revalidatePath("/ruteo/vendedores");
+  return { hecho: "Listo: ya tiene acceso a la bandeja y puede recibir conversaciones." };
+}

@@ -4,10 +4,10 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
-vi.mock("./acciones", () => ({ vincularAction: vi.fn(), desvincularAction: vi.fn(), confirmarSugeridasAction: vi.fn() }));
+vi.mock("./acciones", () => ({ vincularAction: vi.fn(), desvincularAction: vi.fn(), confirmarSugeridasAction: vi.fn(), darAccesoAction: vi.fn() }));
 
 import type { FilaVendedor, PersonaOpcion } from "@/lib/ruteo-tipos";
-import { FormularioVinculo, personaInicial } from "./tabla";
+import { AvisoSinAcceso, FormularioVinculo, personaInicial } from "./tabla";
 
 afterEach(cleanup);
 
@@ -55,5 +55,22 @@ describe("vincular no borra lo que el formulario no edita", () => {
     const datos = (accion.mock.calls[0] as unknown as [string, unknown, FormData])[2];
     expect(datos.get("politica")).toBe("RESPALDO");
     expect(datos.get("respaldo_equipo_id")).toBe("33333333-3333-4333-8333-333333333333");
+  });
+});
+
+describe("sin acceso a la bandeja", () => {
+  const sin: FilaVendedor = { ...sugerida, estado: "vinculado", sugerencia: null, vinculo: { id: "i", usuario_id: BETO, usuario_email: "beto@x.co", codigo: "AB12", respaldo_usuario_id: null, respaldo_equipo_id: null, politica: null, roto: false, confirmado_en: null, chatwoot_acceso: "sin_acceso" } };
+  it("muestra la etiqueta y el botón; confirma y llama a la acción con la persona", async () => {
+    const accion = vi.fn(async () => ({ hecho: "Listo" }));
+    render(<AvisoSinAcceso fila={sin} accion={accion as never} />);
+    expect(screen.getByText("Sin acceso a la bandeja")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: /Dar acceso a la bandeja a beto@x.co/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Dar acceso" }));
+    await waitFor(() => expect(accion).toHaveBeenCalledWith(BETO));
+    expect(await screen.findByText("Listo")).toBeTruthy();
+  });
+  it("con acceso o no disponible no muestra nada", () => {
+    const { container } = render(<AvisoSinAcceso fila={{ ...sin, vinculo: { ...sin.vinculo!, chatwoot_acceso: "no_disponible" } }} />);
+    expect(container.textContent).toBe("");
   });
 });

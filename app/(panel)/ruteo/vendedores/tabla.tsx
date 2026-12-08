@@ -11,7 +11,7 @@ import { hayBusqueda, type Consulta } from "@/lib/listado";
 import type { EstadoVinculo, FilaVendedor, PersonaOpcion, Vinculos } from "@/lib/ruteo-tipos";
 import { Seleccion } from "../campos";
 import { SelectorPersona } from "../selector-persona";
-import { confirmarSugeridasAction, desvincularAction, vincularAction, type EstadoConfirmar } from "./acciones";
+import { confirmarSugeridasAction, darAccesoAction, desvincularAction, vincularAction, type EstadoConfirmar } from "./acciones";
 import { CONFIG_VENDEDORES, ESTADOS_VENDEDOR, ETIQUETA_ESTADO_FILTRO, RUTA_VENDEDORES } from "./consulta";
 
 const ESTADO: Record<EstadoVinculo, { texto: string; tono: "ok" | "warn" | "bad" | "neutro" }> = {
@@ -47,6 +47,43 @@ export function FormularioVinculo({ fila, personas, totalPersonas = personas.len
         </BotonEnviar>
       </div>
     </form>
+  );
+}
+
+/** La persona (vinculada o sugerida) de la fila, si NO puede entrar a la bandeja: avisa y deja darle acceso. */
+export function AvisoSinAcceso({ fila, accion = darAccesoAction }: { fila: FilaVendedor; accion?: typeof darAccesoAction }) {
+  const persona = fila.vinculo ? { id: fila.vinculo.usuario_id, email: fila.vinculo.usuario_email, acceso: fila.vinculo.chatwoot_acceso } : fila.sugerencia ? { id: fila.sugerencia.usuario_id, email: fila.sugerencia.email, acceso: fila.sugerencia.chatwoot_acceso } : null;
+  const [resultado, setResultado] = useState<EstadoAccion>({});
+  const [pidiendo, setPidiendo] = useState(false);
+  const [enviando, iniciar] = useTransition();
+  if (!persona || (persona.acceso !== "sin_acceso" && !resultado.hecho)) return null;
+  return (
+    <div className="flex flex-col items-start gap-1.5 whitespace-normal">
+      {resultado.hecho ? (
+        <div role="status" className="text-xs text-ok-ink">
+          {resultado.hecho}
+        </div>
+      ) : (
+        <>
+          <Etiqueta tono="warn">Sin acceso a la bandeja</Etiqueta>
+          <span className="text-xs text-muted-foreground">Sin acceso a la bandeja, este vendedor no puede recibir conversaciones.</span>
+          <Button type="button" variant="outline" size="sm" disabled={enviando} aria-label={`Dar acceso a la bandeja a ${persona.email}`} onClick={() => { setResultado({}); setPidiendo(true); }}>
+            {enviando ? "Dando acceso…" : "Dar acceso"}
+          </Button>
+        </>
+      )}
+      <DialogoConfirmar
+        abierto={pidiendo}
+        titulo="Dar acceso a la bandeja"
+        mensaje={`${persona.email} va a poder entrar a la bandeja de Chatwoot de tu empresa y recibir las conversaciones de sus clientes.`}
+        textoConfirmar="Dar acceso"
+        textoEnviando="Dando acceso…"
+        enviando={enviando}
+        error={resultado.error}
+        onCerrar={() => setPidiendo(false)}
+        onConfirmar={() => iniciar(async () => { const r = await accion(persona.id); setResultado(r); if (!r.error) setPidiendo(false); })}
+      />
+    </div>
   );
 }
 
@@ -133,6 +170,7 @@ export function TablaVendedores({ lectura, consulta, personas, totalPersonas }: 
       celda: (f) => (
         <div className="flex flex-col gap-1.5">
           {f.estado === "sugerido" && f.sugerencia ? <span className="text-xs text-muted-foreground whitespace-normal">{`Sugerida por el email: ${f.sugerencia.email}`}</span> : null}
+          <AvisoSinAcceso fila={f} />
           <FormularioVinculo fila={f} personas={personas} totalPersonas={totalPersonas} />
           {f.estado === "sin_vincular" ? (
             <Link href={`/equipo?email=${encodeURIComponent(f.email ?? "")}`} className="text-xs font-medium text-primary underline-offset-4 hover:underline">
