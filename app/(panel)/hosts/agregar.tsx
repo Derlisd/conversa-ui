@@ -1,8 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { BotonEnvio } from "@/componentes/boton-envio";
-import estilos from "../accesos.module.css";
+import { Button, Campo, Card, CardContent, CardHeader, CardTitle, Input, Nota } from "@/components/ui";
 import { agregarHostAction, type EstadoHost } from "./acciones";
 
 /**
@@ -17,34 +16,35 @@ import { agregarHostAction, type EstadoHost } from "./acciones";
  */
 export function AgregarHost({ hosts }: { hosts: string[] }) {
   const [host, setHost] = useState("");
-  const [estado, accion] = useActionState<EstadoHost, FormData>(agregarHostAction, {});
+  const [estado, accion, pendiente] = useActionState<EstadoHost, FormData>(agregarHostAction, {});
   const [visto, setVisto] = useState(estado);
   if (estado !== visto) {
     setVisto(estado);
     if (estado.agregado) setHost("");
   }
   return (
-    <form action={accion} className={estilos.formulario}>
-      <h2>Permitir un host</h2>
-      {estado.error ? (
-        <p role="alert" className={estilos.aviso}>
-          {estado.error}
-        </p>
-      ) : null}
-      {estado.agregado && hosts.includes(estado.agregado) ? (
-        <p role="status" className={`${estilos.aviso} ${estilos.bien}`}>
-          Ahora se puede mandar a {estado.agregado}.
-        </p>
-      ) : null}
-      <div className={estilos.campo}>
-        <label className={estilos.etiqueta} htmlFor="host-nuevo">
-          Host
-        </label>
-        <input id="host-nuevo" name="host" value={host} onChange={(e) => setHost(e.target.value)} placeholder="cdn.ejemplo.com" autoComplete="off" spellCheck={false} className={estilos.entrada} />
-      </div>
-      <BotonEnvio enCurso="Agregando…" className={estilos.primario}>
-        Agregar host
-      </BotonEnvio>
-    </form>
+    <Card className="gap-4 py-5">
+      <CardHeader>
+        <CardTitle>
+          <h2 className="font-display text-base font-semibold">Permitir un host</h2>
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        <form action={accion} className="flex max-w-md flex-col gap-4">
+          {estado.error ? <Nota tono="bad">{estado.error}</Nota> : null}
+          {estado.agregado && hosts.includes(estado.agregado) ? (
+            <div role="status">
+              <Nota tono="ok">Ahora se puede mandar a {estado.agregado}.</Nota>
+            </div>
+          ) : null}
+          <Campo etiqueta="Host" id="host-nuevo">
+            <Input name="host" value={host} onChange={(e) => setHost(e.target.value)} placeholder="cdn.ejemplo.com" autoComplete="off" spellCheck={false} className="font-mono" />
+          </Campo>
+          <Button type="submit" disabled={pendiente} className="w-fit">
+            {pendiente ? "Agregando…" : "Agregar host"}
+          </Button>
+        </form>
+      </CardContent>
+    </Card>
   );
 }
