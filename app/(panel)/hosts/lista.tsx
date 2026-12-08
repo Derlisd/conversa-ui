@@ -23,7 +23,7 @@ export function ListaHosts({ hosts }: { hosts: FilaHost[] }) {
   const { region, ...c } = useConfirmarFila<FilaHost>(
     // `true` sólo donde la consecuencia dice "CUALQUIER destino": la confirmación viaja con lo que se mostró, en el render actual.
     (id) => quitarHostAction(id, hosts.length === 1),
-    "Quitaste el host vvvvvvvvvvvvvv de la lista.".replace(" vvvvvvvvvvvvv", ""),
+    "Quitaste el host de la lista.",
   );
   const hidratado = useHidratado();
   return (
