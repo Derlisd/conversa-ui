@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { useActionState, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { Button, Campo, Card, CardContent, CardDescription, CardHeader, CardTitle, Input, Label, Nota, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Switch, Textarea } from "@/components/ui";
 import { DIAS_DEL_BOT, RUBROS_DEL_BOT } from "@/lib/bot-constantes";
 import type { BotDelPanel, DiaDelBot, HerramientaDelBot, PlantillaDelBot, RubroDelBot } from "@/lib/panel";
@@ -11,16 +11,24 @@ const NOMBRE_DEL_DIA: Record<DiaDelBot, string> = { lun: "Lunes", mar: "Martes",
 
 const NOMBRE_DEL_RUBRO: Record<RubroDelBot, string> = { COMERCIO: "Comercio", GASTRONOMIA: "Gastronomía", SERVICIOS: "Servicios", SALUD: "Salud", OTRO: "Otro" };
 
+const sinSuscripcion = () => () => {};
+
 export function FormularioBot({ bot, plantillas }: { bot: BotDelPanel; plantillas: Partial<Record<RubroDelBot, PlantillaDelBot>> }) {
   const [estado, accion, enviando] = useActionState<EstadoBot, FormData>(guardarBotAction, {});
+  // Falso en el servidor y hasta hidratar: antes de eso el formulario todavía no responde a sus controles.
+  const hidratado = useSyncExternalStore(sinSuscripcion, () => true, () => false);
+  const [activo, setActivo] = useState(bot.activo);
   const [rubro, setRubro] = useState<RubroDelBot>(bot.rubro);
   const [instrucciones, setInstrucciones] = useState(bot.instrucciones);
   const [informacion, setInformacion] = useState(bot.informacion);
   const [prendidas, setPrendidas] = useState<string[]>(bot.herramientas);
   const [tope, setTope] = useState(String(bot.max_pedidos_24h ?? PEDIDOS_24H_POR_DEFECTO));
   const [errorTope, setErrorTope] = useState<string | null>(null);
+  // Radix crea sus inputs de formulario recién al hidratar: lo que viaja sale de los `<input type="hidden">` de abajo, que ya
+  // vienen en el HTML del servidor, y los controles de Radix van sin `name`.
   // Next oculta (Activity) la pantalla al salir y la muestra igual al volver: un «Cambios guardados» ya visto no tiene que reaparecer.
   const [avisoVisto, setAvisoVisto] = useState<EstadoBot | null>(null);
+  // Ref con el último estado para leerlo en el cleanup del efecto de abajo (que corre al ocultarse la pantalla) sin re-suscribirlo.
   const estadoActual = useRef(estado);
   useLayoutEffect(() => {
     estadoActual.current = estado;
@@ -59,14 +67,12 @@ export function FormularioBot({ bot, plantillas }: { bot: BotDelPanel; plantilla
       <div key={h.nombre} className="flex items-start gap-3">
         <Switch
           id={id}
-          name={h.disponible ? "herramienta" : undefined}
-          value={h.nombre}
           checked={marcada}
           disabled={!h.disponible}
           onCheckedChange={(on) => setPrendidas((p) => (on ? [...p, h.nombre] : p.filter((n) => n !== h.nombre)))}
           className="mt-0.5"
         />
-        {!h.disponible && marcada ? <input type="hidden" name="herramienta" value={h.nombre} /> : null}
+        {marcada ? <input type="hidden" name="herramienta" value={h.nombre} /> : null}
         <div className="min-w-0">
           <Label variante="opcion" htmlFor={id}>
             {h.etiqueta}
@@ -94,7 +100,8 @@ export function FormularioBot({ bot, plantillas }: { bot: BotDelPanel; plantilla
         </CardHeader>
         <CardContent className="flex flex-col gap-5">
           <div className="flex items-center gap-3">
-            <Switch id="bot-activo" name="activo" defaultChecked={bot.activo} />
+            {activo ? <input type="hidden" name="activo" value="on" /> : null}
+            <Switch id="bot-activo" checked={activo} onCheckedChange={setActivo} />
             <Label variante="opcion" htmlFor="bot-activo">
               Bot activo
             </Label>
@@ -139,7 +146,8 @@ export function FormularioBot({ bot, plantillas }: { bot: BotDelPanel; plantilla
         <CardContent className="flex flex-col gap-5">
           <div className="flex flex-wrap items-end gap-3">
             <Campo etiqueta="Rubro" className="w-full max-w-xs">
-              <Select name="rubro" value={rubro} onValueChange={(v) => setRubro(v as RubroDelBot)}>
+              <input type="hidden" name="rubro" value={rubro} />
+              <Select value={rubro} onValueChange={(v) => setRubro(v as RubroDelBot)}>
                 <SelectTrigger className="w-full">
                   <SelectValue />
                 </SelectTrigger>
@@ -217,7 +225,7 @@ export function FormularioBot({ bot, plantillas }: { bot: BotDelPanel; plantilla
       </Card>
 
       <div className="flex justify-end">
-        <Button type="submit" disabled={enviando}>
+        <Button type="submit" disabled={enviando || !hidratado}>
           {enviando ? "Guardando…" : "Guardar cambios"}
         </Button>
       </div>

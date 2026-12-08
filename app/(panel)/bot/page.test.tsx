@@ -64,6 +64,26 @@ describe("pantalla Bot", () => {
     expect(html).not.toContain('name="lun_cerrado"');
     expect(html).toContain('name="mar_cerrado"');
   });
+  it("el HTML del servidor ya trae los campos ocultos de activo, rubro y herramientas prendidas, y el botón de guardar deshabilitado", async () => {
+    mocks.leerPlantillasDelBot.mockResolvedValue({});
+    mocks.leerMiBot.mockResolvedValue({
+      ...BOT,
+      rubro: "SALUD",
+      herramientas: ["buscar_productos", "consultar_stock"],
+      herramientas_disponibles: [
+        { nombre: "buscar_productos", etiqueta: "Buscar productos", descripcion: "a", requiere: [], disponible: true },
+        { nombre: "otra", etiqueta: "Otra", descripcion: "b", requiere: [], disponible: true },
+        { nombre: "consultar_stock", etiqueta: "Consultar stock", descripcion: "c", requiere: ["erp"], disponible: false },
+      ],
+    });
+    const html = await render();
+    expect(html).toMatch(/<input[^>]*type="hidden"[^>]*name="activo"/);
+    expect(html).toMatch(/<input[^>]*type="hidden"[^>]*name="rubro"[^>]*value="SALUD"/);
+    expect(html).toMatch(/name="herramienta"[^>]*value="buscar_productos"/);
+    expect(html).toMatch(/name="herramienta"[^>]*value="consultar_stock"/);
+    expect(html).not.toMatch(/name="herramienta"[^>]*value="otra"/);
+    expect(html).toMatch(/<button[^>]*disabled[^>]*>\s*Guardar cambios/);
+  });
   it("un día con dos tramos muestra los dos pares de horas", async () => {
     mocks.leerPlantillasDelBot.mockResolvedValue({});
     mocks.leerMiBot.mockResolvedValue({ ...BOT, horario: { lun: [{ desde: "08:00", hasta: "12:00" }, { desde: "14:00", hasta: "18:00" }] } });
