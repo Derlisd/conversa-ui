@@ -3,10 +3,11 @@ import { Plus, Radio } from "lucide-react";
 import { Button, Card, EmptyState, Etiqueta, Nota, PageHeader } from "@/components/ui";
 import { ChipCanal } from "@/componentes/chip-canal";
 import { formatearFecha } from "@/lib/formato";
-import { leerCanales, leerEmpresa, leerPlantillasAviso, leerTablero } from "@/lib/operador";
+import { leerCanales, leerEmpresa, leerPlantillasAviso, leerTablero, type EstadoCanales } from "@/lib/operador";
 import { DATO, FICHA, LISTA_FICHAS } from "../../../estilos";
 import { Migas } from "../../../migas";
 import { PestanasEmpresa } from "../pestanas";
+import { BajaDeCanal } from "./baja";
 import { esProveedor, esTipo, ETIQUETA_TIPO } from "./campos";
 import { PlantillasAviso } from "./plantillas-aviso";
 import { RenovarCredenciales } from "./renovar";
@@ -37,12 +38,13 @@ export default async function CanalesDeEmpresa({
   searchParams,
 }: {
   params: Promise<{ tenantId: string }>;
-  searchParams: Promise<{ alta?: string }>;
+  searchParams: Promise<{ alta?: string; estado?: string }>;
 }) {
   const { tenantId } = await params;
-  const { alta } = await searchParams;
+  const { alta, estado: estadoCrudo } = await searchParams;
+  const estado: EstadoCanales = estadoCrudo === "baja" || estadoCrudo === "todos" ? estadoCrudo : "activos";
   const empresa = await leerEmpresa(tenantId);
-  const canales = await leerCanales(empresa.id);
+  const canales = await leerCanales(empresa.id, estado);
   const plantillas = new Map(
     await Promise.all(canales.filter((c) => c.proveedor === "META_CLOUD").map(async (c) => [c.id, await leerPlantillasAviso(empresa.id, c.id)] as const)),
   );
@@ -80,12 +82,22 @@ export default async function CanalesDeEmpresa({
         </div>
       ) : null}
 
+      <nav aria-label="Filtrar canales" className="flex flex-wrap gap-1.5">
+        {(["activos", "baja", "todos"] as const).map((f) => (
+          <Button key={f} asChild size="sm" variant={f === estado ? "default" : "outline"}>
+            <Link href={f === "activos" ? `/empresas/${empresa.id}/canales` : `/empresas/${empresa.id}/canales?estado=${f}`} aria-current={f === estado ? "page" : undefined}>
+              {f === "activos" ? "Activos" : f === "baja" ? "De baja" : "Todos"}
+            </Link>
+          </Button>
+        ))}
+      </nav>
+
       {canales.length === 0 ? (
         <Card className={FICHA}>
           <EmptyState
             icono={<Radio className="size-5" aria-hidden />}
-            titulo="Esta empresa todavía no tiene ningún canal."
-            descripcion="Dá de alta el primero para que pueda recibir y enviar mensajes."
+            titulo={estado === "baja" ? "Esta empresa no tiene canales dados de baja." : "Esta empresa todavía no tiene ningún canal."}
+            descripcion={estado === "baja" ? undefined : "Dá de alta el primero para que pueda recibir y enviar mensajes."}
           />
         </Card>
       ) : (
@@ -96,8 +108,15 @@ export default async function CanalesDeEmpresa({
                 <div className="flex flex-wrap items-center gap-2.5">
                   <h2 className="font-display text-base font-semibold text-ink">{c.proveedor}</h2>
                   <Etiqueta tono="neutro">{esTipo(c.tipo) ? ETIQUETA_TIPO[c.tipo] : c.tipo}</Etiqueta>
+                  {c.dado_de_baja ? <Etiqueta tono="warn">Dado de baja</Etiqueta> : null}
                   <ChipCanal tipo={c.tipo} fallando={fallando.has(c.id)} chequeo={delTablero.get(c.id)?.chequeo ?? SIN_MEDIR} />
                 </div>
+                {c.dado_de_baja ? (
+                  <Nota tono="warn">
+                    Este canal está dado de baja{c.baja_en ? ` desde el ${formatearFecha(c.baja_en)}` : ""}: no recibe ni envía mensajes.
+                    {c.baja_motivo ? <> Motivo: {c.baja_motivo}</> : null}
+                  </Nota>
+                ) : null}
                 {fallando.has(c.id) ? <Nota tono="bad">Este canal tiene mensajes fallidos en las últimas 24 horas.</Nota> : null}
                 <dl className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,13rem),1fr))] gap-x-4 gap-y-3">
                   <Dato rotulo="Identificador" mono>
@@ -114,7 +133,10 @@ export default async function CanalesDeEmpresa({
                     {c.id}
                   </Dato>
                 </dl>
-                {esProveedor(c.proveedor) ? (
+                <div className="flex flex-wrap gap-2 border-t border-line pt-3">
+                  <BajaDeCanal tenantId={empresa.id} canalId={c.id} identificador={c.identificador} dadoDeBaja={c.dado_de_baja} />
+                </div>
+                {esProveedor(c.proveedor) && !c.dado_de_baja ? (
                   <div className="flex flex-col gap-3 border-t border-line pt-3">
                     {c.proveedor === "META_CLOUD" ? <VerifyToken tenantId={empresa.id} canalId={c.id} /> : null}
                     {c.proveedor === "META_CLOUD" ? <PlantillasAviso tenantId={empresa.id} canalId={c.id} iniciales={plantillas.get(c.id) ?? null} /> : null}

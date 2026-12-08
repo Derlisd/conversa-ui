@@ -159,15 +159,23 @@ export type CanalListado = {
   credencial_modo: "TENANT" | "PLATAFORMA";
   /** ISO 8601, tal como viaja por JSON. */
   creado_en: string;
+  /** Baja lógica (spec consola-operable): un canal dado de baja no recibe ni envía; se puede reactivar. */
+  dado_de_baja: boolean;
+  baja_motivo: string | null;
+  /** ISO 8601. */
+  baja_en: string | null;
 };
+
+export type EstadoCanales = "activos" | "baja" | "todos";
+
 
 /**
  * Recurso concreto: un 404 acá es legítimo (empresa que no existe o ajena) y NO manda a
  * `/sin-acceso`. Quien llama ya comprobó que la persona es operadora al leer la lista de empresas.
  */
-export async function leerCanales(tenantId: string): Promise<CanalListado[]> {
+export async function leerCanales(tenantId: string, estado: EstadoCanales = "activos"): Promise<CanalListado[]> {
   try {
-    return await apiFetch<CanalListado[]>(`/operador/empresas/${tenantId}/canales`);
+    return await apiFetch<CanalListado[]>(`/operador/empresas/${tenantId}/canales?estado=${estado}`);
   } catch (error) {
     sinCupo(error);
     if (error instanceof ErrorApi && error.status === 404) notFound();

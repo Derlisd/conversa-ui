@@ -17,7 +17,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { ErrorApi } from "@/lib/api";
-import { altaCanal, altaWhatsapp, crearPlantillasAviso, leerVerifyToken, renovarCredenciales } from "./acciones";
+import { altaCanal, altaWhatsapp, bajaCanal, crearPlantillasAviso, leerVerifyToken, reactivarCanal, renovarCredenciales } from "./acciones";
 
 const TENANT = "11111111-1111-4111-8111-111111111111";
 const CANAL = "22222222-2222-4222-8222-222222222222";
@@ -269,5 +269,43 @@ describe("plantillas de avisos", () => {
     mocks.apiFetch.mockRejectedValue(new ErrorApi(500, { message: "CUERPO" }, "/x"));
     const r = await crearPlantillasAviso({}, formulario(datos));
     expect(r.error).toBe("No pudimos crear las plantillas ahora. Probá de nuevo en un momento.");
+  });
+});
+
+describe("bajaCanal y reactivarCanal", () => {
+  beforeEach(() => {
+    mocks.leerSesion.mockResolvedValue({});
+    mocks.apiFetch.mockResolvedValue({});
+  });
+
+  it("la baja exige el motivo y no llama a la API sin él", async () => {
+    await expect(bajaCanal(TENANT, CANAL, {}, formulario({ motivo: " x " }))).resolves.toMatchObject({ error: expect.stringContaining("motivo") });
+    expect(mocks.apiFetch).not.toHaveBeenCalled();
+  });
+
+  it("la baja manda el motivo recortado a la ruta del canal", async () => {
+    await expect(bajaCanal(TENANT, CANAL, {}, formulario({ motivo: "  el cliente lo cerró " }))).resolves.toEqual({ ok: true });
+    expect(mocks.apiFetch).toHaveBeenCalledWith(`/operador/empresas/${TENANT}/canales/${CANAL}/baja`, { method: "POST", body: JSON.stringify({ motivo: "el cliente lo cerró" }) });
+  });
+
+  it("reactivar es un POST sin cuerpo", async () => {
+    await expect(reactivarCanal(TENANT, CANAL, {}, new FormData())).resolves.toEqual({ ok: true });
+    expect(mocks.apiFetch).toHaveBeenCalledWith(`/operador/empresas/${TENANT}/canales/${CANAL}/reactivar`, { method: "POST" });
+  });
+
+  it("un 409 muestra el mensaje de la API; un 404, que el canal ya no existe; un 500, texto propio", async () => {
+    mocks.apiFetch.mockRejectedValueOnce(new ErrorApi(409, { message: "El canal ya está dado de baja" }, "/x"));
+    await expect(bajaCanal(TENANT, CANAL, {}, formulario({ motivo: "motivo valido" }))).resolves.toEqual({ error: "El canal ya está dado de baja" });
+    mocks.apiFetch.mockRejectedValueOnce(new ErrorApi(404, null, "/x"));
+    await expect(reactivarCanal(TENANT, CANAL, {}, new FormData())).resolves.toMatchObject({ error: expect.stringContaining("ya no existe") });
+    mocks.apiFetch.mockRejectedValueOnce(new ErrorApi(500, { message: "interno" }, "/x"));
+    const r = await reactivarCanal(TENANT, CANAL, {}, new FormData());
+    expect(r.error).toContain("No pudimos reactivar");
+    expect(r.error).not.toContain("interno");
+  });
+
+  it("ids que no son UUID no llegan a la API", async () => {
+    await expect(bajaCanal("x", CANAL, {}, formulario({ motivo: "motivo valido" }))).resolves.toMatchObject({ error: expect.stringContaining("ya no existe") });
+    expect(mocks.apiFetch).not.toHaveBeenCalled();
   });
 });
