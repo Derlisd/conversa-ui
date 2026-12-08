@@ -75,6 +75,8 @@ export const config = {
     "/webhooks/:path*",
     "/bot",
     "/bot/:path*",
+    "/integracion-crm",
+    "/integracion-crm/:path*",
     "/entregas",
     "/entregas/:path*",
     "/limite",

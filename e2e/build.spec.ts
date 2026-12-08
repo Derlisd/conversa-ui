@@ -61,6 +61,7 @@ const PANTALLAS: { ruta: string; identidad: string[] }[] = [
   { ruta: "/empresas/:id/webhooks", identidad: ["Ver entregas", "desactiva el endpoint y cancela sus entregas pendientes y rendidas"] },
   { ruta: "/empresas/:id/personas", identidad: ["Dar de alta una persona"] },
   { ruta: "/empresas/:id/bandeja", identidad: ["Bandeja", "Bandeja de la empresa"] },
+  { ruta: "/empresas/:id/integracion-crm", identidad: ["Integración CRM", "Privacidad de un contacto"] },
   { ruta: "/consumo", identidad: ["Consumo y techo"] },
   { ruta: "/operadores", identidad: ["Operadores — Novasis Conecta"] },
   { ruta: "/cuenta", identidad: ["Quién está usando esta consola."] },
@@ -71,6 +72,7 @@ const PANTALLAS: { ruta: string; identidad: string[] }[] = [
   { ruta: "/hosts", identidad: ["A qué destinos puede mandar Novasis Conecta"] },
   { ruta: "/webhooks", identidad: ["A qué direcciones tuyas les avisamos"] },
   { ruta: "/bot", identidad: ["Un asistente que responde las consultas de tus clientes"] },
+  { ruta: "/integracion-crm", identidad: ["Qué hace Novasis Conecta con los datos de tus conversaciones"] },
 ];
 
 let servidor: ChildProcess | undefined;

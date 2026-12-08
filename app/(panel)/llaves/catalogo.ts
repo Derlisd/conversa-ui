@@ -5,6 +5,7 @@
 export const PERMISOS = [
   { valor: "MENSAJES_ENVIAR", etiqueta: "Enviar mensajes" },
   { valor: "MENSAJES_LEER", etiqueta: "Leer mensajes" },
+  { valor: "CONVERSACIONES_LEER", etiqueta: "Leer conversaciones (para el ERP)" },
   { valor: "CANALES_LEER", etiqueta: "Ver los canales" },
   { valor: "WEBHOOKS_ADMIN", etiqueta: "Administrar webhooks" },
   { valor: "ERP_CONECTAR", etiqueta: "Conectar el ERP" },

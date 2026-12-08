@@ -369,3 +369,18 @@ async function leerDelBotDeEmpresa<T>(tenantId: string, sufijo: string): Promise
 export const leerBotDeEmpresa = (tenantId: string) => leerDelBotDeEmpresa<BotDelPanel>(tenantId, "");
 export const leerPagosDelBotDeEmpresa = (tenantId: string) => leerDelBotDeEmpresa<{ pagos: MedioDePagoDeLaTienda[] }>(tenantId, "/pagos");
 export const leerPlantillasDelBotDeEmpresa = (tenantId: string) => leerDelBotDeEmpresa<Partial<Record<RubroDelBot, PlantillaDelBot>>>(tenantId, "/plantillas");
+
+/** Lecturas de la integración con el CRM de UNA empresa (espejo de `/panel/integracion-crm`, más métricas y la muestra del validador). */
+async function leerIntegracionDeEmpresa<T>(tenantId: string, sufijo: string): Promise<T> {
+  if (!UUID.test(tenantId)) notFound();
+  try {
+    return await apiFetch<T>(`/operador/empresas/${tenantId}/integracion-crm${sufijo}`);
+  } catch (error) {
+    sinCupo(error);
+    if (error instanceof ErrorApi && error.status === 404) notFound();
+    throw error;
+  }
+}
+export const leerIntegracionCrmDeEmpresa = (tenantId: string) => leerIntegracionDeEmpresa<import("./integracion-crm").IntegracionCrm>(tenantId, "");
+export const leerMetricasCrm = (tenantId: string) => leerIntegracionDeEmpresa<import("./integracion-crm").MetricasCrm>(tenantId, "/metricas");
+export const leerMuestraValidador = (tenantId: string) => leerIntegracionDeEmpresa<import("./integracion-crm").MuestraValidador>(tenantId, "/validador/muestra?limite=50");
