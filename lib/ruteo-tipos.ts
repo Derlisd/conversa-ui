@@ -222,3 +222,30 @@ export function formatoMinutos(min: number | null | undefined): string {
 export function formatoSegundos(s: number | null | undefined): string {
   return s === null || s === undefined ? "—" : formatoMinutos(s / 60);
 }
+
+/** Lo que ve el operador del ruteo de una empresa (`GET /operador/empresas/:id/ruteo`, solo lectura). */
+export type AlertaRuteoOperador = { codigo: string; mensaje: string; datos: Record<string, number | string | null> };
+export type RuteoDeEmpresa = {
+  config: Omit<ConfigRuteo, "habilitado_servidor">;
+  requisitos: { ok: boolean; faltan: RequisitoFaltante[] };
+  webhook: { registrado: boolean; verificado: boolean };
+  salud: {
+    vendedores_sin_persona: number | null;
+    personas_sin_chatwoot: number;
+    equipos_vacios: { id: string; clave: string; nombre: string }[];
+    fallos_aplicar_24h: number;
+    sin_asignar: number;
+    cartera_huerfana: number;
+    webhook: { registrado: boolean; ultimo_aviso_en: string | null };
+  };
+  alertas: AlertaRuteoOperador[];
+  contadores_hoy: {
+    dia: string;
+    decisiones_por_paso: Record<string, number>;
+    fallos_aplicar: number;
+    sla_avisos: number;
+    sla_reasignaciones: number;
+    respuestas_ajenas: number;
+    duenio_tardio: number;
+  };
+};

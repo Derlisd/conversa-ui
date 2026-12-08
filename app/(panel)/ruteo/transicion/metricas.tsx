@@ -38,12 +38,22 @@ export function MetricasDeTransicion({ metricas }: { metricas: Metricas }) {
         ) : (
           <>
             <p className="text-sm text-muted-foreground">{`${total} ${total === 1 ? "contacto llegó" : "contactos llegaron"} con un código entre el ${corto(diaEnParaguay(metricas.desde))} y el ${corto(diaEnParaguay(metricas.hasta))}.`}</p>
-            <div className="flex h-32 items-end gap-1" role="img" aria-label={`Contactos por día con código, hasta ${maximo} en un día`}>
-              {dias.map((d) => (
-                <div key={d.dia} className="flex h-full min-w-0 flex-1 flex-col justify-end" title={`${corto(d.dia)}: ${d.con_codigo} (${d.nuevos} nuevos, ${d.ya_clientes} ya clientes)`}>
-                  <div className="w-full rounded-t bg-primary" style={{ height: `${Math.max(4, (d.con_codigo / maximo) * 100)}%` }} />
-                </div>
-              ))}
+            <div role="img" aria-label={`Contactos por día con código, hasta ${maximo} en un día`}>
+              <div className="flex h-32 items-end gap-1 border-b border-line">
+                {dias.map((d) => (
+                  <div key={d.dia} className="flex h-full min-w-0 max-w-12 flex-1 flex-col items-center justify-end gap-0.5" title={`${corto(d.dia)}: ${d.con_codigo} (${d.nuevos} nuevos, ${d.ya_clientes} ya clientes)`}>
+                    <span className="text-[11px] tabular-nums text-muted-foreground">{d.con_codigo}</span>
+                    <div className="w-full rounded-t bg-primary" style={{ height: `${Math.max(4, (d.con_codigo / maximo) * 80)}%` }} />
+                  </div>
+                ))}
+              </div>
+              <div className="mt-1 flex gap-1">
+                {dias.map((d) => (
+                  <span key={d.dia} className="min-w-0 max-w-12 flex-1 text-center text-[11px] tabular-nums text-muted-foreground">
+                    {corto(d.dia)}
+                  </span>
+                ))}
+              </div>
             </div>
             <details className="text-sm">
               <summary className="cursor-pointer font-medium text-ink">Ver los números por día</summary>
