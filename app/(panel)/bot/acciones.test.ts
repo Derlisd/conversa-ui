@@ -55,6 +55,18 @@ describe("guardarBotAction", () => {
     expect((await guardarBotAction({}, form([["informacion", "x".repeat(8001)]]))).error).toContain("8000");
     expect(mocks.apiFetch).not.toHaveBeenCalled();
   });
+  it("el tope de pedidos viaja como número en el PUT, y si el formulario no lo manda no viaja", async () => {
+    mocks.apiFetch.mockResolvedValue({});
+    await guardarBotAction({}, form([["max_pedidos_24h", "5"]]));
+    expect(JSON.parse(mocks.apiFetch.mock.calls[0][1].body).max_pedidos_24h).toBe(5);
+    await guardarBotAction({}, form([]));
+    expect(JSON.parse(mocks.apiFetch.mock.calls[1][1].body)).not.toHaveProperty("max_pedidos_24h");
+  });
+  it.each(["0", "21", "2.5", "abc", "", "-1"])("rechaza el tope «%s» con el texto de la API, sin llamar a la API", async (valor) => {
+    const r = await guardarBotAction({}, form([["max_pedidos_24h", valor]]));
+    expect(r.error).toBe("El tope de pedidos por cliente debe ser un número entero entre 1 y 20.");
+    expect(mocks.apiFetch).not.toHaveBeenCalled();
+  });
   it("un 400 de la API devuelve su mensaje", async () => {
     mocks.apiFetch.mockRejectedValue(new ErrorApi(400, { message: "Herramienta desconocida." }, "/panel/bot"));
     expect((await guardarBotAction({}, form([["herramienta", "zzz"]]))).error).toBe("Herramienta desconocida.");

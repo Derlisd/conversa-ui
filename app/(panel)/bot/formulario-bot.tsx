@@ -1,23 +1,24 @@
 "use client";
 
-import { useActionState, useState } from "react";
-import { BotonEnvio } from "@/componentes/boton-envio";
+import { useActionState, useState, type FormEvent } from "react";
+import { Button, Campo, Card, CardContent, CardDescription, CardHeader, CardTitle, Input, Label, Nota, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Switch, Textarea } from "@/components/ui";
 import { DIAS_DEL_BOT, RUBROS_DEL_BOT } from "@/lib/bot-constantes";
-import type { BotDelPanel, DiaDelBot, PlantillaDelBot, RubroDelBot } from "@/lib/panel";
-import estilos from "../accesos.module.css";
+import type { BotDelPanel, DiaDelBot, HerramientaDelBot, PlantillaDelBot, RubroDelBot } from "@/lib/panel";
 import { guardarBotAction, type EstadoBot } from "./acciones";
-import { MAX_INFORMACION, MAX_INSTRUCCIONES } from "./limites";
+import { MAX_INFORMACION, MAX_INSTRUCCIONES, MAX_PEDIDOS_24H, MENSAJE_TOPE_PEDIDOS, MIN_PEDIDOS_24H, PEDIDOS_24H_POR_DEFECTO, leerTopePedidos } from "./limites";
 
 const NOMBRE_DEL_DIA: Record<DiaDelBot, string> = { lun: "Lunes", mar: "Martes", mie: "Miércoles", jue: "Jueves", vie: "Viernes", sab: "Sábado", dom: "Domingo" };
 
 const NOMBRE_DEL_RUBRO: Record<RubroDelBot, string> = { COMERCIO: "Comercio", GASTRONOMIA: "Gastronomía", SERVICIOS: "Servicios", SALUD: "Salud", OTRO: "Otro" };
 
 export function FormularioBot({ bot, plantillas }: { bot: BotDelPanel; plantillas: Partial<Record<RubroDelBot, PlantillaDelBot>> }) {
-  const [estado, accion] = useActionState<EstadoBot, FormData>(guardarBotAction, {});
+  const [estado, accion, enviando] = useActionState<EstadoBot, FormData>(guardarBotAction, {});
   const [rubro, setRubro] = useState<RubroDelBot>(bot.rubro);
   const [instrucciones, setInstrucciones] = useState(bot.instrucciones);
   const [informacion, setInformacion] = useState(bot.informacion);
   const [prendidas, setPrendidas] = useState<string[]>(bot.herramientas);
+  const [tope, setTope] = useState(String(bot.max_pedidos_24h ?? PEDIDOS_24H_POR_DEFECTO));
+  const [errorTope, setErrorTope] = useState<string | null>(null);
   const plantilla = plantillas[rubro];
   const usarPlantilla = () => {
     if (!plantilla) return;
@@ -31,119 +32,180 @@ export function FormularioBot({ bot, plantillas }: { bot: BotDelPanel; plantilla
   const [cerrados, setCerrados] = useState<Record<string, boolean>>(() =>
     Object.fromEntries(DIAS_DEL_BOT.map((d) => [d, !bot.horario[d]?.length])),
   );
+  // Misma regla y mismo texto que la API; la acción del servidor la vuelve a juzgar.
+  const validarAntesDeEnviar = (e: FormEvent<HTMLFormElement>) => {
+    if (leerTopePedidos(tope) === null) {
+      e.preventDefault();
+      setErrorTope(MENSAJE_TOPE_PEDIDOS);
+    }
+  };
+  const interruptor = (h: HerramientaDelBot) => {
+    const marcada = prendidas.includes(h.nombre);
+    const id = `bot-herramienta-${h.nombre}`;
+    return (
+      <div key={h.nombre} className="flex items-start gap-3">
+        <Switch
+          id={id}
+          name={h.disponible ? "herramienta" : undefined}
+          value={h.nombre}
+          checked={marcada}
+          disabled={!h.disponible}
+          onCheckedChange={(on) => setPrendidas((p) => (on ? [...p, h.nombre] : p.filter((n) => n !== h.nombre)))}
+          className="mt-0.5"
+        />
+        {!h.disponible && marcada ? <input type="hidden" name="herramienta" value={h.nombre} /> : null}
+        <div className="min-w-0">
+          <Label variante="opcion" htmlFor={id}>
+            {h.etiqueta}
+          </Label>
+          <p className="mt-1 text-xs text-muted-foreground">{h.descripcion}</p>
+        </div>
+      </div>
+    );
+  };
+  const disponibles = bot.herramientas_disponibles.filter((h) => h.disponible);
+  const sinErp = bot.herramientas_disponibles.filter((h) => !h.disponible);
   return (
-    <form action={accion} className={estilos.formulario}>
-      {estado.error ? (
-        <p role="alert" className={estilos.aviso}>
-          {estado.error}
-        </p>
+    <form action={accion} onSubmit={validarAntesDeEnviar} noValidate className="mt-6 flex flex-col gap-6">
+      {estado.error ? <Nota tono="bad">{estado.error}</Nota> : null}
+      {estado.guardado ? (
+        <div role="status">
+          <Nota tono="ok">Cambios guardados.</Nota>
+        </div>
       ) : null}
-      {estado.guardado ? <p role="status">Cambios guardados.</p> : null}
-      <div className={estilos.campo}>
-        <label className={estilos.casilla}>
-          <input type="checkbox" name="activo" defaultChecked={bot.activo} />
-          Bot activo
-        </label>
-      </div>
-      <div className={estilos.campo}>
-        <label className={estilos.etiqueta} htmlFor="bot-rubro">
-          Rubro
-        </label>
-        <select id="bot-rubro" name="rubro" value={rubro} onChange={(e) => setRubro(e.target.value as RubroDelBot)} className={estilos.entrada}>
-          {RUBROS_DEL_BOT.map((r) => (
-            <option key={r} value={r}>
-              {NOMBRE_DEL_RUBRO[r]}
-            </option>
-          ))}
-        </select>
-        <button type="button" onClick={usarPlantilla} disabled={!plantilla} className={estilos.primario}>
-          Usar plantilla
-        </button>
-        <span className={estilos.nota}>Rellena las instrucciones, la información y las herramientas con una propuesta del rubro. No se guarda hasta que toques «Guardar cambios».</span>
-      </div>
-      <div className={estilos.campo}>
-        <label className={estilos.etiqueta} htmlFor="bot-instrucciones">
-          Instrucciones para el bot
-        </label>
-        <textarea
-          id="bot-instrucciones"
-          name="instrucciones"
-          rows={6}
-          maxLength={MAX_INSTRUCCIONES}
-          value={instrucciones}
-          onChange={(e) => setInstrucciones(e.target.value)}
-          className={estilos.entrada}
-        />
-        <span className={estilos.nota}>
-          {instrucciones.length}/{MAX_INSTRUCCIONES}
-        </span>
-      </div>
-      <div className={estilos.campo}>
-        <label className={estilos.etiqueta} htmlFor="bot-informacion">
-          Información del negocio
-        </label>
-        <textarea
-          id="bot-informacion"
-          name="informacion"
-          rows={10}
-          maxLength={MAX_INFORMACION}
-          value={informacion}
-          onChange={(e) => setInformacion(e.target.value)}
-          className={estilos.entrada}
-        />
-        <span className={estilos.nota}>
-          {informacion.length}/{MAX_INFORMACION}
-        </span>
-      </div>
-      <fieldset className={estilos.campo}>
-        <legend className={estilos.etiqueta}>Herramientas</legend>
-        {bot.herramientas_disponibles.map((h) => {
-          const marcada = prendidas.includes(h.nombre);
-          return (
-            <div key={h.nombre}>
-              <label className={estilos.casilla}>
-                <input
-                  type="checkbox"
-                  name={h.disponible ? "herramienta" : undefined}
-                  value={h.nombre}
-                  checked={marcada}
-                  disabled={!h.disponible}
-                  onChange={(e) => setPrendidas((p) => (e.target.checked ? [...p, h.nombre] : p.filter((n) => n !== h.nombre)))}
-                />
-                {h.etiqueta}
-              </label>
-              {!h.disponible && marcada ? <input type="hidden" name="herramienta" value={h.nombre} /> : null}
-              <p className={estilos.nota}>{h.descripcion}</p>
-              {h.disponible ? null : <p className={estilos.nota}>Necesita el ERP vinculado</p>}
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Estado y horario</CardTitle>
+          <CardDescription>Cuándo responde el bot y a qué horas hay alguien del equipo.</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-5">
+          <div className="flex items-center gap-3">
+            <Switch id="bot-activo" name="activo" defaultChecked={bot.activo} />
+            <Label variante="opcion" htmlFor="bot-activo">
+              Bot activo
+            </Label>
+          </div>
+          <fieldset className="flex flex-col gap-3">
+            <legend className="mb-2 font-mono text-[11px] font-medium tracking-[0.12em] text-muted-foreground uppercase">Horario de atención</legend>
+            {DIAS_DEL_BOT.every((d) => cerrados[d]) ? <p className="text-xs text-muted-foreground">Sin días cargados, el bot considera que siempre hay alguien del equipo.</p> : null}
+            {DIAS_DEL_BOT.map((dia) => {
+              const rangos = bot.horario[dia]?.length ? bot.horario[dia] : [{ desde: "08:00", hasta: "17:00" }];
+              return (
+                <div key={dia} className="@container flex flex-wrap items-center gap-x-4 gap-y-2">
+                  <span className="w-24 text-sm text-ink">{NOMBRE_DEL_DIA[dia]}</span>
+                  {rangos.map((rango, i) => (
+                    <span key={i} className="flex items-center gap-2">
+                      <Input type="time" name={`${dia}_desde`} defaultValue={rango.desde} disabled={cerrados[dia]} aria-label={`${NOMBRE_DEL_DIA[dia]}, desde${rangos.length > 1 ? ` (tramo ${i + 1})` : ""}`} className="w-32" />
+                      <span aria-hidden className="text-muted-foreground">
+                        a
+                      </span>
+                      <Input type="time" name={`${dia}_hasta`} defaultValue={rango.hasta} disabled={cerrados[dia]} aria-label={`${NOMBRE_DEL_DIA[dia]}, hasta${rangos.length > 1 ? ` (tramo ${i + 1})` : ""}`} className="w-32" />
+                    </span>
+                  ))}
+                  <span className="flex items-center gap-2">
+                    <Switch id={`bot-${dia}-cerrado`} size="sm" name={`${dia}_cerrado`} checked={cerrados[dia]} onCheckedChange={(on) => setCerrados((c) => ({ ...c, [dia]: on }))} />
+                    <Label variante="opcion" htmlFor={`bot-${dia}-cerrado`}>
+                      Cerrado
+                    </Label>
+                  </span>
+                </div>
+              );
+            })}
+          </fieldset>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Qué sabe el bot</CardTitle>
+          <CardDescription>El rubro, la información de tu negocio y cómo tiene que responder.</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-5">
+          <div className="flex flex-wrap items-end gap-3">
+            <Campo etiqueta="Rubro" className="w-full max-w-xs">
+              <Select name="rubro" value={rubro} onValueChange={(v) => setRubro(v as RubroDelBot)}>
+                <SelectTrigger className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {RUBROS_DEL_BOT.map((r) => (
+                    <SelectItem key={r} value={r}>
+                      {NOMBRE_DEL_RUBRO[r]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Campo>
+            <Button type="button" variant="outline" onClick={usarPlantilla} disabled={!plantilla}>
+              Usar plantilla
+            </Button>
+          </div>
+          <p className="-mt-2 text-xs text-muted-foreground">Rellena las instrucciones, la información y las herramientas con una propuesta del rubro. No se guarda hasta que toques «Guardar cambios».</p>
+          <Campo etiqueta="Información del negocio" ayuda={`${informacion.length}/${MAX_INFORMACION}`}>
+            <Textarea name="informacion" rows={10} maxLength={MAX_INFORMACION} value={informacion} onChange={(e) => setInformacion(e.target.value)} />
+          </Campo>
+          <Campo etiqueta="Instrucciones para el bot" ayuda={`${instrucciones.length}/${MAX_INSTRUCCIONES}`}>
+            <Textarea name="instrucciones" rows={6} maxLength={MAX_INSTRUCCIONES} value={instrucciones} onChange={(e) => setInstrucciones(e.target.value)} />
+          </Campo>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Herramientas</CardTitle>
+          <CardDescription>Lo que el bot puede hacer por su cuenta, además de conversar.</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-5">
+          {disponibles.length > 0 ? (
+            <div role="group" aria-label="Herramientas disponibles" className="flex flex-col gap-4">
+              {disponibles.map(interruptor)}
             </div>
-          );
-        })}
-      </fieldset>
-      <fieldset className={estilos.campo}>
-        <legend className={estilos.etiqueta}>Horario de atención</legend>
-        {DIAS_DEL_BOT.every((d) => cerrados[d]) ? <p className={estilos.nota}>Sin días cargados, el bot considera que siempre hay alguien del equipo.</p> : null}
-        {DIAS_DEL_BOT.map((dia) => {
-          const rangos = bot.horario[dia]?.length ? bot.horario[dia] : [{ desde: "08:00", hasta: "17:00" }];
-          return (
-            <div key={dia} className={estilos.casilla}>
-              <span>{NOMBRE_DEL_DIA[dia]}</span>
-              {rangos.map((rango, i) => (
-                <span key={i}>
-                  <input type="time" name={`${dia}_desde`} defaultValue={rango.desde} disabled={cerrados[dia]} aria-label={`${NOMBRE_DEL_DIA[dia]}, desde${rangos.length > 1 ? ` (tramo ${i + 1})` : ""}`} className={estilos.entrada} />
-                  <input type="time" name={`${dia}_hasta`} defaultValue={rango.hasta} disabled={cerrados[dia]} aria-label={`${NOMBRE_DEL_DIA[dia]}, hasta${rangos.length > 1 ? ` (tramo ${i + 1})` : ""}`} className={estilos.entrada} />
-                </span>
-              ))}
-              <label className={estilos.casilla}>
-                <input type="checkbox" name={`${dia}_cerrado`} checked={cerrados[dia]} onChange={(e) => setCerrados((c) => ({ ...c, [dia]: e.target.checked }))} />
-                Cerrado
-              </label>
+          ) : null}
+          {sinErp.length > 0 ? (
+            <div role="group" aria-label="Herramientas que necesitan el ERP vinculado" className="flex flex-col gap-4">
+              <p className="font-mono text-[11px] font-medium tracking-[0.12em] text-muted-foreground uppercase">Necesitan el ERP vinculado</p>
+              {sinErp.map(interruptor)}
             </div>
-          );
-        })}
-      </fieldset>
-      <BotonEnvio enCurso="Guardando…" className={estilos.primario}>
-        Guardar cambios
-      </BotonEnvio>
+          ) : null}
+          {bot.herramientas_disponibles.length === 0 ? <p className="text-sm text-muted-foreground">Todavía no hay herramientas para este bot.</p> : null}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Compras</CardTitle>
+          <CardDescription>Límites para los pedidos que los clientes hacen por el chat.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Campo
+            etiqueta="Pedidos por cliente en 24 horas"
+            ayuda="Cuando un cliente llega a este número de pedidos por el chat en 24 horas, el bot lo pasa con una persona."
+            error={errorTope}
+            className="max-w-xs"
+          >
+            <Input
+              type="number"
+              inputMode="numeric"
+              name="max_pedidos_24h"
+              min={MIN_PEDIDOS_24H}
+              max={MAX_PEDIDOS_24H}
+              step={1}
+              value={tope}
+              onChange={(e) => {
+                setTope(e.target.value);
+                setErrorTope(null);
+              }}
+            />
+          </Campo>
+        </CardContent>
+      </Card>
+
+      <div className="flex justify-end">
+        <Button type="submit" disabled={enviando}>
+          {enviando ? "Guardando…" : "Guardar cambios"}
+        </Button>
+      </div>
     </form>
   );
 }

@@ -30,6 +30,31 @@ describe("pantalla Bot", () => {
     mocks.leerPlantillasDelBot.mockResolvedValue({});
     expect(await render()).toContain("Sin días cargados, el bot considera que siempre hay alguien del equipo.");
   });
+  it("muestra el tope de pedidos por cliente con su ayuda; sin el campo en la respuesta toma 3", async () => {
+    mocks.leerPlantillasDelBot.mockResolvedValue({});
+    let html = await render();
+    expect(html).toContain("Pedidos por cliente en 24 horas");
+    expect(html).toContain("el bot lo pasa con una persona.");
+    expect(html).toMatch(/<input[^>]*name="max_pedidos_24h"[^>]*value="3"/);
+    mocks.leerMiBot.mockResolvedValue({ ...BOT, max_pedidos_24h: 7 });
+    html = await render();
+    expect(html).toMatch(/<input[^>]*name="max_pedidos_24h"[^>]*value="7"/);
+  });
+  it("agrupa las herramientas y deja las no disponibles apagadas bajo «Necesitan el ERP vinculado»", async () => {
+    mocks.leerPlantillasDelBot.mockResolvedValue({});
+    mocks.leerMiBot.mockResolvedValue({
+      ...BOT,
+      herramientas: ["buscar_productos"],
+      herramientas_disponibles: [
+        { nombre: "buscar_productos", etiqueta: "Buscar productos", descripcion: "Busca en el catálogo.", requiere: [], disponible: true },
+        { nombre: "consultar_stock", etiqueta: "Consultar stock", descripcion: "Mira el stock.", requiere: ["erp"], disponible: false },
+      ],
+    });
+    const html = await render();
+    expect(html).toContain("Busca en el catálogo.");
+    expect(html).toContain("Mira el stock.");
+    expect(html).toContain("Necesitan el ERP vinculado");
+  });
   it("un día con dos tramos muestra los dos pares de horas", async () => {
     mocks.leerPlantillasDelBot.mockResolvedValue({});
     mocks.leerMiBot.mockResolvedValue({ ...BOT, horario: { lun: [{ desde: "08:00", hasta: "12:00" }, { desde: "14:00", hasta: "18:00" }] } });

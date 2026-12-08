@@ -6,13 +6,14 @@ import { ErrorApi, apiFetch } from "@/lib/api";
 import { texto } from "@/lib/formulario";
 import { DIAS_DEL_BOT, RUBROS_DEL_BOT, irASinAccesoSi403, type HorarioDelBot, type RubroDelBot } from "@/lib/panel";
 import { leerSesion } from "@/lib/sesion";
-import { MAX_INFORMACION, MAX_INSTRUCCIONES } from "./limites";
+import { MAX_INFORMACION, MAX_INSTRUCCIONES, MENSAJE_TOPE_PEDIDOS, leerTopePedidos } from "./limites";
 
 /**
  * Guardar la configuración del bot de la propia empresa (`PUT /panel/bot`). Reglas del archivo:
  * - La sesión se juzga por la cookie antes de llamar a la API; la empresa la pone la sesión.
  * - Un día marcado «Cerrado» (o sin horas) no viaja en el horario: la API entiende "ausente" como cerrado.
  * - Las herramientas viajan como lista de nombres (`herramienta`); una no disponible pero prendida llega por un campo oculto y se conserva.
+ * - El tope de pedidos por cliente es opcional en la API: si el formulario no lo manda, no viaja y se conserva el actual.
  * - El 400 de la API trae un `message` pensado para la persona: es el único cuerpo que se muestra.
  */
 export type EstadoBot = { error?: string; guardado?: boolean };
@@ -29,6 +30,13 @@ export async function guardarBotAction(_previo: EstadoBot, formData: FormData): 
   if (informacion.length > MAX_INFORMACION) return { error: `La información del negocio puede tener hasta ${MAX_INFORMACION} caracteres.` };
   const rubro = (texto(formData, "rubro") || "OTRO") as RubroDelBot;
   if (!RUBROS_DEL_BOT.includes(rubro)) return { error: "Elegí un rubro de la lista." };
+  const textoTope = formData.get("max_pedidos_24h");
+  let tope: number | undefined;
+  if (typeof textoTope === "string") {
+    const n = leerTopePedidos(textoTope);
+    if (n === null) return { error: MENSAJE_TOPE_PEDIDOS };
+    tope = n;
+  }
   const herramientas = [...new Set(formData.getAll("herramienta").filter((h): h is string => typeof h === "string" && h !== ""))];
 
   const horario: HorarioDelBot = {};
@@ -51,7 +59,7 @@ export async function guardarBotAction(_previo: EstadoBot, formData: FormData): 
   try {
     await apiFetch("/panel/bot", {
       method: "PUT",
-      body: JSON.stringify({ activo: formData.get("activo") !== null, rubro, instrucciones, informacion, horario, herramientas }),
+      body: JSON.stringify({ activo: formData.get("activo") !== null, rubro, instrucciones, informacion, horario, herramientas, ...(tope === undefined ? {} : { max_pedidos_24h: tope }) }),
     });
   } catch (error) {
     irASinAccesoSi403(error);

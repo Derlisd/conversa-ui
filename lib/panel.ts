@@ -140,6 +140,8 @@ export type BotDelPanel = {
   herramientas: string[];
   herramientas_disponibles: HerramientaDelBot[];
   erp_vinculado: boolean;
+  /** Pedidos por cliente en 24 h por el chat (1–20). Una API vieja no lo manda: se toma como 3. */
+  max_pedidos_24h?: number;
 };
 export type PlantillaDelBot = { nombre: string; instrucciones: string; herramientas: string[]; informacion: string };
 export const leerMiBot = () => leerSeccionDelPanel<BotDelPanel>("/panel/bot");
