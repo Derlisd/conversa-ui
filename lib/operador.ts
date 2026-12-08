@@ -57,6 +57,13 @@ export function leerTablero(ahora: Date = new Date()): Promise<FilaTablero[]> {
   return leerColeccionDeOperador<FilaTablero[]>(`/operador/tablero?${consulta}`);
 }
 
+/** La fila del tablero de UNA empresa (`GET /operador/tablero?tenant_id=`): la API calcula sólo esa, no la de todas. */
+export async function leerFilaTablero(tenantId: string, ahora: Date = new Date()): Promise<FilaTablero | null> {
+  const consulta = new URLSearchParams({ tenant_id: tenantId, desde: inicioDeMes(ahora).toISOString(), hasta: ahora.toISOString() });
+  const filas = await leerColeccionDeOperador<FilaTablero[]>(`/operador/tablero?${consulta}`);
+  return filas.find((f) => f.id === tenantId) ?? null;
+}
+
 /** `GET /operador/tablero` con `q`, `pagina` y `tamanio` (las empresas con alertas primero). */
 export async function leerTableroPagina(consulta: Consulta, ahora: Date = new Date()): Promise<Pagina<FilaTablero>> {
   const p = consultaParaApi(consulta);

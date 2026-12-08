@@ -3,7 +3,7 @@ import { Plus, Radio } from "lucide-react";
 import { Button, Card, EmptyState, Etiqueta, Nota, PageHeader } from "@/components/ui";
 import { ChipCanal } from "@/componentes/chip-canal";
 import { formatearFecha } from "@/lib/formato";
-import { leerCanales, leerEmpresa, leerPlantillasAviso, leerTablero, type EstadoCanales } from "@/lib/operador";
+import { leerCanales, leerEmpresa, leerFilaTablero, leerPlantillasAviso, type EstadoCanales } from "@/lib/operador";
 import { DATO, FICHA, LISTA_FICHAS } from "../../../estilos";
 import { Migas } from "../../../migas";
 import { PestanasEmpresa } from "../pestanas";
@@ -50,7 +50,8 @@ export default async function CanalesDeEmpresa({
   );
   // Cuál canal falla lo dice el tablero (`canales[].fallando`), el MISMO dato que dibuja el chip roto en "Hoy" y que
   // dispara la alerta "Ver canales": se lee acá, fresco, no se arrastra por la URL (que podría quedar vieja o mentir).
-  const delTablero = new Map(((await leerTablero()).find((f) => f.id === empresa.id)?.canales ?? []).map((c) => [c.id, c]));
+  // Sólo la fila de ESTA empresa (`tenant_id`): pedir el tablero de todas costaba lo mismo que "Hoy" en cada visita.
+  const delTablero = new Map(((await leerFilaTablero(empresa.id))?.canales ?? []).map((c) => [c.id, c]));
   const fallando = new Set([...delTablero.values()].filter((c) => c.fallando).map((c) => c.id));
   // El estado de la sesión sale del MISMO tablero que el chip de "Hoy": las dos pantallas dicen lo mismo. Un canal que el
   // tablero no trae (recién creado) no está medido: "no se puede saber", nunca "sano".

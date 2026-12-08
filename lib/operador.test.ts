@@ -18,7 +18,7 @@ vi.mock("next/navigation", () => ({
 
 import { ErrorApi } from "@/lib/api";
 import { leerConsulta } from "./listado";
-import { darDeBajaWebhook, generarEnlaceDeBandeja, leerBandeja, leerCanales, leerConsumoLista, leerEmpresa, leerEmpresasPagina, leerEntregas, leerPersonas, leerTablero, leerTableroPagina, leerWebhooksSalientes } from "./operador";
+import { darDeBajaWebhook, generarEnlaceDeBandeja, leerBandeja, leerCanales, leerConsumoLista, leerEmpresa, leerEmpresasPagina, leerEntregas, leerFilaTablero, leerPersonas, leerTablero, leerTableroPagina, leerWebhooksSalientes } from "./operador";
 
 beforeEach(() => vi.clearAllMocks());
 
@@ -51,6 +51,23 @@ describe("leerTablero", () => {
     expect(ruta.pathname).toBe("/operador/tablero");
     expect(ruta.searchParams.get("desde")).toBe("2026-11-01T03:00:00.000Z");
     expect(ruta.searchParams.get("hasta")).toBe("2026-11-28T15:00:00.000Z");
+  });
+});
+
+describe("leerFilaTablero", () => {
+  it("pide sólo la fila de ESA empresa (tenant_id), con el rango del mes, y la devuelve", async () => {
+    mocks.apiFetch.mockResolvedValue([{ id: "x" }]);
+    const ahora = new Date("2026-11-28T15:00:00.000Z");
+    await expect(leerFilaTablero("x", ahora)).resolves.toEqual({ id: "x" });
+    const ruta = new URL(mocks.apiFetch.mock.calls[0][0], "http://x");
+    expect(ruta.pathname).toBe("/operador/tablero");
+    expect(ruta.searchParams.get("tenant_id")).toBe("x");
+    expect(ruta.searchParams.get("desde")).toBe("2026-11-01T03:00:00.000Z");
+  });
+
+  it("si la API no la trae, null", async () => {
+    mocks.apiFetch.mockResolvedValue([]);
+    await expect(leerFilaTablero("x")).resolves.toBeNull();
   });
 });
 
