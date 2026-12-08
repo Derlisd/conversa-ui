@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { lookup } from "node:dns/promises";
 import { expect, request, test } from "@playwright/test";
+import { elegir } from "./elegir.ts";
 import { NOMBRE_COOKIE_SESION } from "../lib/nombre-cookie";
 import { crearWebhookReal, idsDeEmpresasPorSlug, limpiar, limpiarPersonas, nuevaEmpresa, psql, restringirDestinos, sembrarEmpresa, sembrarEntrega, sembrarWebhook } from "./semilla.ts";
 import { alertasDeHoy } from "./alertas-hoy.ts";
@@ -93,7 +94,7 @@ test("§11.1 — alta de empresa, de persona y de canal por la pantalla, sin toc
   // Persona (VENTANA PELIGROSA: la contraseña generada está en pantalla; sin matchers de locator).
   try {
     await page.getByLabel("Email").fill(email);
-    await page.getByLabel("Rol").selectOption("ADMIN");
+    await elegir(page, "Rol", "ADMIN");
     await page.getByRole("button", { name: "Dar de alta a la persona" }).click();
     await page.getByLabel("Contraseña inicial").waitFor({ timeout: 10_000 });
     await page.getByRole("button", { name: "Ya la guardé" }).click();
@@ -108,7 +109,7 @@ test("§11.1 — alta de empresa, de persona y de canal por la pantalla, sin toc
   await page.goto(`/empresas/${tenantId}/canales/nuevo`);
   try {
     // WhatsApp/META_CLOUD tiene su alta guiada (necesita a Meta): el canal de esta prueba es WhatsApp por Evolution.
-    await page.getByLabel("Proveedor").locator("visible=true").selectOption("EVOLUTION_CLOUD");
+    await elegir(page, "Proveedor", "EVOLUTION_CLOUD");
     await page.getByLabel("Identificador", { exact: true }).locator("visible=true").fill(identificador);
     await page.getByLabel("URL base").locator("visible=true").fill("https://evolution.invalid");
     await page.getByLabel("API key").locator("visible=true").fill(access);

@@ -1,16 +1,28 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Plus, Radio } from "lucide-react";
+import { Button, Card, EmptyState, Etiqueta, Nota, PageHeader } from "@/components/ui";
 import { ChipCanal } from "@/componentes/chip-canal";
 import { formatearFecha } from "@/lib/formato";
 import { leerCanales, leerEmpresas, leerPlantillasAviso, leerTablero } from "@/lib/operador";
-import estilos from "../../empresas.module.css";
+import { DATO, FICHA, LISTA_FICHAS } from "../../../estilos";
+import { Migas } from "../../../migas";
 import { esProveedor, esTipo, ETIQUETA_TIPO } from "./campos";
-import propios from "./canales.module.css";
 import { PlantillasAviso } from "./plantillas-aviso";
 import { RenovarCredenciales } from "./renovar";
 import { VerifyToken } from "./verify-token";
 
 export const metadata = { title: "Canales de la empresa — Conversa" };
+
+/** Un dato de la ficha: rótulo en eyebrow arriba, valor abajo. */
+function Dato({ rotulo, children, mono = false }: { rotulo: string; children: React.ReactNode; mono?: boolean }) {
+  return (
+    <div className="min-w-0">
+      <dt className="font-mono text-[11px] font-medium tracking-[0.12em] text-muted-foreground uppercase">{rotulo}</dt>
+      <dd className={mono ? `${DATO} mt-0.5 text-[12.5px] break-all text-ink` : "mt-0.5 text-sm text-ink"}>{children}</dd>
+    </div>
+  );
+}
 
 /**
  * Los canales de UNA empresa. Nada de lo que se renderiza acá puede contener una credencial: la
@@ -44,74 +56,76 @@ export default async function CanalesDeEmpresa({
   const SIN_MEDIR = { estado: null, en: null, desde: null, rancio: true } as const;
 
   return (
-    <>
-      <Link href="/empresas" className={estilos.atras}>
-        ← Empresas
-      </Link>
-      <div className={estilos.encabezado}>
-        <div>
-          <h1>Canales</h1>
-          <p className={estilos.sub}>
+    <div className="flex flex-col gap-4">
+      <PageHeader
+        eyebrow={<Migas href="/empresas">Empresas</Migas>}
+        titulo="Canales"
+        descripcion={
+          <>
             de <b>{empresa.nombre}</b>
-          </p>
-        </div>
-        <Link href={`/empresas/${empresa.id}/canales/nuevo`} className={estilos.primario}>
-          Dar de alta un canal
-        </Link>
-      </div>
+          </>
+        }
+        acciones={
+          <Button asChild>
+            <Link href={`/empresas/${empresa.id}/canales/nuevo`}>
+              <Plus aria-hidden />
+              Dar de alta un canal
+            </Link>
+          </Button>
+        }
+      />
       {alta === "1" ? (
-        <p role="status" className={`${estilos.aviso} ${estilos.bien}`}>
-          Canal dado de alta. Si es de Meta, pedí abajo su verify token para terminar de conectarlo.
-        </p>
+        <div role="status">
+          <Nota tono="ok">Canal dado de alta. Si es de Meta, pedí abajo su verify token para terminar de conectarlo.</Nota>
+        </div>
       ) : null}
 
       {canales.length === 0 ? (
-        <p className={propios.vacio}>Esta empresa todavía no tiene ningún canal.</p>
+        <Card className={FICHA}>
+          <EmptyState
+            icono={<Radio className="size-5" aria-hidden />}
+            titulo="Esta empresa todavía no tiene ningún canal."
+            descripcion="Dá de alta el primero para que pueda recibir y enviar mensajes."
+          />
+        </Card>
       ) : (
-        <ul className={propios.lista} aria-label="Canales">
+        <ul className={LISTA_FICHAS} aria-label="Canales">
           {canales.map((c) => (
-            <li key={c.id} className={propios.ficha} data-fallando={fallando.has(c.id) ? "si" : "no"}>
-              <div className={propios.cabeza}>
-                <h2>{c.proveedor}</h2>
-                <span className={propios.tipo}>{esTipo(c.tipo) ? ETIQUETA_TIPO[c.tipo] : c.tipo}</span>
-                <ChipCanal tipo={c.tipo} fallando={fallando.has(c.id)} chequeo={delTablero.get(c.id)?.chequeo ?? SIN_MEDIR} />
-              </div>
-              {fallando.has(c.id) ? (
-                <p className={propios.falla}>Este canal tiene mensajes fallidos en las últimas 24 horas.</p>
-              ) : null}
-              <dl className={propios.datos}>
-                <div>
-                  <dt>Identificador</dt>
-                  <dd className={propios.mono}>{c.identificador}</dd>
+            <li key={c.id} data-fallando={fallando.has(c.id) ? "si" : "no"}>
+              <Card className={FICHA}>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <h2 className="font-display text-base font-semibold text-ink">{c.proveedor}</h2>
+                  <Etiqueta tono="neutro">{esTipo(c.tipo) ? ETIQUETA_TIPO[c.tipo] : c.tipo}</Etiqueta>
+                  <ChipCanal tipo={c.tipo} fallando={fallando.has(c.id)} chequeo={delTablero.get(c.id)?.chequeo ?? SIN_MEDIR} />
                 </div>
-                <div>
-                  <dt>Identificador externo</dt>
-                  <dd className={propios.mono}>{c.identificador_externo ?? <span className={estilos.sin}>—</span>}</dd>
-                </div>
-                <div>
-                  <dt>Credenciales</dt>
-                  <dd>{c.credencial_modo === "TENANT" ? "De la empresa" : "De la plataforma"}</dd>
-                </div>
-                <div>
-                  <dt>Alta</dt>
-                  <dd className={propios.mono}>{formatearFecha(c.creado_en)}</dd>
-                </div>
-                <div>
-                  <dt>Id</dt>
-                  <dd className={propios.mono}>{c.id}</dd>
-                </div>
-              </dl>
-              {esProveedor(c.proveedor) ? (
-                <div className={propios.acciones}>
-                  {c.proveedor === "META_CLOUD" ? <VerifyToken tenantId={empresa.id} canalId={c.id} /> : null}
-                  {c.proveedor === "META_CLOUD" ? <PlantillasAviso tenantId={empresa.id} canalId={c.id} iniciales={plantillas.get(c.id) ?? null} /> : null}
-                  <RenovarCredenciales tenantId={empresa.id} canalId={c.id} proveedor={c.proveedor} />
-                </div>
-              ) : null}
+                {fallando.has(c.id) ? <Nota tono="bad">Este canal tiene mensajes fallidos en las últimas 24 horas.</Nota> : null}
+                <dl className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,13rem),1fr))] gap-x-4 gap-y-3">
+                  <Dato rotulo="Identificador" mono>
+                    {c.identificador}
+                  </Dato>
+                  <Dato rotulo="Identificador externo" mono>
+                    {c.identificador_externo ?? <span className="text-muted-foreground">—</span>}
+                  </Dato>
+                  <Dato rotulo="Credenciales">{c.credencial_modo === "TENANT" ? "De la empresa" : "De la plataforma"}</Dato>
+                  <Dato rotulo="Alta" mono>
+                    {formatearFecha(c.creado_en)}
+                  </Dato>
+                  <Dato rotulo="Id" mono>
+                    {c.id}
+                  </Dato>
+                </dl>
+                {esProveedor(c.proveedor) ? (
+                  <div className="flex flex-col gap-3 border-t border-line pt-3">
+                    {c.proveedor === "META_CLOUD" ? <VerifyToken tenantId={empresa.id} canalId={c.id} /> : null}
+                    {c.proveedor === "META_CLOUD" ? <PlantillasAviso tenantId={empresa.id} canalId={c.id} iniciales={plantillas.get(c.id) ?? null} /> : null}
+                    <RenovarCredenciales tenantId={empresa.id} canalId={c.id} proveedor={c.proveedor} />
+                  </div>
+                ) : null}
+              </Card>
             </li>
           ))}
         </ul>
       )}
-    </>
+    </div>
   );
 }

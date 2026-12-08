@@ -1,10 +1,10 @@
 "use client";
 
 import { useActionState } from "react";
+import { ChevronRight } from "lucide-react";
+import { Button, Campo, Input, Nota } from "@/components/ui";
 import { renovarCredenciales, type EstadoRenovar } from "./acciones";
 import { CAMPOS, type Proveedor } from "./campos";
-import estilos from "../../empresas.module.css";
-import propios from "./canales.module.css";
 
 /**
  * Renovar credenciales: un form que MANDA y nunca rellena. La API no devuelve las credenciales, y
@@ -19,50 +19,49 @@ export function RenovarCredenciales({ tenantId, canalId, proveedor }: { tenantId
   const [estado, accion, pendiente] = useActionState<EstadoRenovar, FormData>(renovarCredenciales, {});
 
   return (
-    <details className={propios.renovar}>
-      <summary>Renovar credenciales</summary>
-      <form action={accion}>
-        <p className={estilos.ayuda} style={{ marginBottom: 14 }}>
+    <details className="group rounded-xl border border-line">
+      <summary className="flex cursor-pointer items-center gap-1.5 px-3 py-2 text-sm font-medium text-ink select-none">
+        <ChevronRight className="size-4 text-muted-foreground transition-transform group-open:rotate-90" aria-hidden />
+        Renovar credenciales
+      </summary>
+      <form action={accion} className="flex flex-col gap-3 border-t border-line p-3">
+        <p className="text-xs text-muted-foreground">
           Reemplaza todas las credenciales del canal: completá todos los campos. Lo anterior no se muestra ni se conserva.
         </p>
         {proveedor === "META_CLOUD" ? (
-          <p className={estilos.ayuda} style={{ marginBottom: 14 }} data-testid="ayuda-alta-guiada">
+          <p className="text-xs text-muted-foreground" data-testid="ayuda-alta-guiada">
             Si este número se conectó con el alta guiada, para cambiar el token repetí el alta guiada con los mismos ids; acá el
             App secret tiene que ser el de la app de la plataforma.
           </p>
         ) : null}
-        {estado.error ? (
-          <p role="alert" className={estilos.aviso}>
-            {estado.error}
-          </p>
-        ) : null}
+        {estado.error ? <Nota tono="bad">{estado.error}</Nota> : null}
         {estado.hecho ? (
-          <p role="status" className={`${estilos.aviso} ${estilos.bien}`}>
-            Credenciales guardadas. La consola no las probó contra el proveedor.
-          </p>
+          <div role="status">
+            <Nota tono="ok">Credenciales guardadas. La consola no las probó contra el proveedor.</Nota>
+          </div>
         ) : null}
         <input type="hidden" name="tenant_id" value={tenantId} />
         <input type="hidden" name="canal_id" value={canalId} />
         <input type="hidden" name="proveedor" value={proveedor} />
-        {CAMPOS[proveedor].map((campo) => (
-          <div className={estilos.campo} key={campo.clave}>
-            <label className={estilos.etiqueta} htmlFor={`${canalId}-${campo.clave}`}>
-              {campo.etiqueta}
-            </label>
-            <input
-              id={`${canalId}-${campo.clave}`}
-              name={`cred_${campo.clave}`}
-              type={campo.secreto ? "password" : "text"}
-              required
-              autoComplete={campo.secreto ? "new-password" : "off"}
-              spellCheck={false}
-              className={`${estilos.entrada} ${estilos.datos}`}
-            />
-          </div>
-        ))}
-        <button type="submit" disabled={pendiente} className={estilos.primario}>
-          {pendiente ? "Guardando…" : "Guardar credenciales nuevas"}
-        </button>
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,14rem),1fr))] gap-3">
+          {CAMPOS[proveedor].map((campo) => (
+            <Campo etiqueta={campo.etiqueta} requerido key={campo.clave} id={`${canalId}-${campo.clave}`}>
+              <Input
+                name={`cred_${campo.clave}`}
+                type={campo.secreto ? "password" : "text"}
+                required
+                autoComplete={campo.secreto ? "new-password" : "off"}
+                spellCheck={false}
+                className="font-mono"
+              />
+            </Campo>
+          ))}
+        </div>
+        <div>
+          <Button type="submit" disabled={pendiente}>
+            {pendiente ? "Guardando…" : "Guardar credenciales nuevas"}
+          </Button>
+        </div>
       </form>
     </details>
   );

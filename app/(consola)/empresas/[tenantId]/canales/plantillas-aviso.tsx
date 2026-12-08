@@ -1,9 +1,9 @@
 "use client";
 
 import { useActionState } from "react";
+import { Button, Nota } from "@/components/ui";
 import type { PlantillaAviso } from "@/lib/operador";
 import { crearPlantillasAviso, type EstadoPlantillasAviso } from "./acciones";
-import estilos from "../../empresas.module.css";
 
 /** Con qué palabras se muestra cada fila; una plantilla que Meta clasificó fuera de UTILITY no se usa. */
 function textoDeEstado(p: PlantillaAviso): string {
@@ -35,34 +35,30 @@ export function PlantillasAviso({ tenantId, canalId, iniciales }: { tenantId: st
   const plantillas = estado.plantillas ?? iniciales;
 
   if (!plantillas) {
-    return <p className={estilos.ayuda}>No pudimos leer el estado de las plantillas.</p>;
+    return <Nota tono="warn">No pudimos leer el estado de las plantillas.</Nota>;
   }
   const faltan = plantillas.some((p) => p.estado === "FALTA");
   const fallidas = plantillas.some((p) => p.estado === "RECHAZADA" || p.estado === "ERROR_ALTA");
   const boton = fallidas ? "Reintentar" : faltan ? "Crear plantillas" : null;
 
   return (
-    <div>
-      <h3>Plantillas de avisos</h3>
-      {estado.error ? (
-        <p role="alert" className={estilos.aviso}>
-          {estado.error}
-        </p>
-      ) : null}
-      <ul aria-label="Plantillas de avisos">
+    <div className="flex flex-col gap-2">
+      <h3 className="font-mono text-[11px] font-medium tracking-[0.12em] text-muted-foreground uppercase">Plantillas de avisos</h3>
+      {estado.error ? <Nota tono="bad">{estado.error}</Nota> : null}
+      <ul aria-label="Plantillas de avisos" className="m-0 grid list-none gap-1 p-0 text-sm text-ink">
         {plantillas.map((p) => (
           <li key={p.clave}>
-            <span>{p.nombre}</span>: {textoDeEstado(p)}
+            <span className="font-mono text-[12.5px]">{p.nombre}</span>: {textoDeEstado(p)}
           </li>
         ))}
       </ul>
       {boton ? (
-        <form action={accion}>
+        <form action={accion} className="self-start">
           <input type="hidden" name="tenant_id" value={tenantId} />
           <input type="hidden" name="canal_id" value={canalId} />
-          <button type="submit" disabled={pendiente} className={estilos.secundario}>
+          <Button type="submit" variant="outline" size="sm" disabled={pendiente}>
             {pendiente ? "Creando…" : boton}
-          </button>
+          </Button>
         </form>
       ) : null}
     </div>
