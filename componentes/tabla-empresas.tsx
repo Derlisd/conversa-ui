@@ -84,7 +84,7 @@ const COLUMNAS: Columna<FilaTablero>[] = [
   { id: "mensajes", encabezado: "Mensajes (este mes)", prioridad: 2, alinear: "derecha", celda: (f) => <span className={DATO}>{formatearNumero(f.mensajes_enviados)}</span> },
   { id: "techo", encabezado: "Techo mensual", prioridad: 2, celda: (f) => <Presupuesto fila={f} /> },
   { id: "fallados", encabezado: "Fallados (este mes)", prioridad: 3, alinear: "derecha", celda: (f) => <span className={DATO}>{formatearNumero(f.mensajes_fallados)}</span> },
-  { id: "alta", encabezado: "Alta", prioridad: 3, celda: (f) => <span className={DATO}>{formatearFecha(f.creado_en)}</span> },
+  { id: "alta", encabezado: "Alta", prioridad: 3, celda: (f) => <span className={`${DATO} whitespace-nowrap`}>{formatearFecha(f.creado_en)}</span> },
 ];
 
 /** La peor alerta de cada empresa de la página (id de empresa -> severidad): la tabla la marca en su fila. */

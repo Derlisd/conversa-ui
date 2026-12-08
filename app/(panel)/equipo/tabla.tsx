@@ -186,7 +186,7 @@ export function TablaEquipo({ filas, total, consulta }: { filas: FilaPersona[]; 
       ),
     },
     { id: "rol", encabezado: "Rol", prioridad: 1, celda: (f) => <Etiqueta tono={f.rol === "ADMIN" ? "info" : "ok"}>{etiquetaDeRol(f.rol)}</Etiqueta> },
-    { id: "alta", encabezado: "Alta", prioridad: 3, celda: (f) => <span className="font-mono text-[12.5px]">{f.alta}</span> },
+    { id: "alta", encabezado: "Alta", prioridad: 3, celda: (f) => <span className="font-mono whitespace-nowrap text-[12.5px]">{f.alta}</span> },
     { id: "ultimo", encabezado: "Último ingreso", prioridad: 2, celda: (f) => <span className="font-mono text-[12.5px]">{f.ultimoIngreso}</span> },
     {
       id: "acciones",

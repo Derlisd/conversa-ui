@@ -44,7 +44,7 @@ export function ListaEmpresas({ empresas, consulta, total }: { empresas: FilaEmp
       celda: (e) => (e.ruc ? <span className={`${DATO} text-[12.5px]`}>{e.ruc}</span> : <span className="text-muted-foreground">—</span>),
     },
     { id: "canales", encabezado: "Canales", prioridad: 2, alinear: "derecha", orden: "canales", celda: (e) => <span className={`${DATO} text-[12.5px]`}>{e.canales}</span> },
-    { id: "alta", encabezado: "Alta", prioridad: 3, orden: "creado_en", celda: (e) => <span className={`${DATO} text-[12.5px]`}>{e.alta}</span> },
+    { id: "alta", encabezado: "Alta", prioridad: 3, orden: "creado_en", celda: (e) => <span className={`${DATO} whitespace-nowrap text-[12.5px]`}>{e.alta}</span> },
   ];
 
   return (
