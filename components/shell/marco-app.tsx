@@ -34,10 +34,10 @@ export function MarcoApp({ area, navegacion, acciones, children, claseLienzo }: 
   return (
     <div className="grid min-h-dvh grid-cols-1 grid-rows-[auto_auto_1fr] bg-canvas md:grid-cols-[14rem_minmax(0,1fr)] md:grid-rows-[auto_1fr]">
       <header className="order-1 flex h-14 items-center justify-between gap-3 border-b border-line bg-surface px-4 md:col-start-2 md:row-start-1 md:px-6">
-        <div className="md:hidden">
+        <div className="shrink-0 md:hidden">
           <Marca />
         </div>
-        <p className="hidden font-mono text-[11px] font-medium tracking-[0.14em] text-muted-foreground uppercase md:block">{area}</p>
+        <p className="min-w-0 flex-1 truncate font-mono text-[11px] font-medium tracking-[0.14em] text-muted-foreground uppercase md:flex-none">{area}</p>
         {acciones && <div className="flex items-center gap-2">{acciones}</div>}
       </header>
       <aside className="order-2 flex flex-col border-b border-line bg-surface md:col-start-1 md:row-span-2 md:row-start-1 md:sticky md:top-0 md:h-dvh md:self-start md:border-r md:border-b-0">

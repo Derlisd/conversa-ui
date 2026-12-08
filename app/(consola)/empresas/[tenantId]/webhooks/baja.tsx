@@ -49,6 +49,7 @@ export function DarDeBaja({
           <span className="sr-only"> ({destino})</span>
         </summary>
         <form action={accion} className="mt-2 flex max-w-md flex-col gap-3">
+          {estado.error ? <Nota tono="bad">{estado.error}</Nota> : null}
           <p className="text-xs text-muted-foreground">
             Queda registrado con tu nombre, la fecha y el motivo que escribas. Va a cancelar las entregas pendientes ({pendientes}) y rendidas ({rendidas}).
           </p>

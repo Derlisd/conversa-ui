@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useAlOcultarse } from "@/components/ui";
 import type { EstadoAccion } from "@/lib/formulario";
 
 /**
@@ -20,6 +21,12 @@ export function useConfirmarFila<T extends { id: string }>(accion: (id: string) 
   // El elemento de la región, en estado: es un ref de callback (`ref={c.region}`) y el foco lo lee al cerrarse el diálogo.
   const [regionEl, region] = useState<HTMLDivElement | null>(null);
   const [enfocarResultado, setEnfocarResultado] = useState(false);
+  // El aviso («Revocaste la llave…») no debe reaparecer al volver con «Atrás» a la pantalla que quedó oculta.
+  useAlOcultarse(() => {
+    setResultado(null);
+    setError(undefined);
+    setAbierto(false);
+  });
 
   const abrir = (f: T) => {
     setError(undefined);

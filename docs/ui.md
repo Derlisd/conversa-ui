@@ -23,6 +23,12 @@ Los colores salen de clases de token (`bg-surface`, `text-ink`, `text-muted-fore
 - **Detalle**: `PageHeader` con el nombre como título y el estado como `StatusBadge`/`Etiqueta`; `Tabs` para las secciones.
 - **Mensaje a pantalla**: `PantallaMensaje` (404, sin acceso) y `ErrorState como="h1"` (error de lectura).
 
+### Desvíos de la anatomía (a propósito)
+
+- **Entregas**: los filtros son un `nav` de botones (cambian de vista y de URL), no una `BarraListado`.
+- **Consumo**: tarjetas con el uso de cada cuota; no hay `MetricStrip` ni `DataTable` porque no es un listado ni hay filas que ordenar.
+- **Hoy**: un `h2` eyebrow encima del `DataTable` para nombrar el bloque; el único `h1` sigue siendo el de `PageHeader`.
+
 ## Reglas
 
 1. **Etiqueta arriba** del control (la pone `Campo`), nunca flotante ni como placeholder.
@@ -37,5 +43,9 @@ Los colores salen de clases de token (`bg-surface`, `text-ink`, `text-muted-fore
 7. Los componentes del kit con estado o eventos son Client Components (`"use client"`); una pantalla servidor los usa tal cual,
    pero no puede pasarles funciones. Las server actions siguen yendo en `<form action>` o `useActionState`.
 8. Un componente nuevo que falte se agrega a `components/ui/` (con su test) y al barrel; no se arma ad hoc en la pantalla.
+
+Fuera del barrel (se importan por ruta relativa dentro del kit): `Badge`, `Popover`, `BotonIcono`, `tonoDeColorMui`,
+`useMostrarCarga`, `usePortalUiNueva`. Sin uso hoy en `app/` pero documentados como API: `Tabs`, `MetricStrip`, `BarraListado`,
+`StatusBadge` (los pide la anatomía de arriba); `DropdownMenu` y `Checkbox` los usa `DataTable` (menú de columnas, selección).
 
 Tests del kit: `components/ui/*.test.tsx` (jsdom por docblock; `pnpm test`).
