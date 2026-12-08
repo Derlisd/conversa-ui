@@ -7,7 +7,7 @@ import type { EstadoAccion } from "@/lib/formulario";
 /**
  * La acción de una fila ANTES de hidratar: un `<details>` con un `<form action>` que nombra la consecuencia. Sin JavaScript
  * (o si se confirma antes de que cargue) el envío es un POST real a la Server Action. `accion` llega ya con el id bound
- * (`revocarLlaveAction.bind(null, id)`), Ya hidratado, `useHidratado()` pasa a
+ * (`revocarLlaveAction.bind(null, id)`). Ya hidratado, `useHidratado()` pasa a
  * `true` y la fila muestra el botón que abre el diálogo.
  */
 export function ConfirmarSinJs({
