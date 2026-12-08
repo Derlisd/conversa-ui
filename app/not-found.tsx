@@ -1,5 +1,6 @@
 import Link from "next/link";
-import estilos from "./no-encontrado.module.css";
+import { SearchX } from "lucide-react";
+import { Button, PantallaMensaje } from "@/components/ui";
 
 /**
  * El 404 de **toda** la aplicación: la URL que no existe en ningún grupo de rutas.
@@ -14,12 +15,12 @@ import estilos from "./no-encontrado.module.css";
  */
 export default function NoEncontrado() {
   return (
-    <main className={estilos.lienzo}>
-      <h1 className={estilos.titulo}>No encontramos esa página</h1>
-      <p className={estilos.texto}>La dirección que escribiste no existe. Puede estar mal copiada.</p>
-      <Link href="/" className={estilos.salida}>
-        Volver al inicio
-      </Link>
+    <main>
+      <PantallaMensaje completa icono={<SearchX />} titulo="No encontramos esa página" descripcion="La dirección que escribiste no existe. Puede estar mal copiada.">
+        <Button asChild>
+          <Link href="/">Volver al inicio</Link>
+        </Button>
+      </PantallaMensaje>
     </main>
   );
 }

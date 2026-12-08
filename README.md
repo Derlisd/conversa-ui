@@ -1,8 +1,8 @@
 # conversa-ui
 
-Consola web del operador de Conversa. Next 16 (App Router) con CSS plano y
-tokens de diseño en `app/globals.css`; el mockup visual de referencia está en
-`docs/mockup-consola.html`.
+Consola web del operador de Conversa y panel de la empresa. Next 16 (App Router) con el kit de UI del ERP
+(Tailwind v4 + radix-ui, en `components/ui/`; guía en `docs/ui.md`) y los tokens de tema en `app/globals.css`.
+Las pantallas que todavía no pasaron al kit conservan sus CSS modules.
 
 ## Levantar
 

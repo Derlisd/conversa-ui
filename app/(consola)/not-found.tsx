@@ -1,5 +1,6 @@
 import Link from "next/link";
-import estilos from "./consola.module.css";
+import { SearchX } from "lucide-react";
+import { Button, PantallaMensaje } from "@/components/ui";
 
 /**
  * Sólo atiende al `notFound()` que lanza una pantalla de este grupo (una URL inexistente de la consola
@@ -9,12 +10,10 @@ import estilos from "./consola.module.css";
  */
 export default function NoEncontrado() {
   return (
-    <div className={estilos.falla}>
-      <h1>No encontramos eso</h1>
-      <p>Lo que buscás no existe.</p>
-      <Link href="/empresas" className={estilos.reintentar}>
-        Ir a Empresas
-      </Link>
-    </div>
+    <PantallaMensaje icono={<SearchX />} titulo="No encontramos eso" descripcion="Lo que buscás no existe.">
+      <Button asChild>
+        <Link href="/empresas">Ir a Empresas</Link>
+      </Button>
+    </PantallaMensaje>
   );
 }

@@ -1,5 +1,5 @@
 import { elegirEmpresa, type Empresa } from "./acciones";
-import estilos from "./entrar.module.css";
+import { Button } from "@/components/ui";
 
 /**
  * El segundo paso: una persona con más de una empresa elige a cuál entra.
@@ -13,16 +13,27 @@ import estilos from "./entrar.module.css";
  */
 export function ElegirEmpresa({ tokenSeleccion, empresas }: { tokenSeleccion: string; empresas: Empresa[] }) {
   return (
-    <form action={elegirEmpresa}>
+    <form action={elegirEmpresa} className="flex flex-col gap-4">
       <input type="hidden" name="token_seleccion" value={tokenSeleccion} />
-      <h2 className={estilos.titulo}>Elegí una empresa</h2>
-      <p className={estilos.sub}>Tu cuenta está en más de una. Podés cambiar de empresa saliendo y entrando de nuevo.</p>
-      <div className={estilos.empresas}>
+      <div>
+        <h2 className="font-display text-base font-semibold text-ink">Elegí una empresa</h2>
+        <p className="mt-1 text-sm text-muted-foreground">Tu cuenta está en más de una. Podés cambiar de empresa saliendo y entrando de nuevo.</p>
+      </div>
+      <div className="flex flex-col gap-2">
         {empresas.map((empresa) => (
-          <button key={empresa.tenant_id} type="submit" name="tenant_id" value={empresa.tenant_id} className={estilos.empresa}>
+          <Button
+            key={empresa.tenant_id}
+            type="submit"
+            name="tenant_id"
+            value={empresa.tenant_id}
+            variant="outline"
+            className="h-auto justify-between px-3 py-2.5 text-left"
+          >
             <span>{empresa.nombre}</span>
-            <span className={estilos.rol}>{empresa.estado === "SUSPENDIDO" ? `${empresa.rol} · Suspendida` : empresa.rol}</span>
-          </button>
+            <span className="font-mono text-[11px] tracking-[0.12em] text-muted-foreground uppercase">
+              {empresa.estado === "SUSPENDIDO" ? `${empresa.rol} · Suspendida` : empresa.rol}
+            </span>
+          </Button>
         ))}
       </div>
     </form>

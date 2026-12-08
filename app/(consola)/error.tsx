@@ -1,6 +1,6 @@
 "use client";
 
-import estilos from "./consola.module.css";
+import { ErrorState } from "@/components/ui";
 
 /**
  * Una pantalla de la consola no pudo leer sus datos (la API cayó, devolvió 500,
@@ -11,12 +11,14 @@ import estilos from "./consola.module.css";
  */
 export default function ErrorConsola({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
   return (
-    <div role="alert" className={estilos.falla}>
-      <h1>No pudimos leer los datos</h1>
-      <p>Esto NO significa que no haya problemas: significa que no pudimos mirarlos. Probá de nuevo en un momento.</p>
-      <button type="button" onClick={reset} className={estilos.reintentar}>
-        Probar de nuevo
-      </button>
-    </div>
+    <ErrorState
+      como="h1"
+      error={null}
+      titulo="No pudimos leer los datos"
+      descripcion="Esto NO significa que no haya problemas: significa que no pudimos mirarlos. Probá de nuevo en un momento."
+      etiquetaReintentar="Probar de nuevo"
+      onReintentar={reset}
+      className="py-16"
+    />
   );
 }
