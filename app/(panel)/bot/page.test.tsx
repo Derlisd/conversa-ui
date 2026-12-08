@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => ({ leerMiBot: vi.fn(), leerPlantillasDelBot: vi.f
 vi.mock("next/server", () => ({ connection: async () => {} }));
 vi.mock("next/navigation", () => ({ unstable_rethrow: () => {}, redirect: vi.fn() }));
 vi.mock("@/lib/panel", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/panel")>()), leerMiBot: mocks.leerMiBot, leerPlantillasDelBot: mocks.leerPlantillasDelBot }));
-vi.mock("./acciones", () => ({ guardarBotAction: vi.fn(), MAX_INFORMACION: 8000, MAX_INSTRUCCIONES: 2000 }));
+vi.mock("./acciones", () => ({ guardarBotAction: vi.fn() }));
 vi.mock("@/componentes/boton-envio", () => ({ BotonEnvio: ({ children }: { children: unknown }) => <button>{children as string}</button> }));
 
 import Bot from "./page";

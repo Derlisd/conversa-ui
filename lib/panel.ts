@@ -2,6 +2,7 @@ import "server-only";
 import { redirect } from "next/navigation";
 import { porcentajeDeTecho, type CanalTablero } from "./alertas";
 import { apiFetch, ErrorApi } from "./api";
+import { DIAS_DEL_BOT, RUBROS_DEL_BOT } from "./bot-constantes";
 
 /** Donde vive el panel del tenant. Una sola fuente: el login y el 404 de la consola de operador mandan acá. */
 export const RUTA_DEL_PANEL = "/mi-empresa";
@@ -124,10 +125,9 @@ export const leerMisLlaves = () => leerSeccionDelPanel<LlaveDelPanel[]>("/api-ke
 export const leerMisHosts = () => leerSeccionDelPanel<HostDelPanel[]>("/hosts-permitidos");
 export const leerMisWebhooks = () => leerSeccionDelPanel<WebhookDelPanel[]>("/mi-empresa/webhooks-salientes");
 
-export const DIAS_DEL_BOT = ["lun", "mar", "mie", "jue", "vie", "sab", "dom"] as const;
+export { DIAS_DEL_BOT, RUBROS_DEL_BOT };
 export type DiaDelBot = (typeof DIAS_DEL_BOT)[number];
 export type HorarioDelBot = Partial<Record<DiaDelBot, { desde: string; hasta: string }[]>>;
-export const RUBROS_DEL_BOT = ["COMERCIO", "GASTRONOMIA", "SERVICIOS", "SALUD", "OTRO"] as const;
 export type RubroDelBot = (typeof RUBROS_DEL_BOT)[number];
 export type HerramientaDelBot = { nombre: string; etiqueta: string; descripcion: string; requiere: string[]; disponible: boolean };
 /** `GET/PUT /panel/bot`: `erp_vinculado` y `disponible` los calcula la API; el bot se puede activar sin ERP. */

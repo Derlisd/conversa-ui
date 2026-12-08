@@ -2,9 +2,11 @@
 
 import { useActionState, useState } from "react";
 import { BotonEnvio } from "@/componentes/boton-envio";
-import { DIAS_DEL_BOT, RUBROS_DEL_BOT, type BotDelPanel, type DiaDelBot, type PlantillaDelBot, type RubroDelBot } from "@/lib/panel";
+import { DIAS_DEL_BOT, RUBROS_DEL_BOT } from "@/lib/bot-constantes";
+import type { BotDelPanel, DiaDelBot, PlantillaDelBot, RubroDelBot } from "@/lib/panel";
 import estilos from "../accesos.module.css";
-import { guardarBotAction, MAX_INFORMACION, MAX_INSTRUCCIONES, type EstadoBot } from "./acciones";
+import { guardarBotAction, type EstadoBot } from "./acciones";
+import { MAX_INFORMACION, MAX_INSTRUCCIONES } from "./limites";
 
 const NOMBRE_DEL_DIA: Record<DiaDelBot, string> = { lun: "Lunes", mar: "Martes", mie: "Miércoles", jue: "Jueves", vie: "Viernes", sab: "Sábado", dom: "Domingo" };
 

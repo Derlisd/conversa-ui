@@ -6,6 +6,7 @@ import { ErrorApi, apiFetch } from "@/lib/api";
 import { texto } from "@/lib/formulario";
 import { DIAS_DEL_BOT, RUBROS_DEL_BOT, irASinAccesoSi403, type HorarioDelBot, type RubroDelBot } from "@/lib/panel";
 import { leerSesion } from "@/lib/sesion";
+import { MAX_INFORMACION, MAX_INSTRUCCIONES } from "./limites";
 
 /**
  * Guardar la configuración del bot de la propia empresa (`PUT /panel/bot`). Reglas del archivo:
@@ -16,8 +17,6 @@ import { leerSesion } from "@/lib/sesion";
  */
 export type EstadoBot = { error?: string; guardado?: boolean };
 
-export const MAX_INSTRUCCIONES = 2000;
-export const MAX_INFORMACION = 8000;
 const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 export async function guardarBotAction(_previo: EstadoBot, formData: FormData): Promise<EstadoBot> {
