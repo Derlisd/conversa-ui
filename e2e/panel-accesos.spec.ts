@@ -125,9 +125,9 @@ const estadoRetiene = (page: Page, id: string, secreto: string) =>
 const irPorElRouter = (page: Page, ruta: string) => page.evaluate((r) => (window as unknown as { next: { router: { push(r: string): void } } }).next.router.push(r), ruta);
 
 async function crearLlave(page: Page, nombre: string, comoEs: "click" | "dblclick" = "click") {
-  await page.getByLabel("Nombre", { exact: true }).fill(nombre);
-  await page.getByLabel("Enviar mensajes").check();
-  await page.getByLabel("WhatsApp").check();
+  await page.getByLabel("Nombre", { exact: true }).filter({ visible: true }).fill(nombre);
+  await page.getByLabel("Enviar mensajes").filter({ visible: true }).check();
+  await page.getByLabel("WhatsApp").filter({ visible: true }).check();
   await page.getByRole("button", { name: "Crear llave" })[comoEs]();
 }
 
@@ -473,8 +473,8 @@ test("quitar un endpoint pide confirmación que dice qué se pierde", async ({ p
 
 test("un endpoint nuevo muestra su secreto UNA vez, y quitarlo lo borra", async ({ page }) => {
   await page.goto("/webhooks");
-  await page.getByLabel("URL", { exact: true }).fill(urlNuevo);
-  await page.getByLabel("Llega un mensaje").check();
+  await page.getByLabel("URL", { exact: true }).filter({ visible: true }).fill(urlNuevo);
+  await page.getByLabel("Llega un mensaje").filter({ visible: true }).check();
   await page.getByRole("button", { name: "Registrar endpoint" }).click();
   await page.locator("[data-secreto]").waitFor();
   creados.webhooks.push(idPor("webhooks_salientes", "url", urlNuevo));

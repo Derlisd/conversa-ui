@@ -5,12 +5,6 @@ import { Webhook } from "lucide-react";
 import { Button, CLASES_TONO, DataTable, DialogoConfirmar, EmptyState, Etiqueta, cn, type Columna } from "@/components/ui";
 import { quitarWebhookAction } from "./acciones";
 
-/**
- * Lo que la pantalla dice de un endpoint dado de baja: que lo dimos de baja y cuándo, SIN MÁS. No hay motivo ni autor: los
- * escribió una persona nuestra, y la API ni los manda. Este texto es fijo a propósito.
- */
-const TEXTO_DE_BAJA = "Lo dimos de baja";
-
 /** Lo que la tabla pinta de un endpoint, ya formateado (ver `page.tsx`). */
 export type FilaWebhook = {
   id: string;
@@ -19,7 +13,7 @@ export type FilaWebhook = {
   entregas: string;
   registrado: string;
   activo: boolean;
-  /** La fecha de la baja, o null si no se dio de baja. */
+  /** El texto entero de la baja ("Lo dimos de baja el 17 may 2026"), o null si no se dio de baja. */
   baja: string | null;
 };
 
@@ -75,9 +69,7 @@ export function TablaWebhooks({ filas }: { filas: FilaWebhook[] }) {
       prioridad: 1,
       celda: (f) =>
         f.baja ? (
-          <Etiqueta tono="bad">
-            {TEXTO_DE_BAJA} el {f.baja}
-          </Etiqueta>
+          <Etiqueta tono="bad">{f.baja}</Etiqueta>
         ) : (
           <Etiqueta tono={f.activo ? "ok" : "neutro"}>{f.activo ? "Activo" : "Inactivo"}</Etiqueta>
         ),
