@@ -1,4 +1,5 @@
 import { elegirEmpresa, type Empresa } from "./acciones";
+import type { ReactNode } from "react";
 import { Button } from "@/components/ui";
 
 /**
@@ -11,10 +12,11 @@ import { Button } from "@/components/ui";
  * Cada empresa es un botón `submit` con su `tenant_id` como valor, así que
  * elegir es un click y funciona igual sin JavaScript.
  */
-export function ElegirEmpresa({ tokenSeleccion, empresas }: { tokenSeleccion: string; empresas: Empresa[] }) {
+export function ElegirEmpresa({ tokenSeleccion, empresas, children }: { tokenSeleccion: string; empresas: Empresa[]; children?: ReactNode }) {
   return (
     <form action={elegirEmpresa} className="flex flex-col gap-4">
       <input type="hidden" name="token_seleccion" value={tokenSeleccion} />
+      {children}
       <div>
         <h2 className="font-display text-base font-semibold text-ink">Elegí una empresa</h2>
         <p className="mt-1 text-sm text-muted-foreground">Tu cuenta está en más de una. Podés cambiar de empresa saliendo y entrando de nuevo.</p>

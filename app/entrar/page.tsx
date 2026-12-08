@@ -17,6 +17,12 @@ async function Aviso({ buscar }: { buscar: Promise<{ [clave: string]: string | s
   return <Nota tono="bad">{AVISOS[aviso as CodigoAviso]}</Nota>;
 }
 
+/** El destino de vuelta que pide el popup del copiloto (`?volver=/copiloto`): sólo ese valor, el resto se ignora. */
+async function Volver({ buscar }: { buscar: Promise<{ [clave: string]: string | string[] | undefined }> }) {
+  const { volver } = await buscar;
+  return volver === "/copiloto" ? <input type="hidden" name="volver" value="/copiloto" /> : null;
+}
+
 export default function Entrar({ searchParams }: PageProps<"/entrar">) {
   return (
     <main className="grid min-h-dvh place-items-center px-4 py-10">
@@ -33,7 +39,11 @@ export default function Entrar({ searchParams }: PageProps<"/entrar">) {
           <Suspense fallback={null}>
             <Aviso buscar={searchParams} />
           </Suspense>
-          <FormularioEntrar />
+          <FormularioEntrar>
+            <Suspense fallback={null}>
+              <Volver buscar={searchParams} />
+            </Suspense>
+          </FormularioEntrar>
         </CardContent>
       </Card>
     </main>

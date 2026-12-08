@@ -5,9 +5,9 @@ import { pantallasDeApp, seccionesConRuta } from "./pantallas-de-app";
 /**
  * El matcher de `proxy.ts` es una lista a mano: una pantalla nueva que no esté ahí no redirige a `/entrar` sin cookie. Este test la
  * ata a las rutas que EXISTEN (misma idea que `PANTALLAS` en `e2e/build.spec.ts`): una pantalla de más o de menos lo pone rojo.
- * Fuera del matcher a propósito, y por nombre: `/entrar` y `/sin-acceso` (son el destino de la redirección).
+ * Fuera del matcher a propósito, y por nombre: `/entrar` y `/sin-acceso` (son el destino de la redirección) y `/copiloto` (iframe de Chatwoot: sin sesión muestra su propio plan B, no un login enmarcado).
  */
-const SIN_PROXY = new Set(["entrar", "sin-acceso"]);
+const SIN_PROXY = new Set(["entrar", "sin-acceso", "copiloto"]);
 /**
  * En el matcher SIN pantalla propia: `/entregas` (las entregas viven en `/empresas/:id/entregas`). No es un olvido: `e2e/sesion.spec.ts`
  * afirma que sin sesión `/entregas` manda a /entrar, y quitarla cambiaría el comportamiento de la consola.

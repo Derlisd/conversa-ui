@@ -47,7 +47,7 @@ const FORMA_JWT = /eyJ[A-Za-z0-9_-]{6,}\.eyJ[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]{6,}
 // daría un barrido verde sobre la pantalla equivocada. `/limite` entra aunque no lea nada: la lista corta que el
 // revisor encontró empezó siendo una lista con una excepción razonable, y una excepción por nombre es como
 // vuelve a quedar corta. Barrer una pantalla de más cuesta un request; dejar una afuera cuesta la garantía.
-const SIN_SESION = new Set(["entrar", "sin-acceso"]);
+const SIN_SESION = new Set(["entrar", "sin-acceso", "copiloto"]);
 const PANTALLAS: { ruta: string; identidad: string[] }[] = [
   { ruta: "/hoy", identidad: ["Necesita tu atención"] },
   { ruta: "/limite", identidad: ["Demasiadas consultas en este minuto"] },
@@ -61,7 +61,8 @@ const PANTALLAS: { ruta: string; identidad: string[] }[] = [
   { ruta: "/empresas/:id/webhooks", identidad: ["Ver entregas", "desactiva el endpoint y cancela sus entregas pendientes y rendidas"] },
   { ruta: "/empresas/:id/personas", identidad: ["Dar de alta una persona"] },
   { ruta: "/empresas/:id/bandeja", identidad: ["Bandeja", "Bandeja de la empresa"] },
-  { ruta: "/empresas/:id/integracion-crm", identidad: ["Integración CRM", "Privacidad de un contacto"] },
+  { ruta: "/empresas/:id/bot", identidad: ["Bot de la empresa — Novasis Conecta"] },
+  { ruta: "/empresas/:id/integracion-crm", identidad: ["Integración CRM de la empresa — Novasis Conecta"] },
   { ruta: "/consumo", identidad: ["Consumo y techo"] },
   { ruta: "/operadores", identidad: ["Operadores — Novasis Conecta"] },
   { ruta: "/cuenta", identidad: ["Quién está usando esta consola."] },
