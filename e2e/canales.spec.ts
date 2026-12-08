@@ -103,7 +103,7 @@ test("da de alta un canal EVOLUTION_CLOUD por el formulario de credenciales", as
   try {
     // VENTANA PELIGROSA: las credenciales están tipeadas. Sin matchers de `expect`.
     await elegir(page, "Proveedor", "EVOLUTION_CLOUD");
-    await page.getByLabel(/^Identificador\*?$/).locator("visible=true").fill(IDENT_EVO);
+    await page.getByRole("textbox", { name: "Identificador", exact: true }).fill(IDENT_EVO);
     await page.getByLabel("URL base").locator("visible=true").fill("https://evolution.invalid");
     await page.getByLabel("API key").locator("visible=true").fill(ACCESS);
     await page.getByLabel("Instancia").locator("visible=true").fill(`inst-${SUFIJO}`);
@@ -164,7 +164,7 @@ test("un proveedor que no corresponde al tipo se rechaza", async ({ page }) => {
   try {
     await elegir(page, "Tipo", "SMS");
     await expect(page.getByText("nunca envía solo").locator("visible=true")).toHaveCount(0); // al cambiar de proveedor la nota se va
-    await page.getByLabel(/^Identificador\*?$/).locator("visible=true").fill(`${IDENT}-mal`);
+    await page.getByRole("textbox", { name: "Identificador", exact: true }).fill(`${IDENT}-mal`);
     await page.getByLabel("Account SID").locator("visible=true").fill("AC-e2e");
     await page.getByLabel("Auth token").locator("visible=true").fill(AJENO);
     await page.getByLabel("Número de origen").locator("visible=true").fill("+595981000000");
@@ -187,7 +187,7 @@ test("un canal que no es de Meta no ofrece un verify token que no tiene", async 
   await page.goto(`${URL_LISTA}/nuevo`);
   try {
     await elegir(page, "Tipo", "SMS");
-    await page.getByLabel(/^Identificador\*?$/).locator("visible=true").fill(IDENT_SMS);
+    await page.getByRole("textbox", { name: "Identificador", exact: true }).fill(IDENT_SMS);
     await page.getByLabel("Account SID").locator("visible=true").fill("AC-e2e");
     await page.getByLabel("Auth token").locator("visible=true").fill(AJENO);
     await page.getByLabel("Número de origen").locator("visible=true").fill("+595981000000");

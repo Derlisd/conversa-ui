@@ -18,6 +18,17 @@ describe("Campo", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Obligatorio");
   });
 
+  it("el asterisco de requerido no entra en el nombre accesible", () => {
+    render(
+      <Campo etiqueta="Identificador" requerido>
+        <Input />
+      </Campo>,
+    );
+    const input = screen.getByRole("textbox", { name: "Identificador" });
+    expect(input).toBeRequired();
+    expect(screen.getByText("*")).toHaveAttribute("aria-hidden", "true");
+  });
+
   it("sin error no marca inválido", () => {
     render(
       <Campo etiqueta="Observaciones">

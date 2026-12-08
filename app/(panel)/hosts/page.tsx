@@ -33,7 +33,7 @@ export default async function Hosts() {
       </RegionDeResultado>
       {hosts.length === 0 ? (
         <Card className="py-2">
-          <EmptyState icono={<Globe className="size-5" aria-hidden />} titulo="Sin hosts en la lista" descripcion="Agregá el primero abajo si querés limitar a qué destinos puede mandar Conversa." />
+          <EmptyState icono={<Globe className="size-5" aria-hidden />} titulo="Sin hosts en la lista" />
         </Card>
       ) : (
         <ul className="grid gap-3" aria-label="Hosts">
