@@ -1,6 +1,6 @@
 import { formatearNumero } from "@/lib/formato";
 import { excesoDeTecho, type MiEmpresa } from "@/lib/panel";
-import estilos from "./aviso-de-exceso.module.css";
+import { Nota } from "@/components/ui";
 
 /**
  * Dice cuánto se pasó la empresa del techo, o nada. La barra se topea al 100 % (el tope es del dibujo, no del dato):
@@ -15,11 +15,13 @@ export function AvisoDeExceso({ empresa }: { empresa: Pick<MiEmpresa, "consumo_d
   const exceso = excesoDeTecho(empresa.consumo_del_mes, empresa.techo_mensual);
   if (exceso === null) return null;
   return (
-    <div className={estilos.aviso} role="status">
-      <p>
-        Te pasaste del techo mensual por {formatearNumero(exceso)} {exceso === 1 ? "mensaje" : "mensajes"}.
-      </p>
-      <p className={estilos.detalle}>Tus mensajes siguen saliendo: el techo es un aviso, no corta el envío.</p>
+    <div role="status">
+      <Nota tono="warn">
+        <p>
+          Te pasaste del techo mensual por {formatearNumero(exceso)} {exceso === 1 ? "mensaje" : "mensajes"}.
+        </p>
+        <p className="text-muted-foreground">Tus mensajes siguen saliendo: el techo es un aviso, no corta el envío.</p>
+      </Nota>
     </div>
   );
 }

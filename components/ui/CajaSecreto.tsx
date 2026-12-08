@@ -11,6 +11,10 @@ interface Props {
   valor: string;
   /** "Ya la guardé": quien lo monta descarta el estado que traía el secreto. */
   alCerrar: () => void;
+  /** Nombre accesible del campo con el valor (lo leen las pruebas y las capturas; no el valor). */
+  etiquetaValor?: string;
+  /** Texto del botón que lo oculta. */
+  etiquetaCerrar?: string;
 }
 
 /**
@@ -21,7 +25,7 @@ interface Props {
  * pasa al campo que lo contiene, que se nombra sin repetirlo. "Copiar" escribe en el portapapeles y sólo recuerda un
  * booleano ("copiado"), nunca el valor.
  */
-export function CajaSecreto({ titulo, aviso, valor, alCerrar }: Props) {
+export function CajaSecreto({ titulo, aviso, valor, alCerrar, etiquetaValor = "Secreto, visible una sola vez", etiquetaCerrar = "Ya la guardé" }: Props) {
   const campo = useRef<HTMLElement>(null);
   const [copiado, setCopiado] = useState(false);
   const [falloCopiar, setFalloCopiar] = useState(false);
@@ -47,7 +51,7 @@ export function CajaSecreto({ titulo, aviso, valor, alCerrar }: Props) {
       <code
         ref={campo}
         tabIndex={-1}
-        aria-label="Secreto, visible una sola vez"
+        aria-label={etiquetaValor}
         data-secreto
         className="block rounded-lg border border-line bg-muted px-3 py-2.5 font-mono text-[13px] break-all text-ink outline-none select-all focus-visible:ring-2 focus-visible:ring-primary/30"
       >
@@ -59,7 +63,7 @@ export function CajaSecreto({ titulo, aviso, valor, alCerrar }: Props) {
           {copiado ? "Copiado" : "Copiar"}
         </Button>
         <Button type="button" onClick={alCerrar}>
-          Ya la guardé
+          {etiquetaCerrar}
         </Button>
         <span aria-live="polite" className="text-xs text-muted-foreground">
           {falloCopiar ? "No pudimos copiar: seleccionalo y copialo a mano." : ""}

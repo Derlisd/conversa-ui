@@ -41,4 +41,6 @@ export { SeccionFormulario } from "./SeccionFormulario";
 export { PaginaFormulario } from "./PaginaFormulario";
 export { DialogoConfirmar } from "./DialogoConfirmar";
 export { CajaSecreto } from "./CajaSecreto";
+export { useHidratado } from "./useHidratado";
+export { useAlOcultarse, useRemontarAlOcultarse } from "./useAlOcultarse";
 export { BotonEnviar } from "./BotonEnviar";

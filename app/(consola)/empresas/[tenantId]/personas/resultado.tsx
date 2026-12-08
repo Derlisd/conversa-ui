@@ -1,8 +1,7 @@
 "use client";
 
-import { useState } from "react";
 import type { ResultadoPersona } from "../../acciones";
-import { Button, Nota } from "@/components/ui";
+import { CajaSecreto, Nota } from "@/components/ui";
 
 /**
  * La contraseña generada se muestra UNA vez: vive sólo en el estado de este
@@ -10,37 +9,14 @@ import { Button, Nota } from "@/components/ui";
  * navegar, o tocar "Ya la guardé", no hay forma de volver a verla.
  */
 export function Secreto({ password, alOcultar }: { password: string; alOcultar: () => void }) {
-  const [copiada, setCopiada] = useState<"si" | "no" | "fallo">("no");
-
-  async function copiar() {
-    try {
-      await navigator.clipboard.writeText(password);
-      setCopiada("si");
-    } catch {
-      setCopiada("fallo");
-    }
-  }
-
   return (
-    <div className="flex flex-col gap-2">
-      <Nota tono="warn">Es la única vez que se muestra: no se va a poder volver a ver. Pasásela a la persona ahora.</Nota>
-      <div className="flex flex-wrap items-center gap-2">
-        {/* `aria-label` sobre <code> no es ARIA ideal (rol sin nombre), pero es el contrato con DOS consumidores:
-            `resultado.test.tsx` y la guarda de `scripts/capturar.mts` (que aborta si lo ve). Quitarlo los deja ciegos. */}
-        <code aria-label="Contraseña inicial" className="rounded-lg border border-primary bg-canvas px-3 py-2 font-mono text-[15px] break-all text-ink select-all">
-          {password}
-        </code>
-        <Button type="button" variant="outline" size="sm" onClick={copiar}>
-          Copiar
-        </Button>
-        <Button type="button" variant="outline" size="sm" onClick={alOcultar}>
-          Ya la guardé
-        </Button>
-      </div>
-      <p role="status" className="text-xs text-muted-foreground">
-        {copiada === "si" ? "Copiada." : copiada === "fallo" ? "No se pudo copiar: seleccionala y copiala a mano." : ""}
-      </p>
-    </div>
+    <CajaSecreto
+      titulo="Acceso de la persona"
+      aviso="Es la única vez que se muestra: no se va a poder volver a ver. Pasásela a la persona ahora."
+      valor={password}
+      etiquetaValor="Contraseña inicial"
+      alCerrar={alOcultar}
+    />
   );
 }
 

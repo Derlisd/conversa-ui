@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { Button, Campo, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger, Input, Nota } from "@/components/ui";
+import { Button, Campo, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger, Input, Nota, useHidratado } from "@/components/ui";
 import { darDeBajaAction, type EstadoBaja } from "./acciones";
 import { MOTIVO_MAX, MOTIVO_MIN } from "./motivo";
 
@@ -36,8 +36,32 @@ export function DarDeBaja({
     setEnvio({ pendiente, estado });
     if (envio.pendiente && estado === envio.estado) setAbierto(false);
   }
+  const hidratado = useHidratado();
   const id = `motivo-${webhookId}`;
   const idEfecto = `efecto-${webhookId}`;
+  const etiquetaBoton = activo ? "Dar de baja este endpoint" : "Cancelar las entregas que le quedan";
+  if (!hidratado) {
+    // Antes de hidratar el botón del diálogo no hace nada: un <details> con el mismo formulario degrada a un POST real.
+    return (
+      <details className="self-start text-left">
+        <summary className="cursor-pointer text-sm font-medium text-ink">
+          {etiquetaBoton}
+          <span className="sr-only"> ({destino})</span>
+        </summary>
+        <form action={accion} className="mt-2 flex max-w-md flex-col gap-3">
+          <p className="text-xs text-muted-foreground">
+            Queda registrado con tu nombre, la fecha y el motivo que escribas. Va a cancelar las entregas pendientes ({pendientes}) y rendidas ({rendidas}).
+          </p>
+          <Campo id={id} etiqueta="Motivo (obligatorio)" requerido>
+            <Input name="motivo" type="text" required minLength={MOTIVO_MIN} maxLength={MOTIVO_MAX} autoComplete="off" />
+          </Campo>
+          <Button type="submit" variant={activo ? "destructive" : "default"} className="w-fit">
+            Confirmar
+          </Button>
+        </form>
+      </details>
+    );
+  }
   return (
     <Dialog open={abierto} onOpenChange={setAbierto}>
       <DialogTrigger asChild>

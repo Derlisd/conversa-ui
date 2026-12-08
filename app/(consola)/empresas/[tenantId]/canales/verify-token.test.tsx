@@ -72,11 +72,11 @@ describe("VerifyToken", () => {
     Object.defineProperty(navigator, "clipboard", { value: { writeText: escribir }, configurable: true });
     await act(async () => boton("Copiar")!.click());
     expect(escribir).toHaveBeenCalledWith(INVENTADO);
-    expect(contenedor.textContent).toContain("Copiado.");
+    expect(contenedor.textContent).toContain("Copiado");
 
     Object.defineProperty(navigator, "clipboard", { value: { writeText: vi.fn().mockRejectedValue(new Error("x")) }, configurable: true });
-    await act(async () => boton("Copiar")!.click());
-    expect(contenedor.textContent).not.toContain("Copiado.");
+    await act(async () => boton("Copiado")!.click()); // el botón ya dice «Copiado»
+    expect(contenedor.textContent).not.toContain("Copiado");
     expect(contenedor.textContent).toContain("copialo a mano");
   });
 

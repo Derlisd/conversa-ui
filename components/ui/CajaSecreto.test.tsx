@@ -56,4 +56,12 @@ describe("BotonEnviar", () => {
     expect(b).toHaveAttribute("type", "submit");
     expect(b).toBeEnabled();
   });
+
+  it("admite el nombre del valor y el texto del botón de cerrar", async () => {
+    const alCerrar = vi.fn();
+    render(<CajaSecreto titulo="Enlace" aviso="Aviso." valor="v" alCerrar={alCerrar} etiquetaValor="Enlace de ingreso de a@b.c" etiquetaCerrar="Ya lo mandé" />);
+    expect(screen.getByLabelText("Enlace de ingreso de a@b.c")).toHaveAttribute("data-secreto");
+    await userEvent.click(screen.getByRole("button", { name: "Ya lo mandé" }));
+    expect(alCerrar).toHaveBeenCalledTimes(1);
+  });
 });

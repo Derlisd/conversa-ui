@@ -209,6 +209,45 @@ test("tras 'Ya la guardé' el secreto no queda en el estado del cliente, ni vuel
   expect(await estadoRetiene(page, "llave-nombre", plaintext), "tras volver").toBe(false);
 });
 
+test("sin cerrar la caja: ir a otra sección y volver con «Atrás» no trae la llave de vuelta", async ({ page }) => {
+  await page.goto("/llaves");
+  const nombre = `Atras ${S}`;
+  await crearLlave(page, nombre);
+  await page.locator("[data-secreto]").waitFor();
+  creados.llaves.push(idPor("api_keys", "nombre", nombre));
+  const plaintext = await secretoEnPantalla(page);
+  // Navegación del cliente (Activity deja la pantalla oculta, viva): sin cerrar la caja.
+  await irPorElRouter(page, "/hosts");
+  await page.waitForURL(/\/hosts$/);
+  await page.goBack();
+  await page.waitForURL(/\/llaves$/);
+  await expect(fila(page, nombre)).toBeVisible();
+  await expect(page.locator("[data-secreto]")).toHaveCount(0);
+  expect((await page.content()).includes(plaintext)).toBe(false);
+});
+
+test("sin cerrar la caja: el secreto de un endpoint tampoco vuelve con «Atrás»", async ({ page }) => {
+  const url = `https://example.com/atras-${S}`;
+  await page.goto("/webhooks");
+  await page.getByLabel("URL", { exact: true }).filter({ visible: true }).fill(url);
+  await page.getByLabel("Llega un mensaje").filter({ visible: true }).check();
+  await page.getByRole("button", { name: "Registrar endpoint" }).click();
+  await page.locator("[data-secreto]").waitFor();
+  creados.webhooks.push(idPor("webhooks_salientes", "url", url));
+  const secreto = await secretoEnPantalla(page);
+  await irPorElRouter(page, "/hosts");
+  await page.waitForURL(/\/hosts$/);
+  await page.goBack();
+  await page.waitForURL(/\/webhooks$/);
+  await expect(fila(page, url)).toBeVisible();
+  await expect(page.locator("[data-secreto]")).toHaveCount(0);
+  expect((await page.content()).includes(secreto)).toBe(false);
+  // Se deja la lista como estaba: el endpoint se quita.
+  await abrirDialogo(fila(page, url), "Quitar");
+  await page.getByRole("dialog").getByRole("button", { name: "Sí, quitar" }).click();
+  await expect(fila(page, url)).toHaveCount(0);
+});
+
 test("un doble clic en 'Crear llave' crea UNA llave, no dos", async ({ page }) => {
   await page.goto("/llaves");
   const nombre = `Doble ${S}`;
@@ -414,11 +453,11 @@ test("agregar un host y quitarlo funciona con la sesión; el último dice que se
   psql(`INSERT INTO hosts_permitidos (tenant_id, host) VALUES ('${tenantId}', '${hostSembrado}');`);
   creados.hosts.push(idPor("hosts_permitidos", "host", hostSembrado));
   await page.reload();
-  await abrirConfirmacion(ficha(page, host), "Quitar");
-  await expect(ficha(page, host)).toContainText(`dejará de poder mandar a ${host}`);
-  await expect(ficha(page, host)).not.toContainText("CUALQUIER");
+  await abrirDialogo(ficha(page, host), "Quitar");
+  await expect(page.getByRole("dialog")).toContainText(`dejará de poder mandar a ${host}`);
+  await expect(page.getByRole("dialog")).not.toContainText("CUALQUIER");
   expect(idPor("hosts_permitidos", "host", host)).not.toBe(""); // abrir la confirmación no quita nada
-  await ficha(page, host).getByRole("button", { name: "Sí, quitar" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Sí, quitar" }).click();
   await expect(ficha(page, host)).toHaveCount(0);
   expect(idPor("hosts_permitidos", "host", host)).toBe("");
   // M7: la ficha se fue con el foco; va a la región viva de la página (que no se va), con el recuento nuevo.
@@ -426,11 +465,11 @@ test("agregar un host y quitarlo funciona con la sesión; el último dice que se
 
   // El ÚLTIMO: la confirmación nombra la consecuencia (fail-open), con esas palabras.
   const ultimo = ficha(page, hostSembrado);
-  await abrirConfirmacion(ultimo, "Quitar");
-  await expect(ultimo).toContainText("último host de la lista");
-  await expect(ultimo).toContainText("CUALQUIER destino público");
+  await abrirDialogo(ultimo, "Quitar");
+  await expect(page.getByRole("dialog")).toContainText("último host de la lista");
+  await expect(page.getByRole("dialog")).toContainText("CUALQUIER destino público");
   expect(idPor("hosts_permitidos", "host", hostSembrado)).not.toBe("");
-  await ultimo.getByRole("button", { name: "Sí, quitar" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Sí, quitar" }).click();
   await expect(ultimo).toHaveCount(0);
   await expect(page.getByText("Tu lista está vacía")).toBeVisible();
   // El cambio de política (de "sólo esta lista" a "cualquier destino público") lo dice una región viva, no sólo el texto: M7.
@@ -455,8 +494,8 @@ test("el aviso del alta no sobrevive a que el host que nombra se vaya de la list
     await expect(page.getByRole("status").filter({ hasText: "Ahora se puede mandar a" })).toContainText(h);
     creados.hosts.push(idPor("hosts_permitidos", "host", h));
   }
-  await abrirConfirmacion(ficha(page, b), "Quitar");
-  await ficha(page, b).getByRole("button", { name: "Sí, quitar" }).click();
+  await abrirDialogo(ficha(page, b), "Quitar");
+  await page.getByRole("dialog").getByRole("button", { name: "Sí, quitar" }).click();
   await expect(ficha(page, b)).toHaveCount(0);
   await expect(page.getByRole("status").filter({ hasText: "Ahora se puede mandar a" })).toHaveCount(0);
   // Y el que sigue en la lista sigue estando: lo que se fue es el aviso, no el host.
@@ -465,8 +504,8 @@ test("el aviso del alta no sobrevive a que el host que nombra se vaya de la list
   // Devolver la lista a vacía ANTES de terminar, no en el `afterAll`: mientras haya un host permitido, registrar un webhook
   // a cualquier otro destino falla (la API lo exige, y la pantalla lo explica). Este archivo es serial, así que un host
   // olvidado acá se lo come el test de webhooks de más abajo —y se vería como un fallo de ESE test, no de éste.
-  await abrirConfirmacion(ficha(page, a), "Quitar");
-  await ficha(page, a).getByRole("button", { name: "Sí, quitar" }).click();
+  await abrirDialogo(ficha(page, a), "Quitar");
+  await page.getByRole("dialog").getByRole("button", { name: "Sí, quitar" }).click();
   await expect(ficha(page, a)).toHaveCount(0);
   await expect(page.getByText("Tu lista está vacía")).toBeVisible();
 });
@@ -484,20 +523,19 @@ test("la página vieja no abre la política en silencio: quitar el que en realid
 
   psql(`DELETE FROM hosts_permitidos WHERE id = '${idPor("hosts_permitidos", "host", viejo)}';`); // "la otra pestaña"
 
-  await abrirConfirmacion(ficha(page, queda), "Quitar");
-  await expect(ficha(page, queda)).not.toContainText("CUALQUIER"); // la página vieja cree que no es el último
-  await ficha(page, queda).getByRole("button", { name: "Sí, quitar" }).click();
+  await abrirDialogo(ficha(page, queda), "Quitar");
+  await expect(page.getByRole("dialog")).not.toContainText("CUALQUIER"); // la página vieja cree que no es el último
+  await page.getByRole("dialog").getByRole("button", { name: "Sí, quitar" }).click();
 
   // No se quitó, y se dice por qué con la consecuencia; la lista se releyó, así que la ficha ya advierte de verdad.
-  await expect(page.getByRole("alert").filter({ hasText: "es el último host" })).toContainText("CUALQUIER destino público");
+  await expect(page.getByRole("dialog").getByRole("alert").filter({ hasText: "es el último host" })).toContainText("CUALQUIER destino público");
   expect(idPor("hosts_permitidos", "host", queda)).not.toBe("");
-  // La confirmación queda ABIERTA, y ahora con la advertencia de verdad a la vista (`toBeVisible`, no `toContainText`: el
-  // texto de un <details> cerrado también está en el DOM, y afirmarlo así pasaría con la advertencia escondida).
-  await expect(ficha(page, queda).getByText("Es el último host de la lista")).toBeVisible();
+  // La confirmación queda ABIERTA, y ahora con la advertencia de verdad a la vista.
+  await expect(page.getByRole("dialog").getByText("Es el último host de la lista")).toBeVisible();
 
   // Y confirmando con esa advertencia a la vista, se quita: no es un callejón sin salida. Esto además prueba que el botón
   // usa la acción RELIGADA por el redibujo (en `true`) y no la vieja: con la vieja, volvería a dar 409 para siempre.
-  await ficha(page, queda).getByRole("button", { name: "Sí, quitar" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Sí, quitar" }).click();
   await expect(page.getByText("Tu lista está vacía")).toBeVisible();
   expect(idPor("hosts_permitidos", "host", queda)).toBe("");
 });

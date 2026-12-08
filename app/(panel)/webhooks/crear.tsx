@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { BotonEnviar, Campo, CajaSecreto, Input, Nota, SeccionFormulario } from "@/components/ui";
+import { useAlOcultarse, BotonEnviar, Campo, CajaSecreto, Input, Nota, SeccionFormulario } from "@/components/ui";
 import { GrupoCasillas } from "../casillas";
 import { crearWebhookAction, type EstadoWebhook } from "./acciones";
 import { EVENTOS } from "./catalogo";
@@ -9,7 +9,9 @@ import { EVENTOS } from "./catalogo";
 /** Igual que `CrearLlave`: `action={accion}` directo, y el secreto de firma de la respuesta se pinta UNA vez. */
 export function CrearWebhook() {
   // Ver `CrearLlave`: cerrar la caja remonta el formulario y descarta el estado con el secreto.
+  // También al salir de la pantalla (Activity): al volver con «Atrás» el secreto ya no está.
   const [ronda, setRonda] = useState(0);
+  useAlOcultarse(() => setRonda((r) => r + 1));
   return <FormularioWebhook key={ronda} alCerrar={() => setRonda((r) => r + 1)} />;
 }
 

@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 import { ChevronRight } from "lucide-react";
-import { Button, Campo, Input, Nota } from "@/components/ui";
+import { Button, Campo, Input, Nota, useRemontarAlOcultarse } from "@/components/ui";
 import { renovarCredenciales, type EstadoRenovar } from "./acciones";
 import { CAMPOS, type Proveedor } from "./campos";
 
@@ -15,7 +15,13 @@ import { CAMPOS, type Proveedor } from "./campos";
  * La API responde 204 sin cuerpo, así que la confirmación no puede repetir nada de lo mandado:
  * dice sólo lo que la API dijo (que las guardó) y lo que NO hizo (probarlas contra el proveedor).
  */
-export function RenovarCredenciales({ tenantId, canalId, proveedor }: { tenantId: string; canalId: string; proveedor: Proveedor }) {
+export function RenovarCredenciales(props: { tenantId: string; canalId: string; proveedor: Proveedor }) {
+  // Al salir de la pantalla (Activity) se remonta: lo tipeado no queda esperando en el DOM oculto ni reaparece con «Atrás».
+  const ronda = useRemontarAlOcultarse();
+  return <Renovar key={ronda} {...props} />;
+}
+
+function Renovar({ tenantId, canalId, proveedor }: { tenantId: string; canalId: string; proveedor: Proveedor }) {
   const [estado, accion, pendiente] = useActionState<EstadoRenovar, FormData>(renovarCredenciales, {});
 
   return (

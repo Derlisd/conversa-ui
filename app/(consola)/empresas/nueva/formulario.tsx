@@ -14,7 +14,6 @@ export function FormularioEmpresa() {
   return (
     <form action={accion}>
       <PaginaFormulario
-        className="px-0 pt-0"
         eyebrow="Empresas"
         titulo="Nueva empresa"
         descripcion="Después vas a poder dar de alta a su primera persona."

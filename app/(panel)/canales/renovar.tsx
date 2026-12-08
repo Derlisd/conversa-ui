@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { Button, Campo, Input, Nota } from "@/components/ui";
+import { Button, Campo, Input, Nota, useRemontarAlOcultarse } from "@/components/ui";
 import { esClaveSecreta, etiquetaDeClave } from "@/lib/credenciales";
 import { renovarCredencialesAction, type EstadoRenovar } from "./acciones";
 
@@ -17,7 +17,13 @@ import { renovarCredencialesAction, type EstadoRenovar } from "./acciones";
  *
  * Sin `required` a propósito: un campo vacío lo dice la pantalla, con la lista de lo que falta.
  */
-export function RenovarCredenciales({ canalId, claves }: { canalId: string; claves: readonly string[] }) {
+export function RenovarCredenciales(props: { canalId: string; claves: readonly string[] }) {
+  // Al salir de la pantalla (Activity) se remonta: lo tipeado no queda esperando en el DOM oculto ni reaparece con «Atrás».
+  const ronda = useRemontarAlOcultarse();
+  return <Renovar key={ronda} {...props} />;
+}
+
+function Renovar({ canalId, claves }: { canalId: string; claves: readonly string[] }) {
   const [valores, setValores] = useState<Record<string, string>>({});
   // La Server Action va DIRECTA (bind), no envuelta en una función del cliente: sólo así React la deja como destino real del
   // `<form>` antes de hidratar (progressive enhancement). Una función del cliente quedaría como "form inesperadamente enviado".

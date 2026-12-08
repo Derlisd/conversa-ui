@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { BotonEnviar, Campo, CajaSecreto, Input, Nota, SeccionFormulario } from "@/components/ui";
+import { useAlOcultarse, BotonEnviar, Campo, CajaSecreto, Input, Nota, SeccionFormulario } from "@/components/ui";
 import { GrupoCasillas } from "../casillas";
 import { crearLlaveAction, type EstadoLlave } from "./acciones";
 import { PERMISOS, TIPOS_DE_CANAL } from "./catalogo";
@@ -16,7 +16,9 @@ import { PERMISOS, TIPOS_DE_CANAL } from "./catalogo";
  */
 export function CrearLlave() {
   // Cerrar la caja del secreto REMONTA el formulario (`key` nuevo): el estado de `useActionState`, con el secreto adentro, se descarta.
+  // Lo mismo pasa al salir de la pantalla (Activity): al volver con «Atrás» la llave ya no está.
   const [ronda, setRonda] = useState(0);
+  useAlOcultarse(() => setRonda((r) => r + 1));
   return <FormularioLlave key={ronda} alCerrar={() => setRonda((r) => r + 1)} />;
 }
 

@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useActionState, useState } from "react";
 import { Radio } from "lucide-react";
-import { Button, Campo, Input, Nota, PaginaFormulario, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, SeccionFormulario } from "@/components/ui";
+import { Button, Campo, Input, Nota, PaginaFormulario, Select, SelectContent, useRemontarAlOcultarse, SelectItem, SelectTrigger, SelectValue, SeccionFormulario } from "@/components/ui";
 import { AltaWhatsapp } from "./alta-whatsapp";
 import { altaCanal, type EstadoAlta } from "../acciones";
 import { CAMPOS, ETIQUETA_TIPO, PROVEEDORES_POR_TIPO, TIPOS, esProveedor, esTipo, type Proveedor, type Tipo } from "../campos";
@@ -28,13 +28,14 @@ export function FormularioCanal({ tenantId, nombreEmpresa }: { tenantId: string;
     if (!PROVEEDORES_POR_TIPO[nuevo].includes(proveedor)) setProveedor(PROVEEDORES_POR_TIPO[nuevo][0]);
   }
 
+  // Al salir de la pantalla (Activity) se remontan los formularios: las credenciales tipeadas no quedan en el DOM oculto.
+  const ronda = useRemontarAlOcultarse();
   const volver = () => router.push(`/empresas/${tenantId}/canales`);
   // WhatsApp por Meta tiene su alta guiada (con comprobación en Meta); el resto, el formulario de credenciales.
   const conGuia = tipo === "WHATSAPP" && proveedor === "META_CLOUD";
 
   return (
     <PaginaFormulario
-      className="px-0 pt-0"
       eyebrow="Canales"
       titulo="Dar de alta un canal"
       descripcion={
@@ -76,9 +77,9 @@ export function FormularioCanal({ tenantId, nombreEmpresa }: { tenantId: string;
         </Campo>
       </SeccionFormulario>
       {conGuia ? (
-        <AltaWhatsapp tenantId={tenantId} onCancelar={volver} />
+        <AltaWhatsapp key={ronda} tenantId={tenantId} onCancelar={volver} />
       ) : (
-        <form action={accion} className="flex flex-col gap-4">
+        <form key={ronda} action={accion} className="flex flex-col gap-4">
           {estado.error ? <Nota tono="bad">{estado.error}</Nota> : null}
           <input type="hidden" name="tenant_id" value={tenantId} />
           <input type="hidden" name="tipo" value={tipo} />

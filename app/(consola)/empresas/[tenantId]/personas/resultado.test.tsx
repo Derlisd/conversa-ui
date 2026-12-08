@@ -49,15 +49,15 @@ describe("Resultado: persona nueva", () => {
     dibujar(nueva);
     await act(async () => boton("Copiar")!.click());
     expect(escribir).toHaveBeenCalledWith(INVENTADA);
-    expect(contenedor.textContent).toContain("Copiada.");
+    expect(contenedor.textContent).toContain("Copiado");
   });
 
   it("si el portapapeles falla, no dice 'Copiada': pide copiarla a mano", async () => {
     Object.defineProperty(navigator, "clipboard", { value: { writeText: vi.fn().mockRejectedValue(new Error("x")) }, configurable: true });
     dibujar(nueva);
     await act(async () => boton("Copiar")!.click());
-    expect(contenedor.textContent).not.toContain("Copiada.");
-    expect(contenedor.textContent).toContain("copiala a mano");
+    expect(contenedor.textContent).not.toContain("Copiado");
+    expect(contenedor.textContent).toContain("copialo a mano");
   });
 
   it("'Ya la guardé' avisa a quien la guarda, y con `oculta` la contraseña ya no está en el DOM", () => {

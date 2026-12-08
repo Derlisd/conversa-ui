@@ -3,22 +3,30 @@
 import { useRouter } from "next/navigation";
 import { useActionState, useState } from "react";
 import { UserPlus } from "lucide-react";
-import { Button, Campo, Input, Nota, PaginaFormulario, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, SeccionFormulario } from "@/components/ui";
+import { Button, Campo, useRemontarAlOcultarse, Input, Nota, PaginaFormulario, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, SeccionFormulario } from "@/components/ui";
 import { altaPersona, type EstadoPersona } from "../../acciones";
 import { Resultado } from "./resultado";
 
-export function FormularioPersona({ tenantId, nombreEmpresa, empresaNueva }: { tenantId: string; nombreEmpresa: string; empresaNueva: boolean }) {
+type Props = { tenantId: string; nombreEmpresa: string; empresaNueva: boolean };
+
+/** Al salir de la pantalla (Activity) se remonta el formulario: la contraseña mostrada una vez no reaparece con «Atrás». */
+export function FormularioPersona(props: Props) {
+  const ronda = useRemontarAlOcultarse();
+  return <Formulario key={ronda} {...props} />;
+}
+
+function Formulario({ tenantId, nombreEmpresa, empresaNueva }: Props) {
   const router = useRouter();
   const [estado, accion, pendiente] = useActionState<EstadoPersona, FormData>(altaPersona, {});
   // Guarda QUÉ estado ya se ocultó, para que un resultado nuevo vuelva a mostrarse.
   const [ocultado, setOcultado] = useState<EstadoPersona | null>(null);
   const resultado = estado.resultado;
+  const [rol, setRol] = useState("ADMIN");
   const volver = () => router.push("/empresas");
 
   return (
     <form action={accion}>
       <PaginaFormulario
-        className="px-0 pt-0"
         eyebrow="Empresas"
         titulo="Dar de alta una persona"
         descripcion={
@@ -52,7 +60,9 @@ export function FormularioPersona({ tenantId, nombreEmpresa, empresaNueva }: { t
             <Input name="email" type="email" required autoComplete="off" defaultValue={estado.email ?? ""} />
           </Campo>
           <Campo etiqueta="Rol" ayuda="Sólo cuenta si la persona todavía no estaba en esta empresa. Cambiar el rol de alguien que ya está no se puede desde acá.">
-            <Select name="rol" defaultValue="ADMIN">
+            {/* Radix crea su <select> nativo recién al hidratar: lo que viaja sale de este hidden, que ya viene en el HTML. */}
+            <input type="hidden" name="rol" value={rol} />
+            <Select value={rol} onValueChange={setRol}>
               <SelectTrigger className="w-full font-mono">
                 <SelectValue />
               </SelectTrigger>
