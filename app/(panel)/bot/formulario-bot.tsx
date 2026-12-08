@@ -35,9 +35,10 @@ export function FormularioBot({ bot, plantillas }: { bot: BotDelPanel; plantilla
   const [tope, setTope] = useState(String(bot.max_pedidos_24h ?? PEDIDOS_24H_POR_DEFECTO));
   // Una API vieja no manda `datos_cliente`: se muestran los valores por defecto y el formulario no los envía.
   const trae = bot.datos_cliente !== undefined;
-  const [cedula, setCedula] = useState((bot.datos_cliente ?? DATOS_CLIENTE_POR_DEFECTO).cedula);
-  const [factura, setFactura] = useState<FacturaDelBot>((bot.datos_cliente ?? DATOS_CLIENTE_POR_DEFECTO).factura);
-  const [ubicacion, setUbicacion] = useState<UbicacionDelBot>((bot.datos_cliente ?? DATOS_CLIENTE_POR_DEFECTO).ubicacion);
+  const dc = { ...DATOS_CLIENTE_POR_DEFECTO, ...bot.datos_cliente };
+  const [cedula, setCedula] = useState(dc.cedula);
+  const [factura, setFactura] = useState<FacturaDelBot>(dc.factura);
+  const [ubicacion, setUbicacion] = useState<UbicacionDelBot>(dc.ubicacion);
   const [errorTope, setErrorTope] = useState<string | null>(null);
   // Radix crea sus inputs de formulario recién al hidratar: lo que viaja sale de los `<input type="hidden">` de abajo, que ya
   // vienen en el HTML del servidor, y los controles de Radix van sin `name`.
