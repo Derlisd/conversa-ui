@@ -35,6 +35,7 @@ function Formulario({ alCerrar }: { alCerrar: () => void }) {
         <div role="status">
           <Nota tono="ok">
             {invitada.email} ya tenía cuenta: quedó en tu empresa como {etiquetaDeRol(invitada.rol)} y conserva su contraseña.
+            {invitada.rol !== invitada.rolPedido ? ` Pediste ${etiquetaDeRol(invitada.rolPedido)}, pero ya tenía ese otro rol en tu empresa: para cambiarlo usá «Cambiar rol» en la lista.` : ""}
           </Nota>
         </div>
       ) : null}

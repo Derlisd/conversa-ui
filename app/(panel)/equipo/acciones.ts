@@ -17,9 +17,23 @@ import { errorDeEquipo } from "./errores";
 export type EstadoInvitacion = {
   error?: string;
   /** Hay `password` si la persona es nueva; sin ella, ya tenía cuenta y conserva su contraseña. */
-  invitada?: { email: string; rol: string; password?: string };
+  invitada?: { email: string; rol: string; rolPedido: string; password?: string };
 };
 export type EstadoClave = EstadoAccion & { password?: string };
+
+/**
+ * `bandeja: 'error'`: el cambio quedó hecho en Conversa pero Chatwoot no se enteró. No se deshace: se dice, para que no pase por completo.
+ * `sincronizada` y `sin_bandeja` no necesitan aviso.
+ */
+function avisoDeBandeja(bandeja: unknown): string {
+  return bandeja === "error" ? " Ojo: no pudimos actualizar su acceso a la bandeja de Chatwoot; avisale al soporte." : "";
+}
+
+/** Un 404 es «esa persona no pertenece a tu empresa» (ajena, o ya quitada por otro ADMIN): se relee la lista y se dice con el texto de la API. */
+function alReleer(error: unknown, fallo: string): EstadoAccion {
+  if (error instanceof ErrorApi && error.status === 404) revalidatePath("/equipo");
+  return errorDeEquipo(error, fallo);
+}
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -38,7 +52,7 @@ export async function invitarPersonaAction(_previo: EstadoInvitacion, formData: 
   }
   revalidatePath("/equipo");
   const password = typeof respuesta?.password_generada === "string" && respuesta.password_generada ? respuesta.password_generada : undefined;
-  return { invitada: { email, rol: typeof respuesta?.rol === "string" ? respuesta.rol : rol, password } };
+  return { invitada: { email, rol: typeof respuesta?.rol === "string" ? respuesta.rol : rol, rolPedido: rol, password } };
 }
 
 /** Cambia el rol. Sirve para el diálogo (`FormData` armado a mano) y para el formulario sin JavaScript (`bind(null, id)`). */
@@ -47,35 +61,28 @@ export async function cambiarRolAction(usuarioId: string, _previo: EstadoAccion,
   if (!UUID.test(usuarioId)) return { error: "Esa persona no es válida." };
   const rol = texto(formData, "rol");
   if (rol !== "ADMIN" && rol !== "AGENTE") return { error: "Elegí el rol de la persona." };
+  let respuesta: { bandeja?: unknown } | undefined;
   try {
-    await apiFetch(`/mi-empresa/personas/${usuarioId}`, { method: "PATCH", body: JSON.stringify({ rol }) });
+    respuesta = await apiFetch(`/mi-empresa/personas/${usuarioId}`, { method: "PATCH", body: JSON.stringify({ rol }) });
   } catch (error) {
-    // 404: la persona ya no está (otro ADMIN la quitó). Se relee la lista y se dice.
-    if (error instanceof ErrorApi && error.status === 404) {
-      revalidatePath("/equipo");
-      return { error: "Esa persona ya no está en la lista." };
-    }
-    return errorDeEquipo(error, "No pudimos cambiar el rol ahora. Probá de nuevo en un momento.");
+    return alReleer(error, "No pudimos cambiar el rol ahora. Probá de nuevo en un momento.");
   }
   revalidatePath("/equipo");
-  return { hecho: rol === "ADMIN" ? "Ahora tiene el rol Administrador." : "Ahora es agente." };
+  return { hecho: (rol === "ADMIN" ? "Ahora tiene el rol Administrador." : "Ahora es agente.") + avisoDeBandeja(respuesta?.bandeja) };
 }
 
 /** Saca a la persona de ESTA empresa (no toca su cuenta ni otras empresas). Una persona que ya no está (404) no es un error. */
 export async function quitarPersonaAction(usuarioId: string): Promise<EstadoAccion> {
   if (!(await leerSesion())) redirect("/entrar");
   if (!UUID.test(usuarioId)) return { error: "Esa persona no es válida." };
+  let respuesta: { bandeja?: unknown } | undefined;
   try {
-    await apiFetch(`/mi-empresa/personas/${usuarioId}`, { method: "DELETE" });
+    respuesta = await apiFetch(`/mi-empresa/personas/${usuarioId}`, { method: "DELETE" });
   } catch (error) {
-    if (error instanceof ErrorApi && error.status === 404) {
-      revalidatePath("/equipo");
-      return { hecho: "Esa persona ya no estaba en la lista." };
-    }
-    return errorDeEquipo(error, "No pudimos quitar a la persona ahora. Probá de nuevo en un momento.");
+    return alReleer(error, "No pudimos quitar a la persona ahora. Probá de nuevo en un momento.");
   }
   revalidatePath("/equipo");
-  return { hecho: "Quitaste a la persona de tu empresa: ya no puede entrar." };
+  return { hecho: "Quitaste a la persona de tu empresa: ya no puede entrar." + avisoDeBandeja(respuesta?.bandeja) };
 }
 
 /** Genera una contraseña nueva y la devuelve UNA vez. */
