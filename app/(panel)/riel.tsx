@@ -1,6 +1,6 @@
 "use client";
 
-import { Bot, Building2, Globe, KeyRound, MessageSquare, Webhook } from "lucide-react";
+import { Bot, Building2, Globe, KeyRound, MessageSquare, Users, Webhook } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { Navegacion } from "@/components/shell/navegacion";
 
@@ -14,13 +14,14 @@ import { Navegacion } from "@/components/shell/navegacion";
  * del panel que contenga "Secciones" dejaría esa prueba sin forma de fallar. Dos públicos distintos, dos landmarks
  * con nombres distintos.
  *
- * Son las seis pantallas que hay; cada una lleva su ícono de lucide. Una pantalla nueva del panel entra acá A MANO: no hay otra lista de las pantallas del panel
+ * Son las siete pantallas que hay; cada una lleva su ícono de lucide. Una pantalla nueva del panel entra acá A MANO: no hay otra lista de las pantallas del panel
  * que la gobierne (el matcher de `proxy.ts` sí está atado por test, pero no dice cómo se llama cada una).
  */
 export const SECCIONES_DEL_PANEL = [
   { href: "/mi-empresa", nombre: "Mi empresa", icono: Building2 },
   { href: "/canales", nombre: "Canales", icono: MessageSquare },
   { href: "/bot", nombre: "Bot", icono: Bot },
+  { href: "/equipo", nombre: "Equipo", icono: Users },
   { href: "/llaves", nombre: "Llaves de API", icono: KeyRound },
   { href: "/hosts", nombre: "Hosts permitidos", icono: Globe },
   { href: "/webhooks", nombre: "Webhooks", icono: Webhook },

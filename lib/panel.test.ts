@@ -47,9 +47,15 @@ it("el panel vive en /mi-empresa", () => {
   expect(RUTA_DEL_PANEL).toBe("/mi-empresa");
 });
 
+it("leerMisLlaves pasa el filtro de estado a la API", async () => {
+  mocks.apiFetch.mockResolvedValue([]);
+  await leerMisLlaves("revocadas");
+  expect(mocks.apiFetch).toHaveBeenCalledWith("/api-keys?estado=revocadas");
+});
+
 describe.each([
   ["canales", leerMisCanales, "/mi-empresa/canales"],
-  ["llaves", leerMisLlaves, "/api-keys"],
+  ["llaves", leerMisLlaves, "/api-keys?estado=activas"],
   ["hosts", leerMisHosts, "/hosts-permitidos"],
   ["webhooks", leerMisWebhooks, "/mi-empresa/webhooks-salientes"],
 ] as const)("leerMis %s", (_nombre, leer, ruta) => {

@@ -377,8 +377,12 @@ test.describe("sin hidratar (lo que pasa si se envía antes de que cargue el Jav
 const conFoco = (page: Page) =>
   page.evaluate(() => ({ rol: document.activeElement?.getAttribute("role") ?? document.activeElement?.tagName ?? "", texto: document.activeElement?.textContent ?? "" }));
 
-test("una llave revocada sigue en la lista, marcada, y no ofrece revocarse otra vez", async ({ page }) => {
+test("una llave revocada se ve con el filtro Revocadas o Todas, marcada, y no ofrece revocarse otra vez", async ({ page }) => {
   await page.goto("/llaves");
+  await expect(fila(page, llaves.revocada)).toHaveCount(0); // por defecto sólo las activas
+  await page.goto("/llaves?estado=revocadas");
+  await expect(fila(page, llaves.activa)).toHaveCount(0);
+  await page.goto("/llaves?estado=todas");
   const f = fila(page, llaves.revocada);
   await expect(f).toContainText("Revocada el 21 jun 2026");
   await expect(f.getByText("Revocar", { exact: true })).toHaveCount(0);
@@ -387,7 +391,7 @@ test("una llave revocada sigue en la lista, marcada, y no ofrece revocarse otra 
 });
 
 test("revocar pide confirmación que dice qué pasa, y sólo al confirmar la revoca", async ({ page }) => {
-  await page.goto("/llaves");
+  await page.goto("/llaves?estado=todas");
   const f = fila(page, llaves.activa);
   await abrirDialogo(f, "Revocar");
   const dialogo = page.getByRole("dialog");
@@ -404,7 +408,7 @@ test("revocar pide confirmación que dice qué pasa, y sólo al confirmar la rev
 });
 
 test("la lista de llaves dice cuándo se usó cada una por última vez", async ({ page }) => {
-  await page.goto("/llaves");
+  await page.goto("/llaves?estado=todas");
   await expect(fila(page, llaves.usada)).toContainText("04 mar 2026");
   await expect(fila(page, llaves.usada)).not.toContainText("nunca se usó");
   await expect(fila(page, llaves.revocada)).toContainText("nunca se usó");
