@@ -433,16 +433,17 @@ test("un endpoint dado de baja dice que lo dimos de baja y cuándo, sin más, y 
   }
 });
 
+// Next deja copias ocultas de la pantalla (Activity): los textos se buscan sólo entre los visibles.
 test("agregar un host y quitarlo funciona con la sesión; el último dice que se abre a cualquier destino", async ({ page }) => {
   await page.goto("/hosts");
-  await expect(page.getByText("Tu lista está vacía")).toBeVisible();
+  await expect(page.getByText("Tu lista está vacía").filter({ visible: true })).toBeVisible();
   await page.getByLabel("Host", { exact: true }).fill(host.toUpperCase());
   await page.getByRole("button", { name: "Agregar host" }).click();
   // Hay dos regiones vivas en esta pantalla (el párrafo de la política y el aviso de "ahora se puede mandar a"): se elige por su texto.
   await expect(page.getByRole("status").filter({ hasText: "Ahora se puede mandar a" })).toContainText(host);
   creados.hosts.push(idPor("hosts_permitidos", "host", host));
   await expect(ficha(page, host)).toBeVisible();
-  await expect(page.getByText("Sólo se puede mandar a los hosts de esta lista")).toBeVisible();
+  await expect(page.getByText("Sólo se puede mandar a los hosts de esta lista").filter({ visible: true })).toBeVisible();
   // M-1: AGREGAR cambia la región de política igual que quitar, pero el foco no es suyo (es del aviso del alta). Es lo único que
   // prueba el guardia `hayAccionPendiente()` de `RegionDeResultado`: sin él, el foco salta acá. Un "no enfocado" necesita dejar
   // pasar el efecto (corre después de pintar): la pausa es a propósito.
@@ -471,7 +472,7 @@ test("agregar un host y quitarlo funciona con la sesión; el último dice que se
   expect(idPor("hosts_permitidos", "host", hostSembrado)).not.toBe("");
   await page.getByRole("dialog").getByRole("button", { name: "Sí, quitar" }).click();
   await expect(ultimo).toHaveCount(0);
-  await expect(page.getByText("Tu lista está vacía")).toBeVisible();
+  await expect(page.getByText("Tu lista está vacía").filter({ visible: true })).toBeVisible();
   // El cambio de política (de "sólo esta lista" a "cualquier destino público") lo dice una región viva, no sólo el texto: M7.
   await expect(page.getByRole("status").filter({ hasText: "se puede mandar a cualquier destino público" })).toBeVisible();
   expect(idPor("hosts_permitidos", "host", hostSembrado)).toBe("");
