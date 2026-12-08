@@ -11,6 +11,7 @@ export const PESTANAS_DE_RUTEO = [
   { href: "/ruteo/ausencias", nombre: "Ausencias" },
   { href: "/ruteo/transicion", nombre: "Transición" },
   { href: "/ruteo/tablero", nombre: "Tablero" },
+  { href: "/mi-empresa/atencion", nombre: "Mi atención" },
 ] as const;
 
 /** Las pestañas del panel de ruteo: enlaces (cada una es una URL), la actual lleva `aria-current="page"`. */

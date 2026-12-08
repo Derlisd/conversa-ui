@@ -10,7 +10,7 @@ import type { EstadoAccion } from "@/lib/formulario";
 import { hayBusqueda, type Consulta } from "@/lib/listado";
 import type { EstadoVinculo, FilaVendedor, PersonaOpcion, Vinculos } from "@/lib/ruteo-tipos";
 import { Seleccion } from "../campos";
-import { confirmarSugeridasAction, desvincularAction, vincularAction } from "./acciones";
+import { confirmarSugeridasAction, desvincularAction, vincularAction, type EstadoConfirmar } from "./acciones";
 import { CONFIG_VENDEDORES, ESTADOS_VENDEDOR, ETIQUETA_ESTADO_FILTRO, RUTA_VENDEDORES } from "./consulta";
 
 const ESTADO: Record<EstadoVinculo, { texto: string; tono: "ok" | "warn" | "bad" | "neutro" }> = {
@@ -64,14 +64,23 @@ export function FormularioVinculo({ fila, personas, accion = vincularAction }: {
 }
 
 function BotonConfirmarTodas({ cantidad }: { cantidad: number }) {
-  const [resultado, setResultado] = useState<EstadoAccion>({});
+  const [resultado, setResultado] = useState<EstadoConfirmar>({});
   const [enviando, iniciar] = useTransition();
   return (
     <div className="flex flex-col gap-2">
       {resultado.error ? <Nota tono="bad">{resultado.error}</Nota> : null}
       {resultado.hecho ? (
         <div role="status">
-          <Nota tono="ok">{resultado.hecho}</Nota>
+          <Nota tono={resultado.detalle?.some((d) => d.estado === "fallido") ? "warn" : "ok"}>
+            {resultado.hecho}
+            {resultado.detalle?.length ? (
+              <ul>
+                {resultado.detalle.map((d) => (
+                  <li key={d.nombre}>{`${d.nombre}: ${d.estado === "fallido" ? "no se pudo" : "omitido"}${d.motivo ? ` (${d.motivo})` : ""}`}</li>
+                ))}
+              </ul>
+            ) : null}
+          </Nota>
         </div>
       ) : null}
       <div>

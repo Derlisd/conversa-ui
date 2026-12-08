@@ -33,11 +33,21 @@ export async function desvincularAction(vendedorRef: string): Promise<EstadoAcci
   return { hecho: "Quitamos el vínculo. Las conversaciones de sus clientes ya no le llegan por este vendedor." };
 }
 
-export async function confirmarSugeridasAction(): Promise<EstadoAccion> {
-  const r = await llamar<{ confirmados: number; omitidos: number }>("POST", "vinculos/confirmar-sugeridas", undefined, "No pudimos confirmar las sugeridas ahora. Probá de nuevo en un momento.");
+export type EstadoConfirmar = EstadoAccion & { detalle?: { nombre: string; estado: "confirmado" | "omitido" | "fallido"; motivo: string | null }[] };
+
+/** Confirma todas las sugeridas. Una falla de un vendedor no frena al resto: se dice el resultado de cada uno. */
+export async function confirmarSugeridasAction(): Promise<EstadoConfirmar> {
+  const r = await llamar<{ confirmados: number; omitidos: number; fallidos?: number; resultados?: { nombre: string; estado: "confirmado" | "omitido" | "fallido"; motivo: string | null }[] }>(
+    "POST",
+    "vinculos/confirmar-sugeridas",
+    undefined,
+    "No pudimos confirmar las sugeridas ahora. Probá de nuevo en un momento.",
+  );
   if (!r.ok) return { error: r.error };
   revalidatePath("/ruteo/vendedores");
-  const { confirmados, omitidos } = r.datos;
-  const omitidas = omitidos > 0 ? ` ${omitidos} ${omitidos === 1 ? "quedó" : "quedaron"} sin confirmar porque la persona ya atiende a otro vendedor.` : "";
-  return { hecho: `Confirmamos ${confirmados} ${confirmados === 1 ? "vínculo" : "vínculos"}.${omitidas}` };
+  const { confirmados, omitidos, fallidos = 0, resultados = [] } = r.datos;
+  const partes = [`${confirmados} ${confirmados === 1 ? "confirmado" : "confirmados"}`];
+  if (omitidos > 0) partes.push(`${omitidos} ${omitidos === 1 ? "omitido" : "omitidos"}`);
+  if (fallidos > 0) partes.push(`${fallidos} ${fallidos === 1 ? "falló" : "fallaron"}`);
+  return { hecho: `Resultado: ${partes.join(", ")}.`, detalle: resultados.filter((x) => x.estado !== "confirmado").map(({ nombre, estado, motivo }) => ({ nombre, estado, motivo })), ...(fallidos > 0 && confirmados === 0 ? { error: "No se pudo confirmar ninguna." } : {}) };
 }
