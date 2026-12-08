@@ -1,9 +1,10 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Inbox, Users } from "lucide-react";
+import { Card, EmptyState, Etiqueta, Nota, PageHeader } from "@/components/ui";
 import { leerBandeja, leerEmpresas } from "@/lib/operador";
-import estilos from "../../empresas.module.css";
+import { FICHA, LISTA_FICHAS } from "../../../estilos";
+import { Migas } from "../../../migas";
 import { GenerarEnlace } from "./enlace";
-import propios from "./bandeja.module.css";
 
 export const metadata = { title: "Bandeja de la empresa — Conversa" };
 
@@ -21,47 +22,53 @@ export default async function BandejaDeEmpresa({ params }: { params: Promise<{ t
   const bandeja = await leerBandeja(empresa.id);
 
   return (
-    <>
-      <Link href="/empresas" className={estilos.atras}>
-        ← Empresas
-      </Link>
-      <div className={estilos.encabezado}>
-        <div>
-          <h1>Bandeja</h1>
-          <p className={estilos.sub}>
+    <div className="flex flex-col gap-4">
+      <PageHeader
+        eyebrow={<Migas href="/empresas">Empresas</Migas>}
+        titulo="Bandeja"
+        descripcion={
+          <>
             de <b>{empresa.nombre}</b>
-          </p>
-        </div>
-      </div>
+          </>
+        }
+      />
 
       {!bandeja.habilitada ? (
-        <p className={propios.vacio}>La bandeja no está habilitada en este servidor.</p>
+        <Card className={FICHA}>
+          <EmptyState icono={<Inbox className="size-5" aria-hidden />} titulo="La bandeja no está habilitada en este servidor." />
+        </Card>
       ) : (
         <>
-          <p className={propios.nota} data-cuenta={bandeja.cuenta_creada ? "si" : "no"}>
-            {bandeja.cuenta_creada
-              ? "La cuenta de la bandeja de esta empresa existe."
-              : "La cuenta de la bandeja de esta empresa todavía no se creó: se crea sola cuando la empresa conecta su primer canal."}
-          </p>
+          <div data-cuenta={bandeja.cuenta_creada ? "si" : "no"}>
+            <Nota tono={bandeja.cuenta_creada ? "ok" : "info"}>
+              {bandeja.cuenta_creada
+                ? "La cuenta de la bandeja de esta empresa existe."
+                : "La cuenta de la bandeja de esta empresa todavía no se creó: se crea sola cuando la empresa conecta su primer canal."}
+            </Nota>
+          </div>
           {bandeja.administradores.length === 0 ? (
-            <p className={propios.vacio}>Esta empresa no tiene administradores.</p>
+            <Card className={FICHA}>
+              <EmptyState icono={<Users className="size-5" aria-hidden />} titulo="Esta empresa no tiene administradores." />
+            </Card>
           ) : (
-            <ul className={propios.lista} aria-label="Administradores">
+            <ul className={LISTA_FICHAS} aria-label="Administradores">
               {bandeja.administradores.map((a) => (
-                <li key={a.usuario_id} className={propios.ficha} data-usuario={a.usuario_id}>
-                  <div className={propios.cabeza}>
-                    <span className={propios.email}>{a.email}</span>
-                    <span className={propios.estado} data-en={a.en_chatwoot ? "si" : "no"}>
-                      {a.en_chatwoot ? "En la bandeja" : "Sin acceso todavía"}
-                    </span>
-                  </div>
-                  {a.en_chatwoot && bandeja.cuenta_creada ? <GenerarEnlace tenantId={empresa.id} usuarioId={a.usuario_id} email={a.email} /> : null}
+                <li key={a.usuario_id} data-usuario={a.usuario_id}>
+                  <Card className={FICHA}>
+                    <div className="flex flex-wrap items-baseline justify-between gap-3">
+                      <span className="font-mono text-[13.5px] break-all text-ink">{a.email}</span>
+                      <span data-en={a.en_chatwoot ? "si" : "no"}>
+                        <Etiqueta tono={a.en_chatwoot ? "ok" : "neutro"}>{a.en_chatwoot ? "En la bandeja" : "Sin acceso todavía"}</Etiqueta>
+                      </span>
+                    </div>
+                    {a.en_chatwoot && bandeja.cuenta_creada ? <GenerarEnlace tenantId={empresa.id} usuarioId={a.usuario_id} email={a.email} /> : null}
+                  </Card>
                 </li>
               ))}
             </ul>
           )}
         </>
       )}
-    </>
+    </div>
   );
 }

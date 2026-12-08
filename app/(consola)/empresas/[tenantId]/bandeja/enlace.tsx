@@ -1,8 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import estilos from "../../empresas.module.css";
-import propios from "./bandeja.module.css";
+import { Button, Nota } from "@/components/ui";
 import { generarEnlaceAction, type EstadoEnlace } from "./acciones";
 
 /**
@@ -16,20 +15,16 @@ export function GenerarEnlace({ tenantId, usuarioId, email }: { tenantId: string
   const [ocultado, setOcultado] = useState<EstadoEnlace | null>(null);
   const url = ocultado === estado ? undefined : estado.url;
   return (
-    <div>
+    <div className="flex flex-col gap-2">
       <form action={accion}>
-        <button type="submit" disabled={pendiente} className={estilos.secundario}>
+        <Button type="submit" variant="outline" size="sm" disabled={pendiente}>
           {pendiente ? "Generando…" : "Generar enlace de ingreso"}
-          <span className={propios.soloLector}> ({email})</span>
-        </button>
+          <span className="sr-only"> ({email})</span>
+        </Button>
       </form>
-      {estado.error ? (
-        <p role="alert" className={estilos.aviso}>
-          {estado.error}
-        </p>
-      ) : null}
+      {estado.error ? <Nota tono="bad">{estado.error}</Nota> : null}
       {url ? <EnlaceUnaVez url={url} email={email} alOcultar={() => setOcultado(estado)} /> : null}
-      {estado.url && !url ? <p className={estilos.ayuda}>El enlace ya se mostró y no se puede volver a ver. Generá otro si hace falta.</p> : null}
+      {estado.url && !url ? <p className="text-xs text-muted-foreground">El enlace ya se mostró y no se puede volver a ver. Generá otro si hace falta.</p> : null}
     </div>
   );
 }
@@ -47,21 +42,23 @@ export function EnlaceUnaVez({ url, email, alOcultar }: { url: string; email: st
   }
 
   return (
-    <>
-      <p className={estilos.advertencia}>Es de un solo uso. Mandáselo por un canal privado.</p>
-      <div className={estilos.secreto}>
+    <div className="flex flex-col gap-2">
+      <Nota tono="warn">Es de un solo uso. Mandáselo por un canal privado.</Nota>
+      <div className="flex flex-wrap items-center gap-2">
         {/* `aria-label` es el contrato con `enlace.test.tsx` y con el e2e: ninguno lee el valor, sólo que está o no. */}
-        <code aria-label={`Enlace de ingreso de ${email}`}>{url}</code>
-        <button type="button" onClick={copiar} className={estilos.secundario}>
+        <code aria-label={`Enlace de ingreso de ${email}`} className="rounded-lg border border-primary bg-canvas px-3 py-2 font-mono text-sm break-all text-ink select-all">
+          {url}
+        </code>
+        <Button type="button" variant="outline" size="sm" onClick={copiar}>
           Copiar
-        </button>
-        <button type="button" onClick={alOcultar} className={estilos.secundario}>
+        </Button>
+        <Button type="button" variant="outline" size="sm" onClick={alOcultar}>
           Ya lo mandé
-        </button>
+        </Button>
       </div>
-      <p role="status" className={estilos.ayuda}>
+      <p role="status" className="text-xs text-muted-foreground">
         {copiado === "si" ? "Copiado." : copiado === "fallo" ? "No se pudo copiar: seleccionalo y copialo a mano." : ""}
       </p>
-    </>
+    </div>
   );
 }
