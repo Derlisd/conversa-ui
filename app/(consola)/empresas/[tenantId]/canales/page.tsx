@@ -1,13 +1,16 @@
+import { IdentidadEmpresa } from "@/componentes/identidad-empresa";
 import Link from "next/link";
-import { notFound } from "next/navigation";
 import { Plus, Radio } from "lucide-react";
 import { Button, Card, EmptyState, Etiqueta, Nota, PageHeader } from "@/components/ui";
 import { ChipCanal } from "@/componentes/chip-canal";
+import { nombreDeCanal } from "@/lib/alertas";
 import { formatearFecha } from "@/lib/formato";
-import { leerCanales, leerEmpresas, leerPlantillasAviso, leerTablero } from "@/lib/operador";
+import { leerCanales, leerEmpresa, leerFilaTablero, leerPlantillasAviso, type EstadoCanales } from "@/lib/operador";
 import { DATO, FICHA, LISTA_FICHAS } from "../../../estilos";
 import { Migas } from "../../../migas";
-import { esProveedor, esTipo, ETIQUETA_TIPO } from "./campos";
+import { PestanasEmpresa } from "../pestanas";
+import { BajaDeCanal } from "./baja";
+import { esProveedor } from "./campos";
 import { PlantillasAviso } from "./plantillas-aviso";
 import { RenovarCredenciales } from "./renovar";
 import { VerifyToken } from "./verify-token";
@@ -37,19 +40,20 @@ export default async function CanalesDeEmpresa({
   searchParams,
 }: {
   params: Promise<{ tenantId: string }>;
-  searchParams: Promise<{ alta?: string }>;
+  searchParams: Promise<{ alta?: string; estado?: string }>;
 }) {
   const { tenantId } = await params;
-  const { alta } = await searchParams;
-  const empresa = (await leerEmpresas()).find((e) => e.id === tenantId);
-  if (!empresa) notFound();
-  const canales = await leerCanales(empresa.id);
+  const { alta, estado: estadoCrudo } = await searchParams;
+  const estado: EstadoCanales = estadoCrudo === "baja" || estadoCrudo === "todos" ? estadoCrudo : "activos";
+  const empresa = await leerEmpresa(tenantId);
+  const canales = await leerCanales(empresa.id, estado);
   const plantillas = new Map(
     await Promise.all(canales.filter((c) => c.proveedor === "META_CLOUD").map(async (c) => [c.id, await leerPlantillasAviso(empresa.id, c.id)] as const)),
   );
   // Cuál canal falla lo dice el tablero (`canales[].fallando`), el MISMO dato que dibuja el chip roto en "Hoy" y que
   // dispara la alerta "Ver canales": se lee acá, fresco, no se arrastra por la URL (que podría quedar vieja o mentir).
-  const delTablero = new Map(((await leerTablero()).find((f) => f.id === empresa.id)?.canales ?? []).map((c) => [c.id, c]));
+  // Sólo la fila de ESTA empresa (`tenant_id`): pedir el tablero de todas costaba lo mismo que "Hoy" en cada visita.
+  const delTablero = new Map(((await leerFilaTablero(empresa.id))?.canales ?? []).map((c) => [c.id, c]));
   const fallando = new Set([...delTablero.values()].filter((c) => c.fallando).map((c) => c.id));
   // El estado de la sesión sale del MISMO tablero que el chip de "Hoy": las dos pantallas dicen lo mismo. Un canal que el
   // tablero no trae (recién creado) no está medido: "no se puede saber", nunca "sano".
@@ -63,6 +67,7 @@ export default async function CanalesDeEmpresa({
         descripcion={
           <>
             de <b>{empresa.nombre}</b>
+            <IdentidadEmpresa slug={empresa.slug} ruc={empresa.ruc} />
           </>
         }
         acciones={
@@ -74,18 +79,29 @@ export default async function CanalesDeEmpresa({
           </Button>
         }
       />
+      <PestanasEmpresa tenantId={empresa.id} actual="canales" />
       {alta === "1" ? (
         <div role="status">
           <Nota tono="ok">Canal dado de alta. Si es de Meta, pedí abajo su verify token para terminar de conectarlo.</Nota>
         </div>
       ) : null}
 
+      <nav aria-label="Filtrar canales" className="flex flex-wrap gap-1.5">
+        {(["activos", "baja", "todos"] as const).map((f) => (
+          <Button key={f} asChild size="sm" variant={f === estado ? "default" : "outline"}>
+            <Link href={f === "activos" ? `/empresas/${empresa.id}/canales` : `/empresas/${empresa.id}/canales?estado=${f}`} aria-current={f === estado ? "page" : undefined}>
+              {f === "activos" ? "Activos" : f === "baja" ? "De baja" : "Todos"}
+            </Link>
+          </Button>
+        ))}
+      </nav>
+
       {canales.length === 0 ? (
         <Card className={FICHA}>
           <EmptyState
             icono={<Radio className="size-5" aria-hidden />}
-            titulo="Esta empresa todavía no tiene ningún canal."
-            descripcion="Dá de alta el primero para que pueda recibir y enviar mensajes."
+            titulo={estado === "baja" ? "Esta empresa no tiene canales dados de baja." : estado === "activos" ? "Esta empresa no tiene canales activos." : "Esta empresa todavía no tiene ningún canal."}
+            descripcion={estado === "baja" ? undefined : "Dá de alta uno para que pueda recibir y enviar mensajes; los dados de baja están en «De baja»."}
           />
         </Card>
       ) : (
@@ -94,10 +110,16 @@ export default async function CanalesDeEmpresa({
             <li key={c.id} data-fallando={fallando.has(c.id) ? "si" : "no"}>
               <Card className={FICHA}>
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <h2 className="font-display text-base font-semibold text-ink">{c.proveedor}</h2>
-                  <Etiqueta tono="neutro">{esTipo(c.tipo) ? ETIQUETA_TIPO[c.tipo] : c.tipo}</Etiqueta>
+                  <h2 className="font-display text-base font-semibold text-ink">{nombreDeCanal(c.tipo, c.proveedor)}</h2>
+                  {c.dado_de_baja ? <Etiqueta tono="warn">Dado de baja</Etiqueta> : null}
                   <ChipCanal tipo={c.tipo} fallando={fallando.has(c.id)} chequeo={delTablero.get(c.id)?.chequeo ?? SIN_MEDIR} />
                 </div>
+                {c.dado_de_baja ? (
+                  <Nota tono="warn">
+                    Este canal está dado de baja{c.baja_en ? ` desde el ${formatearFecha(c.baja_en)}` : ""}: no recibe ni envía mensajes.
+                    {c.baja_motivo ? <> Motivo: {c.baja_motivo}</> : null}
+                  </Nota>
+                ) : null}
                 {fallando.has(c.id) ? <Nota tono="bad">Este canal tiene mensajes fallidos en las últimas 24 horas.</Nota> : null}
                 <dl className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,13rem),1fr))] gap-x-4 gap-y-3">
                   <Dato rotulo="Identificador" mono>
@@ -114,7 +136,10 @@ export default async function CanalesDeEmpresa({
                     {c.id}
                   </Dato>
                 </dl>
-                {esProveedor(c.proveedor) ? (
+                <div className="flex flex-wrap gap-2 border-t border-line pt-3">
+                  <BajaDeCanal tenantId={empresa.id} canalId={c.id} identificador={c.identificador} dadoDeBaja={c.dado_de_baja} />
+                </div>
+                {esProveedor(c.proveedor) && !c.dado_de_baja ? (
                   <div className="flex flex-col gap-3 border-t border-line pt-3">
                     {c.proveedor === "META_CLOUD" ? <VerifyToken tenantId={empresa.id} canalId={c.id} /> : null}
                     {c.proveedor === "META_CLOUD" ? <PlantillasAviso tenantId={empresa.id} canalId={c.id} iniciales={plantillas.get(c.id) ?? null} /> : null}

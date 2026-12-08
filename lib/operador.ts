@@ -4,6 +4,7 @@ import { apiFetch, ErrorApi } from "./api";
 import { RUTA_DEL_PANEL } from "./panel";
 import type { FilaTablero } from "./alertas";
 import { inicioDeMes } from "./formato";
+import { comoPagina, consultaParaApi, type Consulta, type Pagina } from "./listado";
 
 /**
  * Un 429 de la API es el throttle de `/operador/*`: por D-C TODA la consola sale por una IP y un bucket, así que
@@ -56,6 +57,21 @@ export function leerTablero(ahora: Date = new Date()): Promise<FilaTablero[]> {
   return leerColeccionDeOperador<FilaTablero[]>(`/operador/tablero?${consulta}`);
 }
 
+/** La fila del tablero de UNA empresa (`GET /operador/tablero?tenant_id=`): la API calcula sólo esa, no la de todas. */
+export async function leerFilaTablero(tenantId: string, ahora: Date = new Date()): Promise<FilaTablero | null> {
+  const consulta = new URLSearchParams({ tenant_id: tenantId, desde: inicioDeMes(ahora).toISOString(), hasta: ahora.toISOString() });
+  const filas = await leerColeccionDeOperador<FilaTablero[]>(`/operador/tablero?${consulta}`);
+  return filas.find((f) => f.id === tenantId) ?? null;
+}
+
+/** `GET /operador/tablero` con `q`, `pagina` y `tamanio` (las empresas con alertas primero). */
+export async function leerTableroPagina(consulta: Consulta, ahora: Date = new Date()): Promise<Pagina<FilaTablero>> {
+  const p = consultaParaApi(consulta);
+  p.set("desde", inicioDeMes(ahora).toISOString());
+  p.set("hasta", ahora.toISOString());
+  return comoPagina(await leerColeccionDeOperador<Pagina<FilaTablero> | FilaTablero[]>(`/operador/tablero?${p}`), consulta);
+}
+
 /** Una fila de `GET /operador/empresas`: la empresa y cuántos canales tiene. */
 export type EmpresaListada = {
   id: string;
@@ -68,8 +84,78 @@ export type EmpresaListada = {
   cantidad_canales: number;
 };
 
-export function leerEmpresas(): Promise<EmpresaListada[]> {
-  return leerColeccionDeOperador<EmpresaListada[]>("/operador/empresas");
+/** `GET /operador/empresas` paginado en el servidor (búsqueda, filtros `estado`/`canales`, orden). */
+export async function leerEmpresasPagina(consulta: Consulta): Promise<Pagina<EmpresaListada>> {
+  const crudo = await leerColeccionDeOperador<Pagina<EmpresaListada> | EmpresaListada[]>(`/operador/empresas?${consultaParaApi(consulta)}`);
+  return comoPagina(crudo, consulta);
+}
+
+/** `GET /operador/empresas/:id`. */
+export type EmpresaDetalle = EmpresaListada & {
+  cantidad_personas: number;
+  techo_mensual: number | null;
+  /** Con la empresa suspendida: por qué y desde cuándo (ISO 8601); `null` si está activa. */
+  suspension_motivo?: string | null;
+  suspendido_en?: string | null;
+};
+
+/**
+ * Recurso concreto: un 404 es legítimo (empresa que no existe o ajena) y NO manda a `/sin-acceso`. Quien llama ya
+ * pasó por `leerSesion()` en el layout; los 404 de "no es operadora" los captura la colección de arriba.
+ */
+export async function leerEmpresa(tenantId: string): Promise<EmpresaDetalle> {
+  if (!UUID.test(tenantId)) notFound();
+  try {
+    return await apiFetch<EmpresaDetalle>(`/operador/empresas/${tenantId}`);
+  } catch (error) {
+    sinCupo(error);
+    if (error instanceof ErrorApi && error.status === 404) notFound();
+    throw error;
+  }
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Una fila de `GET /operador/empresas/:id/personas`. */
+export type PersonaListada = {
+  usuario_id: string;
+  email: string;
+  rol: "ADMIN" | "AGENTE";
+  /** ISO 8601. */
+  alta: string;
+  bloqueada: boolean;
+  ultimo_ingreso: string | null;
+};
+
+export async function leerPersonas(tenantId: string, consulta: Consulta): Promise<Pagina<PersonaListada>> {
+  try {
+    return comoPagina(await apiFetch<Pagina<PersonaListada> | PersonaListada[]>(`/operador/empresas/${tenantId}/personas?${consultaParaApi(consulta)}`), consulta);
+  } catch (error) {
+    sinCupo(error);
+    if (error instanceof ErrorApi && error.status === 404) notFound();
+    throw error;
+  }
+}
+
+/** Una fila de `GET /operador/consumo`: una por empresa. */
+export type FilaConsumo = {
+  tenant_id: string;
+  nombre: string;
+  slug: string;
+  enviados_mes: number;
+  techo_mensual: number | null;
+  porcentaje_techo: number | null;
+};
+
+export async function leerConsumoLista(consulta: Consulta): Promise<Pagina<FilaConsumo>> {
+  return comoPagina(await leerColeccionDeOperador<Pagina<FilaConsumo> | FilaConsumo[]>(`/operador/consumo?${consultaParaApi(consulta)}`), consulta);
+}
+
+/** Una fila de `GET /operador/operadores`. */
+export type OperadorListado = { usuario_id: string; email: string; bloqueado: boolean };
+
+export async function leerOperadores(consulta: Consulta): Promise<Pagina<OperadorListado>> {
+  return comoPagina(await leerColeccionDeOperador<Pagina<OperadorListado> | OperadorListado[]>(`/operador/operadores?${consultaParaApi(consulta)}`), consulta);
 }
 
 /**
@@ -86,15 +172,23 @@ export type CanalListado = {
   credencial_modo: "TENANT" | "PLATAFORMA";
   /** ISO 8601, tal como viaja por JSON. */
   creado_en: string;
+  /** Baja lógica (spec consola-operable): un canal dado de baja no recibe ni envía; se puede reactivar. */
+  dado_de_baja: boolean;
+  baja_motivo: string | null;
+  /** ISO 8601. */
+  baja_en: string | null;
 };
+
+export type EstadoCanales = "activos" | "baja" | "todos";
+
 
 /**
  * Recurso concreto: un 404 acá es legítimo (empresa que no existe o ajena) y NO manda a
  * `/sin-acceso`. Quien llama ya comprobó que la persona es operadora al leer la lista de empresas.
  */
-export async function leerCanales(tenantId: string): Promise<CanalListado[]> {
+export async function leerCanales(tenantId: string, estado: EstadoCanales = "activos"): Promise<CanalListado[]> {
   try {
-    return await apiFetch<CanalListado[]>(`/operador/empresas/${tenantId}/canales`);
+    return await apiFetch<CanalListado[]>(`/operador/empresas/${tenantId}/canales?estado=${estado}`);
   } catch (error) {
     sinCupo(error);
     if (error instanceof ErrorApi && error.status === 404) notFound();
@@ -145,9 +239,15 @@ export const ENTREGAS_POR_PAGINA = 100;
  * Recurso concreto: un 404 acá es legítimo (empresa ajena o inexistente) y NO manda a `/sin-acceso`.
  * Quien llama ya comprobó que la persona es operadora al leer la lista de empresas.
  */
-export async function leerEntregas(tenantId: string, { estado, pagina }: { estado?: EstadoEntrega; pagina: number }): Promise<PaginaDeEntregas> {
+export async function leerEntregas(
+  tenantId: string,
+  { estado, pagina, webhookId, desde, hasta }: { estado?: EstadoEntrega; pagina: number; webhookId?: string; desde?: string; hasta?: string },
+): Promise<PaginaDeEntregas> {
   const consulta = new URLSearchParams({ tamanio: String(ENTREGAS_POR_PAGINA), pagina: String(pagina) });
   if (estado) consulta.set("estado", estado);
+  if (webhookId) consulta.set("webhook_id", webhookId);
+  if (desde) consulta.set("desde", desde);
+  if (hasta) consulta.set("hasta", hasta);
   try {
     return await apiFetch<PaginaDeEntregas>(`/operador/empresas/${tenantId}/entregas?${consulta}`);
   } catch (error) {

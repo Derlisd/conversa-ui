@@ -55,7 +55,7 @@ test("la pantalla de canales dice el estado de cada canal, y sólo el vigente y 
 });
 
 test("'Hoy' dibuja la fila de la empresa con los mismos estados que la pantalla de canales", async ({ page }) => {
-  await page.goto("/hoy");
+  await page.goto(`/hoy?q=${encodeURIComponent(E.nombre)}`);
   const fila = page.getByRole("row").filter({ hasText: E.nombre });
   await expect(fila).toHaveCount(1);
   await expect(fila).toContainText("desconectado, según el proveedor");

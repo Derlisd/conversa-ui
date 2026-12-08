@@ -36,6 +36,8 @@ export type ResultadoPersona = {
   rol: string;
   rolPedido: string;
   creada: boolean;
+  /** La persona estaba bloqueada (dada de baja global) y volvió a entrar. */
+  reactivada?: boolean;
   /** Sólo si el servidor la generó para una persona nueva. Se muestra una vez. */
   passwordGenerada?: string;
 };
@@ -47,7 +49,7 @@ export type EstadoPersona = {
 };
 
 type RespuestaEmpresa = { id: string };
-type RespuestaPersona = { email: string; rol: string; creada: boolean; password_generada?: string };
+type RespuestaPersona = { email: string; rol: string; creada: boolean; reactivada?: boolean; password_generada?: string };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ROLES = ["ADMIN", "AGENTE"];
@@ -131,6 +133,7 @@ export async function altaPersona(_previo: EstadoPersona, formData: FormData): P
       rol: respuesta.rol,
       rolPedido: rol,
       creada: respuesta.creada,
+      ...(respuesta.reactivada ? { reactivada: true } : {}),
       ...(respuesta.password_generada ? { passwordGenerada: respuesta.password_generada } : {}),
     },
   };

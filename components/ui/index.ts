@@ -40,3 +40,4 @@ export { CajaSecreto } from "./CajaSecreto";
 export { useHidratado } from "./useHidratado";
 export { useAlOcultarse, useRemontarAlOcultarse } from "./useAlOcultarse";
 export { BotonEnviar } from "./BotonEnviar";
+export { MenuAcciones, type AccionMenu } from "./MenuAcciones";

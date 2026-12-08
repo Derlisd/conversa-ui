@@ -82,7 +82,7 @@ describe("Resultado: persona que ya existía", () => {
     expect(texto).toContain("ya existía");
     expect(texto).toContain("con el rol ADMIN");
     expect(texto).toContain("Pediste AGENTE, pero ya tenía ADMIN");
-    expect(texto).toContain("todavía no hay camino");
+    expect(texto).toContain("Cambiar rol");
     expect(contenedor.querySelector("code")).toBeNull();
     expect(boton("Copiar")).toBeUndefined();
   });
@@ -90,5 +90,15 @@ describe("Resultado: persona que ya existía", () => {
   it("si el rol coincide con el pedido, no avisa de nada que no pasó", () => {
     dibujar({ ...existente, rolPedido: "ADMIN" });
     expect(contenedor.textContent).not.toContain("Pediste");
+  });
+});
+
+describe("Resultado: persona bloqueada que vuelve a entrar", () => {
+  it("muestra la contraseña nueva (una vez) aunque no sea una persona creada", () => {
+    dibujar({ email: "ana@ejemplo.com", rol: "AGENTE", rolPedido: "AGENTE", creada: false, reactivada: true, passwordGenerada: INVENTADA });
+    const texto = contenedor.textContent ?? "";
+    expect(texto).toContain("Persona reactivada");
+    expect(texto).toContain("Estaba bloqueada");
+    expect(contenedor.querySelector("code")?.textContent).toBe(INVENTADA);
   });
 });

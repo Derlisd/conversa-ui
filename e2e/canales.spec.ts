@@ -67,15 +67,16 @@ const verificaciones = () => Number(escalar(`SELECT count(*) FROM operador_audit
 const huellaDeCredenciales = (id: string) => escalar(`SELECT md5(credenciales_cifradas) FROM canales WHERE id = '${id}';`);
 
 test("lista los canales de una empresa, con sus identificadores en mono", async ({ page }) => {
-  await page.goto("/empresas");
-  await page.getByRole("row").filter({ hasText: A.nombre }).getByRole("link", { name: "Canales" }).click();
+  await page.goto(`/empresas?q=${encodeURIComponent(A.nombre)}`);
+  await page.getByRole("link", { name: A.nombre }).filter({ visible: true }).click();
+  await page.getByRole("navigation", { name: "Pestañas de la empresa" }).getByRole("link", { name: "Canales" }).click();
   await expect(page).toHaveURL(new RegExp(`/empresas/${A.id}/canales$`));
   await expect(page.getByRole("heading", { name: "Canales", level: 1 })).toBeVisible();
   await expect(page.locator("b", { hasText: A.nombre }).locator("visible=true")).toBeVisible();
 
   const sembrado = ficha(page, `sembrado-${A.id.slice(0, 8)}`);
   await expect(sembrado).toHaveCount(1);
-  await expect(sembrado.getByRole("heading", { name: "META_CLOUD" })).toBeVisible();
+  await expect(sembrado.getByRole("heading", { name: "WhatsApp (Meta)" })).toBeVisible();
   // Identificador y UUID en la fuente de datos real (IBM Plex Mono: "monospace" del fallback no cuenta) y con cifras alineadas (§7).
   for (const valor of [`sembrado-${A.id.slice(0, 8)}`, (await sembrado.getByText(/^[0-9a-f-]{36}$/).innerText()).trim()]) {
     const estilo = await sembrado.getByText(valor, { exact: true }).evaluate((el) => ({ f: getComputedStyle(el).fontFamily.toLowerCase(), n: getComputedStyle(el).fontVariantNumeric }));
@@ -102,7 +103,7 @@ test("da de alta un canal EVOLUTION_CLOUD por el formulario de credenciales", as
   await expect(page.getByRole("heading", { name: "Dar de alta un canal", level: 1 })).toBeVisible();
   try {
     // VENTANA PELIGROSA: las credenciales están tipeadas. Sin matchers de `expect`.
-    await elegir(page, "Proveedor", "EVOLUTION_CLOUD");
+    await elegir(page, "Proveedor", "WhatsApp (Evolution Cloud)");
     await page.getByRole("textbox", { name: "Identificador", exact: true }).fill(IDENT_EVO);
     await page.getByLabel("URL base").locator("visible=true").fill("https://evolution.invalid");
     await page.getByLabel("API key").locator("visible=true").fill(ACCESS);
@@ -142,7 +143,7 @@ test("con WhatsApp/META_CLOUD el alta es la guiada: id de la cuenta, id del núm
   await page.goto(`${URL_LISTA}/nuevo`);
   // WhatsApp y META_CLOUD son lo que viene elegido; no se envía nada a Meta.
   await expect(page.getByLabel("Tipo", { exact: true }).locator("visible=true")).toContainText("WhatsApp");
-  await expect(page.getByLabel("Proveedor", { exact: true }).locator("visible=true")).toContainText("META_CLOUD");
+  await expect(page.getByLabel("Proveedor", { exact: true }).locator("visible=true")).toContainText("WhatsApp (Meta)");
   await expect(page.getByLabel("Id de la cuenta de WhatsApp (WABA)").locator("visible=true")).toHaveAttribute("name", "waba_id");
   await expect(page.getByLabel("Id del número").locator("visible=true")).toHaveAttribute("name", "phone_number_id");
   await expect(page.getByLabel("Token del negocio del cliente").locator("visible=true")).toHaveAttribute("type", "password");
@@ -150,7 +151,7 @@ test("con WhatsApp/META_CLOUD el alta es la guiada: id de la cuenta, id del núm
   // Y ya no pide las credenciales a mano.
   await expect(page.getByLabel("App secret")).toHaveCount(0);
   // Con otro proveedor vuelve el formulario de credenciales.
-  await elegir(page, "Proveedor", "EVOLUTION_CLOUD");
+  await elegir(page, "Proveedor", "WhatsApp (Evolution Cloud)");
   await expect(page.getByLabel("API key").locator("visible=true")).toBeVisible();
   await expect(page.getByLabel("Token del negocio del cliente")).toHaveCount(0);
 });
@@ -158,7 +159,7 @@ test("con WhatsApp/META_CLOUD el alta es la guiada: id de la cuenta, id del núm
 test("un proveedor que no corresponde al tipo se rechaza", async ({ page }) => {
   await page.goto(`${URL_LISTA}/nuevo`);
   // EVOLUTION_BAILEYS nunca envía solo, y es lo único que la consola dice al respecto: se ve con ese proveedor y no con otro.
-  await elegir(page, "Proveedor", "EVOLUTION_BAILEYS");
+  await elegir(page, "Proveedor", "WhatsApp (Evolution)");
   await expect(page.getByText("nunca envía solo").locator("visible=true")).toBeVisible();
   let mensaje = "";
   try {

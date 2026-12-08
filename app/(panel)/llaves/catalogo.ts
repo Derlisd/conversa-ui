@@ -19,3 +19,14 @@ export const TIPOS_DE_CANAL = [
 
 export const etiquetaDePermiso = (valor: string): string => PERMISOS.find((p) => p.valor === valor)?.etiqueta ?? valor;
 export const etiquetaDeTipo = (valor: string): string => TIPOS_DE_CANAL.find((t) => t.valor === valor)?.etiqueta ?? valor;
+
+/** Los filtros de la lista (`?estado=`). Lo que no sea uno de estos vale «activas», que es lo que la API da por defecto. */
+export const FILTROS_DE_LLAVES = [
+  { valor: "activas", etiqueta: "Activas" },
+  { valor: "revocadas", etiqueta: "Revocadas" },
+  { valor: "todas", etiqueta: "Todas" },
+] as const;
+
+export function estadoDeLlaves(param: string | string[] | undefined): (typeof FILTROS_DE_LLAVES)[number]["valor"] {
+  return FILTROS_DE_LLAVES.find((f) => f.valor === param)?.valor ?? "activas";
+}

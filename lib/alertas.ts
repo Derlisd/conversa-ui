@@ -167,7 +167,7 @@ const NOMBRE_PROVEEDOR: Record<string, string> = {
 const nombresDeCanales = (cs: CanalTablero[]): string => {
   const cuenta = new Map<string, number>();
   for (const c of cs) {
-    const etiqueta = `${nombreDeTipo(c.tipo)} (${nombreDeProveedor(c.proveedor)})`;
+    const etiqueta = nombreDeCanal(c.tipo, c.proveedor);
     cuenta.set(etiqueta, (cuenta.get(etiqueta) ?? 0) + 1);
   }
   return [...cuenta].map(([etiqueta, n]) => (n === 1 ? etiqueta : `${n} ${etiqueta}`)).join(", ");
@@ -180,6 +180,9 @@ const NOMBRE_TIPO: Record<string, string> = { WHATSAPP: "WhatsApp", SMS: "SMS", 
 export const nombreDeTipo = (tipo: string): string => NOMBRE_TIPO[tipo] ?? tipo;
 /** Un proveedor que no se conoce se dice tal cual, igual que `nombreDeTipo`. */
 export const nombreDeProveedor = (proveedor: string): string => NOMBRE_PROVEEDOR[proveedor] ?? proveedor;
+
+/** El canal como lo lee una persona: «WhatsApp (Meta)», «SMS (Twilio)», «Email (SMTP)». Un valor que no se conoce se dice tal cual. */
+export const nombreDeCanal = (tipo: string, proveedor: string): string => `${nombreDeTipo(tipo)} (${nombreDeProveedor(proveedor)})`;
 
 const entero = (n: number) => new Intl.NumberFormat("es-PY").format(n);
 

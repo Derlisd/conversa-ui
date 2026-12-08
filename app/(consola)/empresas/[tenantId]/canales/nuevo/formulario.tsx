@@ -1,9 +1,11 @@
 "use client";
 
+import { IdentidadEmpresa } from "@/componentes/identidad-empresa";
 import { useRouter } from "next/navigation";
 import { useActionState, useState } from "react";
 import { Radio } from "lucide-react";
 import { Button, Campo, Input, Nota, PaginaFormulario, Select, SelectContent, useRemontarAlOcultarse, SelectItem, SelectTrigger, SelectValue, SeccionFormulario } from "@/components/ui";
+import { nombreDeCanal } from "@/lib/alertas";
 import { AltaWhatsapp } from "./alta-whatsapp";
 import { altaCanal, type EstadoAlta } from "../acciones";
 import { CAMPOS, ETIQUETA_TIPO, PROVEEDORES_POR_TIPO, TIPOS, esProveedor, esTipo, type Proveedor, type Tipo } from "../campos";
@@ -14,7 +16,7 @@ import { CAMPOS, ETIQUETA_TIPO, PROVEEDORES_POR_TIPO, TIPOS, esProveedor, esTipo
  * error: no vuelven del servidor. El verify token NO se pide ni se muestra acá: lo genera la API y
  * se lee después, con su botón, en la lista de canales.
  */
-export function FormularioCanal({ tenantId, nombreEmpresa }: { tenantId: string; nombreEmpresa: string }) {
+export function FormularioCanal({ tenantId, nombreEmpresa, slug, ruc }: { tenantId: string; nombreEmpresa: string; slug: string; ruc: string | null }) {
   const router = useRouter();
   const [estado, accion, pendiente] = useActionState<EstadoAlta, FormData>(altaCanal, {});
   const [tipo, setTipo] = useState<Tipo>(esTipo(estado.valores?.tipo ?? "") ? (estado.valores!.tipo as Tipo) : "WHATSAPP");
@@ -41,6 +43,7 @@ export function FormularioCanal({ tenantId, nombreEmpresa }: { tenantId: string;
       descripcion={
         <>
           en <b>{nombreEmpresa}</b>
+            <IdentidadEmpresa slug={slug} ruc={ruc} />
         </>
       }
       etiquetaVolver="Volver a Canales"
@@ -63,13 +66,13 @@ export function FormularioCanal({ tenantId, nombreEmpresa }: { tenantId: string;
         </Campo>
         <Campo etiqueta="Proveedor" ayuda={proveedor === "EVOLUTION_BAILEYS" ? "Este proveedor nunca envía solo: cada mensaje lo manda una persona." : undefined}>
           <Select value={proveedor} onValueChange={(v) => setProveedor(v as Proveedor)}>
-            <SelectTrigger className="w-full font-mono">
+            <SelectTrigger className="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
               {PROVEEDORES_POR_TIPO[tipo].map((p) => (
                 <SelectItem key={p} value={p}>
-                  {p}
+                  {nombreDeCanal(tipo, p)}
                 </SelectItem>
               ))}
             </SelectContent>

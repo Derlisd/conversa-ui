@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ leerEmpresas: vi.fn(), leerBandeja: vi.fn() }));
+const mocks = vi.hoisted(() => ({ leerEmpresa: vi.fn(), leerBandeja: vi.fn() }));
 vi.mock("@/lib/operador", () => mocks);
 vi.mock("next/navigation", () => ({
   notFound: () => {
@@ -19,7 +19,7 @@ const texto = (h: string) => h.replace(/<[^>]*>/g, " ");
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.leerEmpresas.mockResolvedValue([{ id: T, nombre: "Cliente SA" }]);
+  mocks.leerEmpresa.mockResolvedValue({ id: T, nombre: "Cliente SA" });
 });
 
 describe("pantalla Bandeja", () => {
@@ -54,7 +54,7 @@ describe("pantalla Bandeja", () => {
   });
 
   it("una empresa que no está en la lista del operador da 404 sin pedir la bandeja", async () => {
-    mocks.leerEmpresas.mockResolvedValue([]);
+    mocks.leerEmpresa.mockRejectedValue(new Error("NOT_FOUND"));
     await expect(pantalla()).rejects.toThrow("NOT_FOUND");
     expect(mocks.leerBandeja).not.toHaveBeenCalled();
   });

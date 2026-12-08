@@ -20,7 +20,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { ErrorApi } from "@/lib/api";
-import { crearEmpresa } from "./acciones";
+import { altaPersona, crearEmpresa } from "./acciones";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -43,5 +43,26 @@ describe("crearEmpresa", () => {
   it("un 409 NO redirige: vuelve al formulario con su mensaje", async () => {
     mocks.apiFetch.mockRejectedValue(new ErrorApi(409, null, "/operador/empresas"));
     await expect(crearEmpresa({}, formulario())).resolves.toMatchObject({ error: "Ya existe una empresa con ese slug. Elegí otro." });
+  });
+});
+
+describe("altaPersona", () => {
+  const alta = () => {
+    const f = new FormData();
+    f.set("tenant_id", "11111111-1111-4111-8111-111111111111");
+    f.set("email", "ana@ejemplo.com");
+    f.set("rol", "AGENTE");
+    return f;
+  };
+  it("una persona bloqueada que vuelve a entrar trae `reactivada` y su contraseña nueva", async () => {
+    mocks.apiFetch.mockResolvedValue({ email: "ana@ejemplo.com", rol: "AGENTE", creada: false, reactivada: true, password_generada: "Inventada-1" });
+    const r = await altaPersona({}, alta());
+    expect(r.resultado).toMatchObject({ creada: false, reactivada: true, passwordGenerada: "Inventada-1" });
+  });
+  it("una persona que ya estaba no trae `reactivada`", async () => {
+    mocks.apiFetch.mockResolvedValue({ email: "ana@ejemplo.com", rol: "ADMIN", creada: false });
+    const r = await altaPersona({}, alta());
+    expect(r.resultado).not.toHaveProperty("reactivada");
+    expect(r.resultado?.rol).toBe("ADMIN");
   });
 });

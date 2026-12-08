@@ -1,26 +1,18 @@
+import { IdentidadEmpresa } from "@/componentes/identidad-empresa";
 import Link from "next/link";
-import { notFound } from "next/navigation";
 import { Webhook } from "lucide-react";
 import { Button, Card, EmptyState, Etiqueta, Nota, PageHeader } from "@/components/ui";
 import { formatearFecha, formatearNumero } from "@/lib/formato";
-import { leerEmpresas, leerWebhooksSalientes } from "@/lib/operador";
+import { leerEmpresa, leerWebhooksSalientes } from "@/lib/operador";
 import { DATO, FICHA, LISTA_FICHAS } from "../../../estilos";
 import { Migas } from "../../../migas";
+import { PestanasEmpresa } from "../pestanas";
 import { DarDeBaja } from "./baja";
+import { destino } from "./destino";
 import { RegistroDeBaja } from "./registro-de-baja";
 import { avisoDeBaja } from "./motivo";
 
 export const metadata = { title: "Webhooks de la empresa — Conversa" };
-
-/** Sólo origen y ruta: la consulta o el usuario de una URL pueden llevar un token, y para decidir una baja no hacen falta. */
-function destino(url: string): string {
-  try {
-    const u = new URL(url);
-    return `${u.origin}${u.pathname === "/" ? "" : u.pathname}`;
-  } catch {
-    return "(dirección ilegible)";
-  }
-}
 
 function Cuenta({ rotulo, children }: { rotulo: string; children: React.ReactNode }) {
   return (
@@ -47,8 +39,7 @@ export default async function WebhooksDeEmpresa({
 }) {
   const { tenantId } = await params;
   const { baja } = await searchParams;
-  const empresa = (await leerEmpresas()).find((e) => e.id === tenantId);
-  if (!empresa) notFound();
+  const empresa = await leerEmpresa(tenantId);
   const webhooks = await leerWebhooksSalientes(empresa.id);
   const aviso = avisoDeBaja(baja);
 
@@ -60,6 +51,7 @@ export default async function WebhooksDeEmpresa({
         descripcion={
           <>
             de <b>{empresa.nombre}</b>
+            <IdentidadEmpresa slug={empresa.slug} ruc={empresa.ruc} />
           </>
         }
         acciones={
@@ -68,6 +60,7 @@ export default async function WebhooksDeEmpresa({
           </Button>
         }
       />
+      <PestanasEmpresa tenantId={empresa.id} actual="webhooks" />
       <Nota tono="info">
         Dar de baja un endpoint desactiva el endpoint y cancela sus entregas pendientes y rendidas. Queda registrado quién lo hizo, cuándo y por qué. Las entregas que ya llegaron no se tocan.
       </Nota>

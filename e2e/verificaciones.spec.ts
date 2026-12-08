@@ -109,7 +109,7 @@ test("§11.1 — alta de empresa, de persona y de canal por la pantalla, sin toc
   await page.goto(`/empresas/${tenantId}/canales/nuevo`);
   try {
     // WhatsApp/META_CLOUD tiene su alta guiada (necesita a Meta): el canal de esta prueba es WhatsApp por Evolution.
-    await elegir(page, "Proveedor", "EVOLUTION_CLOUD");
+    await elegir(page, "Proveedor", "WhatsApp (Evolution Cloud)");
     await page.getByRole("textbox", { name: "Identificador", exact: true }).fill(identificador);
     await page.getByLabel("URL base").locator("visible=true").fill("https://evolution.invalid");
     await page.getByLabel("API key").locator("visible=true").fill(access);
@@ -124,7 +124,7 @@ test("§11.1 — alta de empresa, de persona y de canal por la pantalla, sin toc
   expect(escalar(`SELECT count(*) FROM canales WHERE credenciales_cifradas LIKE '%${access}%';`), "las credenciales están cifradas en la base").toBe("0");
 
   // Y la consola lo muestra, como lo vería una persona: la empresa en "Hoy" con su canal.
-  await page.goto("/hoy");
+  await page.goto(`/hoy?q=${encodeURIComponent(nombre)}`);
   await expect(page.getByRole("table")).toBeVisible();
   const fila = page.getByRole("row").filter({ hasText: nombre });
   await expect(fila).toHaveCount(1);
@@ -140,7 +140,7 @@ test("§11.3 — una entrega rendida por el procesador real (destino no permitid
 
   const alertaDeW = () => alertasDeHoy(page).filter({ hasText: W.nombre }).filter({ hasText: "no están llegando" });
   const abrirHoy = async () => {
-    await page.goto("/hoy");
+    await page.goto(`/hoy?q=${encodeURIComponent(W.nombre)}`);
     await expect(page.getByRole("table")).toBeVisible();
     await expect(page.getByRole("row").filter({ hasText: W.nombre }), "la empresa está en la tabla: la pantalla de verdad").toHaveCount(1);
   };
@@ -215,14 +215,16 @@ test("§11.4 — ninguna pantalla estática con sesión contiene un secreto: HTM
 
   // Cada pantalla con una marca que SÓLO está en ella (el riel y el título del grupo los trae hasta un 404).
   const pantallas: { ruta: string; marca: string }[] = [
-    { ruta: "/hoy", marca: S.nombre },
-    { ruta: "/empresas", marca: S.nombre },
+    { ruta: `/hoy?q=${encodeURIComponent(S.nombre)}`, marca: S.nombre },
+    { ruta: `/empresas?q=${encodeURIComponent(S.nombre)}`, marca: S.nombre },
     { ruta: "/empresas/nueva", marca: "Dar de alta la empresa" },
+    { ruta: `/empresas/${S.id}`, marca: "Dar de alta una persona" },
+    { ruta: "/operadores", marca: "Agregar operador" },
     { ruta: `/empresas/${S.id}/personas`, marca: "Dar de alta a la persona" },
     { ruta: `/empresas/${S.id}/canales`, marca: `sembrado-${S.id.slice(0, 8)}` },
     { ruta: `/empresas/${S.id}/canales/nuevo`, marca: 'name="phone_number_id"' },
     { ruta: `/empresas/${S.id}/entregas?estado=todas`, marca: `data-entrega=` },
-    { ruta: "/consumo", marca: S.nombre },
+    { ruta: `/consumo?q=${encodeURIComponent(S.nombre)}`, marca: S.nombre },
     { ruta: `/consumo?empresa=${S.id}`, marca: "Guardar techo" },
     { ruta: "/cuenta", marca: process.env.E2E_OPERADOR_EMAIL ?? "Tu cuenta" },
     { ruta: `/empresas/${randomUUID()}/canales`, marca: "No encontramos eso" },

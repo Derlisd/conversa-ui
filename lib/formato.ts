@@ -104,6 +104,32 @@ export function inicioDeMes(ahora: Date): Date {
   return new Date(nominal - (comoUtc - nominal));
 }
 
+/**
+ * El instante (UTC) de las 00:00 en Asunción de un día `AAAA-MM-DD` (lo que entrega un `<input type="date">`), o `null` si no es
+ * una fecha real. Mismo cálculo que `inicioDeMes`, para cualquier día.
+ */
+export function inicioDeDia(fecha: string): Date | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(fecha);
+  if (!m) return null;
+  const [anio, mes, dia] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const nominal = Date.UTC(anio, mes - 1, dia);
+  const real = new Date(nominal);
+  if (real.getUTCFullYear() !== anio || real.getUTCMonth() !== mes - 1 || real.getUTCDate() !== dia) return null;
+  const local = partes(real);
+  const comoUtc = Date.UTC(Number(local.anio), local.mes - 1, Number(local.dia), Number(local.hora), Number(local.minuto));
+  return new Date(nominal - (comoUtc - nominal));
+}
+
+/** El último milisegundo de ese día en Asunción (para un `hasta` inclusivo), o `null` si no es una fecha real. */
+export function finDeDia(fecha: string): Date | null {
+  const inicio = inicioDeDia(fecha);
+  if (!inicio) return null;
+  // 25 h después cae siempre dentro del día siguiente, haya o no cambio de hora: se normaliza a su 00:00.
+  const siguiente = new Date(inicio.getTime() + 25 * 3600_000);
+  const sig = inicioDeDia(`${siguiente.toLocaleDateString("en-CA", { timeZone: ZONA })}`);
+  return sig ? new Date(sig.getTime() - 1) : null;
+}
+
 export type PeriodoDeConsumo = "actual" | "anterior";
 
 /**
@@ -121,13 +147,18 @@ export function rangoDePeriodo(cual: PeriodoDeConsumo, ahora: Date): { desde: Da
 
 /**
  * El encabezado de "Hoy": cuántas empresas hay y cuántas (empresas, no alertas) necesitan algo. `servicioConAlerta`: hay
- * una alerta que no es de ninguna empresa (la sonda). No cuenta como empresa, pero el texto no puede afirmar que nada
+ * una alerta que no es de ninguna empresa (la sonda). `completo` false: la lista está paginada y sólo se conocen las de la página. No cuenta como empresa, pero el texto no puede afirmar que nada
  * necesita atención con una alerta urgente justo debajo.
  */
-export function resumenDeHoy(empresas: number, conAlerta: number, servicioConAlerta = false): string {
+export function resumenDeHoy(empresas: number, conAlerta: number, servicioConAlerta = false, completo = true): string {
   if (empresas === 0) return "Todavía no hay ninguna empresa dada de alta.";
   const total = empresas === 1 ? "Una empresa conectada." : `${cantidadEnPalabras(empresas)} empresas conectadas.`;
   const servicio = servicioConAlerta ? " El servicio también necesita que hagas algo." : "";
+  // Con la lista paginada sólo se conocen las alertas de la página (las empresas con alertas vienen primero): no se afirma de las demás.
+  if (!completo) {
+    if (conAlerta === 0) return `${total} Ninguna de las primeras necesita que hagas algo.${servicio}`;
+    return `${total} ${conAlerta === 1 ? "Una" : cantidadEnPalabras(conAlerta)} de las primeras ${conAlerta === 1 ? "necesita" : "necesitan"} que hagas algo.${servicio}`;
+  }
   if (conAlerta === 0) return servicioConAlerta ? `${total} Ninguna empresa necesita que hagas algo, pero el servicio sí.` : `${total} Ninguna necesita que hagas algo.`;
   if (conAlerta === 1) return `${total} Una necesita que hagas algo.${servicio}`;
   return `${total} ${cantidadEnPalabras(conAlerta)} necesitan que hagas algo.${servicio}`;

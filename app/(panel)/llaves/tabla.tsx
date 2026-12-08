@@ -26,7 +26,7 @@ export type FilaLlave = {
  * (`role="status"`) y se le da el foco (ver `useConfirmarFila`). La región se pinta recién cuando hay algo que decir. Antes de
  * hidratar, cada fila ofrece `ConfirmarSinJs` (un POST real). Si la acción falla, el motivo se queda DENTRO del diálogo, que sigue abierto.
  */
-export function TablaLlaves({ filas }: { filas: FilaLlave[] }) {
+export function TablaLlaves({ filas, estado = "activas" }: { filas: FilaLlave[]; estado?: "activas" | "revocadas" | "todas" }) {
   const { region, ...c } = useConfirmarFila<FilaLlave>(revocarLlaveAction, "Revocaste la llave.");
   const hidratado = useHidratado();
 
@@ -80,8 +80,12 @@ export function TablaLlaves({ filas }: { filas: FilaLlave[] }) {
         vacio={
           <EmptyState
             icono={<KeyRound className="size-5" aria-hidden />}
-            titulo="Tu empresa todavía no tiene ninguna llave"
-            descripcion="Creá la primera con el formulario de abajo: con ella un sistema tuyo podrá usar Conversa."
+            titulo={estado === "revocadas" ? "No hay llaves revocadas" : estado === "todas" ? "Tu empresa todavía no tiene ninguna llave" : "No hay llaves activas"}
+            descripcion={
+              estado === "revocadas"
+                ? "Las llaves que revoques van a aparecer acá."
+                : "Creá una con el formulario de abajo: con ella un sistema tuyo podrá usar Conversa."
+            }
           />
         }
       />

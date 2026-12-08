@@ -24,12 +24,12 @@ const MARCO = "flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4
 const DATO = "font-mono";
 
 export function Resultado({ r, oculta, alOcultar }: { r: ResultadoPersona; oculta: boolean; alOcultar: () => void }) {
-  if (r.creada) {
+  if (r.creada || r.passwordGenerada) {
     return (
       <section className={MARCO} aria-label="Resultado">
-        <h2 className="font-display text-base font-semibold">Persona nueva: {r.email}</h2>
+        <h2 className="font-display text-base font-semibold">{r.creada ? "Persona nueva" : "Persona reactivada"}: {r.email}</h2>
         <p>
-          Entra con el rol <b className={DATO}>{r.rol}</b>.
+          {r.creada ? null : "Estaba bloqueada y vuelve a poder entrar, con una contraseña nueva. "}Entra con el rol <b className={DATO}>{r.rol}</b>.
         </p>
         {oculta ? (
           <p className="text-xs text-muted-foreground">La contraseña inicial ya se mostró y no se puede volver a ver.</p>
@@ -52,7 +52,7 @@ export function Resultado({ r, oculta, alOcultar }: { r: ResultadoPersona; ocult
       {distinto ? (
         <Nota tono="warn">
           Pediste <span className={DATO}>{r.rolPedido}</span>, pero ya tenía <span className={DATO}>{r.rol}</span> en esta empresa y ese rol no se cambió.
-          Para cambiar el rol de alguien que ya está todavía no hay camino.
+          Para cambiarlo, usá «Cambiar rol» en la lista de personas de la empresa.
         </Nota>
       ) : null}
     </section>

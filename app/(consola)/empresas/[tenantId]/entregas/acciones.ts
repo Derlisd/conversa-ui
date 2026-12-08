@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ErrorApi, apiFetch } from "@/lib/api";
 import { leerSesion } from "@/lib/sesion";
-import { FILTROS, filtroValido } from "./filtro";
+import { FILTROS, consultaExtra, filtroValido, leerFiltrosExtra } from "./filtro";
 import { prepararLote } from "./lote";
 
 /**
@@ -34,11 +34,12 @@ async function exigirSesion(): Promise<void> {
 
 type Resultado = { reintentadas: number; no_aplicables: number };
 
-function volver(tenantId: string, filtro: string, resultado: string): never {
-  const f = filtroValido(filtro) ?? FILTROS[0];
+function volver(tenantId: string, formData: FormData, resultado: string): never {
+  const f = filtroValido(texto(formData, "estado")) ?? FILTROS[0];
+  const extra = consultaExtra(leerFiltrosExtra({ webhook_id: texto(formData, "webhook_id") || undefined, desde: texto(formData, "desde") || undefined, hasta: texto(formData, "hasta") || undefined }));
   // INERTE hoy (ver `empresas/acciones.ts`): las pantallas son dinámicas y `apiFetch` no cachea.
   revalidatePath(`/empresas/${tenantId}/entregas`);
-  redirect(`/empresas/${tenantId}/entregas?estado=${f}&r=${resultado}`);
+  redirect(`/empresas/${tenantId}/entregas?estado=${f}${extra}&r=${resultado}`);
 }
 
 export async function reintentarUna(_previo: EstadoReintento, formData: FormData): Promise<EstadoReintento> {
@@ -52,7 +53,7 @@ export async function reintentarUna(_previo: EstadoReintento, formData: FormData
   } catch (error) {
     return { error: mensajeDeUna(error) };
   }
-  return volver(tenantId, texto(formData, "estado"), "una");
+  return volver(tenantId, formData, "una");
 }
 
 function mensajeDeUna(error: unknown): string {
@@ -81,7 +82,7 @@ export async function reintentarLote(_previo: EstadoReintento, formData: FormDat
     return { error: mensajeDeLote(error) };
   }
   const entero = (n: unknown) => (Number.isInteger(n) && (n as number) >= 0 ? (n as number) : 0);
-  return volver(tenantId, texto(formData, "estado"), `lote.${entero(resultado.reintentadas)}.${entero(resultado.no_aplicables)}.${omitidas}`);
+  return volver(tenantId, formData, `lote.${entero(resultado.reintentadas)}.${entero(resultado.no_aplicables)}.${omitidas}`);
 }
 
 function mensajeDeLote(error: unknown): string {

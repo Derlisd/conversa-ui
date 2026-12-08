@@ -4,6 +4,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ErrorApi, apiFetch } from "@/lib/api";
 import { leerSesion } from "@/lib/sesion";
+import { mensajeDeApi } from "@/lib/mensaje-api";
+import { textoDe, type EstadoAccion } from "../../../accion";
+import { MOTIVO_MAX, MOTIVO_MIN, motivoValido } from "../webhooks/motivo";
 import type { PlantillaAviso } from "@/lib/operador";
 import { CAMPOS, PROVEEDORES_POR_TIPO, esProveedor, esTipo, type Proveedor } from "./campos";
 
@@ -270,4 +273,33 @@ export async function altaWhatsapp(_previo: EstadoAltaWhatsapp, formData: FormDa
   } catch (error) {
     return { valores, ...errorDeAltaWhatsapp(error) };
   }
+}
+
+/** Baja lógica de un canal, con motivo (3 a 200 caracteres). Los ids vienen atados con `bind`. */
+export async function bajaCanal(tenantId: string, canalId: string, _previo: EstadoAccion, formData: FormData): Promise<EstadoAccion> {
+  await exigirSesion();
+  if (!UUID.test(tenantId) || !UUID.test(canalId)) return { error: SIN_CANAL };
+  const motivo = motivoValido(textoDe(formData, "motivo"));
+  if (motivo === null) return { error: `Escribí el motivo (de ${MOTIVO_MIN} a ${MOTIVO_MAX} caracteres): queda registrado con tu nombre y la fecha.` };
+  return cambiarCanal(tenantId, canalId, "baja", { motivo }, "No pudimos dar de baja el canal ahora. Recargá la pantalla para ver cómo quedó y probá de nuevo.");
+}
+
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- firma fija (previo, datos) de `useActionState`
+export async function reactivarCanal(tenantId: string, canalId: string, _previo: EstadoAccion, _formData: FormData): Promise<EstadoAccion> {
+  await exigirSesion();
+  if (!UUID.test(tenantId) || !UUID.test(canalId)) return { error: SIN_CANAL };
+  return cambiarCanal(tenantId, canalId, "reactivar", undefined, "No pudimos reactivar el canal ahora. Recargá la pantalla para ver cómo quedó y probá de nuevo.");
+}
+
+const SIN_CANAL = "Ese canal ya no existe en esta empresa. Recargá la pantalla.";
+
+async function cambiarCanal(tenantId: string, canalId: string, accion: "baja" | "reactivar", cuerpo: object | undefined, falla: string): Promise<EstadoAccion> {
+  try {
+    await apiFetch(`/operador/empresas/${tenantId}/canales/${canalId}/${accion}`, { method: "POST", ...(cuerpo ? { body: JSON.stringify(cuerpo) } : {}) });
+  } catch (error) {
+    return { error: mensajeDeApi(error, falla, { 404: SIN_CANAL }) };
+  }
+  revalidatePath(`/empresas/${tenantId}/canales`);
+  revalidatePath("/hoy");
+  return { ok: true };
 }

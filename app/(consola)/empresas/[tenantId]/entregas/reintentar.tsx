@@ -5,13 +5,16 @@ import { Button } from "@/components/ui";
 import { reintentarLote, reintentarUna, type EstadoReintento } from "./acciones";
 
 /** Reintentar UNA entrega rendida: un botón por fila. El éxito redirige (ver `acciones.ts`). */
-export function ReintentarUna({ tenantId, entregaId, filtro }: { tenantId: string; entregaId: string; filtro: string }) {
+export function ReintentarUna({ tenantId, entregaId, filtro, extra = {} }: { tenantId: string; entregaId: string; filtro: string; extra?: Record<string, string> }) {
   const [estado, accion, pendiente] = useActionState<EstadoReintento, FormData>(reintentarUna, {});
   return (
     <form action={accion} className="grid justify-items-end gap-1.5 @max-[40rem]:justify-items-start">
       <input type="hidden" name="tenant_id" value={tenantId} />
       <input type="hidden" name="entrega_id" value={entregaId} />
       <input type="hidden" name="estado" value={filtro} />
+      {Object.entries(extra).map(([k, v]) => (
+        <input key={k} type="hidden" name={k} value={v} />
+      ))}
       <Button type="submit" variant="outline" size="sm" disabled={pendiente}>
         {pendiente ? "Reintentando…" : "Reintentar"}
       </Button>
@@ -35,6 +38,7 @@ export function ReintentarLote({
   omitidas,
   fueraDePagina,
   filtro,
+  extra = {},
 }: {
   tenantId: string;
   ids: string[];
@@ -43,6 +47,8 @@ export function ReintentarLote({
   /** Rendidas que existen pero están en otra página de la lista: el botón no las alcanza y lo dice. */
   fueraDePagina: number;
   filtro: string;
+  /** Los otros filtros de la lista (endpoint y días): vuelven en la URL tras reintentar. */
+  extra?: Record<string, string>;
 }) {
   const [estado, accion, pendiente] = useActionState<EstadoReintento, FormData>(reintentarLote, {});
   const hay = ids.length + omitidas + fueraDePagina;
@@ -51,6 +57,9 @@ export function ReintentarLote({
     <form action={accion} className="grid justify-items-end gap-2">
       <input type="hidden" name="tenant_id" value={tenantId} />
       <input type="hidden" name="estado" value={filtro} />
+      {Object.entries(extra).map(([k, v]) => (
+        <input key={k} type="hidden" name={k} value={v} />
+      ))}
       {ids.map((id) => (
         <input key={id} type="hidden" name="entrega_ids" value={id} />
       ))}

@@ -1,5 +1,6 @@
 "use client";
 
+import { IdentidadEmpresa } from "@/componentes/identidad-empresa";
 import { useRouter } from "next/navigation";
 import { useActionState, useState } from "react";
 import { UserPlus } from "lucide-react";
@@ -7,7 +8,7 @@ import { Button, Campo, useRemontarAlOcultarse, Input, Nota, PaginaFormulario, S
 import { altaPersona, type EstadoPersona } from "../../acciones";
 import { Resultado } from "./resultado";
 
-type Props = { tenantId: string; nombreEmpresa: string; empresaNueva: boolean };
+type Props = { tenantId: string; nombreEmpresa: string; slug: string; ruc: string | null; empresaNueva: boolean };
 
 /** Al salir de la pantalla (Activity) se remonta el formulario: la contraseña mostrada una vez no reaparece con «Atrás». */
 export function FormularioPersona(props: Props) {
@@ -15,26 +16,27 @@ export function FormularioPersona(props: Props) {
   return <Formulario key={ronda} {...props} />;
 }
 
-function Formulario({ tenantId, nombreEmpresa, empresaNueva }: Props) {
+function Formulario({ tenantId, nombreEmpresa, slug, ruc, empresaNueva }: Props) {
   const router = useRouter();
   const [estado, accion, pendiente] = useActionState<EstadoPersona, FormData>(altaPersona, {});
   // Guarda QUÉ estado ya se ocultó, para que un resultado nuevo vuelva a mostrarse.
   const [ocultado, setOcultado] = useState<EstadoPersona | null>(null);
   const resultado = estado.resultado;
   const [rol, setRol] = useState("ADMIN");
-  const volver = () => router.push("/empresas");
+  const volver = () => router.push(`/empresas/${tenantId}`);
 
   return (
     <form action={accion}>
       <PaginaFormulario
-        eyebrow="Empresas"
+        eyebrow="Empresa"
         titulo="Dar de alta una persona"
         descripcion={
           <>
             en <b>{nombreEmpresa}</b>
+            <IdentidadEmpresa slug={slug} ruc={ruc} />
           </>
         }
-        etiquetaVolver="Volver a Empresas"
+        etiquetaVolver="Volver a la empresa"
         onVolver={volver}
         acciones={
           <>
@@ -59,7 +61,7 @@ function Formulario({ tenantId, nombreEmpresa, empresaNueva }: Props) {
           <Campo etiqueta="Email" requerido>
             <Input name="email" type="email" required autoComplete="off" defaultValue={estado.email ?? ""} />
           </Campo>
-          <Campo etiqueta="Rol" ayuda="Sólo cuenta si la persona todavía no estaba en esta empresa. Cambiar el rol de alguien que ya está no se puede desde acá.">
+          <Campo etiqueta="Rol" ayuda="Es el rol con el que entra a esta empresa. Si la persona ya estaba, conserva el suyo: se cambia desde la ficha de la empresa.">
             {/* Radix crea su <select> nativo recién al hidratar: lo que viaja sale de este hidden, que ya viene en el HTML. */}
             <input type="hidden" name="rol" value={rol} />
             <Select value={rol} onValueChange={setRol}>

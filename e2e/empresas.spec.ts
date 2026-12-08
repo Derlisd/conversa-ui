@@ -78,7 +78,9 @@ test("da de alta una empresa con nombre, slug y ruc", async ({ page }) => {
 
   // La lista la muestra, con el RUC y el slug en mono y las cifras alineadas (§7).
   await page.goto("/empresas");
-  const fila = page.getByRole("row").filter({ hasText: NOMBRE_A });
+  // Con muchas empresas la lista pagina: se la busca por nombre.
+  await page.getByRole("textbox", { name: "Buscar empresas" }).filter({ visible: true }).fill(NOMBRE_A);
+  const fila = page.getByRole("row").filter({ hasText: NOMBRE_A }).filter({ visible: true });
   await expect(fila).toHaveCount(1);
   await expect(fila).toContainText(SLUG_A);
   const ruc = fila.getByRole("cell").nth(1);
@@ -96,6 +98,8 @@ test("da de alta una empresa con nombre, slug y ruc", async ({ page }) => {
   // `revalidatePath("/hoy")` de `acciones.ts`, que hoy es inerte (ver el comentario ahí): sacarla no pone nada rojo.
   await page.goto("/hoy");
   await expect(page.getByRole("table")).toBeVisible();
+  // «Hoy» también pagina en el servidor: la empresa nueva se busca por nombre.
+  await page.getByRole("textbox", { name: "Buscar empresas" }).filter({ visible: true }).fill(NOMBRE_A);
   await expect(page.getByRole("row").filter({ hasText: NOMBRE_A })).toHaveCount(1);
 });
 
@@ -115,10 +119,12 @@ test("el slug reservado del operador se rechaza", async ({ page }) => {
   await expect(page).toHaveURL(/\/empresas\/nueva$/);
 });
 
-/** Va a la pantalla de alta de personas de la empresa A, por la lista (como lo haría una persona). */
+/** Va a la pantalla de alta de personas de la empresa A, por la lista y la ficha (como lo haría una persona). */
 async function irAAltaDePersona(page: Page) {
-  await page.goto("/empresas");
-  await page.getByRole("row").filter({ hasText: NOMBRE_A }).getByRole("link", { name: "Dar de alta una persona" }).click();
+  await page.goto(`/empresas?q=${encodeURIComponent(NOMBRE_A)}`);
+  await page.getByRole("link", { name: NOMBRE_A }).filter({ visible: true }).click();
+  await expect(page.getByRole("heading", { name: NOMBRE_A, level: 1 })).toBeVisible();
+  await page.getByRole("link", { name: "Dar de alta una persona" }).click();
   await expect(page.getByRole("heading", { name: "Dar de alta una persona", level: 1 })).toBeVisible();
 }
 
@@ -196,7 +202,7 @@ test("dar de alta a alguien que ya existe avisa que se le agregó la membresía 
   // Muestra el rol que QUEDÓ, y lo dice claro.
   await expect(resultado).toContainText("con el rol ADMIN");
   await expect(resultado).toContainText("Pediste AGENTE, pero ya tenía ADMIN");
-  await expect(resultado).toContainText("todavía no hay camino");
+  await expect(resultado).toContainText("Cambiar rol");
   // No inventa un lugar para una contraseña que no hay, ni dice que se actualizó nada.
   await expect(resultado.getByLabel("Contraseña inicial")).toHaveCount(0);
   await expect(resultado.getByRole("button", { name: "Copiar" })).toHaveCount(0);
