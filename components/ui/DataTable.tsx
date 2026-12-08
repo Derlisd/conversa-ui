@@ -68,7 +68,7 @@ interface Props<T> {
   onFilaClick?: (fila: T) => void;
   /** Clase extra de una fila (ej. atenuar las inactivas). */
   claseFila?: (fila: T) => string | undefined;
-  paginacion?: { pagina: number; totalPaginas: number; onCambiar: (pagina: number) => void };
+  paginacion?: { pagina: number; totalPaginas: number; onCambiar: (pagina: number) => void; /** Con él, Anterior/Siguiente son enlaces reales (andan sin JavaScript). */ href?: (pagina: number) => string };
   /**
    * Contenido de la barra superior de la tabla, normalmente <FilterBar plana>.
    * Los filtros van acá (no en una tarjeta aparte) para ganar altura en notebooks.
@@ -385,29 +385,45 @@ export function DataTable<T>({
             {paginacion && paginacion.totalPaginas > 1 && (
               <nav className="flex items-center gap-1">
                 <span className="me-1 text-xs text-muted-foreground tabular-nums">{`Página ${paginacion.pagina} de ${paginacion.totalPaginas}`}</span>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label={"Anterior"}
-                  disabled={paginacion.pagina <= 1}
-                  onClick={() => paginacion.onCambiar(paginacion.pagina - 1)}
-                >
+                <BotonPagina paginacion={paginacion} destino={paginacion.pagina - 1} etiqueta="Anterior" deshabilitado={paginacion.pagina <= 1}>
                   <ChevronLeft aria-hidden />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label={"Siguiente"}
-                  disabled={paginacion.pagina >= paginacion.totalPaginas}
-                  onClick={() => paginacion.onCambiar(paginacion.pagina + 1)}
-                >
+                </BotonPagina>
+                <BotonPagina paginacion={paginacion} destino={paginacion.pagina + 1} etiqueta="Siguiente" deshabilitado={paginacion.pagina >= paginacion.totalPaginas}>
                   <ChevronRight aria-hidden />
-                </Button>
+                </BotonPagina>
               </nav>
             )}
           </div>
         </div>
       )}
     </section>
+  );
+}
+
+type PaginacionDeTabla = { pagina: number; totalPaginas: number; onCambiar: (pagina: number) => void; href?: (pagina: number) => string };
+
+/** Anterior/Siguiente: con `href` un enlace real (sin JS navega; con JS se intercepta y va por `onCambiar`), si no, un botón. */
+function BotonPagina({ paginacion, destino, etiqueta, deshabilitado, children }: { paginacion: PaginacionDeTabla; destino: number; etiqueta: string; deshabilitado: boolean; children: ReactNode }) {
+  if (!paginacion.href || deshabilitado) {
+    return (
+      <Button variant="ghost" size="icon" aria-label={etiqueta} disabled={deshabilitado} onClick={() => paginacion.onCambiar(destino)}>
+        {children}
+      </Button>
+    );
+  }
+  return (
+    <Button asChild variant="ghost" size="icon">
+      <a
+        href={paginacion.href(destino)}
+        aria-label={etiqueta}
+        onClick={(e) => {
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+          e.preventDefault();
+          paginacion.onCambiar(destino);
+        }}
+      >
+        {children}
+      </a>
+    </Button>
   );
 }

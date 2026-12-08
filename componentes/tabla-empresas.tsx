@@ -102,7 +102,7 @@ const columnaAtencion = (atencion: Atencion): Columna<FilaTablero> => ({
 
 type Extra = {
   barra?: ReactNode;
-  paginacion?: { pagina: number; totalPaginas: number; onCambiar: (pagina: number) => void };
+  paginacion?: { pagina: number; totalPaginas: number; onCambiar: (pagina: number) => void; href?: (pagina: number) => string };
   filasPorPagina?: { valor: number; opciones: number[]; alCambiar: (n: number) => void };
   total?: number;
   cargando?: boolean;

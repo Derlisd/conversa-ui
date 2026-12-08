@@ -37,13 +37,14 @@ export function useListado({ ruta, consulta, total, config }: { ruta: string; co
       valor: texto,
       placeholder,
       etiqueta,
+      formulario: { accion: ruta, ocultos: [...new URLSearchParams(hrefDeListado(ruta, consulta, { q: "" }, config).split("?")[1] ?? "").entries()] as [string, string][] },
       onCambiar: (v: string) => {
         setTexto(v);
         if (reloj.current) clearTimeout(reloj.current);
         reloj.current = setTimeout(() => ir({ q: v }, true), v === "" ? 0 : ESPERA_BUSQUEDA_MS);
       },
     }),
-    paginacion: { pagina: consulta.pagina, totalPaginas: totalDePaginas(total, consulta.tamanio), onCambiar: (pagina: number) => ir({ pagina }) },
+    paginacion: { pagina: consulta.pagina, totalPaginas: totalDePaginas(total, consulta.tamanio), onCambiar: (pagina: number) => ir({ pagina }), href: (pagina: number) => hrefDeListado(ruta, consulta, { pagina }, config) },
     filasPorPagina: { valor: consulta.tamanio, opciones: [...TAMANIOS], alCambiar: (n: number) => ir({ tamanio: n }) },
     orden: consulta.orden
       ? { por: consulta.orden, direccion: consulta.dir as DireccionOrden, alCambiar: (por: string, dir: DireccionOrden) => ir({ orden: por, dir }) }

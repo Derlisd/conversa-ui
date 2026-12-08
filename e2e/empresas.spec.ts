@@ -214,3 +214,30 @@ test("una empresa que no existe da 404, no un formulario", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Dar de alta una persona" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "No encontramos eso", level: 1 })).toBeVisible();
 });
+
+test("sin JavaScript se puede buscar y paginar empresas", async ({ browser, baseURL }) => {
+  // `javaScriptEnabled:false` no sirve acá: el layout de la consola va en un Suspense y el contenido llega por streaming con un script
+  // en línea, así que sin JS sólo se ve el aviso «necesita JavaScript» (Ruling P2-H, ver el test de /hoy). Lo que se prueba es la
+  // página SIN HIDRATAR: se cortan los paquetes de React (`/_next/static/**/*.js`), queda el HTML tal cual y navega por GET y enlaces.
+  const contexto = await browser.newContext({ storageState: "e2e/.auth/operador.json" });
+  await contexto.route(/\/_next\/static\/.*\.js/, (ruta) => ruta.abort());
+  try {
+    const pagina = await contexto.newPage();
+    // Paginar: con tamaño 1 y más de una empresa, «Siguiente» es un enlace real.
+    await pagina.goto(`${baseURL}/empresas?tamanio=1`);
+    const primera = (await pagina.getByRole("table").getByRole("link").first().innerText()).trim();
+    await pagina.getByRole("link", { name: "Siguiente" }).click();
+    await expect(pagina).toHaveURL(/pagina=2/);
+    await expect(pagina.getByText("Página 2 de")).toBeVisible();
+    await pagina.getByRole("link", { name: "Anterior" }).click();
+    await expect(pagina.getByText("Página 1 de")).toBeVisible();
+    // Buscar: el formulario GET lleva q y conserva el tamaño.
+    await pagina.getByRole("searchbox", { name: "Buscar empresas" }).or(pagina.getByLabel("Buscar empresas")).fill(primera);
+    await pagina.getByRole("button", { name: "Aplicar búsqueda" }).press("Enter");
+    await expect(pagina).toHaveURL(/q=/);
+    await expect(pagina).toHaveURL(/tamanio=1/);
+    await expect(pagina.getByRole("table").getByRole("link", { name: primera }).first()).toBeVisible();
+  } finally {
+    await contexto.close();
+  }
+});

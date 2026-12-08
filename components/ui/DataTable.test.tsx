@@ -275,3 +275,26 @@ describe("DataTable", () => {
     expect(alCambiar).toHaveBeenCalledWith(50);
   });
 });
+
+describe("DataTable: paginación con href", () => {
+  it("Anterior/Siguiente son enlaces reales; un clic simple va por onCambiar sin navegar", async () => {
+    const onCambiar = vi.fn();
+    render(
+      <UiNueva>
+        <DataTable
+          etiqueta="Facturas"
+          columnas={COLUMNAS}
+          datos={DATOS}
+          getFilaId={(f) => f.id}
+          vacio={<p>vacío</p>}
+          paginacion={{ pagina: 2, totalPaginas: 3, onCambiar, href: (p) => `/x?pagina=${p}` }}
+        />
+      </UiNueva>,
+    );
+    const sig = screen.getByRole("link", { name: "Siguiente" });
+    expect(sig.getAttribute("href")).toBe("/x?pagina=3");
+    expect(screen.getByRole("link", { name: "Anterior" }).getAttribute("href")).toBe("/x?pagina=1");
+    await userEvent.click(sig);
+    expect(onCambiar).toHaveBeenCalledWith(3);
+  });
+});
