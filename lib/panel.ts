@@ -103,6 +103,24 @@ export type LlaveDelPanel = {
   creado_en: string;
 };
 
+export type RolDePersona = "ADMIN" | "AGENTE";
+
+/** Una persona de la empresa (`GET /mi-empresa/personas`). */
+export type PersonaDelPanel = {
+  usuario_id: string;
+  email: string;
+  rol: RolDePersona;
+  alta: string;
+  bloqueada: boolean;
+  ultimo_ingreso: string | null;
+};
+
+/** Sobre de los listados paginados de la API (`q`, `pagina`, `tamanio`, `orden`, `dir`). */
+export type PaginaDeLaApi<T> = { items: T[]; total: number; pagina: number; tamanio: number };
+
+/** Lo que la pantalla de equipo le pide a la API. `rol` vacío = todos. */
+export type ConsultaDePersonas = { q: string; rol: RolDePersona | ""; pagina: number; tamanio: number };
+
 /** Un host del allowlist de salida. La API también manda `tenant_id`: no se tipa porque la pantalla no lo usa. */
 export type HostDelPanel = { id: string; host: string; creado_en: string };
 
@@ -124,6 +142,15 @@ export type WebhookDelPanel = {
 /** Qué llaves lista `GET /api-keys?estado=`: la API devuelve las activas si no se le dice nada. */
 export type EstadoDeLlaves = "activas" | "revocadas" | "todas";
 export const leerMisLlaves = (estado?: EstadoDeLlaves) => leerSeccionDelPanel<LlaveDelPanel[]>(estado ? `/api-keys?estado=${estado}` : "/api-keys");
+/** `GET /mi-empresa/personas` (sólo ADMIN: el AGENTE recibe 403 y va a `/sin-acceso`). Sólo manda los filtros que tienen valor. */
+export function leerMisPersonas(c: ConsultaDePersonas) {
+  const query = new URLSearchParams();
+  if (c.q) query.set("q", c.q);
+  if (c.rol) query.set("rol", c.rol);
+  query.set("pagina", String(c.pagina));
+  query.set("tamanio", String(c.tamanio));
+  return leerSeccionDelPanel<PaginaDeLaApi<PersonaDelPanel>>(`/mi-empresa/personas?${query}`);
+}
 export const leerMisHosts = () => leerSeccionDelPanel<HostDelPanel[]>("/hosts-permitidos");
 export const leerMisWebhooks = () => leerSeccionDelPanel<WebhookDelPanel[]>("/mi-empresa/webhooks-salientes");
 

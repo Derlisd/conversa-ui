@@ -63,6 +63,8 @@ export const config = {
     "/cuenta/:path*",
     "/mi-empresa",
     "/mi-empresa/:path*",
+    "/equipo",
+    "/equipo/:path*",
     "/llaves",
     "/llaves/:path*",
     "/hosts",
