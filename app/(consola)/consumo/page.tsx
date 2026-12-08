@@ -1,3 +1,4 @@
+import { IdentidadEmpresa } from "@/componentes/identidad-empresa";
 import Link from "next/link";
 import { connection } from "next/server";
 import { ChevronLeft } from "lucide-react";
@@ -76,7 +77,9 @@ export default async function Consumo({ searchParams }: { searchParams: Promise<
         <li aria-label={e.nombre}>
           <Card className={cn(FICHA, "border-primary")}>
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="font-display text-base font-semibold text-ink">{e.nombre}</h2>
+              <h2 className="font-display text-base font-semibold text-ink">{e.nombre}
+                <IdentidadEmpresa slug={e.slug} ruc={e.ruc} />
+              </h2>
               <Button asChild variant="outline" size="sm">
                 <Link href={`/empresas/${e.id}`}>Ver la empresa</Link>
               </Button>

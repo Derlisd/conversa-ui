@@ -7,5 +7,5 @@ export default async function NuevoCanal({ params }: { params: Promise<{ tenantI
   const { tenantId } = await params;
   const empresa = await leerEmpresa(tenantId);
 
-  return <FormularioCanal tenantId={empresa.id} nombreEmpresa={empresa.nombre} />;
+  return <FormularioCanal tenantId={empresa.id} nombreEmpresa={empresa.nombre} slug={empresa.slug} ruc={empresa.ruc} />;
 }

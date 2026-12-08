@@ -1,3 +1,4 @@
+import { IdentidadEmpresa } from "@/componentes/identidad-empresa";
 import { Inbox, Users } from "lucide-react";
 import { Card, EmptyState, Etiqueta, Nota, PageHeader } from "@/components/ui";
 import { leerBandeja, leerEmpresa } from "@/lib/operador";
@@ -28,6 +29,7 @@ export default async function BandejaDeEmpresa({ params }: { params: Promise<{ t
         descripcion={
           <>
             de <b>{empresa.nombre}</b>
+            <IdentidadEmpresa slug={empresa.slug} ruc={empresa.ruc} />
           </>
         }
       />

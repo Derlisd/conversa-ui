@@ -1,3 +1,4 @@
+import { IdentidadEmpresa } from "@/componentes/identidad-empresa";
 import Link from "next/link";
 import { Webhook } from "lucide-react";
 import { Button, Card, EmptyState, Etiqueta, Nota, PageHeader } from "@/components/ui";
@@ -50,6 +51,7 @@ export default async function WebhooksDeEmpresa({
         descripcion={
           <>
             de <b>{empresa.nombre}</b>
+            <IdentidadEmpresa slug={empresa.slug} ruc={empresa.ruc} />
           </>
         }
         acciones={

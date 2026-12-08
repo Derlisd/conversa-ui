@@ -19,5 +19,5 @@ export default async function PersonasDeEmpresa({
   const { nueva } = await searchParams;
   const empresa = await leerEmpresa(tenantId);
 
-  return <FormularioPersona tenantId={empresa.id} nombreEmpresa={empresa.nombre} empresaNueva={nueva === "1"} />;
+  return <FormularioPersona tenantId={empresa.id} nombreEmpresa={empresa.nombre} slug={empresa.slug} ruc={empresa.ruc} empresaNueva={nueva === "1"} />;
 }

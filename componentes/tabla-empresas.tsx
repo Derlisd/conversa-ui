@@ -59,7 +59,10 @@ const COLUMNAS: Columna<FilaTablero>[] = [
           {f.nombre}
           {f.estado === "SUSPENDIDO" ? <Etiqueta tono="warn">Suspendida</Etiqueta> : null}
         </div>
-        {f.ruc ? <div className="font-mono text-xs text-muted-foreground">RUC {f.ruc}</div> : null}
+        <div className="font-mono text-xs text-muted-foreground">
+          {f.slug}
+          {f.ruc ? ` · RUC ${f.ruc}` : ""}
+        </div>
       </div>
     ),
   },

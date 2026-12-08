@@ -1,5 +1,6 @@
 "use client";
 
+import { IdentidadEmpresa } from "@/componentes/identidad-empresa";
 import { useRouter } from "next/navigation";
 import { useActionState, useState } from "react";
 import { UserPlus } from "lucide-react";
@@ -7,7 +8,7 @@ import { Button, Campo, useRemontarAlOcultarse, Input, Nota, PaginaFormulario, S
 import { altaPersona, type EstadoPersona } from "../../acciones";
 import { Resultado } from "./resultado";
 
-type Props = { tenantId: string; nombreEmpresa: string; empresaNueva: boolean };
+type Props = { tenantId: string; nombreEmpresa: string; slug: string; ruc: string | null; empresaNueva: boolean };
 
 /** Al salir de la pantalla (Activity) se remonta el formulario: la contraseña mostrada una vez no reaparece con «Atrás». */
 export function FormularioPersona(props: Props) {
@@ -15,7 +16,7 @@ export function FormularioPersona(props: Props) {
   return <Formulario key={ronda} {...props} />;
 }
 
-function Formulario({ tenantId, nombreEmpresa, empresaNueva }: Props) {
+function Formulario({ tenantId, nombreEmpresa, slug, ruc, empresaNueva }: Props) {
   const router = useRouter();
   const [estado, accion, pendiente] = useActionState<EstadoPersona, FormData>(altaPersona, {});
   // Guarda QUÉ estado ya se ocultó, para que un resultado nuevo vuelva a mostrarse.
@@ -32,6 +33,7 @@ function Formulario({ tenantId, nombreEmpresa, empresaNueva }: Props) {
         descripcion={
           <>
             en <b>{nombreEmpresa}</b>
+            <IdentidadEmpresa slug={slug} ruc={ruc} />
           </>
         }
         etiquetaVolver="Volver a la empresa"

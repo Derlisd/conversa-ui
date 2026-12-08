@@ -1,5 +1,6 @@
 "use client";
 
+import { IdentidadEmpresa } from "@/componentes/identidad-empresa";
 import { useRouter } from "next/navigation";
 import { useActionState, useState } from "react";
 import { Radio } from "lucide-react";
@@ -15,7 +16,7 @@ import { CAMPOS, ETIQUETA_TIPO, PROVEEDORES_POR_TIPO, TIPOS, esProveedor, esTipo
  * error: no vuelven del servidor. El verify token NO se pide ni se muestra acá: lo genera la API y
  * se lee después, con su botón, en la lista de canales.
  */
-export function FormularioCanal({ tenantId, nombreEmpresa }: { tenantId: string; nombreEmpresa: string }) {
+export function FormularioCanal({ tenantId, nombreEmpresa, slug, ruc }: { tenantId: string; nombreEmpresa: string; slug: string; ruc: string | null }) {
   const router = useRouter();
   const [estado, accion, pendiente] = useActionState<EstadoAlta, FormData>(altaCanal, {});
   const [tipo, setTipo] = useState<Tipo>(esTipo(estado.valores?.tipo ?? "") ? (estado.valores!.tipo as Tipo) : "WHATSAPP");
@@ -42,6 +43,7 @@ export function FormularioCanal({ tenantId, nombreEmpresa }: { tenantId: string;
       descripcion={
         <>
           en <b>{nombreEmpresa}</b>
+            <IdentidadEmpresa slug={slug} ruc={ruc} />
         </>
       }
       etiquetaVolver="Volver a Canales"

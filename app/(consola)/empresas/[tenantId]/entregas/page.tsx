@@ -1,3 +1,4 @@
+import { IdentidadEmpresa } from "@/componentes/identidad-empresa";
 import Link from "next/link";
 import { Send } from "lucide-react";
 import { Button, Campo, Card, EmptyState, Etiqueta, Nota, PageHeader, type Tono } from "@/components/ui";
@@ -63,7 +64,8 @@ export default async function EntregasDeEmpresa({
         titulo="Entregas"
         descripcion={
           <>
-            de <b>{empresa.nombre}</b> · cada hilo tiene su propia escala: no se comparan largos entre filas
+            de <b>{empresa.nombre}</b>
+            <IdentidadEmpresa slug={empresa.slug} ruc={empresa.ruc} /> · cada hilo tiene su propia escala: no se comparan largos entre filas
           </>
         }
         acciones={lote.enviar.length > 0 ? <ReintentarLote tenantId={empresa.id} ids={lote.enviar} omitidas={lote.omitidas} fueraDePagina={filtro === "RENDIDA" ? total - filas.length : 0} filtro={filtro} extra={extra} /> : null}
