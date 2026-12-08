@@ -78,7 +78,9 @@ test("da de alta una empresa con nombre, slug y ruc", async ({ page }) => {
 
   // La lista la muestra, con el RUC y el slug en mono y las cifras alineadas (§7).
   await page.goto("/empresas");
-  const fila = page.getByRole("row").filter({ hasText: NOMBRE_A });
+  // Con muchas empresas la lista pagina: se la busca por nombre.
+  await page.getByRole("textbox", { name: "Buscar empresas" }).filter({ visible: true }).fill(NOMBRE_A);
+  const fila = page.getByRole("row").filter({ hasText: NOMBRE_A }).filter({ visible: true });
   await expect(fila).toHaveCount(1);
   await expect(fila).toContainText(SLUG_A);
   const ruc = fila.getByRole("cell").nth(1);
