@@ -3,7 +3,7 @@ import { AVISOS, type CodigoAviso } from "./avisos";
 import { FormularioEntrar } from "./formulario";
 import { Card, CardContent, CardDescription, CardHeader, Nota } from "@/components/ui";
 
-export const metadata = { title: "Entrar — Conversa" };
+export const metadata = { title: "Entrar — Novasis Conecta" };
 
 /**
  * Leer `searchParams` es dato dinámico: con `cacheComponents` va dentro de un
@@ -23,8 +23,9 @@ export default function Entrar({ searchParams }: PageProps<"/entrar">) {
       <Card className="w-full max-w-sm">
         <CardHeader>
           <span aria-hidden className="mb-2 grid size-10 place-items-center rounded-xl bg-primary font-display text-lg font-semibold text-primary-foreground">
-            C
+            N
           </span>
+          <p className="font-display text-sm font-semibold text-muted-foreground">Novasis Conecta</p>
           <h1 className="font-display text-xl leading-none font-semibold text-ink">Consola del operador</h1>
           <CardDescription>Entrá con tu email y tu contraseña.</CardDescription>
         </CardHeader>

@@ -10,8 +10,8 @@ export type FilaHost = { id: string; host: string; creado: string };
 
 const consecuenciaDe = (host: string, total: number) =>
   total === 1
-    ? "Es el último host de la lista. Si lo quitás, tu lista queda vacía y Conversa podrá mandar a CUALQUIER destino público, no sólo al que elegiste."
-    : `Conversa dejará de poder mandar a ${host}. Los demás hosts de la lista siguen permitidos.`;
+    ? "Es el último host de la lista. Si lo quitás, tu lista queda vacía y Novasis Conecta podrá mandar a CUALQUIER destino público, no sólo al que elegiste."
+    : `Novasis Conecta dejará de poder mandar a ${host}. Los demás hosts de la lista siguen permitidos.`;
 
 /**
  * La política (qué destinos se permiten) y la lista de hosts, con "Quitar" detrás de un diálogo que dice la consecuencia.

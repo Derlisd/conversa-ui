@@ -6,7 +6,7 @@ import { etiquetaDeEvento } from "./catalogo";
 import { CrearWebhook } from "./crear";
 import { TablaWebhooks, type FilaWebhook } from "./tabla";
 
-export const metadata = { title: "Webhooks — Conversa" };
+export const metadata = { title: "Webhooks — Novasis Conecta" };
 
 /**
  * Lo que la pantalla dice de un endpoint dado de baja: que lo dimos de baja y cuándo, SIN MÁS. No hay motivo ni autor: los
@@ -16,7 +16,7 @@ export const metadata = { title: "Webhooks — Conversa" };
 const TEXTO_DE_BAJA = "Lo dimos de baja";
 
 /**
- * Los endpoints de webhook saliente de MI empresa: a quién le avisa Conversa cuando algo pasa. Una lectura
+ * Los endpoints de webhook saliente de MI empresa: a quién le avisa Novasis Conecta cuando algo pasa. Una lectura
  * (`GET /mi-empresa/webhooks-salientes`): la API no manda el secreto de firma, sólo sus contadores de entregas.
  *
  * A la tabla (Client Component) NO se le pasa el endpoint entero: se eligen a mano los campos que se pintan, ya formateados.

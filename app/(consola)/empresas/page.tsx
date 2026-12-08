@@ -7,7 +7,7 @@ import { leerEmpresasPagina } from "@/lib/operador";
 import { CONFIG_EMPRESAS } from "./config";
 import { ListaEmpresas } from "./lista";
 
-export const metadata = { title: "Empresas — Conversa" };
+export const metadata = { title: "Empresas — Novasis Conecta" };
 
 /**
  * La lista de empresas, paginada en el servidor: búsqueda, filtros y orden viajan en la URL (`?q=&estado=&canales=&orden=&dir=&pagina=`).

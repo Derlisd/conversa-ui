@@ -12,7 +12,7 @@ import { destino } from "./destino";
 import { RegistroDeBaja } from "./registro-de-baja";
 import { avisoDeBaja } from "./motivo";
 
-export const metadata = { title: "Webhooks de la empresa — Conversa" };
+export const metadata = { title: "Webhooks de la empresa — Novasis Conecta" };
 
 function Cuenta({ rotulo, children }: { rotulo: string; children: React.ReactNode }) {
   return (

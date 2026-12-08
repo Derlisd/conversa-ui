@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Gauge } from "lucide-react";
 import { Button, PantallaMensaje } from "@/components/ui";
 
-export const metadata = { title: "Demasiadas consultas — Conversa" };
+export const metadata = { title: "Demasiadas consultas — Novasis Conecta" };
 
 /**
  * La API cortó por throttle (429): `/operador/*` admite una cantidad de requests por minuto, y por D-C toda la

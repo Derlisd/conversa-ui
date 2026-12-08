@@ -7,11 +7,11 @@ import { Migas } from "../../../migas";
 import { PestanasEmpresa } from "../pestanas";
 import { ListaAdministradores } from "./lista-administradores";
 
-export const metadata = { title: "Bandeja de la empresa — Conversa" };
+export const metadata = { title: "Bandeja de la empresa — Novasis Conecta" };
 
 /**
  * La bandeja (Chatwoot) de UNA empresa: si su cuenta existe, quiénes son sus ADMIN y, por cada uno que ya está en
- * Chatwoot, el enlace de ingreso (se muestra una vez). La lectura es sólo de la base de Conversa: con Chatwoot caído
+ * Chatwoot, el enlace de ingreso (se muestra una vez). La lectura es sólo de la base de Novasis Conecta: con Chatwoot caído
  * esta pantalla carga igual; el error aparece recién al pedir un enlace, y sólo ahí.
  *
  * El nombre de la empresa sale de la lista de empresas del operador: un id inventado o ajeno da 404.

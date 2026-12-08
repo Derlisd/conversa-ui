@@ -5,7 +5,7 @@ import { leerMisHosts } from "@/lib/panel";
 import { AgregarHost } from "./agregar";
 import { ListaHosts } from "./lista";
 
-export const metadata = { title: "Hosts permitidos — Conversa" };
+export const metadata = { title: "Hosts permitidos — Novasis Conecta" };
 
 /**
  * Los hosts a los que mi empresa puede mandar (webhooks, adjuntos por URL). Una lectura (`GET /hosts-permitidos`). La regla
@@ -17,7 +17,7 @@ export default async function Hosts() {
   const hosts = await leerMisHosts();
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader titulo="Hosts permitidos" descripcion="A qué destinos puede mandar Conversa en nombre de tu empresa." />
+      <PageHeader titulo="Hosts permitidos" descripcion="A qué destinos puede mandar Novasis Conecta en nombre de tu empresa." />
       <ListaHosts hosts={hosts.map((h) => ({ id: h.id, host: h.host, creado: formatearFecha(h.creado_en) }))} />
       <AgregarHost hosts={hosts.map((h) => h.host)} />
     </div>

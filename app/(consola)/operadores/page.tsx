@@ -5,7 +5,7 @@ import { AltaOperador } from "./alta";
 import { CONFIG_OPERADORES } from "./config";
 import { TablaOperadores } from "./tabla";
 
-export const metadata = { title: "Operadores — Conversa" };
+export const metadata = { title: "Operadores — Novasis Conecta" };
 
 /** Quién puede entrar a esta consola: lista paginada en el servidor, alta por email y baja. */
 export default async function Operadores({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {

@@ -8,17 +8,17 @@ import { etiquetaDeClave } from "@/lib/credenciales";
 import { leerMisCanales, type CanalDelPanel } from "@/lib/panel";
 import { RenovarCredenciales } from "./renovar";
 
-export const metadata = { title: "Canales — Conversa" };
+export const metadata = { title: "Canales — Novasis Conecta" };
 
 /** Lo que la persona puede hacer con SUS credenciales, dicho antes de que lo intente. */
 function Renovacion({ canal }: { canal: CanalDelPanel }) {
   if (canal.credencial_modo === "PLATAFORMA") {
-    return <p className="text-[13px] text-muted-foreground">Las credenciales de este canal las administra Conversa: no hay nada que renovar desde acá.</p>;
+    return <p className="text-[13px] text-muted-foreground">Las credenciales de este canal las administra Novasis Conecta: no hay nada que renovar desde acá.</p>;
   }
   if (!canal.renovable) {
     return (
       <p className="text-[13px] text-muted-foreground">
-        Las credenciales de este canal las renueva el equipo de Conversa: escribinos y las cambiamos. Hay que cambiarlas todas juntas (
+        Las credenciales de este canal las renueva el equipo de Novasis Conecta: escribinos y las cambiamos. Hay que cambiarlas todas juntas (
         {canal.credenciales_requeridas.map(etiquetaDeClave).join(", ")}).
       </p>
     );
@@ -49,7 +49,7 @@ export default async function Canales() {
       <PageHeader titulo="Canales" descripcion="Por dónde habla tu empresa, y cómo está cada uno según lo último que medimos." />
       {canales.length === 0 ? (
         <Card className="py-2">
-          <EmptyState icono={<Radio className="size-5" aria-hidden />} titulo="Tu empresa todavía no tiene ningún canal." descripcion="Cuando el equipo de Conversa dé de alta uno, lo vas a ver acá con su estado." />
+          <EmptyState icono={<Radio className="size-5" aria-hidden />} titulo="Tu empresa todavía no tiene ningún canal." descripcion="Cuando el equipo de Novasis Conecta dé de alta uno, lo vas a ver acá con su estado." />
         </Card>
       ) : (
         <ul className="grid gap-4" aria-label="Canales">

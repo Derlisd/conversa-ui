@@ -36,8 +36,8 @@ export async function renovarCredencialesAction(canalId: string, _previo: Estado
     return {
       error:
         canal.credencial_modo === "PLATAFORMA"
-          ? "Las credenciales de este canal las administra Conversa: no hay nada que renovar desde acá."
-          : "Las credenciales de este canal las renueva el equipo de Conversa: escribinos y las cambiamos.",
+          ? "Las credenciales de este canal las administra Novasis Conecta: no hay nada que renovar desde acá."
+          : "Las credenciales de este canal las renueva el equipo de Novasis Conecta: escribinos y las cambiamos.",
     };
   }
 

@@ -24,8 +24,8 @@ const datos = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Conversa — Consola del operador",
-  description: "Consola del operador de Conversa",
+  title: "Novasis Conecta — Consola del operador",
+  description: "Consola del operador de Novasis Conecta",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

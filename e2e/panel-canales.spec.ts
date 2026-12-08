@@ -80,7 +80,7 @@ test("el rancio no lleva el color de sano; el sano sí", async ({ page }) => {
 test("un canal de email dice a quién escribirle y no ofrece renovar", async ({ page }) => {
   await page.goto("/canales");
   const f = ficha(page, ident.email);
-  await expect(f).toContainText("las renueva el equipo de Conversa");
+  await expect(f).toContainText("las renueva el equipo de Novasis Conecta");
   await expect(f).toContainText("Servidor");
   await expect(f.getByText("Renovar credenciales")).toHaveCount(0);
 });
@@ -88,14 +88,14 @@ test("un canal de email dice a quién escribirle y no ofrece renovar", async ({ 
 test("un canal de Evolution tampoco ofrece renovar", async ({ page }) => {
   await page.goto("/canales");
   const f = ficha(page, ident.evo);
-  await expect(f).toContainText("las renueva el equipo de Conversa");
+  await expect(f).toContainText("las renueva el equipo de Novasis Conecta");
   await expect(f.getByText("Renovar credenciales")).toHaveCount(0);
 });
 
-test("un canal en modo PLATAFORMA dice que sus credenciales las administra Conversa", async ({ page }) => {
+test("un canal en modo PLATAFORMA dice que sus credenciales las administra Novasis Conecta", async ({ page }) => {
   await page.goto("/canales");
   const f = ficha(page, ident.plataforma);
-  await expect(f).toContainText("las administra Conversa");
+  await expect(f).toContainText("las administra Novasis Conecta");
   await expect(f.getByText("Renovar credenciales")).toHaveCount(0);
 });
 

@@ -1,14 +1,14 @@
 import type { ReactNode } from "react";
 import { cn } from "@/components/ui";
 
-/** La marca: la «C» de Conversa en un cuadrado del color de la marca. */
+/** La marca: la «N» de Novasis Conecta en un cuadrado del color de la marca. */
 function Marca() {
   return (
     <div className="flex items-center gap-2.5">
       <span aria-hidden className="grid size-8 place-items-center rounded-lg bg-primary font-display text-base font-semibold text-primary-foreground">
-        C
+        N
       </span>
-      <span className="font-display text-base font-semibold tracking-tight text-ink">Conversa</span>
+      <span className="font-display whitespace-nowrap text-[15px] font-semibold tracking-tight text-ink">Novasis Conecta</span>
     </div>
   );
 }

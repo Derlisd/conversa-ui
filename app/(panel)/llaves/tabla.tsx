@@ -84,7 +84,7 @@ export function TablaLlaves({ filas, estado = "activas" }: { filas: FilaLlave[];
             descripcion={
               estado === "revocadas"
                 ? "Las llaves que revoques van a aparecer acá."
-                : "Creá una con el formulario de abajo: con ella un sistema tuyo podrá usar Conversa."
+                : "Creá una con el formulario de abajo: con ella un sistema tuyo podrá usar Novasis Conecta."
             }
           />
         }

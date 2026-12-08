@@ -12,7 +12,7 @@ import { CONFIG_CONSUMO } from "./config";
 import { FormularioTecho } from "./formulario";
 import { TablaConsumo } from "./tabla";
 
-export const metadata = { title: "Consumo y techo — Conversa" };
+export const metadata = { title: "Consumo y techo — Novasis Conecta" };
 
 /**
  * Consumo y techo por empresa. Sin parámetros, **una tabla paginada en el servidor** (una fila por empresa, con búsqueda,
