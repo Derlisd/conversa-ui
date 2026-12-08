@@ -12,7 +12,7 @@ test("dice quién soy, con el email de la sesión", async ({ page }) => {
   test.skip(!email, "falta E2E_OPERADOR_EMAIL");
   await page.goto("/cuenta");
   await expect(page.getByRole("heading", { name: "Tu cuenta", level: 1 })).toBeVisible();
-  const dato = page.getByText(email!, { exact: true });
+  const dato = page.getByRole("main").getByText(email!, { exact: true }).locator("visible=true");
   await expect(dato).toBeVisible();
   expect((await dato.evaluate((el) => getComputedStyle(el).fontFamily)).toLowerCase(), "el email va en la fuente de datos").toContain("plex");
   await expect(page.getByRole("navigation", { name: "Secciones" }).getByRole("link", { name: "Tu cuenta" })).toHaveAttribute("aria-current", "page");

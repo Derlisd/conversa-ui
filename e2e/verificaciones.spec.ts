@@ -98,7 +98,7 @@ test("§11.1 — alta de empresa, de persona y de canal por la pantalla, sin toc
     await page.getByRole("button", { name: "Dar de alta a la persona" }).click();
     await page.getByLabel("Contraseña inicial").waitFor({ timeout: 10_000 });
     await page.getByRole("button", { name: "Ya la guardé" }).click();
-    await page.getByText("ya se mostró y no se puede volver a ver").waitFor({ timeout: 5_000 });
+    await page.getByText("ya se mostró y no se puede volver a ver").locator("visible=true").waitFor({ timeout: 5_000 });
   } finally {
     await page.goto("about:blank");
   }
@@ -110,7 +110,7 @@ test("§11.1 — alta de empresa, de persona y de canal por la pantalla, sin toc
   try {
     // WhatsApp/META_CLOUD tiene su alta guiada (necesita a Meta): el canal de esta prueba es WhatsApp por Evolution.
     await elegir(page, "Proveedor", "EVOLUTION_CLOUD");
-    await page.getByLabel("Identificador", { exact: true }).locator("visible=true").fill(identificador);
+    await page.getByLabel(/^Identificador\*?$/).locator("visible=true").fill(identificador);
     await page.getByLabel("URL base").locator("visible=true").fill("https://evolution.invalid");
     await page.getByLabel("API key").locator("visible=true").fill(access);
     await page.getByLabel("Instancia").locator("visible=true").fill("inst-e2e");
@@ -169,7 +169,7 @@ test("§11.3 — una entrega rendida por el procesador real (destino no permitid
   await boton.click();
   await expect(page.getByRole("heading", { name: "Webhooks", level: 1 })).toBeVisible();
   // La pantalla de la baja muestra ESE endpoint con su entrega rendida contada (no la lista de entregas: la acción de esta alerta es dar de baja el endpoint).
-  const ficha = page.locator(`[data-webhook="${real}"]`);
+  const ficha = page.locator(`[data-webhook="${real}"]`).locator("visible=true");
   await expect(ficha).toHaveCount(1);
   await expect(ficha.locator("dt", { hasText: "Rendidas" }).locator("xpath=following-sibling::dd[1]")).toHaveText("1");
 });

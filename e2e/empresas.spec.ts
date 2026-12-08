@@ -56,9 +56,9 @@ test.afterAll(() => {
 
 async function altaEmpresa(page: Page, nombre: string, slug: string, ruc?: string) {
   await page.goto("/empresas/nueva");
-  await page.getByLabel("Nombre").fill(nombre);
-  await page.getByLabel("Slug").fill(slug);
-  if (ruc) await page.getByLabel("RUC (opcional)").fill(ruc);
+  await page.getByLabel("Nombre").locator("visible=true").fill(nombre);
+  await page.getByLabel("Slug").locator("visible=true").fill(slug);
+  if (ruc) await page.getByLabel("RUC (opcional)").locator("visible=true").fill(ruc);
   await page.getByRole("button", { name: "Dar de alta la empresa" }).click();
 }
 

@@ -71,7 +71,7 @@ test("lista los canales de una empresa, con sus identificadores en mono", async 
   await page.getByRole("row").filter({ hasText: A.nombre }).getByRole("link", { name: "Canales" }).click();
   await expect(page).toHaveURL(new RegExp(`/empresas/${A.id}/canales$`));
   await expect(page.getByRole("heading", { name: "Canales", level: 1 })).toBeVisible();
-  await expect(page.locator("b", { hasText: A.nombre })).toBeVisible();
+  await expect(page.locator("b", { hasText: A.nombre }).locator("visible=true")).toBeVisible();
 
   const sembrado = ficha(page, `sembrado-${A.id.slice(0, 8)}`);
   await expect(sembrado).toHaveCount(1);
@@ -103,7 +103,7 @@ test("da de alta un canal EVOLUTION_CLOUD por el formulario de credenciales", as
   try {
     // VENTANA PELIGROSA: las credenciales están tipeadas. Sin matchers de `expect`.
     await elegir(page, "Proveedor", "EVOLUTION_CLOUD");
-    await page.getByLabel("Identificador", { exact: true }).locator("visible=true").fill(IDENT_EVO);
+    await page.getByLabel(/^Identificador\*?$/).locator("visible=true").fill(IDENT_EVO);
     await page.getByLabel("URL base").locator("visible=true").fill("https://evolution.invalid");
     await page.getByLabel("API key").locator("visible=true").fill(ACCESS);
     await page.getByLabel("Instancia").locator("visible=true").fill(`inst-${SUFIJO}`);
@@ -141,8 +141,8 @@ test("un canal META_CLOUD (creado por la API) aparece en la lista, con su verify
 test("con WhatsApp/META_CLOUD el alta es la guiada: id de la cuenta, id del número y el token como contraseña", async ({ page }) => {
   await page.goto(`${URL_LISTA}/nuevo`);
   // WhatsApp y META_CLOUD son lo que viene elegido; no se envía nada a Meta.
-  await expect(page.getByLabel("Tipo", { exact: true })).toContainText("WhatsApp");
-  await expect(page.getByLabel("Proveedor", { exact: true })).toContainText("META_CLOUD");
+  await expect(page.getByLabel("Tipo", { exact: true }).locator("visible=true")).toContainText("WhatsApp");
+  await expect(page.getByLabel("Proveedor", { exact: true }).locator("visible=true")).toContainText("META_CLOUD");
   await expect(page.getByLabel("Id de la cuenta de WhatsApp (WABA)").locator("visible=true")).toHaveAttribute("name", "waba_id");
   await expect(page.getByLabel("Id del número").locator("visible=true")).toHaveAttribute("name", "phone_number_id");
   await expect(page.getByLabel("Token del negocio del cliente").locator("visible=true")).toHaveAttribute("type", "password");
@@ -159,12 +159,12 @@ test("un proveedor que no corresponde al tipo se rechaza", async ({ page }) => {
   await page.goto(`${URL_LISTA}/nuevo`);
   // EVOLUTION_BAILEYS nunca envía solo, y es lo único que la consola dice al respecto: se ve con ese proveedor y no con otro.
   await elegir(page, "Proveedor", "EVOLUTION_BAILEYS");
-  await expect(page.getByText("nunca envía solo")).toBeVisible();
+  await expect(page.getByText("nunca envía solo").locator("visible=true")).toBeVisible();
   let mensaje = "";
   try {
     await elegir(page, "Tipo", "SMS");
-    await expect(page.getByText("nunca envía solo")).toHaveCount(0); // al cambiar de proveedor la nota se va
-    await page.getByLabel("Identificador", { exact: true }).locator("visible=true").fill(`${IDENT}-mal`);
+    await expect(page.getByText("nunca envía solo").locator("visible=true")).toHaveCount(0); // al cambiar de proveedor la nota se va
+    await page.getByLabel(/^Identificador\*?$/).locator("visible=true").fill(`${IDENT}-mal`);
     await page.getByLabel("Account SID").locator("visible=true").fill("AC-e2e");
     await page.getByLabel("Auth token").locator("visible=true").fill(AJENO);
     await page.getByLabel("Número de origen").locator("visible=true").fill("+595981000000");
@@ -187,7 +187,7 @@ test("un canal que no es de Meta no ofrece un verify token que no tiene", async 
   await page.goto(`${URL_LISTA}/nuevo`);
   try {
     await elegir(page, "Tipo", "SMS");
-    await page.getByLabel("Identificador", { exact: true }).locator("visible=true").fill(IDENT_SMS);
+    await page.getByLabel(/^Identificador\*?$/).locator("visible=true").fill(IDENT_SMS);
     await page.getByLabel("Account SID").locator("visible=true").fill("AC-e2e");
     await page.getByLabel("Auth token").locator("visible=true").fill(AJENO);
     await page.getByLabel("Número de origen").locator("visible=true").fill("+595981000000");

@@ -55,7 +55,7 @@ test.beforeAll(() => {
 });
 test.afterAll(() => limpiar(creadas));
 
-const ficha = (page: Page, id: string) => page.locator(`[data-webhook="${id}"]`);
+const ficha = (page: Page, id: string) => page.locator(`[data-webhook="${id}"]`).locator("visible=true");
 /** La baja se confirma en un diálogo (va a un portal, fuera de la ficha). */
 const dialogo = (page: Page) => page.getByRole("dialog");
 const cuenta = (page: Page, id: string, nombre: string) => ficha(page, id).locator("dt", { hasText: nombre }).locator("xpath=following-sibling::dd[1]");
@@ -80,7 +80,7 @@ test("lista los endpoints de ESA empresa con sus contadores, y no los de otra", 
 
 test("la pantalla dice qué va a pasar ANTES de la baja, y no pide una confirmación a ciegas", async ({ page }) => {
   await abrir(page);
-  await expect(page.getByText("desactiva el endpoint y cancela sus entregas pendientes y rendidas")).toBeVisible();
+  await expect(page.getByText("desactiva el endpoint y cancela sus entregas pendientes y rendidas").locator("visible=true")).toBeVisible();
   await ficha(page, MUERTO).getByRole("button", { name: /Dar de baja este endpoint/ }).click();
   await expect(dialogo(page)).toContainText("cancelar sus entregas pendientes (1) y rendidas (2)");
   await expect(dialogo(page)).toContainText("tu nombre, la fecha y el motivo");

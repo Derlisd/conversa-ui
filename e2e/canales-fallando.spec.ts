@@ -65,7 +65,8 @@ test("el botón de la alerta lleva a los canales, y el que falla está marcado y
   await expect(page).toHaveURL(new RegExp(`/empresas/${F.id}/canales$`));
   // Que sea la pantalla de canales DE F, no otra: el barrido siguiente corre sobre ella.
   await expect(page.getByRole("heading", { name: "Canales", level: 1 })).toBeVisible();
-  await expect(page.getByRole("list", { name: "Canales" }).getByRole("listitem")).toHaveCount(2);
+// Los canales son los ítems de primer nivel: la lista de plantillas de cada ficha tiene sus propios ítems.
+  await expect(page.getByRole("list", { name: "Canales" }).locator(":scope > li")).toHaveCount(2);
 
   const roto = ficha(page, ROTO);
   const sano = ficha(page, SANO);
@@ -90,7 +91,7 @@ test("el botón de la alerta lleva a los canales, y el que falla está marcado y
 test("una empresa sin canal fallando no tiene ninguna marca", async ({ page }) => {
   await page.goto(`/empresas/${G.id}/canales`);
   await expect(page.getByRole("heading", { name: "Canales", level: 1 })).toBeVisible();
-  await expect(page.getByRole("list", { name: "Canales" }).getByRole("listitem")).toHaveCount(1);
+  await expect(page.getByRole("list", { name: "Canales" }).locator(":scope > li")).toHaveCount(1);
   await expect(page.locator("span[title*='fallando']")).toHaveCount(0);
   await expect(page.getByText("fallando")).toHaveCount(0);
   await expect(page.getByText("mensajes fallidos")).toHaveCount(0);
