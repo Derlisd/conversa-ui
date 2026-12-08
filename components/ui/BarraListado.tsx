@@ -15,7 +15,16 @@ export interface OpcionPeriodo {
 
 export interface BarraListadoProps {
   /** Campo de búsqueda (sin él, la lista se filtra solo desde el panel). */
-  busqueda?: { valor: string; onCambiar: (v: string) => void; placeholder: string; etiqueta: string };
+  busqueda?: {
+    valor: string;
+    onCambiar: (v: string) => void;
+    placeholder: string;
+    etiqueta: string;
+    /** Sin JavaScript la búsqueda es un GET a `accion`; `ocultos` lleva el resto del estado (orden, tamaño, filtros) para no perderlo. */
+    formulario?: { accion: string; ocultos: [string, string][] };
+  };
+  /** Filtros como `<select>` reales, sólo para quien no tiene JavaScript (van en un `<noscript>` dentro del formulario de búsqueda). */
+  filtrosSinJs?: { nombre: string; etiqueta: string; valor?: string; opciones: { valor: string; etiqueta: string }[] }[];
   /** Atajos de período (Hoy, Ayer, Esta semana…). En tarjetas angostas se ocultan: el período se elige en Filtros. */
   periodos?: { etiqueta: string; opciones: readonly OpcionPeriodo[]; activo: string | null | undefined; onElegir: (valor: string) => void };
   /** Reemplaza a los períodos mientras está (ej. "Buscando en todo el historial"). */
@@ -40,31 +49,10 @@ export interface BarraListadoProps {
  * tarjeta de la tabla (`DataTable barra`) con búsqueda, períodos, "Filtros (n)" en un
  * panel y, a la derecha, los botones de ícono. No se arman barras propias.
  */
-export function BarraListado({ busqueda, periodos, aviso, filtros, filtrosActivos = 0, onLimpiar, filtrosAnchos = false, extra, conteo, acciones }: BarraListadoProps) {
+export function BarraListado({ busqueda, filtrosSinJs, periodos, aviso, filtros, filtrosActivos = 0, onLimpiar, filtrosAnchos = false, extra, conteo, acciones }: BarraListadoProps) {
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {busqueda && (
-        <div className="relative min-w-[14rem] flex-1 @min-[640px]:max-w-xs">
-          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-          <Input
-            aria-label={busqueda.etiqueta}
-            placeholder={busqueda.placeholder}
-            value={busqueda.valor}
-            onChange={(e) => busqueda.onCambiar(e.target.value)}
-            className="h-8 pr-8 pl-8"
-          />
-          {busqueda.valor && (
-            <button
-              type="button"
-              aria-label={"Limpiar búsqueda"}
-              onClick={() => busqueda.onCambiar("")}
-              className="absolute top-1/2 right-1.5 grid size-6 -translate-y-1/2 place-items-center rounded text-muted-foreground hover:bg-muted"
-            >
-              <X className="size-3.5" aria-hidden />
-            </button>
-          )}
-        </div>
-      )}
+      {busqueda && <CampoBusqueda busqueda={busqueda} filtrosSinJs={filtrosSinJs} />}
 
       {aviso ? (
         <p className="text-xs text-muted-foreground">{aviso}</p>
@@ -120,6 +108,66 @@ export function BarraListado({ busqueda, periodos, aviso, filtros, filtrosActivo
       {conteo && <span className="text-xs text-muted-foreground tabular-nums">{conteo}</span>}
       {acciones && <div className="ms-auto flex flex-wrap items-center">{acciones}</div>}
     </div>
+  );
+}
+
+function CampoBusqueda({ busqueda, filtrosSinJs }: { busqueda: NonNullable<BarraListadoProps["busqueda"]> } & Pick<BarraListadoProps, "filtrosSinJs">) {
+  const caja = (
+      <div className="relative min-w-[14rem] flex-1 @min-[640px]:max-w-xs">
+        <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+        <Input
+          name="q"
+          autoComplete="off"
+          aria-label={busqueda.etiqueta}
+          placeholder={busqueda.placeholder}
+          value={busqueda.valor}
+          onChange={(e) => busqueda.onCambiar(e.target.value)}
+          className="h-8 pr-8 pl-8"
+        />
+        {busqueda.valor && (
+          <button
+            type="button"
+            aria-label={"Limpiar búsqueda"}
+            onClick={() => busqueda.onCambiar("")}
+            className="absolute top-1/2 right-1.5 grid size-6 -translate-y-1/2 place-items-center rounded text-muted-foreground hover:bg-muted"
+          >
+            <X className="size-3.5" aria-hidden />
+          </button>
+        )}
+      </div>
+  );
+  const formulario = busqueda.formulario;
+  if (!formulario) return caja;
+  const propios = new Set((filtrosSinJs ?? []).map((f) => f.nombre));
+  return (
+    <form action={formulario.accion} method="get" onSubmit={(e) => e.preventDefault()} role="search" className="flex flex-wrap items-center gap-2">
+      {caja}
+      {formulario.ocultos
+        .filter(([k]) => !propios.has(k))
+        .map(([k, v]) => (
+          <input key={k} type="hidden" name={k} value={v} />
+        ))}
+      {filtrosSinJs && (
+        <noscript>
+          {filtrosSinJs.map((f) => (
+            <label key={f.nombre} className="me-2 inline-flex items-center gap-1 text-xs">
+              {f.etiqueta}
+              <select name={f.nombre} defaultValue={f.valor ?? ""} className="h-8 rounded-lg border border-line bg-surface px-2 text-sm text-ink">
+                <option value="">Todos</option>
+                {f.opciones.map((o) => (
+                  <option key={o.valor} value={o.valor}>
+                    {o.etiqueta}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))}
+        </noscript>
+      )}
+      <button type="submit" className="sr-only focus:not-sr-only focus:rounded focus:border focus:px-2 focus:py-1 focus:text-xs">
+        Aplicar búsqueda
+      </button>
+    </form>
   );
 }
 

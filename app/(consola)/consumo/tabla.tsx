@@ -94,6 +94,7 @@ export function TablaConsumo({ filas, consulta, total }: { filas: FilaConsumo[];
       barra={
         <BarraListado
           busqueda={lista.busqueda("Buscar por nombre o identificador", "Buscar empresas")}
+          filtrosSinJs={[{ nombre: "nivel", etiqueta: "Uso del techo", valor: consulta.filtros.nivel, opciones: NIVELES.map((n) => ({ valor: n, etiqueta: ETIQUETA_NIVEL[n] })) }]}
           filtros={
             <Campo etiqueta="Uso del techo">
               <Select value={consulta.filtros.nivel ?? TODOS} onValueChange={(v) => lista.ir({ filtros: { nivel: v === TODOS ? undefined : v } })}>

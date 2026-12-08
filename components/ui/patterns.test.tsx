@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { UiNueva } from "./UiNueva";
 import { EmptyState } from "./EmptyState";
-import { BotonIcono } from "./BarraListado";
+import { BarraListado, BotonIcono } from "./BarraListado";
 import { ErrorState } from "./ErrorState";
 import { Esqueleto } from "./Esqueleto";
 import { MetricStrip } from "./MetricStrip";
@@ -16,6 +16,25 @@ const enKit = (ui: React.ReactNode) => render(<UiNueva>{ui}</UiNueva>);
 const ESTADOS = { ACTIVO: { label: "Activo", color: "success" } } as const;
 
 describe("patrones del kit", () => {
+  it("BarraListado: con `formulario` la búsqueda es un GET con name=q, el resto del estado oculto y un envío", () => {
+    render(
+      <UiNueva>
+        <BarraListado
+          busqueda={{ valor: "ana", onCambiar: () => {}, placeholder: "Buscar", etiqueta: "Buscar empresas", formulario: { accion: "/empresas", ocultos: [["tamanio", "50"], ["estado", "ACTIVO"]] } }}
+          filtrosSinJs={[{ nombre: "estado", etiqueta: "Estado", opciones: [{ valor: "ACTIVO", etiqueta: "Activas" }] }]}
+        />
+      </UiNueva>,
+    );
+    const caja = screen.getByLabelText("Buscar empresas");
+    const form = caja.closest("form");
+    expect(form?.getAttribute("action")).toBe("/empresas");
+    expect(form?.getAttribute("method")).toBe("get");
+    expect(caja.getAttribute("name")).toBe("q");
+    const ocultos = [...form!.querySelectorAll("input[type=hidden]")].map((i) => `${i.getAttribute("name")}=${(i as HTMLInputElement).value}`);
+    expect(ocultos).toEqual(["tamanio=50"]); // `estado` lo lleva su propio select
+    expect(screen.getByRole("button", { name: "Aplicar búsqueda" }).getAttribute("type")).toBe("submit");
+  });
+
   it("BotonIcono: deshabilitado no clickea ni gira el ícono; cargando sí gira", async () => {
     const onClick = vi.fn();
     const { rerender } = enKit(

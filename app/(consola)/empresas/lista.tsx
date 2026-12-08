@@ -60,6 +60,10 @@ export function ListaEmpresas({ empresas, consulta, total }: { empresas: FilaEmp
       barra={
         <BarraListado
           busqueda={lista.busqueda("Buscar por nombre, identificador o RUC", "Buscar empresas")}
+          filtrosSinJs={[
+            { nombre: "estado", etiqueta: "Estado", valor: consulta.filtros.estado, opciones: [{ valor: "ACTIVO", etiqueta: "Activas" }, { valor: "SUSPENDIDO", etiqueta: "Suspendidas" }] },
+            { nombre: "canales", etiqueta: "Canales", valor: consulta.filtros.canales, opciones: [{ valor: "con", etiqueta: "Con canales" }, { valor: "sin", etiqueta: "Sin canales" }] },
+          ]}
           filtros={
             <div className="flex flex-col gap-3">
               <Campo etiqueta="Estado">

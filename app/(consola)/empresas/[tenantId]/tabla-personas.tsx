@@ -167,6 +167,10 @@ export function TablaPersonas({ tenantId, personas, consulta, total, usuarioProp
       barra={
         <BarraListado
           busqueda={lista.busqueda("Buscar por email", "Buscar personas")}
+          filtrosSinJs={[
+            { nombre: "rol", etiqueta: "Rol", valor: consulta.filtros.rol, opciones: [{ valor: "ADMIN", etiqueta: "ADMIN" }, { valor: "AGENTE", etiqueta: "AGENTE" }] },
+            { nombre: "bloqueada", etiqueta: "Bloqueada", valor: consulta.filtros.bloqueada, opciones: [{ valor: "true", etiqueta: "Bloqueadas" }, { valor: "false", etiqueta: "No bloqueadas" }] },
+          ]}
           filtros={
             <div className="flex flex-col gap-3">
               <Campo etiqueta="Rol">
