@@ -55,6 +55,11 @@ describe("guardarConfigAction", () => {
     expect(cuerpo).not.toHaveProperty("activo");
     expect(cuerpo).toMatchObject({ duenio_erp: true, por_equipo: false, sla_minutos: 15, memoria_dias: 30, equipo_defecto_id: null, tope_abiertas_por_persona: null });
   });
+  it("el fin de la transición es el último segundo del día en Paraguay (-03:00)", async () => {
+    mocks.apiFetch.mockResolvedValue({});
+    await guardarConfigAction({}, form({ ...base, transicion_hasta: "2026-12-31" }));
+    expect(JSON.parse(mocks.apiFetch.mock.calls[0][1].body).transicion_hasta).toBe("2027-01-01T02:59:59.000Z");
+  });
   it("rangos inválidos no llaman a la API", async () => {
     expect((await guardarConfigAction({}, form({ ...base, memoria_dias: "999" }))).error).toContain("365");
     expect((await guardarConfigAction({}, form({ ...base, sla_minutos: "1" }))).error).toContain("240");

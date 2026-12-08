@@ -2,8 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useActionState, useState, useTransition } from "react";
-import { BotonEnviar, Button, Campo, Card, CardContent, CardHeader, CardTitle, Etiqueta, Input, Nota } from "@/components/ui";
+import { BotonEnviar, Button, Campo, Card, CardContent, CardHeader, CardTitle, DialogoConfirmar, Etiqueta, Input, Nota } from "@/components/ui";
 import type { EstadoAccion } from "@/lib/formulario";
+import { diaEnParaguay } from "@/lib/ruteo-fechas";
 import { ejemplosDeTraspaso, textoRequisito, type ConfigRuteo, type EstadoRuteo } from "@/lib/ruteo-tipos";
 import { Casilla, Seleccion } from "./campos";
 
@@ -44,9 +45,11 @@ export function EstadoDelAviso({ webhook }: { webhook: EstadoRuteo["webhook"] })
 function Interruptor({ activo, activar, desactivar, deshabilitado }: { activo: boolean; activar: Accion; desactivar: Accion; deshabilitado: boolean }) {
   const [resultado, setResultado] = useState<EstadoAccion>({});
   const [enviando, iniciar] = useTransition();
+  const [pidiendo, setPidiendo] = useState(false);
   const ir = () =>
     iniciar(async () => {
       setResultado(await (activo ? desactivar() : activar()));
+      setPidiendo(false);
     });
   return (
     <div className="flex flex-col gap-2">
@@ -57,15 +60,26 @@ function Interruptor({ activo, activar, desactivar, deshabilitado }: { activo: b
         </div>
       ) : null}
       <div>
-        <Button type="button" variant={activo ? "outline" : "default"} disabled={enviando || (!activo && deshabilitado)} onClick={ir}>
+        <Button type="button" variant={activo ? "outline" : "default"} disabled={enviando || (!activo && deshabilitado)} onClick={() => setPidiendo(true)}>
           {enviando ? (activo ? "Desactivando…" : "Activando…") : activo ? "Desactivar el ruteo" : "Activar el ruteo"}
         </Button>
       </div>
+      <DialogoConfirmar
+        abierto={pidiendo}
+        titulo={activo ? "Desactivar el ruteo" : "Activar el ruteo"}
+        mensaje={activo ? "Las conversaciones derivadas dejan de repartirse por vendedor, equipo o área y vuelven a llegar como antes, para todos los clientes." : "Desde ahora, cada conversación que el bot derive se asigna según esta configuración. Se registra el aviso de Chatwoot si falta."}
+        textoConfirmar={activo ? "Desactivar" : "Activar"}
+        textoEnviando={activo ? "Desactivando…" : "Activando…"}
+        destructivo={activo}
+        enviando={enviando}
+        onCerrar={() => setPidiendo(false)}
+        onConfirmar={ir}
+      />
     </div>
   );
 }
 
-const aFecha = (iso: string | null) => (iso ? iso.slice(0, 10) : "");
+const aFecha = diaEnParaguay;
 
 export function FormularioConfig({
   config,
@@ -157,7 +171,6 @@ export function FormularioConfig({
             <Campo etiqueta="Tope de conversaciones abiertas por persona" ayuda="Vacío = sin tope (1 a 200).">
               <Input name="tope_abiertas_por_persona" type="number" inputMode="numeric" min={1} max={200} defaultValue={config.tope_abiertas_por_persona ?? ""} />
             </Campo>
-            <Casilla nombre="bandeja_por_vendedor" defecto={config.bandeja_por_vendedor} etiqueta="Una vista «Mías» por vendedor" ayuda="Cada persona ve en Chatwoot sólo las conversaciones que le tocaron." />
           </CardContent>
         </Card>
 

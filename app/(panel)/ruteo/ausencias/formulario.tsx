@@ -4,17 +4,18 @@ import { useActionState } from "react";
 import { BotonEnviar, Campo, Input, Nota } from "@/components/ui";
 import type { EstadoAccion } from "@/lib/formulario";
 import type { Ausencia, PersonaOpcion } from "@/lib/ruteo-tipos";
-import { Seleccion } from "../campos";
+import { diaEnParaguay } from "@/lib/ruteo-fechas";
+import { SelectorPersona } from "../selector-persona";
 
 type Accion = (previo: EstadoAccion, formData: FormData) => Promise<EstadoAccion>;
 
-const dia = (iso: string) => iso.slice(0, 10);
+const dia = diaEnParaguay;
 
 /**
  * Alta y edición de una ausencia. `personas` es la lista del ADMIN; para un AGENTE es `null`: no hay selector de otra persona (la
  * ausencia es siempre la suya) ni de respaldo (la API no le deja listar a las demás), y el respaldo se carga con el ADMIN.
  */
-export function FormularioAusencia({ ausencia, personas, accion, alTerminar }: { ausencia?: Ausencia; personas: PersonaOpcion[] | null; accion: Accion; alTerminar?: () => void }) {
+export function FormularioAusencia({ ausencia, personas, totalPersonas = personas?.length ?? 0, accion, alTerminar }: { ausencia?: Ausencia; personas: PersonaOpcion[] | null; totalPersonas?: number; accion: Accion; alTerminar?: () => void }) {
   const [estado, enviar] = useActionState<EstadoAccion, FormData>(async (previo, datos) => {
     const r = await accion(previo, datos);
     if (r.hecho) alTerminar?.();
@@ -25,16 +26,7 @@ export function FormularioAusencia({ ausencia, personas, accion, alTerminar }: {
       {estado.error ? <Nota tono="bad">{estado.error}</Nota> : null}
       {personas && !ausencia ? (
         <Campo etiqueta="Persona" requerido>
-          <Seleccion name="usuario_id" defaultValue="">
-            <option value="" disabled>
-              Elegir persona…
-            </option>
-            {personas.map((p) => (
-              <option key={p.usuario_id} value={p.usuario_id}>
-                {p.email}
-              </option>
-            ))}
-          </Seleccion>
+          <SelectorPersona name="usuario_id" valor="" personas={personas} total={totalPersonas} vacio="Elegir persona…" />
         </Campo>
       ) : null}
       <div className="grid gap-4 sm:grid-cols-2">
@@ -50,14 +42,7 @@ export function FormularioAusencia({ ausencia, personas, accion, alTerminar }: {
       </Campo>
       {personas ? (
         <Campo etiqueta="Quién lo cubre" ayuda="Opcional. Si no elegís a nadie, se aplica el respaldo del vendedor o el equipo del área.">
-          <Seleccion name="respaldo_usuario_id" defaultValue={ausencia?.respaldo_usuario_id ?? ""}>
-            <option value="">Nadie en particular</option>
-            {personas.map((p) => (
-              <option key={p.usuario_id} value={p.usuario_id}>
-                {p.email}
-              </option>
-            ))}
-          </Seleccion>
+          <SelectorPersona name="respaldo_usuario_id" valor={ausencia?.respaldo_usuario_id ?? ""} nombreActual={ausencia?.respaldo_email ?? undefined} personas={personas} total={totalPersonas} vacio="Nadie en particular" />
         </Campo>
       ) : null}
       <div>

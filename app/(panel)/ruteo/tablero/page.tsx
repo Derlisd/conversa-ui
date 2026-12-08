@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { PageHeader } from "@/components/ui";
-import { leerRuteo, leerRuteoSiAdmin } from "@/lib/ruteo";
+import { leerOpcional, leerRol, leerRuteo } from "@/lib/ruteo";
 import type { Ahora, ConversacionTablero, Equipo, FilaPersonaTablero, Pagina, Salud } from "@/lib/ruteo-tipos";
 import { AhoraDelTablero } from "./ahora";
 import { ConversacionesDelTablero } from "./conversaciones";
@@ -18,21 +18,24 @@ export const metadata = { title: "Tablero de ruteo — Novasis Conecta" };
 export default async function Tablero({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await connection();
   const consulta = leerConsultaTablero(await searchParams);
+  const esAgente = (await leerRol()) === "AGENTE";
+  // Las alertas, equipos y personas son del ADMIN y cada una puede faltar sin tumbar el tablero: un 5xx de `salud` sólo apaga esa tarjeta.
   const [salud, ahora, personas, conversaciones, equipos, listaPersonas] = await Promise.all([
-    leerRuteoSiAdmin<Salud>("tablero/salud"),
+    esAgente ? null : leerOpcional<Salud>("tablero/salud"),
     leerRuteo<Ahora>(`tablero/ahora?${filtrosComunes(consulta, false)}`),
     leerRuteo<Pagina<FilaPersonaTablero>>(`tablero/personas?${queryPersonas(consulta)}`),
     leerRuteo<Pagina<ConversacionTablero>>(`tablero/conversaciones?${queryConversaciones(consulta)}`),
-    leerRuteoSiAdmin<Pagina<Equipo>>("equipos?activo=true&orden=nombre&tamanio=100"),
-    leerRuteoSiAdmin<Pagina<{ usuario_id: string; email: string }>>("personas?tamanio=100&pagina=1"),
+    esAgente ? null : leerOpcional<Pagina<Equipo>>("equipos?activo=true&orden=nombre&tamanio=100"),
+    esAgente ? null : leerOpcional<Pagina<{ usuario_id: string; email: string }>>("personas?tamanio=100&pagina=1"),
   ]);
   const ultima = Math.max(1, Math.ceil(conversaciones.total / consulta.tamanio));
   if (consulta.pagina > ultima) redirect(urlTablero(consulta, { pagina: ultima }));
-  const esAdmin = salud !== null;
+  const esAdmin = !esAgente;
   return (
     <>
       <PageHeader eyebrow="Atención" titulo="Tablero" descripcion={esAdmin ? "Cómo se reparten y se contestan las conversaciones derivadas." : "Tus conversaciones derivadas y cómo las venís contestando."} />
       {salud ? <SaludDelTablero salud={salud} consulta={consulta} /> : null}
+      {esAdmin && !salud ? <p role="status" className="rounded-xl bg-warn-soft px-3 py-2 text-sm text-warn-ink">No pudimos leer las alertas ahora. El resto del tablero sigue funcionando; probá de nuevo en un momento.</p> : null}
       <form method="get" action="/ruteo/tablero" role="search" aria-label="Filtros del tablero" className="flex flex-wrap items-end gap-3 rounded-2xl border border-line p-3">
         <label className="flex flex-col gap-1 text-sm">
           <span className="font-medium text-ink">Desde el día</span>
@@ -47,12 +50,14 @@ export default async function Tablero({ searchParams }: { searchParams: Promise<
             <span className="font-medium text-ink">Persona</span>
             <select name="usuario_id" defaultValue={consulta.usuario_id} className="h-10 w-56 rounded-lg border border-line bg-surface px-2 text-sm">
               <option value="">Todas</option>
+              {consulta.usuario_id && !listaPersonas.items.some((p) => p.usuario_id === consulta.usuario_id) ? <option value={consulta.usuario_id}>La persona elegida</option> : null}
               {listaPersonas.items.map((p) => (
                 <option key={p.usuario_id} value={p.usuario_id}>{p.email}</option>
               ))}
             </select>
           </label>
         ) : null}
+        {listaPersonas && listaPersonas.total > listaPersonas.items.length ? <p className="w-full text-xs text-muted-foreground">{`La lista de personas muestra las primeras ${listaPersonas.items.length} de ${listaPersonas.total}. Para ver a otra, buscala en «Por persona» y abrí su número.`}</p> : null}
         {equipos ? (
           <label className="flex flex-col gap-1 text-sm">
             <span className="font-medium text-ink">Equipo</span>
@@ -81,7 +86,7 @@ export default async function Tablero({ searchParams }: { searchParams: Promise<
         <p className="w-full text-xs text-muted-foreground">Sin fechas se muestran los últimos 30 días. «Ahora» no depende del rango.</p>
       </form>
       <AhoraDelTablero ahora={ahora} consulta={consulta} />
-      <PersonasDelTablero lectura={personas} consulta={consulta} soloUna={!esAdmin} />
+      <PersonasDelTablero lectura={personas} consulta={consulta} soloUna={esAgente} />
       <ConversacionesDelTablero lectura={conversaciones} consulta={consulta} />
     </>
   );

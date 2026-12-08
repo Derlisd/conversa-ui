@@ -10,6 +10,7 @@ import type { EstadoAccion } from "@/lib/formulario";
 import { hayBusqueda, type Consulta } from "@/lib/listado";
 import type { EstadoVinculo, FilaVendedor, PersonaOpcion, Vinculos } from "@/lib/ruteo-tipos";
 import { Seleccion } from "../campos";
+import { SelectorPersona } from "../selector-persona";
 import { confirmarSugeridasAction, desvincularAction, vincularAction, type EstadoConfirmar } from "./acciones";
 import { CONFIG_VENDEDORES, ESTADOS_VENDEDOR, ETIQUETA_ESTADO_FILTRO, RUTA_VENDEDORES } from "./consulta";
 
@@ -24,7 +25,7 @@ const ESTADO: Record<EstadoVinculo, { texto: string; tono: "ok" | "warn" | "bad"
 export const personaInicial = (f: FilaVendedor): string => f.vinculo?.usuario_id ?? f.sugerencia?.usuario_id ?? "";
 
 /** Un formulario por fila: persona, respaldo y botón. Una fila con sugerencia llega con la persona sugerida preseleccionada. */
-export function FormularioVinculo({ fila, personas, accion = vincularAction }: { fila: FilaVendedor; personas: PersonaOpcion[]; accion?: typeof vincularAction }) {
+export function FormularioVinculo({ fila, personas, totalPersonas = personas.length, accion = vincularAction }: { fila: FilaVendedor; personas: PersonaOpcion[]; totalPersonas?: number; accion?: typeof vincularAction }) {
   const [estado, enviar] = useActionState<EstadoAccion, FormData>(accion.bind(null, fila.vendedor_ref), {});
   const sugerido = fila.estado === "sugerido";
   const idPersona = `persona-${fila.vendedor_ref}`;
@@ -36,24 +37,10 @@ export function FormularioVinculo({ fila, personas, accion = vincularAction }: {
           {estado.hecho}
         </div>
       ) : null}
-      <label htmlFor={idPersona} className="sr-only">{`Persona que atiende a ${fila.nombre}`}</label>
-      <Seleccion id={idPersona} name="usuario_id" defaultValue={personaInicial(fila)} className="h-9">
-        <option value="">Elegir persona…</option>
-        {personas.map((p) => (
-          <option key={p.usuario_id} value={p.usuario_id}>
-            {p.email}
-          </option>
-        ))}
-      </Seleccion>
-      <label htmlFor={`${idPersona}-respaldo`} className="sr-only">{`Respaldo de ${fila.nombre}`}</label>
-      <Seleccion id={`${idPersona}-respaldo`} name="respaldo_usuario_id" defaultValue={fila.vinculo?.respaldo_usuario_id ?? ""} className="h-9">
-        <option value="">Sin respaldo</option>
-        {personas.map((p) => (
-          <option key={p.usuario_id} value={p.usuario_id}>
-            {`Respaldo: ${p.email}`}
-          </option>
-        ))}
-      </Seleccion>
+      {fila.vinculo?.politica ? <input type="hidden" name="politica" value={fila.vinculo.politica} /> : null}
+      {fila.vinculo?.respaldo_equipo_id ? <input type="hidden" name="respaldo_equipo_id" value={fila.vinculo.respaldo_equipo_id} /> : null}
+      <SelectorPersona id={idPersona} etiqueta={`Persona que atiende a ${fila.nombre}`} name="usuario_id" valor={personaInicial(fila)} nombreActual={fila.vinculo?.usuario_email ?? fila.sugerencia?.email} personas={personas} total={totalPersonas} vacio="Elegir persona…" className="h-9" />
+      <SelectorPersona id={`${idPersona}-respaldo`} etiqueta={`Respaldo de ${fila.nombre}`} name="respaldo_usuario_id" valor={fila.vinculo?.respaldo_usuario_id ?? ""} nombreActual="Su respaldo actual" personas={personas} total={totalPersonas} vacio="Sin respaldo" prefijo="Respaldo: " className="h-9" />
       <div className="flex justify-start">
         <BotonEnviar enCurso="Guardando…" className="h-8 px-3 text-xs">
           {sugerido ? "Confirmar" : fila.vinculo ? "Guardar" : "Vincular"}
@@ -65,6 +52,7 @@ export function FormularioVinculo({ fila, personas, accion = vincularAction }: {
 
 function BotonConfirmarTodas({ cantidad }: { cantidad: number }) {
   const [resultado, setResultado] = useState<EstadoConfirmar>({});
+  const [pidiendo, setPidiendo] = useState(false);
   const [enviando, iniciar] = useTransition();
   return (
     <div className="flex flex-col gap-2">
@@ -76,7 +64,7 @@ function BotonConfirmarTodas({ cantidad }: { cantidad: number }) {
             {resultado.detalle?.length ? (
               <ul>
                 {resultado.detalle.map((d) => (
-                  <li key={d.nombre}>{`${d.nombre}: ${d.estado === "fallido" ? "no se pudo" : "omitido"}${d.motivo ? ` (${d.motivo})` : ""}`}</li>
+                  <li key={d.vendedor_ref}>{`${d.nombre}: ${d.estado === "fallido" ? "no se pudo" : "omitido"}${d.motivo ? ` (${d.motivo})` : ""}`}</li>
                 ))}
               </ul>
             ) : null}
@@ -84,15 +72,25 @@ function BotonConfirmarTodas({ cantidad }: { cantidad: number }) {
         </div>
       ) : null}
       <div>
-        <Button type="button" variant="outline" disabled={enviando} onClick={() => iniciar(async () => setResultado(await confirmarSugeridasAction()))}>
+        <Button type="button" variant="outline" disabled={enviando} onClick={() => setPidiendo(true)}>
           {enviando ? "Confirmando…" : `Confirmar todas las sugeridas (${cantidad})`}
         </Button>
       </div>
+      <DialogoConfirmar
+        abierto={pidiendo}
+        titulo="Confirmar todas las sugeridas"
+        mensaje={`Vas a vincular ${cantidad} ${cantidad === 1 ? "vendedor" : "vendedores"} con la persona sugerida por su email. Cada persona empieza a recibir las conversaciones de los clientes de su vendedor. Podés cambiar o quitar cada vínculo después.`}
+        textoConfirmar={`Confirmar ${cantidad}`}
+        textoEnviando="Confirmando…"
+        enviando={enviando}
+        onCerrar={() => setPidiendo(false)}
+        onConfirmar={() => iniciar(async () => { setResultado(await confirmarSugeridasAction()); setPidiendo(false); })}
+      />
     </div>
   );
 }
 
-export function TablaVendedores({ lectura, consulta, personas }: { lectura: Vinculos; consulta: Consulta; personas: PersonaOpcion[] }) {
+export function TablaVendedores({ lectura, consulta, personas, totalPersonas }: { lectura: Vinculos; consulta: Consulta; personas: PersonaOpcion[]; totalPersonas: number }) {
   const router = useRouter();
   const lista = useListado({ ruta: RUTA_VENDEDORES, consulta, total: lectura.total, config: CONFIG_VENDEDORES });
   const [quitando, setQuitando] = useState<FilaVendedor | null>(null);
@@ -135,7 +133,7 @@ export function TablaVendedores({ lectura, consulta, personas }: { lectura: Vinc
       celda: (f) => (
         <div className="flex flex-col gap-1.5">
           {f.estado === "sugerido" && f.sugerencia ? <span className="text-xs text-muted-foreground whitespace-normal">{`Sugerida por el email: ${f.sugerencia.email}`}</span> : null}
-          <FormularioVinculo fila={f} personas={personas} />
+          <FormularioVinculo fila={f} personas={personas} totalPersonas={totalPersonas} />
           {f.estado === "sin_vincular" ? (
             <Link href={`/equipo?email=${encodeURIComponent(f.email ?? "")}`} className="text-xs font-medium text-primary underline-offset-4 hover:underline">
               Invitar a esta persona al equipo
@@ -214,7 +212,7 @@ export function TablaVendedores({ lectura, consulta, personas }: { lectura: Vinc
       <DialogoConfirmar
         abierto={quitando !== null}
         titulo="Quitar el vínculo"
-        mensaje={quitando ? `Las conversaciones de los clientes de ${quitando.nombre} dejan de ir a ${quitando.vinculo?.usuario_email ?? "su persona"} por este vendedor. Su código de migración deja de valer.` : ""}
+        mensaje={quitando ? `Las conversaciones de los clientes de ${quitando.nombre} dejan de ir a ${quitando.vinculo?.usuario_email ?? "su persona"} por este vendedor. Si lo volvés a vincular, conserva el mismo código de migración.` : ""}
         textoConfirmar="Quitar el vínculo"
         textoEnviando="Quitando…"
         destructivo

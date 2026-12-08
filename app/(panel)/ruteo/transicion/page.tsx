@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { PageHeader } from "@/components/ui";
 import { consultaParaApi, hrefDeListado, leerConsulta, totalDePaginas } from "@/lib/listado";
@@ -20,6 +21,7 @@ export default async function PaginaTransicion({ searchParams }: { searchParams:
   const [lectura, metricas] = await Promise.all([leerRuteo<Transicion>(`transicion?${consultaParaApi(consulta)}`), leerRuteo<Metricas>("transicion/metricas")]);
   const cartera = new Map((metricas.cartera ?? []).map((c) => [c.vinculoId, c]));
   const paginas = totalDePaginas(lectura.total, consulta.tamanio);
+  if (consulta.pagina > paginas) redirect(hrefDeListado(RUTA, consulta, { pagina: paginas }));
   return (
     <>
       <PageHeader

@@ -18,6 +18,7 @@ export type ConfigRuteo = {
   sla_minutos: number | null;
   sla_accion: AccionSla;
   tope_abiertas_por_persona: number | null;
+  /** La API lo guarda pero todavía no hace nada: la pantalla no lo ofrece ni lo manda. */
   bandeja_por_vendedor: boolean;
   exigir_en_linea: boolean;
   transicion_hasta: string | null;

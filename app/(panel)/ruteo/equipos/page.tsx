@@ -16,11 +16,11 @@ export default async function Equipos({ searchParams }: { searchParams: Promise<
   const lectura = await leerRuteo<Pagina<Equipo>>(`equipos?${consultaParaApi(consulta)}`, { soloAdmin: true });
   const ultima = totalDePaginas(lectura.total, consulta.tamanio);
   if (consulta.pagina > ultima) redirect(hrefDeListado(RUTA_EQUIPOS, consulta, { pagina: ultima }, CONFIG_EQUIPOS));
-  const personas = await leerPersonasParaSelector();
+  const { items: personas, total: totalPersonas } = await leerPersonasParaSelector();
   return (
     <>
       <PageHeader eyebrow="Atención" titulo="Equipos" descripcion="Cada equipo es un área con sus personas. El bot deriva al equipo que corresponde y Chatwoot lo reparte entre sus miembros." />
-      <TablaEquipos lectura={lectura} consulta={consulta} personas={personas} />
+      <TablaEquipos lectura={lectura} consulta={consulta} personas={personas} totalPersonas={totalPersonas} />
     </>
   );
 }

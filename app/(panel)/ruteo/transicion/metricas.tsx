@@ -1,4 +1,5 @@
 import { Card, CardContent, CardHeader, CardTitle, EmptyState } from "@/components/ui";
+import { diaEnParaguay } from "@/lib/ruteo-fechas";
 import type { Metricas } from "@/lib/ruteo-tipos";
 
 export type TotalDia = { dia: string; con_codigo: number; ya_clientes: number; nuevos: number; enlace_descartado: number };
@@ -36,7 +37,7 @@ export function MetricasDeTransicion({ metricas }: { metricas: Metricas }) {
           <EmptyState titulo="Todavía no llegó nadie con un código." descripcion="Cuando un cliente escriba desde el enlace o con el código de un vendedor, lo vas a ver acá." />
         ) : (
           <>
-            <p className="text-sm text-muted-foreground">{`${total} ${total === 1 ? "contacto llegó" : "contactos llegaron"} con un código entre el ${corto(metricas.desde.slice(0, 10))} y el ${corto(metricas.hasta.slice(0, 10))}.`}</p>
+            <p className="text-sm text-muted-foreground">{`${total} ${total === 1 ? "contacto llegó" : "contactos llegaron"} con un código entre el ${corto(diaEnParaguay(metricas.desde))} y el ${corto(diaEnParaguay(metricas.hasta))}.`}</p>
             <div className="flex h-32 items-end gap-1" role="img" aria-label={`Contactos por día con código, hasta ${maximo} en un día`}>
               {dias.map((d) => (
                 <div key={d.dia} className="flex h-full min-w-0 flex-1 flex-col justify-end" title={`${corto(d.dia)}: ${d.con_codigo} (${d.nuevos} nuevos, ${d.ya_clientes} ya clientes)`}>

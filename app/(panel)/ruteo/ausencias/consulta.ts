@@ -1,3 +1,4 @@
+import { finDelDia, inicioDelDia } from "@/lib/ruteo-fechas";
 import { leerConsulta as leer, type ConfigListado, type Consulta } from "@/lib/listado";
 
 export const RUTA_AUSENCIAS = "/ruteo/ausencias";
@@ -16,7 +17,7 @@ export const leerConsultaAusencias = (params: Record<string, string | string[] |
 /** La query de la API: los días del filtro cubren el día entero en Paraguay (UTC-3). */
 export function consultaAusenciasParaApi(base: URLSearchParams, consulta: Consulta): URLSearchParams {
   const p = new URLSearchParams(base);
-  if (consulta.filtros.desde) p.set("desde", new Date(`${consulta.filtros.desde}T00:00:00-03:00`).toISOString());
-  if (consulta.filtros.hasta) p.set("hasta", new Date(`${consulta.filtros.hasta}T23:59:59-03:00`).toISOString());
+  if (consulta.filtros.desde) p.set("desde", inicioDelDia(consulta.filtros.desde));
+  if (consulta.filtros.hasta) p.set("hasta", finDelDia(consulta.filtros.hasta));
   return p;
 }

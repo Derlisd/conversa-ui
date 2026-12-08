@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { PageHeader } from "@/components/ui";
-import { leerRuteo, leerRuteoSiAdmin } from "@/lib/ruteo";
+import { leerOpcional, leerRol, leerRuteo } from "@/lib/ruteo";
 import type { AtencionPersona, Pagina } from "@/lib/ruteo-tipos";
 import { UUID } from "@/lib/formulario";
 import { leerSesion } from "@/lib/sesion";
@@ -19,8 +19,8 @@ export default async function Atencion({ searchParams }: { searchParams: Promise
   const params = await searchParams;
   const yo = (await leerSesion())?.usuarioId ?? "";
   const pedida = typeof params.persona === "string" && UUID.test(params.persona) ? params.persona : yo;
-  // Sólo al ADMIN le responde la lista de personas (al AGENTE, 403 → null): así se sabe quién mira, sin que el JWT lleve el rol.
-  const personas = await leerRuteoSiAdmin<Pagina<{ usuario_id: string; email: string }>>("personas?tamanio=100&pagina=1");
+  // El rol se lee de la API (el JWT no lo lleva): sólo el ADMIN elige a quién editar; si la lista falla, cada uno edita lo suyo.
+  const personas = (await leerRol()) === "AGENTE" ? null : await leerOpcional<Pagina<{ usuario_id: string; email: string }>>("personas?tamanio=100&pagina=1");
   const persona = await leerRuteo<AtencionPersona>(`personas/${personas ? pedida : yo}/atencion`);
   const esAdmin = personas !== null;
   return (
@@ -31,6 +31,7 @@ export default async function Atencion({ searchParams }: { searchParams: Promise
           <label className="flex flex-col gap-1 text-sm">
             <span className="font-medium text-ink">Persona</span>
             <select name="persona" defaultValue={persona.usuario_id} className="h-10 w-72 rounded-lg border border-line bg-surface px-2 text-sm">
+              {!personas.items.some((p) => p.usuario_id === persona.usuario_id) ? <option value={persona.usuario_id}>{persona.email}</option> : null}
               {personas.items.map((p) => (
                 <option key={p.usuario_id} value={p.usuario_id}>
                   {p.email}
@@ -39,6 +40,7 @@ export default async function Atencion({ searchParams }: { searchParams: Promise
             </select>
           </label>
           <button type="submit" className="h-10 rounded-lg border border-line px-3 text-sm font-medium">Ver</button>
+          {personas.total > personas.items.length ? <p className="w-full text-xs text-muted-foreground">{`Se listan las primeras ${personas.items.length} de ${personas.total} personas. Para otra, agregá «?persona=<id>» o pedí el enlace desde Equipos.`}</p> : null}
         </form>
       ) : null}
       <FormularioAtencion key={persona.usuario_id} persona={persona} esAdmin={esAdmin} guardar={guardarAtencionAction.bind(null, persona.usuario_id, esAdmin)} />

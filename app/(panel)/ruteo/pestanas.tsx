@@ -15,11 +15,14 @@ export const PESTANAS_DE_RUTEO = [
 ] as const;
 
 /** Las pestañas del panel de ruteo: enlaces (cada una es una URL), la actual lleva `aria-current="page"`. */
-export function PestanasDeRuteo() {
+/** Las que ve el AGENTE: lo suyo (ausencias, transición de su cartera, tablero y su atención). Las demás son del ADMIN. */
+const SOLO_ADMIN = new Set(["/ruteo", "/ruteo/vendedores", "/ruteo/equipos"]);
+
+export function PestanasDeRuteo({ esAgente = false }: { esAgente?: boolean }) {
   const ruta = usePathname();
   return (
     <nav aria-label="Secciones del ruteo" className="flex gap-1 overflow-x-auto border-b border-line">
-      {PESTANAS_DE_RUTEO.map((p) => {
+      {PESTANAS_DE_RUTEO.filter((p) => !(esAgente && SOLO_ADMIN.has(p.href))).map((p) => {
         const activa = "exacta" in p ? ruta === p.href : ruta === p.href || ruta.startsWith(`${p.href}/`);
         return (
           <Link

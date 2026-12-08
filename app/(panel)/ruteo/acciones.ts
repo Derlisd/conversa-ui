@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { ErrorApi, apiFetch } from "@/lib/api";
 import { texto, UUID, type EstadoAccion } from "@/lib/formulario";
 import { leerSesion } from "@/lib/sesion";
+import { esDia, finDelDia } from "@/lib/ruteo-fechas";
 import { textoRequisito } from "@/lib/ruteo-tipos";
 import { errorDeEquipo } from "../equipo/errores";
 import { llamar, numeroOpcional } from "./llamar";
@@ -30,7 +31,7 @@ export async function guardarConfigAction(_previo: EstadoAccion, formData: FormD
   const defecto = texto(formData, "equipo_defecto_id");
   if (defecto && !UUID.test(defecto)) return { error: "Ese equipo no es válido." };
   const hasta = texto(formData, "transicion_hasta");
-  if (hasta && !/^\d{4}-\d{2}-\d{2}$/.test(hasta)) return { error: "La fecha de fin de la transición no es válida." };
+  if (hasta && !esDia(hasta)) return { error: "La fecha de fin de la transición no es válida." };
   const cuerpo = {
     duenio_erp: marcada(formData, "duenio_erp"),
     por_equipo: marcada(formData, "por_equipo"),
@@ -42,9 +43,8 @@ export async function guardarConfigAction(_previo: EstadoAccion, formData: FormD
     sla_minutos: sla,
     sla_accion: accionSla,
     tope_abiertas_por_persona: tope,
-    bandeja_por_vendedor: marcada(formData, "bandeja_por_vendedor"),
     exigir_en_linea: marcada(formData, "exigir_en_linea"),
-    transicion_hasta: hasta ? new Date(`${hasta}T23:59:59`).toISOString() : null,
+    transicion_hasta: hasta ? finDelDia(hasta) : null,
   };
   const r = await llamar("PUT", "config", cuerpo, "No pudimos guardar la configuración ahora. Probá de nuevo en un momento.");
   if (!r.ok) return { error: r.error };
@@ -76,4 +76,16 @@ export async function desactivarAction(): Promise<EstadoAccion> {
   if (!r.ok) return { error: r.error };
   revalidatePath("/ruteo");
   return { hecho: "Desactivamos el ruteo. Las conversaciones vuelven a llegar como antes." };
+}
+
+/** Busca personas por email en el servidor para los selectores cuando la empresa tiene más de las que caben en la lista. Sólo ADMIN. */
+export async function buscarPersonasAction(q: string): Promise<{ usuario_id: string; email: string }[]> {
+  if (!(await leerSesion())) redirect("/entrar");
+  const consulta = q.trim().slice(0, 100);
+  try {
+    const r = await apiFetch<{ items: { usuario_id: string; email: string }[] }>(`/mi-empresa/personas?pagina=1&tamanio=20&q=${encodeURIComponent(consulta)}`);
+    return r.items.map((p) => ({ usuario_id: p.usuario_id, email: p.email }));
+  } catch {
+    return [];
+  }
 }

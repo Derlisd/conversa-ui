@@ -14,7 +14,7 @@ import { CONFIG_AUSENCIAS, RUTA_AUSENCIAS } from "./consulta";
 import { FormularioAusencia } from "./formulario";
 
 /** `personas === null` = quien mira es un AGENTE: sólo ve lo suyo, y no tiene el filtro ni el selector de otras personas. */
-export function TablaAusencias({ lectura, consulta, personas, }: { lectura: Pagina<Ausencia>; consulta: Consulta; personas: PersonaOpcion[] | null }) {
+export function TablaAusencias({ lectura, consulta, personas, totalPersonas = personas?.length ?? 0 }: { lectura: Pagina<Ausencia>; consulta: Consulta; personas: PersonaOpcion[] | null; totalPersonas?: number }) {
   const router = useRouter();
   const lista = useListado({ ruta: RUTA_AUSENCIAS, consulta, total: lectura.total, config: CONFIG_AUSENCIAS });
   const [editando, setEditando] = useState<Ausencia | "nueva" | null>(null);
@@ -137,6 +137,7 @@ export function TablaAusencias({ lectura, consulta, personas, }: { lectura: Pagi
               key={editando === "nueva" ? "nueva" : editando.id}
               ausencia={editando === "nueva" ? undefined : editando}
               personas={personas}
+              totalPersonas={totalPersonas}
               accion={editando === "nueva" ? crearAusenciaAction : editarAusenciaAction.bind(null, editando.id)}
               alTerminar={() => setEditando(null)}
             />

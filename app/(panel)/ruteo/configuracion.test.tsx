@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -39,6 +39,7 @@ describe("configuración del ruteo", () => {
     const activar = vi.fn(async () => ({ hecho: "Activamos el ruteo." }));
     montar(estado({}), activar);
     await userEvent.click(screen.getByRole("button", { name: "Activar el ruteo" }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Activar" }));
     await waitFor(() => expect(activar).toHaveBeenCalled());
     expect(await screen.findByText("Activamos el ruteo.")).toBeTruthy();
   });

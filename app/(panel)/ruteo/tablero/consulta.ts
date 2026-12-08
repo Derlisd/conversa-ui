@@ -1,3 +1,4 @@
+import { finDelDia, inicioDelDia } from "@/lib/ruteo-fechas";
 import { FILTROS_CONVERSACION, type FiltroConversacion } from "@/lib/ruteo-tipos";
 
 export const RUTA_TABLERO = "/ruteo/tablero";
@@ -67,8 +68,8 @@ export function urlTablero(actual: ConsultaTablero, cambio: Partial<ConsultaTabl
   return s ? `${RUTA_TABLERO}?${s}` : RUTA_TABLERO;
 }
 
-const inicio = (f: string) => new Date(`${f}T00:00:00-03:00`).toISOString();
-const fin = (f: string) => new Date(`${f}T23:59:59-03:00`).toISOString();
+const inicio = inicioDelDia;
+const fin = finDelDia;
 
 /** Los filtros comunes de los tres `GET tablero/*`. */
 export function filtrosComunes(c: ConsultaTablero, conRango = true): URLSearchParams {

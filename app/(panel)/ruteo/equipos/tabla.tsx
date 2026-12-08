@@ -13,7 +13,7 @@ import { crearDesdePlantillaAction, crearEquipoAction, editarEquipoAction, elimi
 import { CONFIG_EQUIPOS, RUTA_EQUIPOS } from "./consulta";
 import { FormularioEquipo } from "./formulario";
 
-export function TablaEquipos({ lectura, consulta, personas }: { lectura: Pagina<Equipo>; consulta: Consulta; personas: PersonaOpcion[] }) {
+export function TablaEquipos({ lectura, consulta, personas, totalPersonas = personas.length }: { lectura: Pagina<Equipo>; consulta: Consulta; personas: PersonaOpcion[]; totalPersonas?: number }) {
   const router = useRouter();
   const lista = useListado({ ruta: RUTA_EQUIPOS, consulta, total: lectura.total, config: CONFIG_EQUIPOS });
   const [editando, setEditando] = useState<Equipo | "nuevo" | null>(null);
@@ -144,6 +144,7 @@ export function TablaEquipos({ lectura, consulta, personas }: { lectura: Pagina<
               key={editando === "nuevo" ? "nuevo" : editando.id}
               equipo={editando === "nuevo" ? undefined : editando}
               personas={personas}
+              totalPersonas={totalPersonas}
               accion={editando === "nuevo" ? crearEquipoAction : editarEquipoAction.bind(null, editando.id)}
               alTerminar={() => setEditando(null)}
             />

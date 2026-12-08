@@ -5,6 +5,7 @@ import { BotonEnviar, Campo, Card, CardContent, CardHeader, CardTitle, Input, No
 import { DIAS_DEL_BOT } from "@/lib/bot-constantes";
 import type { EstadoAccion } from "@/lib/formulario";
 import type { AtencionPersona } from "@/lib/ruteo-tipos";
+import { diaEnParaguay } from "@/lib/ruteo-fechas";
 import { Casilla } from "../../ruteo/campos";
 
 const DIA: Record<(typeof DIAS_DEL_BOT)[number], string> = { lun: "Lunes", mar: "Martes", mie: "Miércoles", jue: "Jueves", vie: "Viernes", sab: "Sábado", dom: "Domingo" };
@@ -21,7 +22,7 @@ export function FormularioAtencion({ persona, esAdmin, guardar }: { persona: Ate
           <Nota tono="ok">{estado.hecho}</Nota>
         </div>
       ) : null}
-      {persona.ausente_hasta ? <Nota tono="warn">{`Tiene una ausencia cargada hasta el ${persona.ausente_hasta.slice(0, 10).split("-").reverse().join("/")}.`}</Nota> : null}
+      {persona.ausente_hasta ? <Nota tono="warn">{`Tiene una ausencia cargada hasta el ${diaEnParaguay(persona.ausente_hasta).split("-").reverse().join("/")}.`}</Nota> : null}
       {!persona.con_chatwoot ? <Nota tono="warn">Todavía no tiene acceso a la bandeja de Chatwoot, así que no se le pueden asignar conversaciones.</Nota> : null}
       <Card className="gap-4 py-5">
         <CardHeader>

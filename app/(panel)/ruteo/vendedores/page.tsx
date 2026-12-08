@@ -31,11 +31,11 @@ export default async function Vendedores({ searchParams }: { searchParams: Promi
   }
   const ultima = totalDePaginas(lectura.total, consulta.tamanio);
   if (consulta.pagina > ultima) redirect(hrefDeListado(RUTA_VENDEDORES, consulta, { pagina: ultima }, CONFIG_VENDEDORES));
-  const personas = await leerPersonasParaSelector();
+  const { items: personas, total: totalPersonas } = await leerPersonasParaSelector();
   return (
     <>
       <PageHeader eyebrow="Atención" titulo="Vendedores" descripcion="Quién atiende en el chat a los clientes de cada vendedor. Cada vendedor lleva un código de 4 letras para pasar a sus clientes desde su número viejo." />
-      <TablaVendedores lectura={lectura} consulta={consulta} personas={personas} />
+      <TablaVendedores lectura={lectura} consulta={consulta} personas={personas} totalPersonas={totalPersonas} />
     </>
   );
 }

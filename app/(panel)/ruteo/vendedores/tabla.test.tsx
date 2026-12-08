@@ -44,3 +44,16 @@ describe("vendedores", () => {
     expect(screen.getByRole("button", { name: "Guardar" })).toBeTruthy();
   });
 });
+
+describe("vincular no borra lo que el formulario no edita", () => {
+  it("reenvía la política y el equipo de respaldo ya cargados", async () => {
+    const f: FilaVendedor = { ...sugerida, estado: "vinculado", sugerencia: null, vinculo: { id: "v", usuario_id: ANA, usuario_email: "ana@x.co", codigo: "ABCD", respaldo_usuario_id: null, respaldo_equipo_id: "33333333-3333-4333-8333-333333333333", politica: "RESPALDO", roto: false, confirmado_en: null } };
+    const accion = vi.fn(async () => ({ hecho: "ok" }));
+    render(<FormularioVinculo fila={f} personas={personas} accion={accion as never} />);
+    await userEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(accion).toHaveBeenCalled());
+    const datos = (accion.mock.calls[0] as unknown as [string, unknown, FormData])[2];
+    expect(datos.get("politica")).toBe("RESPALDO");
+    expect(datos.get("respaldo_equipo_id")).toBe("33333333-3333-4333-8333-333333333333");
+  });
+});

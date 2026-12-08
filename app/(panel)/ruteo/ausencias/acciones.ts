@@ -1,14 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { esDia, finDelDia, inicioDelDia } from "@/lib/ruteo-fechas";
 import { texto, UUID, type EstadoAccion } from "@/lib/formulario";
 import { llamar } from "../llamar";
 
 /** Ausencias (ADMIN: de todos; AGENTE: las suyas, y la API lo hace cumplir). Las fechas son días corridos de Paraguay (UTC-3). */
 
-const FECHA = /^\d{4}-\d{2}-\d{2}$/;
-const inicioDelDia = (f: string) => new Date(`${f}T00:00:00-03:00`).toISOString();
-const finDelDia = (f: string) => new Date(`${f}T23:59:59-03:00`).toISOString();
 
 function leerCampos(formData: FormData): { error: string } | { desde: string; hasta: string; motivo: string; respaldo: string; persona: string } {
   const desde = texto(formData, "desde");
@@ -16,7 +14,7 @@ function leerCampos(formData: FormData): { error: string } | { desde: string; ha
   const motivo = texto(formData, "motivo").trim();
   const respaldo = texto(formData, "respaldo_usuario_id");
   const persona = texto(formData, "usuario_id");
-  if (!FECHA.test(desde) || !FECHA.test(hasta)) return { error: "Elegí desde y hasta qué día." };
+  if (!esDia(desde) || !esDia(hasta)) return { error: "Elegí desde y hasta qué día." };
   if (hasta < desde) return { error: "El último día no puede ser anterior al primero." };
   if (motivo.length > 200) return { error: "El motivo llega hasta 200 caracteres." };
   if (respaldo && !UUID.test(respaldo)) return { error: "Ese respaldo no es válido." };
