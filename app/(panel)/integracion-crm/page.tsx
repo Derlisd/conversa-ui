@@ -1,0 +1,36 @@
+import { unstable_rethrow } from "next/navigation";
+import { connection } from "next/server";
+import { PageHeader } from "@/components/ui";
+import { FormularioIntegracionCrm } from "@/componentes/formulario-integracion-crm";
+import { ErrorApi, apiFetch } from "@/lib/api";
+import { leerMiIntegracionCrm } from "@/lib/panel";
+import { guardarIntegracionCrmAction } from "./acciones";
+
+export const metadata = { title: "Integración con el CRM — Novasis Conecta" };
+
+/**
+ * Cualquier miembro lee la configuración, pero sólo un ADMIN la guarda. El JWT no lleva el rol: se averigua con la única lectura
+ * que es sólo de administradores (`/mi-empresa/personas`). Un 403 acá es «no sos administrador»: el formulario queda de sólo lectura.
+ * (Una lectura que falla por otra causa no cambia nada: la API vuelve a juzgar el PUT.)
+ */
+async function esAdministrador(): Promise<boolean> {
+  try {
+    await apiFetch("/mi-empresa/personas?pagina=1&tamanio=1");
+    return true;
+  } catch (error) {
+    if (error instanceof ErrorApi && error.status === 403) return false;
+    unstable_rethrow(error);
+    return true;
+  }
+}
+
+export default async function IntegracionCrm() {
+  await connection();
+  const [datos, admin] = await Promise.all([leerMiIntegracionCrm(), esAdministrador()]);
+  return (
+    <>
+      <PageHeader eyebrow="Configuración" titulo="Integración con el CRM" descripcion="Qué hace Novasis Conecta con los datos de tus conversaciones: resúmenes, leads, copiloto, transcripción y validador de números." />
+      <FormularioIntegracionCrm datos={datos} guardar={guardarIntegracionCrmAction} soloLectura={!admin} />
+    </>
+  );
+}

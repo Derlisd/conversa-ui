@@ -82,6 +82,12 @@ describe("elegirEmpresa: el segundo paso", () => {
     mocks.apiFetch.mockResolvedValue({ access_token: "jwt", usuario: { es_operador: false } });
     await expect(elegirEmpresa(eleccion)).rejects.toThrow("REDIRECT /mi-empresa");
   });
+
+  it("vuelve a /copiloto sólo si `volver` es exactamente /copiloto (nunca una URL del navegador)", async () => {
+    mocks.apiFetch.mockResolvedValue({ access_token: "jwt", usuario: { es_operador: false } });
+    await expect(elegirEmpresa(formulario({ token_seleccion: "ts", tenant_id: "t1", volver: "/copiloto" }))).rejects.toThrow("REDIRECT /copiloto");
+    await expect(elegirEmpresa(formulario({ token_seleccion: "ts", tenant_id: "t1", volver: "https://malo.example" }))).rejects.toThrow("REDIRECT /mi-empresa");
+  });
 });
 
 describe("empresasParaElegir: el selector sólo ofrece donde la persona puede usar el panel", () => {

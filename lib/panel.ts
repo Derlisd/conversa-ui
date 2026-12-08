@@ -187,3 +187,6 @@ export type PlantillaDelBot = { nombre: string; instrucciones: string; herramien
 export const leerMiBot = () => leerSeccionDelPanel<BotDelPanel>("/panel/bot");
 export const leerPagosDelBot = () => leerSeccionDelPanel<{ pagos: MedioDePagoDeLaTienda[] }>("/panel/bot/pagos");
 export const leerPlantillasDelBot = () => leerSeccionDelPanel<Partial<Record<RubroDelBot, PlantillaDelBot>>>("/panel/bot/plantillas");
+
+/** `GET /panel/integracion-crm`: la configuración de la integración con el CRM (cualquier miembro la lee, sólo ADMIN guarda). */
+export const leerMiIntegracionCrm = () => leerSeccionDelPanel<import("./integracion-crm").IntegracionCrm>("/panel/integracion-crm");

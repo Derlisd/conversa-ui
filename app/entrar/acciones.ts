@@ -39,6 +39,11 @@ export type EstadoEntrar = {
 type RespuestaLogin = { token_seleccion: string; empresas: Empresa[] };
 type RespuestaEmpresa = { access_token: string; usuario: { es_operador: boolean } };
 
+/** Adónde se vuelve después de entrar: sólo `/copiloto` (el popup de la Dashboard App de Chatwoot). Nunca una URL que venga del navegador. */
+function destinoDeVuelta(formData: FormData): string | null {
+  return texto(formData, "volver") === "/copiloto" ? "/copiloto" : null;
+}
+
 function texto(formData: FormData, campo: string): string {
   const valor = formData.get(campo);
   return typeof valor === "string" ? valor : "";
@@ -71,7 +76,7 @@ export async function entrar(_previo: EstadoEntrar, formData: FormData): Promise
   // siempre hace dos pasos (decisión del Proyecto 1); encadenarlos es de acá.
   const empresas = empresasParaElegir(respuesta.empresas);
   if (empresas.length === 1) {
-    return finalizar(respuesta.token_seleccion, empresas[0].tenant_id, email);
+    return finalizar(respuesta.token_seleccion, empresas[0].tenant_id, email, destinoDeVuelta(formData));
   }
 
   return { email, seleccion: { tokenSeleccion: respuesta.token_seleccion, empresas } };
@@ -93,7 +98,7 @@ function mensajeDeLogin(error: unknown): string {
  * aviso.
  */
 export async function elegirEmpresa(formData: FormData): Promise<void> {
-  const resultado = await finalizar(texto(formData, "token_seleccion"), texto(formData, "tenant_id"), "");
+  const resultado = await finalizar(texto(formData, "token_seleccion"), texto(formData, "tenant_id"), "", destinoDeVuelta(formData));
   // `finalizar` sólo vuelve si algo falló; si salió bien ya redirigió.
   redirect(`/entrar?aviso=${resultado.aviso}`);
 }
@@ -103,7 +108,7 @@ export async function elegirEmpresa(formData: FormData): Promise<void> {
  * código de aviso (o, para el primer paso, el estado con el mensaje).
  * `redirect` lanza, así que va fuera de cualquier `try`.
  */
-async function finalizar(tokenSeleccion: string, tenantId: string, email: string): Promise<EstadoEntrar & { aviso: CodigoAviso }> {
+async function finalizar(tokenSeleccion: string, tenantId: string, email: string, volver: string | null = null): Promise<EstadoEntrar & { aviso: CodigoAviso }> {
   let respuesta: RespuestaEmpresa;
   try {
     respuesta = await apiFetch<RespuestaEmpresa>("/auth/empresa", {
@@ -126,6 +131,7 @@ async function finalizar(tokenSeleccion: string, tenantId: string, email: string
   // El login ya bifurca con el dato de la respuesta (el JWT no lleva `es_operador`, ruling P2-G): el operador va
   // a la consola; quien no lo es, al panel de su empresa. Si resulta ser `AGENTE`, el panel le responde 403 y
   // `leerMiEmpresa` lo manda a `/sin-acceso`.
+  if (volver) redirect(volver);
   redirect(respuesta.usuario.es_operador ? "/hoy" : RUTA_DEL_PANEL);
 }
 

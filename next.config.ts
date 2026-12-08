@@ -8,6 +8,11 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
+  // Quién puede enmarcar la app. `/copiloto` NO se declara acá: `headers()` se congela en el build, y su `frame-ancestors` depende del
+  // `CHATWOOT_ORIGEN` del entorno en marcha, así que lo pone `proxy.ts` en cada pedido.
+  async headers() {
+    return [{ source: "/((?!copiloto).*)", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors 'self'" }] }];
+  },
 };
 
 export default nextConfig;
