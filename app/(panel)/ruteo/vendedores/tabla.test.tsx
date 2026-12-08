@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
-vi.mock("./acciones", () => ({ vincularAction: vi.fn(), desvincularAction: vi.fn(), confirmarSugeridasAction: vi.fn(), darAccesoAction: vi.fn() }));
+vi.mock("./acciones", () => ({ vincularAction: vi.fn(), desvincularAction: vi.fn(), confirmarSugeridasAction: vi.fn(), darAccesoAction: vi.fn(), enviarAccesoAction: vi.fn() }));
 
 import type { FilaVendedor, PersonaOpcion } from "@/lib/ruteo-tipos";
 import { AvisoSinAcceso, FormularioVinculo, personaInicial } from "./tabla";
@@ -69,7 +69,23 @@ describe("sin acceso a la bandeja", () => {
     await waitFor(() => expect(accion).toHaveBeenCalledWith(BETO));
     expect(await screen.findByText("Listo")).toBeTruthy();
   });
-  it("con acceso o no disponible no muestra nada", () => {
+  it("con acceso ofrece enviar el correo y confirma el envío", async () => {
+    const enviar = vi.fn(async () => ({ hecho: "Le enviamos un correo para que entre a la bandeja." }));
+    render(<AvisoSinAcceso fila={{ ...sin, vinculo: { ...sin.vinculo!, chatwoot_acceso: "con_acceso" } }} enviar={enviar as never} />);
+    await userEvent.click(screen.getByRole("button", { name: /Enviar acceso por correo a beto@x.co/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Enviar correo" }));
+    await waitFor(() => expect(enviar).toHaveBeenCalledWith(BETO));
+    expect(await screen.findByText(/Le enviamos un correo/)).toBeTruthy();
+  });
+  it("un 409 de dar acceso se muestra tal cual y no se da por hecho", async () => {
+    const accion = vi.fn(async () => ({ error: "Falta la cuenta de Chatwoot." }));
+    render(<AvisoSinAcceso fila={sin} accion={accion as never} />);
+    await userEvent.click(screen.getByRole("button", { name: /Dar acceso a la bandeja/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Dar acceso" }));
+    expect(await screen.findByText("Falta la cuenta de Chatwoot.")).toBeTruthy();
+    expect(screen.getByText("Sin acceso a la bandeja")).toBeTruthy();
+  });
+  it("no disponible no muestra nada", () => {
     const { container } = render(<AvisoSinAcceso fila={{ ...sin, vinculo: { ...sin.vinculo!, chatwoot_acceso: "no_disponible" } }} />);
     expect(container.textContent).toBe("");
   });

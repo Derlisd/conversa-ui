@@ -67,5 +67,13 @@ export async function darAccesoAction(usuarioId: string): Promise<EstadoAccion> 
   const r = await llamar("POST", `personas/${usuarioId}/dar-acceso`, undefined, "No pudimos dar el acceso ahora. Probá de nuevo en un momento.");
   if (!r.ok) return { error: r.error };
   revalidatePath("/ruteo/vendedores");
-  return { hecho: "Listo: ya tiene acceso a la bandeja y puede recibir conversaciones." };
+  return { hecho: "Listo: ya tiene acceso a la bandeja y puede recibir conversaciones. Falta que fije su contraseña: usá «Enviar acceso por correo»." };
+}
+
+/** Chatwoot le manda a la persona el correo para fijar su contraseña (solo ADMIN). Un 409 trae el motivo en castellano y se muestra tal cual. */
+export async function enviarAccesoAction(usuarioId: string): Promise<EstadoAccion> {
+  if (!UUID.test(usuarioId)) return { error: "Esa persona no es válida." };
+  const r = await llamar("POST", `personas/${usuarioId}/enviar-acceso`, undefined, "No pudimos enviar el correo ahora. Probá de nuevo en un momento.");
+  if (!r.ok) return { error: r.error };
+  return { hecho: "Le enviamos un correo para que entre a la bandeja." };
 }

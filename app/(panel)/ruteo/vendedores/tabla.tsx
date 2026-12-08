@@ -11,7 +11,7 @@ import { hayBusqueda, type Consulta } from "@/lib/listado";
 import type { EstadoVinculo, FilaVendedor, PersonaOpcion, Vinculos } from "@/lib/ruteo-tipos";
 import { Seleccion } from "../campos";
 import { SelectorPersona } from "../selector-persona";
-import { confirmarSugeridasAction, darAccesoAction, desvincularAction, vincularAction, type EstadoConfirmar } from "./acciones";
+import { confirmarSugeridasAction, darAccesoAction, desvincularAction, enviarAccesoAction, vincularAction, type EstadoConfirmar } from "./acciones";
 import { CONFIG_VENDEDORES, ESTADOS_VENDEDOR, ETIQUETA_ESTADO_FILTRO, RUTA_VENDEDORES } from "./consulta";
 
 const ESTADO: Record<EstadoVinculo, { texto: string; tono: "ok" | "warn" | "bad" | "neutro" }> = {
@@ -50,38 +50,58 @@ export function FormularioVinculo({ fila, personas, totalPersonas = personas.len
   );
 }
 
-/** La persona (vinculada o sugerida) de la fila, si NO puede entrar a la bandeja: avisa y deja darle acceso. */
-export function AvisoSinAcceso({ fila, accion = darAccesoAction }: { fila: FilaVendedor; accion?: typeof darAccesoAction }) {
+/**
+ * El acceso de la persona de la fila (vinculada o sugerida) a la bandeja. Sin acceso: etiqueta, aviso y «Dar acceso». Con acceso:
+ * «Enviar acceso por correo» (Chatwoot le manda el correo para fijar su contraseña). Tras dar el acceso se sugiere enviarlo.
+ */
+export function AvisoSinAcceso({ fila, accion = darAccesoAction, enviar = enviarAccesoAction }: { fila: FilaVendedor; accion?: typeof darAccesoAction; enviar?: typeof enviarAccesoAction }) {
   const persona = fila.vinculo ? { id: fila.vinculo.usuario_id, email: fila.vinculo.usuario_email, acceso: fila.vinculo.chatwoot_acceso } : fila.sugerencia ? { id: fila.sugerencia.usuario_id, email: fila.sugerencia.email, acceso: fila.sugerencia.chatwoot_acceso } : null;
-  const [resultado, setResultado] = useState<EstadoAccion>({});
-  const [pidiendo, setPidiendo] = useState(false);
+  const [dado, setDado] = useState(false);
+  const [paso, setPaso] = useState<"dar" | "enviar" | null>(null);
+  const [error, setError] = useState<string | undefined>();
+  const [mensaje, setMensaje] = useState<string | undefined>();
   const [enviando, iniciar] = useTransition();
-  if (!persona || (persona.acceso !== "sin_acceso" && !resultado.hecho)) return null;
+  if (!persona || (persona.acceso !== "sin_acceso" && persona.acceso !== "con_acceso" && !dado)) return null;
+  const sinAcceso = persona.acceso === "sin_acceso" && !dado;
+  const abrir = (p: "dar" | "enviar") => { setError(undefined); setMensaje(undefined); setPaso(p); };
+  const confirmar = () =>
+    iniciar(async () => {
+      const r = paso === "dar" ? await accion(persona.id) : await enviar(persona.id);
+      if (r.error) return setError(r.error);
+      setMensaje(r.hecho);
+      if (paso === "dar") setDado(true);
+      setPaso(null);
+    });
   return (
     <div className="flex flex-col items-start gap-1.5 whitespace-normal">
-      {resultado.hecho ? (
+      {mensaje ? (
         <div role="status" className="text-xs text-ok-ink">
-          {resultado.hecho}
+          {mensaje}
         </div>
-      ) : (
+      ) : null}
+      {sinAcceso ? (
         <>
           <Etiqueta tono="warn">Sin acceso a la bandeja</Etiqueta>
           <span className="text-xs text-muted-foreground">Sin acceso a la bandeja, este vendedor no puede recibir conversaciones.</span>
-          <Button type="button" variant="outline" size="sm" disabled={enviando} aria-label={`Dar acceso a la bandeja a ${persona.email}`} onClick={() => { setResultado({}); setPidiendo(true); }}>
-            {enviando ? "Dando acceso…" : "Dar acceso"}
+          <Button type="button" variant="outline" size="sm" aria-label={`Dar acceso a la bandeja a ${persona.email}`} onClick={() => abrir("dar")}>
+            Dar acceso
           </Button>
         </>
+      ) : (
+        <Button type="button" variant="outline" size="sm" aria-label={`Enviar acceso por correo a ${persona.email}`} onClick={() => abrir("enviar")}>
+          Enviar acceso por correo
+        </Button>
       )}
       <DialogoConfirmar
-        abierto={pidiendo}
-        titulo="Dar acceso a la bandeja"
-        mensaje={`${persona.email} va a poder entrar a la bandeja de Chatwoot de tu empresa y recibir las conversaciones de sus clientes.`}
-        textoConfirmar="Dar acceso"
-        textoEnviando="Dando acceso…"
+        abierto={paso !== null}
+        titulo={paso === "dar" ? "Dar acceso a la bandeja" : "Enviar acceso por correo"}
+        mensaje={paso === "dar" ? `${persona.email} va a poder entrar a la bandeja de Chatwoot de tu empresa y recibir las conversaciones de sus clientes. Después le vas a poder enviar el correo para que fije su contraseña.` : `Chatwoot le manda a ${persona.email} un correo para que fije su contraseña y entre a la bandeja.`}
+        textoConfirmar={paso === "dar" ? "Dar acceso" : "Enviar correo"}
+        textoEnviando={paso === "dar" ? "Dando acceso…" : "Enviando…"}
         enviando={enviando}
-        error={resultado.error}
-        onCerrar={() => setPidiendo(false)}
-        onConfirmar={() => iniciar(async () => { const r = await accion(persona.id); setResultado(r); if (!r.error) setPidiendo(false); })}
+        error={error}
+        onCerrar={() => setPaso(null)}
+        onConfirmar={confirmar}
       />
     </div>
   );

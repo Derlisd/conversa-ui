@@ -7,7 +7,7 @@ vi.mock("@/lib/sesion", () => ({ leerSesion: mocks.leerSesion }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect: (d: string) => { throw new Error(`REDIRECT ${d}`); } }));
 
-import { darAccesoAction, vincularAction } from "./acciones";
+import { darAccesoAction, enviarAccesoAction, vincularAction } from "./acciones";
 
 const ANA = "11111111-1111-4111-8111-111111111111";
 const EQ = "33333333-3333-4333-8333-333333333333";
@@ -40,5 +40,13 @@ describe("darAccesoAction", () => {
   it("un id inválido no llama a la API", async () => {
     expect((await darAccesoAction("x")).error).toBeTruthy();
     expect(mocks.apiFetch).not.toHaveBeenCalled();
+  });
+});
+
+describe("enviarAccesoAction", () => {
+  it("hace POST a enviar-acceso de esa persona", async () => {
+    const r = await enviarAccesoAction(ANA);
+    expect(mocks.apiFetch.mock.calls[0][0]).toBe(`/mi-empresa/ruteo/personas/${ANA}/enviar-acceso`);
+    expect(r.hecho).toContain("Le enviamos un correo");
   });
 });
