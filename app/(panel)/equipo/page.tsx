@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { PageHeader } from "@/components/ui";
 import { formatearFecha } from "@/lib/formato";
 import { leerMisPersonas } from "@/lib/panel";
+import { leerSesion } from "@/lib/sesion";
 import { leerConsulta, urlDeEquipo } from "./consulta";
 import { InvitarPersona } from "./invitar";
 import { TablaEquipo, type FilaPersona } from "./tabla";
@@ -20,6 +21,7 @@ export default async function Equipo({ searchParams }: { searchParams: Promise<R
   await connection();
   const consulta = leerConsulta(await searchParams);
   const lectura = await leerMisPersonas(consulta);
+  const yo = (await leerSesion())?.usuarioId;
   // Una página que ya no existe (se quitó gente, o una URL vieja): se va a la última, no se pinta una tabla vacía.
   const ultima = Math.max(1, Math.ceil(lectura.total / consulta.tamanio));
   if (consulta.pagina > ultima) redirect(urlDeEquipo({ ...consulta, pagina: ultima }));
@@ -30,6 +32,7 @@ export default async function Equipo({ searchParams }: { searchParams: Promise<R
     alta: formatearFecha(p.alta),
     ultimoIngreso: p.ultimo_ingreso ? formatearFecha(p.ultimo_ingreso) : "nunca entró",
     bloqueada: p.bloqueada,
+    propia: p.usuario_id === yo,
   }));
   return (
     <div className="flex flex-col gap-6">

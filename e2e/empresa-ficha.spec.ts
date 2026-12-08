@@ -61,6 +61,22 @@ test("la búsqueda y el filtro de rol viajan en la URL y los resuelve el servido
   await expect(page.getByText("Ninguna persona coincide con la búsqueda.").first()).toBeVisible();
 });
 
+test("la fila deja «Cambiar rol» a la vista y el resto va en «Más acciones»; quitar abre su confirmación", async ({ page }) => {
+  await ficha(page);
+  const f = fila(page, AGENTE);
+  await expect(f.getByRole("button", { name: /^Cambiar rol/ })).toBeVisible();
+  await expect(f.getByRole("button", { name: /^Quitar de la empresa/ })).toHaveCount(0);
+  await f.getByRole("button", { name: /^Más acciones/ }).click();
+  const menu = page.getByRole("menu");
+  for (const nombre of ["Restablecer contraseña", "Bloquear", "Quitar de la empresa"]) await expect(menu.getByRole("menuitem", { name: nombre })).toBeVisible();
+  await menu.getByRole("menuitem", { name: "Quitar de la empresa" }).click();
+  const dialogo = page.getByRole("dialog");
+  await expect(dialogo).toContainText("deja de tener acceso a esta empresa");
+  await dialogo.getByRole("button", { name: "Cancelar" }).click();
+  await expect(dialogo).toHaveCount(0);
+  await expect(fila(page, AGENTE)).toHaveCount(1);
+});
+
 test("bajar al último ADMIN a AGENTE se rechaza y muestra el mensaje de la API", async ({ page }) => {
   await ficha(page);
   await fila(page, ADMIN).getByRole("button", { name: /^Cambiar rol/ }).click();

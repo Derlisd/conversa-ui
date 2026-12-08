@@ -4,6 +4,7 @@ import { Button, Etiqueta, Nota, PageHeader } from "@/components/ui";
 import { formatearFecha } from "@/lib/formato";
 import { leerConsulta } from "@/lib/listado";
 import { leerEmpresa, leerPersonas } from "@/lib/operador";
+import { leerSesion } from "@/lib/sesion";
 import { Migas } from "../../migas";
 import { AccionesEmpresa } from "./acciones-empresa";
 import { CONFIG_PERSONAS } from "./config";
@@ -28,6 +29,7 @@ export default async function FichaDeEmpresa({
   const empresa = await leerEmpresa(tenantId);
   const consulta = leerConsulta(crudos, CONFIG_PERSONAS);
   const personas = await leerPersonas(empresa.id, consulta);
+  const sesion = await leerSesion();
   const suspendida = empresa.estado === "SUSPENDIDO";
 
   return (
@@ -69,7 +71,7 @@ export default async function FichaDeEmpresa({
           </Link>
         </Button>
       </div>
-      <TablaPersonas tenantId={empresa.id} consulta={consulta} total={personas.total} personas={personas.items.map((p) => ({ ...p, alta: formatearFecha(p.alta), ultimoIngreso: p.ultimo_ingreso ? formatearFecha(p.ultimo_ingreso) : null }))} />
+      <TablaPersonas tenantId={empresa.id} usuarioPropio={sesion?.usuarioId ?? ""} consulta={consulta} total={personas.total} personas={personas.items.map((p) => ({ ...p, alta: formatearFecha(p.alta), ultimoIngreso: p.ultimo_ingreso ? formatearFecha(p.ultimo_ingreso) : null }))} />
     </div>
   );
 }

@@ -16,6 +16,7 @@ import {
   EmptyState,
   Etiqueta,
   Input,
+  MenuAcciones,
   Nota,
   Select,
   SelectContent,
@@ -42,6 +43,8 @@ export type FilaPersona = {
   alta: string;
   ultimoIngreso: string;
   bloqueada: boolean;
+  /** Es la persona que tiene la sesión: no se le ofrece restablecerse la contraseña. */
+  propia: boolean;
 };
 
 const rolOpuesto = (rol: FilaPersona["rol"]) => (rol === "ADMIN" ? "AGENTE" : "ADMIN");
@@ -192,16 +195,19 @@ export function TablaEquipo({ filas, total, consulta }: { filas: FilaPersona[]; 
       ocultable: false,
       celda: (f) =>
         hidratado ? (
-          <div className="flex flex-wrap justify-end gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
             <Button type="button" variant="outline" size="sm" aria-label={`Cambiar el rol de ${f.email}`} onClick={() => rol.abrir(f)}>
               Cambiar rol
             </Button>
-            <Button type="button" variant="outline" size="sm" aria-label={`Restablecer la contraseña de ${f.email}`} onClick={() => clave.abrir(f)}>
-              Restablecer contraseña
-            </Button>
-            <Button type="button" variant="outline" size="sm" aria-label={`Quitar a ${f.email}`} onClick={() => quitar.abrir(f)}>
-              Quitar
-            </Button>
+            <MenuAcciones
+              contexto={f.email}
+              acciones={[
+                // La propia contraseña no se restablece desde acá: se le pasaría a sí misma una clave nueva y se le cerrarían las sesiones.
+                ...(f.propia ? [] : [{ id: "clave", etiqueta: "Restablecer contraseña" }]),
+                { id: "quitar", etiqueta: "Quitar", destructiva: true },
+              ]}
+              alElegir={(id) => (id === "clave" ? clave.abrir(f) : quitar.abrir(f))}
+            />
           </div>
         ) : (
           <div className="flex flex-col items-start gap-2">

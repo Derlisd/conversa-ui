@@ -25,6 +25,11 @@ type Props = {
   children?: ReactNode;
   /** Si la acción devuelve un secreto: cómo se presenta (se muestra una vez). */
   secreto?: { titulo: string; aviso: string; etiqueta: string };
+  /**
+   * Modo controlado, SIN botón propio: el diálogo lo abre quien lo tiene (el ítem de un `MenuAcciones`). Sólo se usa ya hidratado;
+   * antes de hidratar la pantalla ofrece la versión con botón, que degrada a un formulario real.
+   */
+  controlado?: { abierto: boolean; alCambiar: (abierto: boolean) => void };
 };
 
 /**
@@ -37,9 +42,11 @@ export function AccionConDialogo(props: Props) {
   return <Cuerpo key={ronda} {...props} />;
 }
 
-function Cuerpo({ accion, boton, contexto, titulo, mensaje, confirmar, enCurso, destructivo = false, variante, motivo = false, children, secreto }: Props) {
+function Cuerpo({ accion, boton, contexto, titulo, mensaje, confirmar, enCurso, destructivo = false, variante, motivo = false, children, secreto, controlado }: Props) {
   const [estado, enviar, pendiente] = useActionState<EstadoAccion, FormData>(accion, {});
-  const [abierto, setAbierto] = useState(false);
+  const [abiertoPropio, setAbiertoPropio] = useState(false);
+  const abierto = controlado ? controlado.abierto : abiertoPropio;
+  const setAbierto = controlado ? controlado.alCambiar : setAbiertoPropio;
   const [visto, setVisto] = useState(estado);
   const [ocultado, setOcultado] = useState<EstadoAccion | null>(null);
   // Cada respuesta de la acción es un objeto nuevo: al llegar una buena sin secreto, el diálogo se cierra solo.
@@ -103,7 +110,7 @@ function Cuerpo({ accion, boton, contexto, titulo, mensaje, confirmar, enCurso, 
     );
   }
 
-  if (!hidratado) {
+  if (!hidratado && !controlado) {
     return (
       <details className="text-left">
         <summary className="cursor-pointer text-sm font-medium text-ink">
@@ -124,12 +131,14 @@ function Cuerpo({ accion, boton, contexto, titulo, mensaje, confirmar, enCurso, 
 
   return (
     <Dialog open={abierto} onOpenChange={(a) => !pendiente && setAbierto(a)}>
-      <DialogTrigger asChild>
-        <Button type="button" variant={variante ?? (destructivo ? "destructive" : "outline")} size="sm" onClick={(e) => e.stopPropagation()}>
-          {boton}
-          {sufijo}
-        </Button>
-      </DialogTrigger>
+      {controlado ? null : (
+        <DialogTrigger asChild>
+          <Button type="button" variant={variante ?? (destructivo ? "destructive" : "outline")} size="sm" onClick={(e) => e.stopPropagation()}>
+            {boton}
+            {sufijo}
+          </Button>
+        </DialogTrigger>
+      )}
       <DialogContent onClick={(e) => e.stopPropagation()}>
         <form action={enviar} className="flex flex-col gap-4">
           <DialogHeader>
