@@ -82,7 +82,7 @@ describe("Resultado: persona que ya existía", () => {
     expect(texto).toContain("ya existía");
     expect(texto).toContain("con el rol ADMIN");
     expect(texto).toContain("Pediste AGENTE, pero ya tenía ADMIN");
-    expect(texto).toContain("todavía no hay camino");
+    expect(texto).toContain("Cambiar rol");
     expect(contenedor.querySelector("code")).toBeNull();
     expect(boton("Copiar")).toBeUndefined();
   });

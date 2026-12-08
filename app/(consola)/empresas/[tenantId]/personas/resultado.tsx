@@ -52,7 +52,7 @@ export function Resultado({ r, oculta, alOcultar }: { r: ResultadoPersona; ocult
       {distinto ? (
         <Nota tono="warn">
           Pediste <span className={DATO}>{r.rolPedido}</span>, pero ya tenía <span className={DATO}>{r.rol}</span> en esta empresa y ese rol no se cambió.
-          Para cambiar el rol de alguien que ya está todavía no hay camino.
+          Para cambiarlo, usá «Cambiar rol» en la lista de personas de la empresa.
         </Nota>
       ) : null}
     </section>
