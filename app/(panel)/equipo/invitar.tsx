@@ -11,13 +11,13 @@ import { ROLES, etiquetaDeRol } from "./consulta";
  * generada (sólo si la persona es nueva) vive únicamente en el estado de este formulario: «Ya la guardé», recargar o salir de la pantalla
  * (`useRemontarAlOcultarse`) la descartan, y no hay forma de volver a verla.
  */
-export function InvitarPersona() {
+export function InvitarPersona({ emailInicial = "" }: { emailInicial?: string }) {
   const [ronda, setRonda] = useState(0);
   const remontada = useRemontarAlOcultarse();
-  return <Formulario key={`${ronda}-${remontada}`} alCerrar={() => setRonda((r) => r + 1)} />;
+  return <Formulario key={`${ronda}-${remontada}`} emailInicial={emailInicial} alCerrar={() => setRonda((r) => r + 1)} />;
 }
 
-function Formulario({ alCerrar }: { alCerrar: () => void }) {
+function Formulario({ alCerrar, emailInicial }: { alCerrar: () => void; emailInicial: string }) {
   const [estado, accion] = useActionState<EstadoInvitacion, FormData>(invitarPersonaAction, {});
   const [rol, setRol] = useState("AGENTE");
   const invitada = estado.invitada;
@@ -47,7 +47,7 @@ function Formulario({ alCerrar }: { alCerrar: () => void }) {
             </div>
           ) : null}
           <Campo etiqueta="Email" id="equipo-email" requerido>
-            <Input name="email" type="email" required autoComplete="off" />
+            <Input name="email" type="email" required autoComplete="off" defaultValue={emailInicial} />
           </Campo>
           <Campo etiqueta="Rol" ayuda="Un administrador maneja el panel y el equipo; un agente atiende las conversaciones.">
             {/* Radix crea su <select> nativo recién al hidratar: lo que viaja sale de este hidden, que ya viene en el HTML. */}

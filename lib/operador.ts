@@ -4,6 +4,7 @@ import { apiFetch, ErrorApi } from "./api";
 import { RUTA_DEL_PANEL, type BotDelPanel, type MedioDePagoDeLaTienda, type PlantillaDelBot, type RubroDelBot } from "./panel";
 import type { FilaTablero } from "./alertas";
 import { inicioDeMes } from "./formato";
+import type { RuteoDeEmpresa } from "./ruteo-tipos";
 import { comoPagina, consultaParaApi, type Consulta, type Pagina } from "./listado";
 
 /**
@@ -384,3 +385,15 @@ async function leerIntegracionDeEmpresa<T>(tenantId: string, sufijo: string): Pr
 export const leerIntegracionCrmDeEmpresa = (tenantId: string) => leerIntegracionDeEmpresa<import("./integracion-crm").IntegracionCrm>(tenantId, "");
 export const leerMetricasCrm = (tenantId: string) => leerIntegracionDeEmpresa<import("./integracion-crm").MetricasCrm>(tenantId, "/metricas");
 export const leerMuestraValidador = (tenantId: string) => leerIntegracionDeEmpresa<import("./integracion-crm").MuestraValidador>(tenantId, "/validador/muestra?limite=50");
+
+/** El ruteo de UNA empresa, solo lectura (`/operador/empresas/:id/ruteo`): 404 = empresa que no existe. */
+export async function leerRuteoDeEmpresa(tenantId: string): Promise<RuteoDeEmpresa> {
+  if (!UUID.test(tenantId)) notFound();
+  try {
+    return await apiFetch<RuteoDeEmpresa>(`/operador/empresas/${tenantId}/ruteo`);
+  } catch (error) {
+    sinCupo(error);
+    if (error instanceof ErrorApi && error.status === 404) notFound();
+    throw error;
+  }
+}

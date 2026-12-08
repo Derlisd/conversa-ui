@@ -26,6 +26,8 @@ export type ConfigListado = {
   ordenDefecto?: { orden: string; dir: DireccionLista };
   /** Filtro -> valores aceptados. Un valor fuera de la lista se ignora (no llega a la API). */
   filtros?: Record<string, readonly string[]>;
+  /** Filtros de valor libre (una persona, una fecha): se aceptan sólo si el valor cumple la expresión. */
+  filtrosLibres?: Record<string, RegExp>;
   tamanioDefecto?: number;
 };
 
@@ -52,6 +54,10 @@ export function leerConsulta(crudos: ParametrosCrudos, config: ConfigListado = {
   for (const [nombre, validos] of Object.entries(config.filtros ?? {})) {
     const valor = primero(crudos[nombre]);
     if (valor !== undefined && validos.includes(valor)) filtros[nombre] = valor;
+  }
+  for (const [nombre, patron] of Object.entries(config.filtrosLibres ?? {})) {
+    const valor = primero(crudos[nombre]);
+    if (valor !== undefined && patron.test(valor)) filtros[nombre] = valor;
   }
   if (orden) return { q, pagina, tamanio, orden, dir: dirCruda === "desc" ? "desc" : "asc", filtros };
   const porDefecto = config.ordenDefecto;

@@ -5,7 +5,8 @@ vi.mock("@/lib/api", async (importOriginal) => ({ ...(await importOriginal<typeo
 vi.mock("@/lib/sesion", () => ({ leerSesion: mocks.leerSesion }));
 vi.mock("next/navigation", () => ({ redirect: (d: string) => { throw new Error(`REDIRECT ${d}`); } }));
 
-import { buscarContactos, borradoPendienteEnNovasis, suprimirContacto } from "./acciones";
+import { buscarContactos, suprimirContacto } from "./acciones";
+import { borradoPendienteEnNovasis } from "./borrado-pendiente";
 
 const T = "11111111-1111-4111-8111-111111111111";
 const C = "22222222-2222-4222-8222-222222222222";
