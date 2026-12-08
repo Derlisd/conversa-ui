@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Button, Campo, Nota, Textarea } from "@/components/ui";
+import { abrirEntrar } from "./entrar-popup";
 import { TEXTOS, copiarTexto, parsearContextoChatwoot, textoDeErrorCopiloto, type ContextoChatwoot, type ContextoCopiloto, type Sugerencia } from "@/lib/copiloto";
 
 type Respuesta<T> = { ok: true; datos: T } | { ok: false; status: number; codigo: string | null };
@@ -122,7 +123,12 @@ function PanelCopiloto({ ctx }: { ctx: ContextoChatwoot | null }) {
       setAviso({ tono: "ok", texto: "Mensaje enviado al cliente." });
       setSugerencia(null);
       setTexto("");
-    } else setAviso({ tono: "bad", texto: textoDeErrorCopiloto(r.status, r.codigo, "No pudimos enviar el mensaje. Probá de nuevo.") });
+    } else if (r.status === 409 && r.codigo === "YA_ENVIADA") {
+      // El envío ya salió (se cortó la respuesta): no se reintenta, se limpia para no mandarlo dos veces.
+      setAviso({ tono: "ok", texto: TEXTOS.yaEnviada });
+      setSugerencia(null);
+      setTexto("");
+    } else setAviso({ tono: "bad", texto: textoDeErrorCopiloto(r.status, r.codigo, "No pudimos enviar el mensaje. Probá de nuevo.", "enviar") });
   };
 
   if (sinSesion) {
@@ -130,7 +136,7 @@ function PanelCopiloto({ ctx }: { ctx: ContextoChatwoot | null }) {
       <main className="flex min-h-dvh flex-col justify-center gap-4 p-4">
         <Nota tono="warn">Tu sesión de Novasis Conecta venció.</Nota>
         <div>
-          <Button type="button" onClick={() => window.location.reload()}>
+          <Button type="button" onClick={abrirEntrar}>
             Entrar de nuevo
           </Button>
         </div>

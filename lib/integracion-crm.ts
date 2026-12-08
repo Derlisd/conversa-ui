@@ -23,10 +23,47 @@ export type IntegracionCrm = {
   aviso_privacidad: string;
   /** `null` = Novasis no vinculado, sin CRM o sin respuesta ahora. */
   capacidades: Record<string, unknown> | null;
+  /** Por qué las capacidades no sirven (la API lo agrega; los campos ausentes se tratan con cautela). */
+  capacidades_motivo?: MotivoCapacidades | null;
+  /** Piezas de configuración que faltan en el servidor y mantienen apagada la integración (p. ej. `PUBLIC_BASE_URL`). */
+  faltantes?: string[];
   copiloto_estado: CopilotoEstado;
   uso_ia: UsoIaDelMes;
   erp: { vinculado: boolean; invalida: boolean };
 };
+
+export type MotivoCapacidades = "SIN_SCOPE" | "SIN_CONECTA" | "SIN_CRM" | "SIN_RESPUESTA";
+
+export const TEXTO_SIN_RESPUESTA = "Novasis no responde";
+
+/**
+ * El aviso de la clave del ERP, o `null` si no hay nada que avisar. Sólo avisa con ERP vinculado y clave vigente; el texto sale del
+ * motivo que da la API. «Sin permiso de CRM» únicamente cuando el motivo es `SIN_SCOPE`: antes salía también cuando Novasis no contestaba.
+ */
+export function avisoCapacidades(d: Pick<IntegracionCrm, "erp" | "capacidades" | "capacidades_motivo">): string | null {
+  if (!d.erp.vinculado || d.erp.invalida) return null;
+  switch (d.capacidades_motivo) {
+    case "SIN_SCOPE":
+      return "La clave del ERP no tiene permiso de CRM";
+    case "SIN_CONECTA":
+      return "Novasis no tiene activado Conecta para esta empresa";
+    case "SIN_CRM":
+      return "Novasis no tiene activado el CRM para esta empresa";
+    case "SIN_RESPUESTA":
+      return TEXTO_SIN_RESPUESTA;
+    default:
+      // Sin motivo (API vieja): `null` quiere decir que Novasis no contestó, no que falte el permiso.
+      return d.capacidades_motivo === undefined && d.capacidades === null ? TEXTO_SIN_RESPUESTA : null;
+  }
+}
+
+/** «Apagado: falta configurar X» por cada pieza que falta; tolera que el campo no venga o traiga basura. */
+export function avisosFaltantes(faltantes: unknown): string[] {
+  if (!Array.isArray(faltantes)) return [];
+  return faltantes.filter((f): f is string => typeof f === "string" && f.trim() !== "").map((f) => `Apagado: falta configurar ${f.trim()}`);
+}
+
+export const TEXTO_ACTIVAR_EMPRESA = "Activá la integración para esta empresa";
 
 export type EstadoIntegracionCrm = { error?: string; guardado?: boolean };
 

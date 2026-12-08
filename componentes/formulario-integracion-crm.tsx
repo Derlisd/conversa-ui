@@ -2,7 +2,7 @@
 
 import { useActionState, useState, useSyncExternalStore, type FormEvent } from "react";
 import { Button, Campo, Card, CardContent, CardDescription, CardHeader, CardTitle, Input, Label, Nota, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Switch, Textarea } from "@/components/ui";
-import { ETIQUETA_COPILOTO, ETIQUETA_USO_IA, LIMITES, VALIDADORES, usd, validarRangos, type EstadoIntegracionCrm, type IntegracionCrm, type ValidadorModo } from "@/lib/integracion-crm";
+import { ETIQUETA_COPILOTO, ETIQUETA_USO_IA, LIMITES, TEXTO_ACTIVAR_EMPRESA, avisoCapacidades, avisosFaltantes, VALIDADORES, usd, validarRangos, type EstadoIntegracionCrm, type IntegracionCrm, type ValidadorModo } from "@/lib/integracion-crm";
 
 const sinSuscripcion = () => () => {};
 
@@ -41,7 +41,9 @@ export function FormularioIntegracionCrm({ datos, guardar, soloLectura = false }
 
   const uso = datos.uso_ia;
   const tipos = Object.entries(uso.por_tipo);
-  const sinPermisoCrm = datos.erp.vinculado && !datos.erp.invalida && datos.capacidades === null;
+  const avisoClave = avisoCapacidades(datos);
+  const faltantes = avisosFaltantes(datos.faltantes);
+  const todoApagado = !datos.resumenes && !datos.captura_leads && !datos.copiloto && !datos.transcripcion;
   const mensaje = errorLocal ?? estado.error ?? null;
 
   return (
@@ -53,7 +55,12 @@ export function FormularioIntegracionCrm({ datos, guardar, soloLectura = false }
         </div>
       ) : null}
       {soloLectura ? <Nota tono="info">Solo un administrador puede cambiar esta configuración.</Nota> : null}
-      {sinPermisoCrm ? <Nota tono="warn">La clave del ERP no tiene permiso de CRM</Nota> : null}
+      {avisoClave ? <Nota tono="warn">{avisoClave}</Nota> : null}
+      {faltantes.map((f) => (
+        <Nota key={f} tono="warn">
+          {f}
+        </Nota>
+      ))}
 
       <fieldset disabled={soloLectura} className="flex flex-col gap-6">
         <Card>
@@ -62,6 +69,7 @@ export function FormularioIntegracionCrm({ datos, guardar, soloLectura = false }
             <CardDescription>Cada pieza se prende o se apaga por separado. Funcionan igual con WhatsApp, Messenger e Instagram.</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
+            {todoApagado ? <Nota tono="info">{TEXTO_ACTIVAR_EMPRESA}</Nota> : null}
             {INTERRUPTORES.map((i) => (
               <div key={i.nombre} className="flex items-start gap-3">
                 {on[i.nombre] ? <input type="hidden" name={i.nombre} value="on" /> : null}

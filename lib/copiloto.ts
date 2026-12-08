@@ -83,15 +83,21 @@ export const TEXTOS = {
   sinTecho: "Se alcanzó el tope de IA del mes",
   sinAcceso: "Para usar el copiloto, pedile a un administrador que te dé acceso en Novasis Conecta.",
   topeDiario: "Llegaste al máximo de sugerencias de hoy.",
+  yaEnviada: "Este mensaje ya se envió al cliente.",
+  espera: "Hiciste muchos pedidos seguidos. Esperá un minuto y probá de nuevo.",
+  noEncontrada: "No encontramos esa conversación. Recargá la página.",
   falloLlm: "No pudimos generar la sugerencia.",
   confirmarEnvio: "¿Enviar este mensaje al cliente?",
   fueraDeVentana: "Pasaron más de 24 horas desde el último mensaje del cliente, o la conversación está cerrada: ya no se puede responder desde acá.",
 } as const;
 
 /** El texto que corresponde a una respuesta de error del copiloto (`codigo` del cuerpo y status). */
-export function textoDeErrorCopiloto(status: number, codigo: string | null, porDefecto: string): string {
-  if (status === 404) return TEXTOS.sinAcceso;
+export function textoDeErrorCopiloto(status: number, codigo: string | null, porDefecto: string, accion: "contexto" | "enviar" = "contexto"): string {
+  // Un 404 al enviar es una conversación que ya no está, no un permiso que falte.
+  if (status === 404) return accion === "enviar" ? TEXTOS.noEncontrada : TEXTOS.sinAcceso;
   if (status === 429 && codigo === "TOPE_DIARIO") return TEXTOS.topeDiario;
+  if (status === 429) return TEXTOS.espera;
+  if (status === 409 && codigo === "YA_ENVIADA") return TEXTOS.yaEnviada;
   if (status === 409 && codigo === "SIN_TECHO") return TEXTOS.sinTecho;
   if (status === 409 && codigo === "FUERA_DE_VENTANA") return TEXTOS.fueraDeVentana;
   return porDefecto;

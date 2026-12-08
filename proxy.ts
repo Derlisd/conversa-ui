@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { NOMBRE_COOKIE_SESION } from "./lib/nombre-cookie";
+import { cspCopiloto } from "./lib/csp-copiloto";
 
 /**
  * Comodidad de navegación, **no** autorización.
@@ -23,6 +24,14 @@ import { NOMBRE_COOKIE_SESION } from "./lib/nombre-cookie";
  */
 
 export function proxy(request: NextRequest) {
+  // `/copiloto` (iframe de Chatwoot) no exige sesión —su plan B es el popup— pero SÍ lleva el `frame-ancestors` calculado ahora, con el
+  // `CHATWOOT_ORIGEN` del proceso en marcha (no el del build).
+  const { pathname } = request.nextUrl;
+  if (pathname === "/copiloto" || pathname.startsWith("/copiloto/")) {
+    const respuesta = NextResponse.next();
+    respuesta.headers.set("Content-Security-Policy", cspCopiloto());
+    return respuesta;
+  }
   if (request.cookies.get(NOMBRE_COOKIE_SESION)?.value) {
     return NextResponse.next();
   }
@@ -51,6 +60,8 @@ export function proxy(request: NextRequest) {
  */
 export const config = {
   matcher: [
+    "/copiloto",
+    "/copiloto/:path*",
     "/hoy",
     "/hoy/:path*",
     "/empresas",

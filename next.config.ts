@@ -8,14 +8,10 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
-  // Quién puede enmarcar la app. `/copiloto` es el iframe de la Dashboard App de Chatwoot (su origen sale de `CHATWOOT_ORIGEN`); el resto
-  // de la app no se enmarca en ningún sitio ajeno.
+  // Quién puede enmarcar la app. `/copiloto` NO se declara acá: `headers()` se congela en el build, y su `frame-ancestors` depende del
+  // `CHATWOOT_ORIGEN` del entorno en marcha, así que lo pone `proxy.ts` en cada pedido.
   async headers() {
-    const chatwoot = process.env.CHATWOOT_ORIGEN ?? process.env.NEXT_PUBLIC_CHATWOOT_ORIGEN;
-    return [
-      { source: "/copiloto/:path*", headers: [{ key: "Content-Security-Policy", value: `frame-ancestors 'self'${chatwoot ? ` ${chatwoot}` : ""}` }] },
-      { source: "/((?!copiloto).*)", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors 'self'" }] },
-    ];
+    return [{ source: "/((?!copiloto).*)", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors 'self'" }] }];
   },
 };
 

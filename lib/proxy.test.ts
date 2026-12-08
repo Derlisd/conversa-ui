@@ -8,6 +8,8 @@ import { pantallasDeApp, seccionesConRuta } from "./pantallas-de-app";
  * Fuera del matcher a propósito, y por nombre: `/entrar` y `/sin-acceso` (son el destino de la redirección) y `/copiloto` (iframe de Chatwoot: sin sesión muestra su propio plan B, no un login enmarcado).
  */
 const SIN_PROXY = new Set(["entrar", "sin-acceso", "copiloto"]);
+/** `/copiloto` SÍ está en el matcher, pero sólo para poner su CSP en cada pedido (nunca redirige). */
+const SOLO_CSP = ["copiloto"];
 /**
  * En el matcher SIN pantalla propia: `/entregas` (las entregas viven en `/empresas/:id/entregas`). No es un olvido: `e2e/sesion.spec.ts`
  * afirma que sin sesión `/entregas` manda a /entrar, y quitarla cambiaría el comportamiento de la consola.
@@ -20,6 +22,20 @@ const SIN_PROXY = new Set(["entrar", "sin-acceso", "copiloto"]);
  * Una entrada nueva acá tiene que tener su razón escrita.
  */
 const SIN_PANTALLA = ["entregas"];
+
+describe("proxy.ts en /copiloto", () => {
+  it("no redirige sin cookie y pone frame-ancestors con el entorno de ese momento", async () => {
+    const { NextRequest } = await import("next/server");
+    const { proxy } = await import("../proxy");
+    process.env.CHATWOOT_ORIGEN = "https://chat.ejemplo.com/";
+    const r = proxy(new NextRequest("http://localhost/copiloto"));
+    expect(r.status).toBe(200);
+    expect(r.headers.get("content-security-policy")).toBe("frame-ancestors 'self' https://chat.ejemplo.com");
+    process.env.CHATWOOT_ORIGEN = "https://otro.com";
+    expect(proxy(new NextRequest("http://localhost/copiloto/api/sugerencia")).headers.get("content-security-policy")).toContain("https://otro.com");
+    delete process.env.CHATWOOT_ORIGEN;
+  });
+});
 
 describe("el matcher de proxy.ts", () => {
   // Las secciones con PANTALLA, de toda `app/` y sin lista de grupos: ver `lib/pantallas-de-app.ts` (la mutación que tiene que ponerlo
@@ -35,7 +51,7 @@ describe("el matcher de proxy.ts", () => {
   const soloRoute = seccionesConRuta("app").filter((s) => !conPantalla.includes(s));
 
   it("cubre cada sección con pantalla, ella y sus subrutas", () => {
-    const esperado = [...secciones, ...SIN_PANTALLA].flatMap((s) => [`/${s}`, `/${s}/:path*`]).sort();
+    const esperado = [...secciones, ...SIN_PANTALLA, ...SOLO_CSP].flatMap((s) => [`/${s}`, `/${s}/:path*`]).sort();
     expect([...config.matcher].sort()).toEqual(esperado);
   });
 

@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
+import { origenChatwoot } from "@/lib/csp-copiloto";
 import { leerSesion } from "@/lib/sesion";
 import { CopilotoCliente } from "./copiloto-cliente";
 import { EntrarPopup } from "./entrar-popup";
@@ -15,7 +16,7 @@ async function Contenido() {
   await connection();
   const sesion = await leerSesion();
   if (!sesion) return <EntrarPopup />;
-  const origen = process.env.CHATWOOT_ORIGEN ?? process.env.NEXT_PUBLIC_CHATWOOT_ORIGEN ?? "";
+  const origen = origenChatwoot() ?? "";
   return <CopilotoCliente origenChatwoot={origen} />;
 }
 

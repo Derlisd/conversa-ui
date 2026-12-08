@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { copiarTexto, parsearContextoChatwoot } from "./copiloto";
+import { TEXTOS, copiarTexto, parsearContextoChatwoot, textoDeErrorCopiloto } from "./copiloto";
 
 const ORIGEN = "https://chat.example.com";
 const evento = (data: unknown, origin = ORIGEN) => new MessageEvent("message", { data, origin });
@@ -50,5 +50,19 @@ describe("copiarTexto", () => {
     Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true });
     Object.defineProperty(document, "execCommand", { value: vi.fn().mockReturnValue(false), configurable: true });
     expect(await copiarTexto("hola")).toBe(false);
+  });
+});
+
+describe("textoDeErrorCopiloto", () => {
+  it("un 404 al enviar no dice «pedile acceso»", () => {
+    expect(textoDeErrorCopiloto(404, null, "x")).toBe(TEXTOS.sinAcceso);
+    expect(textoDeErrorCopiloto(404, null, "x", "enviar")).toBe(TEXTOS.noEncontrada);
+  });
+  it("un 429 sin código pide esperar; con TOPE_DIARIO, el tope", () => {
+    expect(textoDeErrorCopiloto(429, null, "x")).toBe(TEXTOS.espera);
+    expect(textoDeErrorCopiloto(429, "TOPE_DIARIO", "x")).toBe(TEXTOS.topeDiario);
+  });
+  it("YA_ENVIADA", () => {
+    expect(textoDeErrorCopiloto(409, "YA_ENVIADA", "x")).toBe(TEXTOS.yaEnviada);
   });
 });
