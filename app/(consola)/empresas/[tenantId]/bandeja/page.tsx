@@ -1,11 +1,11 @@
 import { IdentidadEmpresa } from "@/componentes/identidad-empresa";
 import { Inbox, Users } from "lucide-react";
-import { Card, EmptyState, Etiqueta, Nota, PageHeader } from "@/components/ui";
+import { Card, EmptyState, Nota, PageHeader } from "@/components/ui";
 import { leerBandeja, leerEmpresa } from "@/lib/operador";
-import { FICHA, LISTA_FICHAS } from "../../../estilos";
+import { FICHA } from "../../../estilos";
 import { Migas } from "../../../migas";
 import { PestanasEmpresa } from "../pestanas";
-import { GenerarEnlace } from "./enlace";
+import { ListaAdministradores } from "./lista-administradores";
 
 export const metadata = { title: "Bandeja de la empresa — Conversa" };
 
@@ -53,21 +53,7 @@ export default async function BandejaDeEmpresa({ params }: { params: Promise<{ t
               <EmptyState icono={<Users className="size-5" aria-hidden />} titulo="Esta empresa no tiene administradores." />
             </Card>
           ) : (
-            <ul className={LISTA_FICHAS} aria-label="Administradores">
-              {bandeja.administradores.map((a) => (
-                <li key={a.usuario_id} data-usuario={a.usuario_id}>
-                  <Card className={FICHA}>
-                    <div className="flex flex-wrap items-baseline justify-between gap-3">
-                      <span className="font-mono text-[13.5px] break-all text-ink">{a.email}</span>
-                      <span data-en={a.en_chatwoot ? "si" : "no"}>
-                        <Etiqueta tono={a.en_chatwoot ? "ok" : "neutro"}>{a.en_chatwoot ? "En la bandeja" : "Sin acceso todavía"}</Etiqueta>
-                      </span>
-                    </div>
-                    {a.en_chatwoot && bandeja.cuenta_creada ? <GenerarEnlace tenantId={empresa.id} usuarioId={a.usuario_id} email={a.email} /> : null}
-                  </Card>
-                </li>
-              ))}
-            </ul>
+            <ListaAdministradores tenantId={empresa.id} administradores={bandeja.administradores} cuentaCreada={bandeja.cuenta_creada} />
           )}
         </>
       )}
