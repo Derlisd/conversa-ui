@@ -55,6 +55,15 @@ describe("pantalla Bot", () => {
     expect(html).toContain("Mira el stock.");
     expect(html).toContain("Necesitan el ERP vinculado");
   });
+  it("cada día tiene un interruptor «Abierto»: el día cerrado viaja como <dia>_cerrado y el abierto no", async () => {
+    mocks.leerPlantillasDelBot.mockResolvedValue({});
+    mocks.leerMiBot.mockResolvedValue({ ...BOT, horario: { lun: [{ desde: "08:00", hasta: "12:00" }] } });
+    const html = await render();
+    expect(html).not.toContain("Cerrado");
+    expect(html.match(/>Abierto</g)).toHaveLength(7);
+    expect(html).not.toContain('name="lun_cerrado"');
+    expect(html).toContain('name="mar_cerrado"');
+  });
   it("un día con dos tramos muestra los dos pares de horas", async () => {
     mocks.leerPlantillasDelBot.mockResolvedValue({});
     mocks.leerMiBot.mockResolvedValue({ ...BOT, horario: { lun: [{ desde: "08:00", hasta: "12:00" }, { desde: "14:00", hasta: "18:00" }] } });

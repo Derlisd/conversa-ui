@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState, type FormEvent } from "react";
+import { useActionState, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { Button, Campo, Card, CardContent, CardDescription, CardHeader, CardTitle, Input, Label, Nota, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Switch, Textarea } from "@/components/ui";
 import { DIAS_DEL_BOT, RUBROS_DEL_BOT } from "@/lib/bot-constantes";
 import type { BotDelPanel, DiaDelBot, HerramientaDelBot, PlantillaDelBot, RubroDelBot } from "@/lib/panel";
@@ -19,6 +19,19 @@ export function FormularioBot({ bot, plantillas }: { bot: BotDelPanel; plantilla
   const [prendidas, setPrendidas] = useState<string[]>(bot.herramientas);
   const [tope, setTope] = useState(String(bot.max_pedidos_24h ?? PEDIDOS_24H_POR_DEFECTO));
   const [errorTope, setErrorTope] = useState<string | null>(null);
+  // Next oculta (Activity) la pantalla al salir y la muestra igual al volver: un «Cambios guardados» ya visto no tiene que reaparecer.
+  const [avisoVisto, setAvisoVisto] = useState<EstadoBot | null>(null);
+  const estadoActual = useRef(estado);
+  useLayoutEffect(() => {
+    estadoActual.current = estado;
+  });
+  useLayoutEffect(() => {
+    return () => {
+      const e = estadoActual.current;
+      if (e.guardado || e.error) setAvisoVisto(e);
+    };
+  }, []);
+  const aviso = avisoVisto === estado ? {} : estado;
   const plantilla = plantillas[rubro];
   const usarPlantilla = () => {
     if (!plantilla) return;
@@ -67,8 +80,8 @@ export function FormularioBot({ bot, plantillas }: { bot: BotDelPanel; plantilla
   const sinErp = bot.herramientas_disponibles.filter((h) => !h.disponible);
   return (
     <form action={accion} onSubmit={validarAntesDeEnviar} noValidate className="mt-6 flex flex-col gap-6">
-      {estado.error ? <Nota tono="bad">{estado.error}</Nota> : null}
-      {estado.guardado ? (
+      {aviso.error ? <Nota tono="bad">{aviso.error}</Nota> : null}
+      {aviso.guardado ? (
         <div role="status">
           <Nota tono="ok">Cambios guardados.</Nota>
         </div>
@@ -104,9 +117,11 @@ export function FormularioBot({ bot, plantillas }: { bot: BotDelPanel; plantilla
                     </span>
                   ))}
                   <span className="flex items-center gap-2">
-                    <Switch id={`bot-${dia}-cerrado`} size="sm" name={`${dia}_cerrado`} checked={cerrados[dia]} onCheckedChange={(on) => setCerrados((c) => ({ ...c, [dia]: on }))} />
-                    <Label variante="opcion" htmlFor={`bot-${dia}-cerrado`}>
-                      Cerrado
+                    {/* La API entiende un día sin horas como cerrado: el campo `<dia>_cerrado` viaja sólo cuando el día está cerrado. */}
+                    {cerrados[dia] ? <input type="hidden" name={`${dia}_cerrado`} value="on" /> : null}
+                    <Switch id={`bot-${dia}-abierto`} size="sm" checked={!cerrados[dia]} onCheckedChange={(on) => setCerrados((c) => ({ ...c, [dia]: !on }))} />
+                    <Label variante="opcion" htmlFor={`bot-${dia}-abierto`}>
+                      Abierto
                     </Label>
                   </span>
                 </div>
