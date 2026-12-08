@@ -15,7 +15,7 @@ import { PlantillasAviso } from "./plantillas-aviso";
 import { RenovarCredenciales } from "./renovar";
 import { VerifyToken } from "./verify-token";
 
-export const metadata = { title: "Canales de la empresa — Conversa" };
+export const metadata = { title: "Canales de la empresa — Novasis Conecta" };
 
 /** Un dato de la ficha: rótulo en eyebrow arriba, valor abajo. */
 function Dato({ rotulo, children, mono = false }: { rotulo: string; children: React.ReactNode; mono?: boolean }) {

@@ -22,7 +22,7 @@ export type EstadoInvitacion = {
 export type EstadoClave = EstadoAccion & { password?: string };
 
 /**
- * `bandeja: 'error'`: el cambio quedó hecho en Conversa pero Chatwoot no se enteró. No se deshace: se dice, para que no pase por completo.
+ * `bandeja: 'error'`: el cambio quedó hecho en Novasis Conecta pero Chatwoot no se enteró. No se deshace: se dice, para que no pase por completo.
  * `sincronizada` y `sin_bandeja` no necesitan aviso.
  */
 function avisoDeBandeja(bandeja: unknown): string {

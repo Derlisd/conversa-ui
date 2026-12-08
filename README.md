@@ -1,12 +1,12 @@
 # conversa-ui
 
-Consola web del operador de Conversa y panel de la empresa. Next 16 (App Router) con el kit de UI del ERP
+Consola web del operador de Novasis Conecta y panel de la empresa. Next 16 (App Router) con el kit de UI del ERP
 (Tailwind v4 + radix-ui, en `components/ui/`; guía en `docs/ui.md`) y los tokens de tema en `app/globals.css`.
 Las pantallas que todavía no pasaron al kit conservan sus CSS modules.
 
 ## Levantar
 
-1. La API de Conversa tiene que estar corriendo en `http://localhost:3100`.
+1. La API de Novasis Conecta tiene que estar corriendo en `http://localhost:3100`.
 2. `cp .env.example .env.local` (variables: `API_URL`, `SESION_COOKIE_NOMBRE`).
 3. `pnpm install` y `pnpm dev` (la consola queda en `http://localhost:3000`).
 4. Tests unitarios: `pnpm test` (vitest, sólo `lib/`).

@@ -110,14 +110,14 @@ describe("renovarCredencialesAction", () => {
     api([canal({ proveedor: "SMTP", renovable: false, credenciales_requeridas: ["smtp_host"] })]);
     const r = await renovarCredencialesAction(CANAL, {}, form({ cred_smtp_host: "x" }));
     expect(patches()).toHaveLength(0);
-    expect(r.error).toContain("equipo de Conversa");
+    expect(r.error).toContain("equipo de Novasis Conecta");
   });
 
-  it("un canal en modo PLATAFORMA no llama al PATCH y dice que lo administra Conversa", async () => {
+  it("un canal en modo PLATAFORMA no llama al PATCH y dice que lo administra Novasis Conecta", async () => {
     api([canal({ renovable: false, credencial_modo: "PLATAFORMA" })]);
     const r = await renovarCredencialesAction(CANAL, {}, form(meta));
     expect(patches()).toHaveLength(0);
-    expect(r.error).toContain("administra Conversa");
+    expect(r.error).toContain("administra Novasis Conecta");
   });
 
   it("un canal que no está en la lista de la empresa no llama al PATCH", async () => {

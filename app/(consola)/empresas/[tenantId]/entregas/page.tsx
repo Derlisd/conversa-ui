@@ -16,7 +16,7 @@ import { ReintentarLote, ReintentarUna } from "./reintentar";
 
 const CONTROL = "h-9 rounded-lg border border-line bg-surface px-3 text-sm text-ink outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/15";
 
-export const metadata = { title: "Entregas de la empresa — Conversa" };
+export const metadata = { title: "Entregas de la empresa — Novasis Conecta" };
 
 const TONO_ESTADO: Record<EstadoEntrega, Tono> = { RENDIDA: "bad", ENTREGADA: "ok", PENDIENTE: "warn", CANCELADA: "warn" };
 

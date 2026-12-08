@@ -7,7 +7,7 @@ import { FILTROS_DE_LLAVES, estadoDeLlaves, etiquetaDePermiso, etiquetaDeTipo } 
 import { CrearLlave } from "./crear";
 import { TablaLlaves, type FilaLlave } from "./tabla";
 
-export const metadata = { title: "Llaves de API — Conversa" };
+export const metadata = { title: "Llaves de API — Novasis Conecta" };
 
 /**
  * Las llaves de API de MI empresa: quién puede mandar mensajes en mi nombre. Una lectura (`GET /api-keys`): la API no manda
@@ -35,7 +35,7 @@ export default async function Llaves({ searchParams }: { searchParams: Promise<{
       <PageHeader
         eyebrow="Accesos"
         titulo="Llaves de API"
-        descripcion="Con una llave, un sistema tuyo puede usar Conversa en nombre de tu empresa. Revocá la que ya no uses."
+        descripcion="Con una llave, un sistema tuyo puede usar Novasis Conecta en nombre de tu empresa. Revocá la que ya no uses."
       />
       {/* Enlaces, no botones: el filtro vive en la URL (se comparte, anda con «Atrás» y no pide JavaScript). */}
       <nav aria-label="Filtrar llaves por estado" className="flex flex-wrap gap-2">

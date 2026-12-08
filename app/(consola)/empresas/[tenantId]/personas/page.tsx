@@ -1,7 +1,7 @@
 import { leerEmpresa } from "@/lib/operador";
 import { FormularioPersona } from "./formulario";
 
-export const metadata = { title: "Dar de alta una persona — Conversa" };
+export const metadata = { title: "Dar de alta una persona — Novasis Conecta" };
 
 /**
  * El nombre de la empresa sale de la lista de empresas del operador, no de un

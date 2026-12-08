@@ -10,7 +10,7 @@ import { leerTableroPagina } from "@/lib/operador";
 /** Hasta cuántas empresas con alertas se muestra el detalle desplegado; más y queda plegado. */
 const GRUPOS_ABIERTOS = 6;
 
-export const metadata = { title: "Hoy — Conversa" };
+export const metadata = { title: "Hoy — Novasis Conecta" };
 
 /**
  * "Hoy": la pantalla por la que la consola existe. Avisa de un problema antes

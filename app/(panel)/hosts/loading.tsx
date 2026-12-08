@@ -4,7 +4,7 @@ import { Esqueleto, PageHeader } from "@/components/ui";
 export default function CargandoHosts() {
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader titulo="Hosts permitidos" descripcion="A qué destinos puede mandar Conversa en nombre de tu empresa." />
+      <PageHeader titulo="Hosts permitidos" descripcion="A qué destinos puede mandar Novasis Conecta en nombre de tu empresa." />
       <Esqueleto.Tarjetas n={2} className="grid-cols-1" />
     </div>
   );

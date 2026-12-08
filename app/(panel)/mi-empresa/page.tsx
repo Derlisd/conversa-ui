@@ -6,7 +6,7 @@ import { AvisoDeSuspension } from "@/componentes/aviso-de-suspension";
 import { Card, CardContent, CardHeader, CardTitle, PageHeader } from "@/components/ui";
 import { leerMiEmpresa } from "@/lib/panel";
 
-export const metadata = { title: "Mi empresa — Conversa" };
+export const metadata = { title: "Mi empresa — Novasis Conecta" };
 
 const ENLACE = "font-medium text-primary underline-offset-4 hover:underline";
 

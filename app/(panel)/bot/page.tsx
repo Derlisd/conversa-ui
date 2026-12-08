@@ -5,7 +5,7 @@ import { ErrorApi } from "@/lib/api";
 import { leerMiBot, leerPagosDelBot, leerPlantillasDelBot, type MedioDePagoDeLaTienda } from "@/lib/panel";
 import { FormularioBot } from "./formulario-bot";
 
-export const metadata = { title: "Bot — Conversa" };
+export const metadata = { title: "Bot — Novasis Conecta" };
 
 /** Las plantillas son opcionales: si fallan, la pantalla sigue (un 401 o un redirect sí se propagan). */
 async function leerPlantillasOpcionales(): Promise<Awaited<ReturnType<typeof leerPlantillasDelBot>>> {

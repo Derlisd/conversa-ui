@@ -3,7 +3,7 @@ import { Button, Campo, PageHeader, SeccionFormulario } from "@/components/ui";
 import { leerSesion } from "@/lib/sesion";
 import { salir } from "./acciones";
 
-export const metadata = { title: "Tu cuenta — Conversa" };
+export const metadata = { title: "Tu cuenta — Novasis Conecta" };
 
 /**
  * Quién sos y salir. Mínima a propósito (ruling P2-K): sin cambio de contraseña ni de empresa, que no existen.

@@ -2,7 +2,7 @@ import { salir } from "../entrar/acciones";
 import { LogOut, ShieldOff } from "lucide-react";
 import { Button, PantallaMensaje } from "@/components/ui";
 
-export const metadata = { title: "Sin acceso — Conversa" };
+export const metadata = { title: "Sin acceso — Novasis Conecta" };
 
 /**
  * La pantalla del `AGENTE`: entra (login válido), va al panel de su empresa y la API le responde 403 (`RolGuard`).

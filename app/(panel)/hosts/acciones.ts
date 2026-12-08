@@ -55,6 +55,6 @@ export async function quitarHostAction(hostId: string, confirmoApertura: boolean
     yaNoEstaba: "Ese host ya no estaba en la lista.",
     fallo: "No pudimos quitar el host ahora. Probá de nuevo en un momento.",
     conflicto:
-      "No lo quitamos: es el último host de tu lista (alguien quitó otro mientras tenías la página abierta). Si lo quitás, Conversa podrá mandar a CUALQUIER destino público. Ya actualizamos la lista: si querés hacerlo igual, confirmalo de nuevo.",
+      "No lo quitamos: es el último host de tu lista (alguien quitó otro mientras tenías la página abierta). Si lo quitás, Novasis Conecta podrá mandar a CUALQUIER destino público. Ya actualizamos la lista: si querés hacerlo igual, confirmalo de nuevo.",
   });
 }

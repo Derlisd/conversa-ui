@@ -8,7 +8,7 @@ import { leerConsulta, urlDeEquipo } from "./consulta";
 import { InvitarPersona } from "./invitar";
 import { TablaEquipo, type FilaPersona } from "./tabla";
 
-export const metadata = { title: "Equipo — Conversa" };
+export const metadata = { title: "Equipo — Novasis Conecta" };
 
 /**
  * Las personas de MI empresa. Sólo el rol ADMIN: la API responde 403 al AGENTE y `leerMisPersonas` lo lleva a `/sin-acceso` (el JWT no

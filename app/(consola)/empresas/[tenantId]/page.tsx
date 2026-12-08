@@ -11,7 +11,7 @@ import { CONFIG_PERSONAS } from "./config";
 import { PestanasEmpresa } from "./pestanas";
 import { TablaPersonas } from "./tabla-personas";
 
-export const metadata = { title: "Empresa — Conversa" };
+export const metadata = { title: "Empresa — Novasis Conecta" };
 
 /**
  * La ficha de una empresa: sus datos y acciones arriba, las secciones como pestañas (Personas es la primera y se
