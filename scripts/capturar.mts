@@ -147,7 +147,9 @@ try {
     // Con `cacheComponents` Next deja las pantallas ya visitadas ocultas en el DOM: el "Email" del login
     // (que esta sesión visitó) sigue ahí, oculto. Se apunta al visible.
     await pagina.getByLabel("Email").locator("visible=true").fill(emailExistente);
-    await pagina.getByLabel("Rol").selectOption("AGENTE");
+    // El Select del kit (Radix) no es un <select>: se abre y se toca la opción.
+    await pagina.getByLabel("Rol", { exact: true }).locator("visible=true").click();
+    await pagina.getByRole("option", { name: "AGENTE", exact: true }).click();
     await pagina.getByRole("button", { name: "Dar de alta a la persona" }).click();
     const resultado = pagina.getByRole("region", { name: "Resultado" });
     await resultado.waitFor();
@@ -166,8 +168,9 @@ try {
     const credApp = `inst-${randomUUID().slice(0, 8)}`;
     const visible = (nombre: string, exacto = false) => pagina.getByLabel(nombre, { exact: exacto }).locator("visible=true");
     // WhatsApp/META_CLOUD tiene su alta guiada (necesita a Meta): la foto usa WhatsApp por Evolution, con el formulario de credenciales.
-    await visible("Proveedor").selectOption("EVOLUTION_CLOUD");
-    await visible("Identificador", true).fill("+595 981 555 012");
+    await visible("Proveedor", true).click();
+    await pagina.getByRole("option", { name: "EVOLUTION_CLOUD", exact: true }).click();
+    await pagina.getByRole("textbox", { name: "Identificador", exact: true }).fill("+595 981 555 012");
     await visible("URL base").fill("https://evolution.invalid");
     await visible("API key").fill(credAccess);
     await visible("Instancia").fill(credApp);
