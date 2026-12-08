@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import type { IntegracionCrm } from "@/lib/integracion-crm";
+import { MOTIVOS_CAPACIDADES_API } from "@/lib/capacidades-motivo.fixture";
+import type { IntegracionCrm, MotivoCapacidades } from "@/lib/integracion-crm";
 import { FormularioIntegracionCrm } from "./formulario-integracion-crm";
 
 const datos: IntegracionCrm = {
@@ -48,15 +49,9 @@ describe("FormularioIntegracionCrm", () => {
     expect(screen.getByText(/Solo un administrador puede cambiar/)).toBeInTheDocument();
   });
 
-  it("avisa que la clave del ERP no tiene permiso de CRM sólo con motivo SIN_SCOPE", () => {
-    montar({ capacidades: {}, capacidades_motivo: "SIN_SCOPE" });
-    expect(screen.getByText("La clave del ERP no tiene permiso de CRM")).toBeInTheDocument();
-  });
-
-  it("si Novasis no responde dice eso y no culpa a la clave", () => {
-    montar({ capacidades: null, capacidades_motivo: "SIN_RESPUESTA" });
-    expect(screen.getByText("Novasis no responde")).toBeInTheDocument();
-    expect(screen.queryByText("La clave del ERP no tiene permiso de CRM")).not.toBeInTheDocument();
+  it.each(Object.entries(MOTIVOS_CAPACIDADES_API))("capacidades_motivo %s muestra su mensaje", (motivo, texto) => {
+    montar({ capacidades: null, capacidades_motivo: motivo as MotivoCapacidades });
+    expect(screen.getByText(texto)).toBeInTheDocument();
   });
 
   it("muestra «Apagado: falta configurar X» por cada pieza que falta", () => {
@@ -68,10 +63,5 @@ describe("FormularioIntegracionCrm", () => {
   it("con todo apagado invita a activar la integración de la empresa", () => {
     montar({ resumenes: false, captura_leads: false, copiloto: false, transcripcion: false });
     expect(screen.getByText("Activá la integración para esta empresa")).toBeInTheDocument();
-  });
-
-  it("sin ERP vinculado no dice nada del permiso", () => {
-    montar({ capacidades: null, capacidades_motivo: "SIN_SCOPE", erp: { vinculado: false, invalida: false } });
-    expect(screen.queryByText("La clave del ERP no tiene permiso de CRM")).not.toBeInTheDocument();
   });
 });

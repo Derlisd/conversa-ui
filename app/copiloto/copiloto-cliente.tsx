@@ -123,11 +123,6 @@ function PanelCopiloto({ ctx }: { ctx: ContextoChatwoot | null }) {
       setAviso({ tono: "ok", texto: "Mensaje enviado al cliente." });
       setSugerencia(null);
       setTexto("");
-    } else if (r.status === 409 && r.codigo === "YA_ENVIADA") {
-      // El envío ya salió (se cortó la respuesta): no se reintenta, se limpia para no mandarlo dos veces.
-      setAviso({ tono: "ok", texto: TEXTOS.yaEnviada });
-      setSugerencia(null);
-      setTexto("");
     } else setAviso({ tono: "bad", texto: textoDeErrorCopiloto(r.status, r.codigo, "No pudimos enviar el mensaje. Probá de nuevo.", "enviar") });
   };
 

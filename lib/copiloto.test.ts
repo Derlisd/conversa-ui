@@ -62,7 +62,9 @@ describe("textoDeErrorCopiloto", () => {
     expect(textoDeErrorCopiloto(429, null, "x")).toBe(TEXTOS.espera);
     expect(textoDeErrorCopiloto(429, "TOPE_DIARIO", "x")).toBe(TEXTOS.topeDiario);
   });
-  it("YA_ENVIADA", () => {
-    expect(textoDeErrorCopiloto(409, "YA_ENVIADA", "x")).toBe(TEXTOS.yaEnviada);
+  it("errores de «Enviar»: en curso, fallido e incierto", () => {
+    expect(textoDeErrorCopiloto(409, "ENVIO_EN_CURSO", "x", "enviar")).toBe("Ya se está enviando…");
+    expect(textoDeErrorCopiloto(502, "ENVIO_FALLIDO", "x", "enviar")).toBe("No se pudo enviar, probá de nuevo");
+    expect(textoDeErrorCopiloto(409, "ENVIO_INCIERTO", "x", "enviar")).toBe("No sabemos si salió: revisá la conversación antes de reintentar");
   });
 });

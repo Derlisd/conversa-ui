@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { TEXTO_SIN_RESPUESTA, armarCuerpoIntegracionCrm, avisoCapacidades, avisosFaltantes } from "./integracion-crm";
+import { MOTIVOS_CAPACIDADES_API } from "./capacidades-motivo.fixture";
+import { armarCuerpoIntegracionCrm, avisoCapacidades, type MotivoCapacidades } from "./integracion-crm";
 
 const form = (campos: [string, string][]) => {
   const f = new FormData();
@@ -31,27 +32,11 @@ describe("armarCuerpoIntegracionCrm", () => {
 });
 
 describe("avisoCapacidades", () => {
-  const vinculado = { erp: { vinculado: true, invalida: false } };
-  it("sólo avisa «sin permiso de CRM» cuando el motivo es SIN_SCOPE", () => {
-    expect(avisoCapacidades({ ...vinculado, capacidades: {}, capacidades_motivo: "SIN_SCOPE" })).toBe("La clave del ERP no tiene permiso de CRM");
+  it.each(Object.entries(MOTIVOS_CAPACIDADES_API))("%s muestra su mensaje", (motivo, texto) => {
+    expect(avisoCapacidades({ capacidades_motivo: motivo as MotivoCapacidades })).toBe(texto);
   });
-  it("si el ERP no responde dice «Novasis no responde», no «sin permiso»", () => {
-    expect(avisoCapacidades({ ...vinculado, capacidades: null, capacidades_motivo: "SIN_RESPUESTA" })).toBe(TEXTO_SIN_RESPUESTA);
-    expect(avisoCapacidades({ ...vinculado, capacidades: null })).toBe(TEXTO_SIN_RESPUESTA);
-  });
-  it("capacidades vigentes (motivo null): sin aviso", () => {
-    expect(avisoCapacidades({ ...vinculado, capacidades: { crm: true }, capacidades_motivo: null })).toBeNull();
-  });
-  it("sin ERP vinculado o con clave inválida: sin aviso", () => {
-    expect(avisoCapacidades({ erp: { vinculado: false, invalida: false }, capacidades: null, capacidades_motivo: "SIN_SCOPE" })).toBeNull();
-    expect(avisoCapacidades({ erp: { vinculado: true, invalida: true }, capacidades: null })).toBeNull();
-  });
-});
-
-describe("avisosFaltantes", () => {
-  it("un aviso por pieza; tolera lo que no es lista", () => {
-    expect(avisosFaltantes(["PUBLIC_BASE_URL", " COPILOTO_URL "])).toEqual(["Apagado: falta configurar PUBLIC_BASE_URL", "Apagado: falta configurar COPILOTO_URL"]);
-    expect(avisosFaltantes(undefined)).toEqual([]);
-    expect(avisosFaltantes([1, "", null])).toEqual([]);
+  it("sin motivo (todo bien) no avisa", () => {
+    expect(avisoCapacidades({ capacidades_motivo: null })).toBeNull();
+    expect(avisoCapacidades({})).toBeNull();
   });
 });

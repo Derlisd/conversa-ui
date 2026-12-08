@@ -83,7 +83,9 @@ export const TEXTOS = {
   sinTecho: "Se alcanzó el tope de IA del mes",
   sinAcceso: "Para usar el copiloto, pedile a un administrador que te dé acceso en Novasis Conecta.",
   topeDiario: "Llegaste al máximo de sugerencias de hoy.",
-  yaEnviada: "Este mensaje ya se envió al cliente.",
+  envioEnCurso: "Ya se está enviando…",
+  envioFallido: "No se pudo enviar, probá de nuevo",
+  envioIncierto: "No sabemos si salió: revisá la conversación antes de reintentar",
   espera: "Hiciste muchos pedidos seguidos. Esperá un minuto y probá de nuevo.",
   noEncontrada: "No encontramos esa conversación. Recargá la página.",
   falloLlm: "No pudimos generar la sugerencia.",
@@ -97,7 +99,9 @@ export function textoDeErrorCopiloto(status: number, codigo: string | null, porD
   if (status === 404) return accion === "enviar" ? TEXTOS.noEncontrada : TEXTOS.sinAcceso;
   if (status === 429 && codigo === "TOPE_DIARIO") return TEXTOS.topeDiario;
   if (status === 429) return TEXTOS.espera;
-  if (status === 409 && codigo === "YA_ENVIADA") return TEXTOS.yaEnviada;
+  if (status === 409 && codigo === "ENVIO_EN_CURSO") return TEXTOS.envioEnCurso;
+  if (status === 409 && codigo === "ENVIO_INCIERTO") return TEXTOS.envioIncierto;
+  if (status === 502 && codigo === "ENVIO_FALLIDO") return TEXTOS.envioFallido;
   if (status === 409 && codigo === "SIN_TECHO") return TEXTOS.sinTecho;
   if (status === 409 && codigo === "FUERA_DE_VENTANA") return TEXTOS.fueraDeVentana;
   return porDefecto;

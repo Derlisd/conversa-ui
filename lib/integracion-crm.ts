@@ -32,29 +32,19 @@ export type IntegracionCrm = {
   erp: { vinculado: boolean; invalida: boolean };
 };
 
-export type MotivoCapacidades = "SIN_SCOPE" | "SIN_CONECTA" | "SIN_CRM" | "SIN_RESPUESTA";
+export type MotivoCapacidades = "ERP_NO_VINCULADO" | "CREDENCIAL_INVALIDA" | "ERP_NO_RESPONDE" | "SIN_CONECTA" | "SIN_PERMISO_CRM";
 
-export const TEXTO_SIN_RESPUESTA = "Novasis no responde";
+const AVISOS_CAPACIDADES: Record<MotivoCapacidades, string> = {
+  ERP_NO_VINCULADO: "Vinculá el ERP primero",
+  CREDENCIAL_INVALIDA: "La clave del ERP dejó de valer: volvé a conectar",
+  ERP_NO_RESPONDE: "Novasis no responde ahora",
+  SIN_CONECTA: "La empresa no tiene Novasis Conecta contratado",
+  SIN_PERMISO_CRM: "La clave del ERP no tiene permiso de CRM",
+};
 
-/**
- * El aviso de la clave del ERP, o `null` si no hay nada que avisar. Sólo avisa con ERP vinculado y clave vigente; el texto sale del
- * motivo que da la API. «Sin permiso de CRM» únicamente cuando el motivo es `SIN_SCOPE`: antes salía también cuando Novasis no contestaba.
- */
-export function avisoCapacidades(d: Pick<IntegracionCrm, "erp" | "capacidades" | "capacidades_motivo">): string | null {
-  if (!d.erp.vinculado || d.erp.invalida) return null;
-  switch (d.capacidades_motivo) {
-    case "SIN_SCOPE":
-      return "La clave del ERP no tiene permiso de CRM";
-    case "SIN_CONECTA":
-      return "Novasis no tiene activado Conecta para esta empresa";
-    case "SIN_CRM":
-      return "Novasis no tiene activado el CRM para esta empresa";
-    case "SIN_RESPUESTA":
-      return TEXTO_SIN_RESPUESTA;
-    default:
-      // Sin motivo (API vieja): `null` quiere decir que Novasis no contestó, no que falte el permiso.
-      return d.capacidades_motivo === undefined && d.capacidades === null ? TEXTO_SIN_RESPUESTA : null;
-  }
+/** El aviso de la clave del ERP según el `capacidades_motivo` de la API, o `null` si no hay nada que avisar. */
+export function avisoCapacidades(d: Pick<IntegracionCrm, "capacidades_motivo">): string | null {
+  return d.capacidades_motivo ? (AVISOS_CAPACIDADES[d.capacidades_motivo] ?? null) : null;
 }
 
 /** «Apagado: falta configurar X» por cada pieza que falta; tolera que el campo no venga o traiga basura. */
