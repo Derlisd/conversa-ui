@@ -1,8 +1,13 @@
+"use client";
+
 import type { ReactNode, SelectHTMLAttributes } from "react";
 import { cn } from "@/components/ui";
+import { usePropsCampo } from "@/components/ui/campoContexto";
 
 /** Un `<select>` nativo con el aspecto del kit: viaja en el `FormData` y anda antes de hidratar. */
-export function Seleccion({ className, children, ...resto }: SelectHTMLAttributes<HTMLSelectElement>) {
+export function Seleccion({ className, children, ...crudo }: SelectHTMLAttributes<HTMLSelectElement>) {
+  // Dentro de un `Campo`: su id y aria-* (la etiqueta queda asociada).
+  const resto = usePropsCampo(crudo);
   return (
     <select
       className={cn(
