@@ -58,7 +58,7 @@ test("la búsqueda y el filtro de rol viajan en la URL y los resuelve el servido
   await expect(fila(page, AGENTE)).toHaveCount(0);
 
   await page.goto(`/empresas/${E.id}?q=no-existe-${SUFIJO}`);
-  await expect(page.getByText("Ninguna persona coincide con la búsqueda.")).toBeVisible();
+  await expect(page.getByText("Ninguna persona coincide con la búsqueda.").first()).toBeVisible();
 });
 
 test("bajar al último ADMIN a AGENTE se rechaza y muestra el mensaje de la API", async ({ page }) => {
@@ -89,8 +89,10 @@ test("suspender pide motivo; la ficha queda suspendida con su motivo y se puede 
   await ficha(page);
   await page.getByRole("button", { name: "Suspender", exact: true }).click();
   const dialogo = page.getByRole("dialog");
-  // Sin motivo no se puede confirmar.
-  await expect(dialogo.getByRole("button", { name: "Suspender la empresa" })).toBeDisabled();
+  // Sin motivo no se puede confirmar: el campo es `required` y el diálogo no se cierra.
+  await dialogo.getByRole("button", { name: "Suspender la empresa" }).click();
+  await expect(dialogo).toBeVisible();
+  await expect(page.getByText("Suspendida", { exact: true })).toHaveCount(0);
   await dialogo.getByLabel("Motivo (obligatorio)").fill("falta de pago de e2e");
   await dialogo.getByRole("button", { name: "Suspender la empresa" }).click();
   await expect(page.getByText("Suspendida", { exact: true }).first()).toBeVisible();
@@ -104,7 +106,7 @@ test("suspender pide motivo; la ficha queda suspendida con su motivo y se puede 
 test("editar el nombre vuelve a la ficha con el aviso y el nombre nuevo; el slug no se edita", async ({ page }) => {
   await page.goto(`/empresas/${E.id}/editar`);
   await expect(page.getByLabel("Slug")).toBeDisabled();
-  await page.getByLabel("Nombre").fill(`${E.nombre} (editada)`);
+  await page.getByRole("textbox", { name: "Nombre" }).fill(`${E.nombre} (editada)`);
   await page.getByRole("button", { name: "Guardar cambios" }).click();
   await expect(page).toHaveURL(new RegExp(`/empresas/${E.id}\\?r=editada$`));
   await expect(page.getByRole("status").filter({ hasText: "Cambios guardados" })).toBeVisible();

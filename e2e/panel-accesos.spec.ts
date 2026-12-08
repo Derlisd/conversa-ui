@@ -590,7 +590,7 @@ test("un endpoint nuevo muestra su secreto UNA vez, y quitarlo lo borra", async 
   await abrirDialogo(fila(page, urlNuevo), "Quitar");
   await page.getByRole("dialog").getByRole("button", { name: "Sí, quitar" }).click();
   await expect(fila(page, urlNuevo)).toHaveCount(0);
-  expect(idPor("webhooks_salientes", "url", urlNuevo)).toBe("");
+  await expect.poll(() => idPor("webhooks_salientes", "url", urlNuevo)).toBe("");
   // M7: el foco no queda en <body>: va al recuento (región viva) de la lista, que sigue ahí.
   await expect(page.getByRole("status").filter({ hasText: /endpoints? registrados?/ })).toBeFocused();
 });

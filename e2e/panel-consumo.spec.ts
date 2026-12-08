@@ -59,7 +59,7 @@ test("dentro del techo no hay aviso de exceso", async ({ page }) => {
 test("un techo 0 se muestra como ilimitado, no como '0 permitidos'", async ({ page }) => {
   psql(`UPDATE tenants SET techo_mensual = 0 WHERE id = '${tenantId}';`);
   await page.goto("/mi-empresa");
-  await expect(page.getByText("Sin techo")).toBeVisible();
+  await expect(page.getByText("Sin techo").first()).toBeVisible();
   await expect(page.getByRole("meter")).toHaveCount(0);
   await expect(page.getByText(/de 0 mensajes/)).toHaveCount(0);
 });
@@ -67,6 +67,6 @@ test("un techo 0 se muestra como ilimitado, no como '0 permitidos'", async ({ pa
 test("un techo null también es ilimitado", async ({ page }) => {
   psql(`UPDATE tenants SET techo_mensual = NULL WHERE id = '${tenantId}';`);
   await page.goto("/mi-empresa");
-  await expect(page.getByText("Sin techo")).toBeVisible();
+  await expect(page.getByText("Sin techo").first()).toBeVisible();
   await expect(page.getByRole("meter")).toHaveCount(0);
 });

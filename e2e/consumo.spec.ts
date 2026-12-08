@@ -119,7 +119,7 @@ test("filtro de uso del techo y orden viajan en la URL y los resuelve el servido
   await expect(page.getByRole("columnheader", { name: /Enviados/ })).toHaveAttribute("aria-sort", "ascending");
   // Una búsqueda sin resultados lo dice (no una tabla vacía muda).
   await page.goto("/consumo?q=zzz-no-existe-zzz");
-  await expect(page.getByText("Ninguna empresa coincide con la búsqueda.")).toBeVisible();
+  await expect(page.getByText("Ninguna empresa coincide con la búsqueda.").first()).toBeVisible();
 });
 
 test("la cifra va con la fuente de datos y números tabulares, no con la del cuerpo", async ({ page }) => {
