@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ErrorApi, apiFetch } from "@/lib/api";
 import { leerSesion } from "@/lib/sesion";
+import type { PlantillaAviso } from "@/lib/operador";
 import { CAMPOS, PROVEEDORES_POR_TIPO, esProveedor, esTipo, type Proveedor } from "./campos";
 
 /**
@@ -48,6 +49,8 @@ export type EstadoVerifyToken = {
   /** `null`: la API respondió, y ese canal no tiene verify token. */
   token?: string | null;
 };
+
+export type EstadoPlantillasAviso = { error?: string; plantillas?: PlantillaAviso[] };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -174,6 +177,21 @@ export async function leerVerifyToken(_previo: EstadoVerifyToken, formData: Form
   } catch (error) {
     if (error instanceof ErrorApi && error.status === 404) return { error: "Ese canal ya no existe en esta empresa." };
     return { error: "No pudimos leer el verify token ahora. Probá de nuevo en un momento." };
+  }
+}
+
+export async function crearPlantillasAviso(_previo: EstadoPlantillasAviso, formData: FormData): Promise<EstadoPlantillasAviso> {
+  await exigirSesion();
+  const tenantId = texto(formData, "tenant_id");
+  const canalId = texto(formData, "canal_id");
+  if (!UUID.test(tenantId) || !UUID.test(canalId)) return { error: "Ese canal no existe." };
+
+  try {
+    const plantillas = await apiFetch<PlantillaAviso[]>(`/operador/empresas/${tenantId}/canales/${canalId}/plantillas-aviso`, { method: "POST" });
+    return { plantillas };
+  } catch (error) {
+    if (error instanceof ErrorApi && error.status === 404) return { error: "Ese canal ya no existe en esta empresa." };
+    return { error: "No pudimos crear las plantillas ahora. Probá de nuevo en un momento." };
   }
 }
 

@@ -2,10 +2,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChipCanal } from "@/componentes/chip-canal";
 import { formatearFecha } from "@/lib/formato";
-import { leerCanales, leerEmpresas, leerTablero } from "@/lib/operador";
+import { leerCanales, leerEmpresas, leerPlantillasAviso, leerTablero } from "@/lib/operador";
 import estilos from "../../empresas.module.css";
 import { esProveedor, esTipo, ETIQUETA_TIPO } from "./campos";
 import propios from "./canales.module.css";
+import { PlantillasAviso } from "./plantillas-aviso";
 import { RenovarCredenciales } from "./renovar";
 import { VerifyToken } from "./verify-token";
 
@@ -31,6 +32,9 @@ export default async function CanalesDeEmpresa({
   const empresa = (await leerEmpresas()).find((e) => e.id === tenantId);
   if (!empresa) notFound();
   const canales = await leerCanales(empresa.id);
+  const plantillas = new Map(
+    await Promise.all(canales.filter((c) => c.proveedor === "META_CLOUD").map(async (c) => [c.id, await leerPlantillasAviso(empresa.id, c.id)] as const)),
+  );
   // Cuál canal falla lo dice el tablero (`canales[].fallando`), el MISMO dato que dibuja el chip roto en "Hoy" y que
   // dispara la alerta "Ver canales": se lee acá, fresco, no se arrastra por la URL (que podría quedar vieja o mentir).
   const delTablero = new Map(((await leerTablero()).find((f) => f.id === empresa.id)?.canales ?? []).map((c) => [c.id, c]));
@@ -100,6 +104,7 @@ export default async function CanalesDeEmpresa({
               {esProveedor(c.proveedor) ? (
                 <div className={propios.acciones}>
                   {c.proveedor === "META_CLOUD" ? <VerifyToken tenantId={empresa.id} canalId={c.id} /> : null}
+                  {c.proveedor === "META_CLOUD" ? <PlantillasAviso tenantId={empresa.id} canalId={c.id} iniciales={plantillas.get(c.id) ?? null} /> : null}
                   <RenovarCredenciales tenantId={empresa.id} canalId={c.id} proveedor={c.proveedor} />
                 </div>
               ) : null}

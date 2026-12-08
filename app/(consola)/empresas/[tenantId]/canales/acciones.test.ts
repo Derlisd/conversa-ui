@@ -17,7 +17,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { ErrorApi } from "@/lib/api";
-import { altaCanal, altaWhatsapp, leerVerifyToken, renovarCredenciales } from "./acciones";
+import { altaCanal, altaWhatsapp, crearPlantillasAviso, leerVerifyToken, renovarCredenciales } from "./acciones";
 
 const TENANT = "11111111-1111-4111-8111-111111111111";
 const CANAL = "22222222-2222-4222-8222-222222222222";
@@ -240,5 +240,34 @@ describe("alta guiada de WhatsApp", () => {
     mocks.leerSesion.mockResolvedValue(null);
     await expect(altaWhatsapp({}, formulario(campos))).rejects.toThrow("REDIRECT /entrar");
     expect(mocks.apiFetch).not.toHaveBeenCalled();
+  });
+});
+
+describe("plantillas de avisos", () => {
+  const datos = { tenant_id: TENANT, canal_id: CANAL };
+  const fila = { clave: "PAGADO", nombre: "conversa_pedido_pagado", estado: "PENDIENTE", categoria: "UTILITY", motivo: null };
+
+  it("crea por el POST propio y devuelve la lista", async () => {
+    mocks.apiFetch.mockResolvedValue([fila]);
+    expect(await crearPlantillasAviso({}, formulario(datos))).toEqual({ plantillas: [fila] });
+    const [ruta, init] = mocks.apiFetch.mock.calls[0];
+    expect(ruta).toBe(`/operador/empresas/${TENANT}/canales/${CANAL}/plantillas-aviso`);
+    expect(init.method).toBe("POST");
+  });
+
+  it("ids inválidos: no llama a la API", async () => {
+    expect(await crearPlantillasAviso({}, formulario({ tenant_id: "x", canal_id: CANAL }))).toEqual({ error: "Ese canal no existe." });
+    expect(mocks.apiFetch).not.toHaveBeenCalled();
+  });
+
+  it("un canal ajeno da 'no existe', sin el cuerpo", async () => {
+    mocks.apiFetch.mockRejectedValue(new ErrorApi(404, { message: "CUERPO" }, "/x"));
+    expect(await crearPlantillasAviso({}, formulario(datos))).toEqual({ error: "Ese canal ya no existe en esta empresa." });
+  });
+
+  it("otro fallo: mensaje propio", async () => {
+    mocks.apiFetch.mockRejectedValue(new ErrorApi(500, { message: "CUERPO" }, "/x"));
+    const r = await crearPlantillasAviso({}, formulario(datos));
+    expect(r.error).toBe("No pudimos crear las plantillas ahora. Probá de nuevo en un momento.");
   });
 });

@@ -102,6 +102,17 @@ export async function leerCanales(tenantId: string): Promise<CanalListado[]> {
   }
 }
 
+export type PlantillaAviso = { clave: string; nombre: string; estado: string; categoria: string | null; motivo: string | null };
+
+/** Estado de las plantillas de avisos de un canal Meta. Un fallo no tumba la pantalla de canales: devuelve `null`. */
+export async function leerPlantillasAviso(tenantId: string, canalId: string): Promise<PlantillaAviso[] | null> {
+  try {
+    return await apiFetch<PlantillaAviso[]>(`/operador/empresas/${tenantId}/canales/${canalId}/plantillas-aviso`);
+  } catch {
+    return null;
+  }
+}
+
 export type EstadoEntrega = "PENDIENTE" | "ENTREGADA" | "RENDIDA" | "CANCELADA";
 
 /**
