@@ -23,6 +23,12 @@ Los colores salen de clases de token (`bg-surface`, `text-ink`, `text-muted-fore
 - **Detalle**: `PageHeader` con el nombre como título y el estado como `StatusBadge`/`Etiqueta`; `Tabs` para las secciones.
 - **Mensaje a pantalla**: `PantallaMensaje` (404, sin acceso) y `ErrorState como="h1"` (error de lectura).
 
+### Desvíos de la anatomía (a propósito)
+
+- **Entregas**: los filtros son un `nav` de botones (cambian de vista y de URL), no una `BarraListado`.
+- **Consumo**: tarjetas con el uso de cada cuota; no hay `MetricStrip` ni `DataTable` porque no es un listado ni hay filas que ordenar.
+- **Hoy**: un `h2` eyebrow encima del `DataTable` para nombrar el bloque; el único `h1` sigue siendo el de `PageHeader`.
+
 ## Reglas
 
 1. **Etiqueta arriba** del control (la pone `Campo`), nunca flotante ni como placeholder.
