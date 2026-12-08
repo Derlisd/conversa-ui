@@ -59,6 +59,8 @@ export const config = {
     "/canales/:path*",
     "/consumo",
     "/consumo/:path*",
+    "/operadores",
+    "/operadores/:path*",
     "/cuenta",
     "/cuenta/:path*",
     "/mi-empresa",

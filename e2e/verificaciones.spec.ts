@@ -218,6 +218,8 @@ test("§11.4 — ninguna pantalla estática con sesión contiene un secreto: HTM
     { ruta: "/hoy", marca: S.nombre },
     { ruta: "/empresas", marca: S.nombre },
     { ruta: "/empresas/nueva", marca: "Dar de alta la empresa" },
+    { ruta: `/empresas/${S.id}`, marca: "Dar de alta una persona" },
+    { ruta: "/operadores", marca: "Agregar operador" },
     { ruta: `/empresas/${S.id}/personas`, marca: "Dar de alta a la persona" },
     { ruta: `/empresas/${S.id}/canales`, marca: `sembrado-${S.id.slice(0, 8)}` },
     { ruta: `/empresas/${S.id}/canales/nuevo`, marca: 'name="phone_number_id"' },

@@ -23,7 +23,7 @@ export function hrefDeSeccion(tenantId: string, s: (typeof SECCIONES_EMPRESA)[nu
  */
 export function PestanasEmpresa({ tenantId, actual }: { tenantId: string; actual: SeccionEmpresa | null }) {
   return (
-    <nav aria-label="Secciones de la empresa" className="flex flex-wrap gap-1 border-b border-line">
+    <nav aria-label="Pestañas de la empresa" className="flex flex-wrap gap-1 border-b border-line">
       {SECCIONES_EMPRESA.map((s) => {
         const activa = s.clave === actual;
         return (
