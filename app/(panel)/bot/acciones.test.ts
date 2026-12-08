@@ -108,4 +108,20 @@ describe("guardarBotAction", () => {
     expect(r.error).toContain("No pudimos guardar");
     expect(JSON.stringify(r)).not.toContain("detalle-inventado");
   });
+  it("el pago sugerido viaja completo sólo si el formulario lo trae; sin medio, la forma va en null", async () => {
+    mocks.apiFetch.mockResolvedValue({});
+    await guardarBotAction({}, form([["pago_medio", "m1"], ["pago_metodo", "qr"]]));
+    expect(JSON.parse(mocks.apiFetch.mock.calls[0][1].body).pago_sugerido).toEqual({ medio_id: "m1", metodo: "qr" });
+    await guardarBotAction({}, form([["pago_medio", ""], ["pago_metodo", "qr"]]));
+    expect(JSON.parse(mocks.apiFetch.mock.calls[1][1].body).pago_sugerido).toEqual({ medio_id: null, metodo: null });
+    await guardarBotAction({}, form([["pago_medio", "m2"], ["pago_metodo", ""]]));
+    expect(JSON.parse(mocks.apiFetch.mock.calls[2][1].body).pago_sugerido).toEqual({ medio_id: "m2", metodo: null });
+    await guardarBotAction({}, form([["instrucciones", ""]]));
+    expect(JSON.parse(mocks.apiFetch.mock.calls[3][1].body)).not.toHaveProperty("pago_sugerido");
+  });
+  it("rechaza una forma de pago online desconocida sin llamar a la API", async () => {
+    mocks.apiFetch.mockClear();
+    expect((await guardarBotAction({}, form([["pago_medio", "m1"], ["pago_metodo", "cheque"]]))).error).toBeDefined();
+    expect(mocks.apiFetch).not.toHaveBeenCalled();
+  });
 });

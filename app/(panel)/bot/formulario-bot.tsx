@@ -3,9 +3,9 @@
 import { useActionState, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { Button, Campo, Card, CardContent, CardDescription, CardHeader, CardTitle, Input, Label, Nota, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Switch, Textarea } from "@/components/ui";
 import { DIAS_DEL_BOT, RUBROS_DEL_BOT } from "@/lib/bot-constantes";
-import { DATOS_CLIENTE_POR_DEFECTO, type BotDelPanel, type DiaDelBot, type FacturaDelBot, type UbicacionDelBot, type HerramientaDelBot, type PlantillaDelBot, type RubroDelBot } from "@/lib/panel";
+import { DATOS_CLIENTE_POR_DEFECTO, PAGO_SUGERIDO_POR_DEFECTO, type BotDelPanel, type MedioDePagoDeLaTienda, type MetodoOnlineDelBot, type DiaDelBot, type FacturaDelBot, type UbicacionDelBot, type HerramientaDelBot, type PlantillaDelBot, type RubroDelBot } from "@/lib/panel";
 import { guardarBotAction, type EstadoBot } from "./acciones";
-import { MAX_INFORMACION, MAX_INSTRUCCIONES, MAX_PEDIDOS_24H, MENSAJE_TOPE_PEDIDOS, MIN_PEDIDOS_24H, PEDIDOS_24H_POR_DEFECTO, leerTopePedidos } from "./limites";
+import { MAX_INFORMACION, MAX_INSTRUCCIONES, MAX_PEDIDOS_24H, MENSAJE_TOPE_PEDIDOS, METODOS_ONLINE_DEL_BOT, MIN_PEDIDOS_24H, PEDIDOS_24H_POR_DEFECTO, leerTopePedidos } from "./limites";
 
 const NOMBRE_DEL_DIA: Record<DiaDelBot, string> = { lun: "Lunes", mar: "Martes", mie: "Miércoles", jue: "Jueves", vie: "Viernes", sab: "Sábado", dom: "Domingo" };
 
@@ -21,9 +21,20 @@ const OPCIONES_UBICACION: { valor: UbicacionDelBot; etiqueta: string }[] = [
   { valor: "obligatoria", etiqueta: "Obligatoria" },
 ];
 
+const NOMBRE_DEL_METODO: Record<MetodoOnlineDelBot, string> = { qr: "QR", tarjeta: "Tarjeta", billetera: "Billetera" };
+// Radix Select no admite valor vacío: estos centinelas representan «ninguno» y «sin preferencia».
+const NINGUNO = "__ninguno__";
+const SIN_PREFERENCIA = "__sin_preferencia__";
+
+/** Formas online que el medio ofrece y el bot sabe recomendar; vacío si no hay medio o es manual. */
+function formasDelMedio(medio: MedioDePagoDeLaTienda | undefined): MetodoOnlineDelBot[] {
+  if (!medio || medio.tipo !== "online") return [];
+  return METODOS_ONLINE_DEL_BOT.filter((m) => medio.metodos?.includes(m));
+}
+
 const sinSuscripcion = () => () => {};
 
-export function FormularioBot({ bot, plantillas }: { bot: BotDelPanel; plantillas: Partial<Record<RubroDelBot, PlantillaDelBot>> }) {
+export function FormularioBot({ bot, plantillas, pagos }: { bot: BotDelPanel; plantillas: Partial<Record<RubroDelBot, PlantillaDelBot>>; pagos: MedioDePagoDeLaTienda[] | null }) {
   const [estado, accion, enviando] = useActionState<EstadoBot, FormData>(guardarBotAction, {});
   // Falso en el servidor y hasta hidratar: antes de eso el formulario todavía no responde a sus controles.
   const hidratado = useSyncExternalStore(sinSuscripcion, () => true, () => false);
@@ -39,6 +50,16 @@ export function FormularioBot({ bot, plantillas }: { bot: BotDelPanel; plantilla
   const [cedula, setCedula] = useState(dc.cedula);
   const [factura, setFactura] = useState<FacturaDelBot>(dc.factura);
   const [ubicacion, setUbicacion] = useState<UbicacionDelBot>(dc.ubicacion);
+  // Una API vieja no manda `pago_sugerido`, y sin la lista de medios no hay con qué elegir: en ambos casos no se envía.
+  const ps = { ...PAGO_SUGERIDO_POR_DEFECTO, ...bot.pago_sugerido };
+  const enviaPago = pagos !== null && bot.pago_sugerido !== undefined;
+  // Un medio guardado que ya no está en la tienda se muestra como «Ninguno en especial».
+  const [pagoMedio, setPagoMedio] = useState<string | null>(ps.medio_id !== null && pagos?.some((p) => p.id === ps.medio_id) ? ps.medio_id : null);
+  const [pagoMetodo, setPagoMetodo] = useState<MetodoOnlineDelBot | null>(ps.metodo);
+  const medioElegido = pagos?.find((p) => p.id === pagoMedio);
+  const formas = formasDelMedio(medioElegido);
+  // Si la forma ya no aplica al medio elegido, se manda sin preferencia.
+  const metodoVigente = pagoMetodo !== null && formas.includes(pagoMetodo) ? pagoMetodo : null;
   const [errorTope, setErrorTope] = useState<string | null>(null);
   // Radix crea sus inputs de formulario recién al hidratar: lo que viaja sale de los `<input type="hidden">` de abajo, que ya
   // vienen en el HTML del servidor, y los controles de Radix van sin `name`.
@@ -286,6 +307,63 @@ export function FormularioBot({ bot, plantillas }: { bot: BotDelPanel; plantilla
               </SelectContent>
             </Select>
           </Campo>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Pago en el chat</CardTitle>
+          <CardDescription>Cómo le propone el bot pagar el pedido al cliente.</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-5">
+          {pagos === null ? (
+            <Nota tono="bad">No pudimos leer los medios de pago de la tienda.</Nota>
+          ) : (
+            <>
+              <Campo etiqueta="Medio de pago que sugiere el bot" ayuda="El bot lo ofrece primero. El cliente puede elegir otro de los que tiene la tienda." className="max-w-xs">
+                {enviaPago ? <input type="hidden" name="pago_medio" value={pagoMedio ?? ""} /> : null}
+                <Select
+                  value={pagoMedio ?? NINGUNO}
+                  onValueChange={(v) => {
+                    setPagoMedio(v === NINGUNO ? null : v);
+                    setPagoMetodo(null);
+                  }}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={NINGUNO}>Ninguno en especial</SelectItem>
+                    {pagos.map((p) => (
+                      <SelectItem key={p.id} value={p.id}>
+                        {p.nombre}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Campo>
+              {formas.length > 0 ? (
+                <Campo etiqueta="Forma de pago online que recomienda" ayuda="Solo aparecen las formas que ese medio ofrece." className="max-w-xs">
+                  {enviaPago ? <input type="hidden" name="pago_metodo" value={metodoVigente ?? ""} /> : null}
+                  <Select value={metodoVigente ?? SIN_PREFERENCIA} onValueChange={(v) => setPagoMetodo(v === SIN_PREFERENCIA ? null : (v as MetodoOnlineDelBot))}>
+                    <SelectTrigger className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {formas.map((m) => (
+                        <SelectItem key={m} value={m}>
+                          {NOMBRE_DEL_METODO[m]}
+                        </SelectItem>
+                      ))}
+                      <SelectItem value={SIN_PREFERENCIA}>Sin preferencia</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </Campo>
+              ) : enviaPago ? (
+                <input type="hidden" name="pago_metodo" value="" />
+              ) : null}
+            </>
+          )}
         </CardContent>
       </Card>
 

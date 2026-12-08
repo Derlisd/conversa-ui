@@ -1,11 +1,11 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ leerMiBot: vi.fn(), leerPlantillasDelBot: vi.fn() }));
+const mocks = vi.hoisted(() => ({ leerMiBot: vi.fn(), leerPlantillasDelBot: vi.fn(), leerPagosDelBot: vi.fn() }));
 
 vi.mock("next/server", () => ({ connection: async () => {} }));
 vi.mock("next/navigation", () => ({ unstable_rethrow: () => {}, redirect: vi.fn() }));
-vi.mock("@/lib/panel", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/panel")>()), leerMiBot: mocks.leerMiBot, leerPlantillasDelBot: mocks.leerPlantillasDelBot }));
+vi.mock("@/lib/panel", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/panel")>()), leerMiBot: mocks.leerMiBot, leerPlantillasDelBot: mocks.leerPlantillasDelBot, leerPagosDelBot: mocks.leerPagosDelBot }));
 vi.mock("./acciones", () => ({ guardarBotAction: vi.fn() }));
 
 import Bot from "./page";
@@ -16,6 +16,7 @@ const render = async () => renderToStaticMarkup(await Bot());
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.leerMiBot.mockResolvedValue(BOT);
+  mocks.leerPagosDelBot.mockResolvedValue({ pagos: [] });
 });
 
 describe("pantalla Bot", () => {
@@ -108,5 +109,46 @@ describe("pantalla Bot", () => {
     expect(html).toContain('value="14:00"');
     expect(html).toContain('value="18:00"');
     expect(html).not.toContain("Sin días cargados");
+  });
+  describe("Pago en el chat", () => {
+    const PAGOS = {
+      pagos: [
+        { id: "m1", nombre: "Pagopar", tipo: "online", metodos: ["qr", "tarjeta", "transferencia"] },
+        { id: "m2", nombre: "Efectivo", tipo: "manual" },
+      ],
+    };
+    beforeEach(() => mocks.leerPlantillasDelBot.mockResolvedValue({}));
+    it("con medio online muestra los dos selectores, sólo con las formas del medio, y los ocultos", async () => {
+      mocks.leerPagosDelBot.mockResolvedValue(PAGOS);
+      mocks.leerMiBot.mockResolvedValue({ ...BOT, pago_sugerido: { medio_id: "m1", metodo: "qr" } });
+      const html = await render();
+      expect(html).toContain("Pago en el chat");
+      expect(html).toContain("Medio de pago que sugiere el bot");
+      expect(html).toContain("Forma de pago online que recomienda");
+      expect(html).toMatch(/<input[^>]*name="pago_medio"[^>]*value="m1"/);
+      expect(html).toMatch(/<input[^>]*name="pago_metodo"[^>]*value="qr"/);
+    });
+    it("con medio manual, ninguno o desconocido no muestra la forma y la manda vacía", async () => {
+      mocks.leerPagosDelBot.mockResolvedValue(PAGOS);
+      for (const medio_id of ["m2", null, "borrado"]) {
+        mocks.leerMiBot.mockResolvedValue({ ...BOT, pago_sugerido: { medio_id, metodo: "qr" } });
+        const html = await render();
+        expect(html).not.toContain("Forma de pago online que recomienda");
+        expect(html).toMatch(/<input[^>]*name="pago_metodo"[^>]*value=""/);
+        expect(html).toMatch(medio_id === "m2" ? /name="pago_medio"[^>]*value="m2"/ : /name="pago_medio"[^>]*value=""/);
+      }
+    });
+    it("si /pagos falla avisa y no envía pago_sugerido; sin el campo en la API tampoco", async () => {
+      mocks.leerPagosDelBot.mockRejectedValue(new Error("503"));
+      mocks.leerMiBot.mockResolvedValue({ ...BOT, pago_sugerido: { medio_id: "m1", metodo: null } });
+      let html = await render();
+      expect(html).toContain("No pudimos leer los medios de pago de la tienda.");
+      expect(html).not.toContain('name="pago_medio"');
+      mocks.leerPagosDelBot.mockResolvedValue(PAGOS);
+      mocks.leerMiBot.mockResolvedValue(BOT);
+      html = await render();
+      expect(html).toContain("Medio de pago que sugiere el bot");
+      expect(html).not.toContain('name="pago_medio"');
+    });
   });
 });
