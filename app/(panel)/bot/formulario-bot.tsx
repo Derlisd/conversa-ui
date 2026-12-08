@@ -2,8 +2,8 @@
 
 import { useActionState, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { Button, Campo, Card, CardContent, CardDescription, CardHeader, CardTitle, Input, Label, Nota, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Switch, Textarea } from "@/components/ui";
-import { DIAS_DEL_BOT, RUBROS_DEL_BOT } from "@/lib/bot-constantes";
-import { DATOS_CLIENTE_POR_DEFECTO, PAGO_SUGERIDO_POR_DEFECTO, type BotDelPanel, type MedioDePagoDeLaTienda, type MetodoOnlineDelBot, type DiaDelBot, type FacturaDelBot, type UbicacionDelBot, type HerramientaDelBot, type PlantillaDelBot, type RubroDelBot } from "@/lib/panel";
+import { DATOS_CLIENTE_POR_DEFECTO, DIAS_DEL_BOT, PAGO_SUGERIDO_POR_DEFECTO, RUBROS_DEL_BOT } from "@/lib/bot-constantes";
+import type { BotDelPanel, MedioDePagoDeLaTienda, MetodoOnlineDelBot, DiaDelBot, FacturaDelBot, UbicacionDelBot, HerramientaDelBot, PlantillaDelBot, RubroDelBot } from "@/lib/panel";
 import { guardarBotAction, type EstadoBot } from "./acciones";
 import { MAX_INFORMACION, MAX_INSTRUCCIONES, MAX_PEDIDOS_24H, MENSAJE_TOPE_PEDIDOS, METODOS_ONLINE_DEL_BOT, MIN_PEDIDOS_24H, PEDIDOS_24H_POR_DEFECTO, leerTopePedidos } from "./limites";
 

@@ -150,10 +150,8 @@ export type BotDelPanel = {
 export type FacturaDelBot = "si_pide" | "preguntar";
 export type UbicacionDelBot = "no" | "pedir" | "obligatoria";
 export type DatosClienteDelBot = { cedula: boolean; factura: FacturaDelBot; ubicacion: UbicacionDelBot };
-export const DATOS_CLIENTE_POR_DEFECTO: DatosClienteDelBot = { cedula: false, factura: "si_pide", ubicacion: "no" };
 export type MetodoOnlineDelBot = "qr" | "tarjeta" | "billetera";
 export type PagoSugeridoDelBot = { medio_id: string | null; metodo: MetodoOnlineDelBot | null };
-export const PAGO_SUGERIDO_POR_DEFECTO: PagoSugeridoDelBot = { medio_id: null, metodo: null };
 /** Un medio de pago de la tienda (`GET /panel/bot/pagos`). `metodos` sólo viene en los online. */
 export type MedioDePagoDeLaTienda = { id: string; nombre: string; tipo: "online" | "manual"; metodos?: (MetodoOnlineDelBot | "transferencia")[] };
 export type PlantillaDelBot = { nombre: string; instrucciones: string; herramientas: string[]; informacion: string };
