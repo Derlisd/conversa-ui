@@ -4,9 +4,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ErrorApi, apiFetch } from "@/lib/api";
 import { texto } from "@/lib/formulario";
-import { DIAS_DEL_BOT, RUBROS_DEL_BOT, irASinAccesoSi403, type HorarioDelBot, type RubroDelBot } from "@/lib/panel";
+import { DIAS_DEL_BOT, RUBROS_DEL_BOT, irASinAccesoSi403, type DatosClienteDelBot, type FacturaDelBot, type HorarioDelBot, type RubroDelBot, type UbicacionDelBot } from "@/lib/panel";
 import { leerSesion } from "@/lib/sesion";
-import { MAX_INFORMACION, MAX_INSTRUCCIONES, MENSAJE_TOPE_PEDIDOS, leerTopePedidos } from "./limites";
+import { FACTURAS_DEL_BOT, MAX_INFORMACION, MAX_INSTRUCCIONES, MENSAJE_TOPE_PEDIDOS, UBICACIONES_DEL_BOT, leerTopePedidos } from "./limites";
 
 /**
  * Guardar la configuración del bot de la propia empresa (`PUT /panel/bot`). Reglas del archivo:
@@ -14,6 +14,7 @@ import { MAX_INFORMACION, MAX_INSTRUCCIONES, MENSAJE_TOPE_PEDIDOS, leerTopePedid
  * - Un día marcado «Cerrado» (o sin horas) no viaja en el horario: la API entiende "ausente" como cerrado.
  * - Las herramientas viajan como lista de nombres (`herramienta`); una no disponible pero prendida llega por un campo oculto y se conserva.
  * - El tope de pedidos por cliente es opcional en la API: si el formulario no lo manda, no viaja y se conserva el actual.
+ * - Los datos que pide al cliente (`datos_cliente`) viajan completos sólo si el formulario los trae (`dc_factura`/`dc_ubicacion`); una API vieja no los manda y entonces no se envían.
  * - El 400 de la API trae un `message` pensado para la persona: es el único cuerpo que se muestra.
  */
 export type EstadoBot = { error?: string; guardado?: boolean };
@@ -37,6 +38,14 @@ export async function guardarBotAction(_previo: EstadoBot, formData: FormData): 
     if (n === null) return { error: MENSAJE_TOPE_PEDIDOS };
     tope = n;
   }
+  let datosCliente: DatosClienteDelBot | undefined;
+  const factura = formData.get("dc_factura");
+  const ubicacion = formData.get("dc_ubicacion");
+  if (factura !== null || ubicacion !== null) {
+    if (!(FACTURAS_DEL_BOT as readonly unknown[]).includes(factura)) return { error: "Elegí una opción válida para la factura con RUC." };
+    if (!(UBICACIONES_DEL_BOT as readonly unknown[]).includes(ubicacion)) return { error: "Elegí una opción válida para la ubicación de delivery." };
+    datosCliente = { cedula: formData.get("dc_cedula") !== null, factura: factura as FacturaDelBot, ubicacion: ubicacion as UbicacionDelBot };
+  }
   const herramientas = [...new Set(formData.getAll("herramienta").filter((h): h is string => typeof h === "string" && h !== ""))];
 
   const horario: HorarioDelBot = {};
@@ -59,7 +68,7 @@ export async function guardarBotAction(_previo: EstadoBot, formData: FormData): 
   try {
     await apiFetch("/panel/bot", {
       method: "PUT",
-      body: JSON.stringify({ activo: formData.get("activo") !== null, rubro, instrucciones, informacion, horario, herramientas, ...(tope === undefined ? {} : { max_pedidos_24h: tope }) }),
+      body: JSON.stringify({ activo: formData.get("activo") !== null, rubro, instrucciones, informacion, horario, herramientas, ...(tope === undefined ? {} : { max_pedidos_24h: tope }), ...(datosCliente ? { datos_cliente: datosCliente } : {}) }),
     });
   } catch (error) {
     irASinAccesoSi403(error);

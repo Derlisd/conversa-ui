@@ -15,3 +15,6 @@ export function leerTopePedidos(valor: string): number | null {
   const n = Number(limpio);
   return n >= MIN_PEDIDOS_24H && n <= MAX_PEDIDOS_24H ? n : null;
 }
+
+export const FACTURAS_DEL_BOT = ["si_pide", "preguntar"] as const;
+export const UBICACIONES_DEL_BOT = ["no", "pedir", "obligatoria"] as const;

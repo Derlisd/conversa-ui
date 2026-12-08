@@ -39,6 +39,24 @@ describe("pantalla Bot", () => {
     html = await render();
     expect(html).toMatch(/<input[^>]*name="max_pedidos_24h"[^>]*value="7"/);
   });
+  it("muestra «Datos que pide al cliente» con sus valores y los campos ocultos; sin el campo en la respuesta no los envía", async () => {
+    mocks.leerPlantillasDelBot.mockResolvedValue({});
+    mocks.leerMiBot.mockResolvedValue({ ...BOT, datos_cliente: { cedula: true, factura: "preguntar", ubicacion: "pedir" } });
+    let html = await render();
+    expect(html).toContain("Datos que pide al cliente");
+    expect(html).toContain("Pedir la cédula a todos");
+    expect(html).toContain("Factura con RUC");
+    expect(html).toContain("Ubicación para delivery");
+    expect(html).toMatch(/<input[^>]*type="hidden"[^>]*name="dc_cedula"/);
+    expect(html).toMatch(/<input[^>]*name="dc_factura"[^>]*value="preguntar"/);
+    expect(html).toMatch(/<input[^>]*name="dc_ubicacion"[^>]*value="pedir"/);
+    mocks.leerMiBot.mockResolvedValue(BOT);
+    html = await render();
+    expect(html).toContain("Datos que pide al cliente");
+    expect(html).not.toContain('name="dc_factura"');
+    expect(html).not.toContain('name="dc_ubicacion"');
+    expect(html).not.toContain('name="dc_cedula"');
+  });
   it("agrupa las herramientas y deja las no disponibles apagadas bajo «Necesitan el ERP vinculado»", async () => {
     mocks.leerPlantillasDelBot.mockResolvedValue({});
     mocks.leerMiBot.mockResolvedValue({

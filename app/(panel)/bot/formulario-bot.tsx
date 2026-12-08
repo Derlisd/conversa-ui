@@ -3,13 +3,23 @@
 import { useActionState, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { Button, Campo, Card, CardContent, CardDescription, CardHeader, CardTitle, Input, Label, Nota, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Switch, Textarea } from "@/components/ui";
 import { DIAS_DEL_BOT, RUBROS_DEL_BOT } from "@/lib/bot-constantes";
-import type { BotDelPanel, DiaDelBot, HerramientaDelBot, PlantillaDelBot, RubroDelBot } from "@/lib/panel";
+import { DATOS_CLIENTE_POR_DEFECTO, type BotDelPanel, type DiaDelBot, type FacturaDelBot, type UbicacionDelBot, type HerramientaDelBot, type PlantillaDelBot, type RubroDelBot } from "@/lib/panel";
 import { guardarBotAction, type EstadoBot } from "./acciones";
 import { MAX_INFORMACION, MAX_INSTRUCCIONES, MAX_PEDIDOS_24H, MENSAJE_TOPE_PEDIDOS, MIN_PEDIDOS_24H, PEDIDOS_24H_POR_DEFECTO, leerTopePedidos } from "./limites";
 
 const NOMBRE_DEL_DIA: Record<DiaDelBot, string> = { lun: "Lunes", mar: "Martes", mie: "Miércoles", jue: "Jueves", vie: "Viernes", sab: "Sábado", dom: "Domingo" };
 
 const NOMBRE_DEL_RUBRO: Record<RubroDelBot, string> = { COMERCIO: "Comercio", GASTRONOMIA: "Gastronomía", SERVICIOS: "Servicios", SALUD: "Salud", OTRO: "Otro" };
+
+const OPCIONES_FACTURA: { valor: FacturaDelBot; etiqueta: string }[] = [
+  { valor: "si_pide", etiqueta: "Solo si la pide" },
+  { valor: "preguntar", etiqueta: "Preguntar siempre" },
+];
+const OPCIONES_UBICACION: { valor: UbicacionDelBot; etiqueta: string }[] = [
+  { valor: "no", etiqueta: "No pedir" },
+  { valor: "pedir", etiqueta: "Pedirla" },
+  { valor: "obligatoria", etiqueta: "Obligatoria" },
+];
 
 const sinSuscripcion = () => () => {};
 
@@ -23,6 +33,11 @@ export function FormularioBot({ bot, plantillas }: { bot: BotDelPanel; plantilla
   const [informacion, setInformacion] = useState(bot.informacion);
   const [prendidas, setPrendidas] = useState<string[]>(bot.herramientas);
   const [tope, setTope] = useState(String(bot.max_pedidos_24h ?? PEDIDOS_24H_POR_DEFECTO));
+  // Una API vieja no manda `datos_cliente`: se muestran los valores por defecto y el formulario no los envía.
+  const trae = bot.datos_cliente !== undefined;
+  const [cedula, setCedula] = useState((bot.datos_cliente ?? DATOS_CLIENTE_POR_DEFECTO).cedula);
+  const [factura, setFactura] = useState<FacturaDelBot>((bot.datos_cliente ?? DATOS_CLIENTE_POR_DEFECTO).factura);
+  const [ubicacion, setUbicacion] = useState<UbicacionDelBot>((bot.datos_cliente ?? DATOS_CLIENTE_POR_DEFECTO).ubicacion);
   const [errorTope, setErrorTope] = useState<string | null>(null);
   // Radix crea sus inputs de formulario recién al hidratar: lo que viaja sale de los `<input type="hidden">` de abajo, que ya
   // vienen en el HTML del servidor, y los controles de Radix van sin `name`.
@@ -220,6 +235,55 @@ export function FormularioBot({ bot, plantillas }: { bot: BotDelPanel; plantilla
                 setErrorTope(null);
               }}
             />
+          </Campo>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Datos que pide al cliente</CardTitle>
+          <CardDescription>Qué le pide el bot a un cliente nuevo antes de tomar su pedido.</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-5">
+          <div className="flex items-start gap-3">
+            {trae && cedula ? <input type="hidden" name="dc_cedula" value="on" /> : null}
+            <Switch id="bot-dc-cedula" checked={cedula} onCheckedChange={setCedula} className="mt-0.5" />
+            <div className="min-w-0">
+              <Label variante="opcion" htmlFor="bot-dc-cedula">
+                Pedir la cédula a todos
+              </Label>
+              <p className="mt-1 text-xs text-muted-foreground">Si está apagado, el bot la pide solo cuando el cliente quiere factura.</p>
+            </div>
+          </div>
+          <Campo etiqueta="Factura con RUC" ayuda="«Solo si la pide»: el bot ofrece factura cuando el cliente la menciona. «Preguntar siempre»: lo consulta en cada pedido." className="max-w-xs">
+            {trae ? <input type="hidden" name="dc_factura" value={factura} /> : null}
+            <Select value={factura} onValueChange={(v) => setFactura(v as FacturaDelBot)}>
+              <SelectTrigger className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {OPCIONES_FACTURA.map((o) => (
+                  <SelectItem key={o.valor} value={o.valor}>
+                    {o.etiqueta}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Campo>
+          <Campo etiqueta="Ubicación para delivery" ayuda="Si es obligatoria, el bot no cierra un pedido a domicilio sin que el cliente comparta su ubicación." className="max-w-xs">
+            {trae ? <input type="hidden" name="dc_ubicacion" value={ubicacion} /> : null}
+            <Select value={ubicacion} onValueChange={(v) => setUbicacion(v as UbicacionDelBot)}>
+              <SelectTrigger className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {OPCIONES_UBICACION.map((o) => (
+                  <SelectItem key={o.valor} value={o.valor}>
+                    {o.etiqueta}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </Campo>
         </CardContent>
       </Card>
