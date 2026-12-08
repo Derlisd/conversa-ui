@@ -82,7 +82,7 @@ export async function quitarPersonaAction(usuarioId: string): Promise<EstadoAcci
     return alReleer(error, "No pudimos quitar a la persona ahora. Probá de nuevo en un momento.");
   }
   revalidatePath("/equipo");
-  return { hecho: "Quitaste a la persona de tu empresa: ya no puede entrar." + avisoDeBandeja(respuesta?.bandeja) };
+  return { hecho: "Quitaste a la persona: ya no puede entrar a esta empresa." + avisoDeBandeja(respuesta?.bandeja) };
 }
 
 /** Genera una contraseña nueva y la devuelve UNA vez. */
