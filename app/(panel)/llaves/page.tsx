@@ -1,84 +1,42 @@
 import { connection } from "next/server";
-import { ConfirmarAccion } from "@/componentes/confirmar-accion";
+import { PageHeader } from "@/components/ui";
 import { formatearFecha } from "@/lib/formato";
-import { leerMisLlaves, type LlaveDelPanel } from "@/lib/panel";
-import panel from "../panel.module.css";
-import estilos from "../accesos.module.css";
-import { revocarLlaveAction } from "./acciones";
+import { leerMisLlaves } from "@/lib/panel";
 import { etiquetaDePermiso, etiquetaDeTipo } from "./catalogo";
 import { CrearLlave } from "./crear";
+import { TablaLlaves, type FilaLlave } from "./tabla";
 
 export const metadata = { title: "Llaves de API — Conversa" };
-
-function Llave({ llave }: { llave: LlaveDelPanel }) {
-  const revocada = llave.revocada_en !== null;
-  return (
-    <li className={`${estilos.ficha} ${revocada ? estilos.revocada : ""}`}>
-      <div className={estilos.cabeza}>
-        <h2>{llave.nombre}</h2>
-        {revocada ? (
-          <span className={`${estilos.marca} ${estilos.marcaMala}`}>Revocada el {formatearFecha(llave.revocada_en!)}</span>
-        ) : (
-          <span className={estilos.marca}>Activa</span>
-        )}
-      </div>
-      <dl className={estilos.datos}>
-        <div>
-          <dt>Comienza con</dt>
-          <dd className={estilos.mono}>{llave.key_prefix}…</dd>
-        </div>
-        <div>
-          <dt>Permisos</dt>
-          <dd>{llave.scopes.map(etiquetaDePermiso).join(", ")}</dd>
-        </div>
-        {llave.tipos_canal.length > 0 ? (
-          <div>
-            <dt>Canales</dt>
-            <dd>{llave.tipos_canal.map(etiquetaDeTipo).join(", ")}</dd>
-          </div>
-        ) : null}
-        <div>
-          <dt>Último uso</dt>
-          <dd className={estilos.mono}>{llave.ultimo_uso_en ? formatearFecha(llave.ultimo_uso_en) : "nunca se usó"}</dd>
-        </div>
-        <div>
-          <dt>Creada</dt>
-          <dd className={estilos.mono}>{formatearFecha(llave.creado_en)}</dd>
-        </div>
-      </dl>
-      <ConfirmarAccion
-        etiqueta="Revocar"
-        consecuencia="El sistema que use esta llave deja de poder entrar en el acto, y no se puede deshacer: habría que crear otra llave."
-        confirmar="Sí, revocar"
-        enCurso="Revocando…"
-        accion={revocarLlaveAction.bind(null, llave.id)}
-        terminada={revocada}
-      />
-    </li>
-  );
-}
 
 /**
  * Las llaves de API de MI empresa: quién puede mandar mensajes en mi nombre. Una lectura (`GET /api-keys`): la API no manda
  * el hash ni el secreto, sólo el comienzo de cada llave. Las revocadas siguen a la vista, marcadas.
+ *
+ * A la tabla (Client Component) NO se le pasa la llave entera: se eligen a mano los campos que se pintan, ya formateados. Si
+ * la API empezara a mandar un campo de más (el hash), no viajaría al navegador por acá.
  */
 export default async function Llaves() {
   await connection();
   const llaves = await leerMisLlaves();
+  const filas: FilaLlave[] = llaves.map((l) => ({
+    id: l.id,
+    nombre: l.nombre,
+    prefijo: l.key_prefix,
+    permisos: l.scopes.map(etiquetaDePermiso).join(", "),
+    canales: l.tipos_canal.map(etiquetaDeTipo).join(", "),
+    ultimoUso: l.ultimo_uso_en ? formatearFecha(l.ultimo_uso_en) : "nunca se usó",
+    creada: formatearFecha(l.creado_en),
+    revocada: l.revocada_en ? formatearFecha(l.revocada_en) : null,
+  }));
   return (
-    <>
-      <h1 className={panel.titulo}>Llaves de API</h1>
-      <p className={panel.sub}>Con una llave, un sistema tuyo puede usar Conversa en nombre de tu empresa. Revocá la que ya no uses.</p>
-      {llaves.length === 0 ? (
-        <p className={estilos.vacio}>Tu empresa todavía no tiene ninguna llave.</p>
-      ) : (
-        <ul className={estilos.lista} aria-label="Llaves">
-          {llaves.map((l) => (
-            <Llave key={l.id} llave={l} />
-          ))}
-        </ul>
-      )}
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        eyebrow="Accesos"
+        titulo="Llaves de API"
+        descripcion="Con una llave, un sistema tuyo puede usar Conversa en nombre de tu empresa. Revocá la que ya no uses."
+      />
+      <TablaLlaves filas={filas} />
       <CrearLlave />
-    </>
+    </div>
   );
 }

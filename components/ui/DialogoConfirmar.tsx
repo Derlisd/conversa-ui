@@ -29,6 +29,10 @@ interface Props {
   confirmarBloqueado?: boolean;
   /** Confirmar exige escribir `valor` (ej. el nombre de lo que se borra). Compara exacto, distingue mayúsculas; solo recorta espacios a los costados. */
   escribir?: { valor: string; etiqueta?: string };
+  /** Texto del botón que confirma mientras `enviando` (por defecto «Procesando…»). */
+  textoEnviando?: string;
+  /** Al terminar de cerrarse: `preventDefault()` evita que el foco vuelva al botón que abrió el diálogo (Radix `onCloseAutoFocus`). */
+  alCerrarFoco?: (e: Event) => void;
 }
 
 /**
@@ -36,13 +40,13 @@ interface Props {
  * con motivo opcional u obligatorio. Reemplaza al confirm()/prompt() de la UI vieja.
  * Se monta con `key` por acción para que el motivo arranque vacío.
  */
-export function DialogoConfirmar({ abierto, titulo, mensaje, textoConfirmar, destructivo = false, enviando = false, motivo, onConfirmar, onCerrar, alternativa, error, confirmarBloqueado = false, escribir }: Props) {
+export function DialogoConfirmar({ abierto, titulo, mensaje, textoConfirmar, destructivo = false, enviando = false, motivo, onConfirmar, onCerrar, alternativa, error, confirmarBloqueado = false, escribir, textoEnviando = "Procesando…", alCerrarFoco }: Props) {
   const [texto, setTexto] = useState("");
   const [escrito, setEscrito] = useState("");
   const falta = (!!motivo?.requerido && !texto.trim()) || (!!escribir && escrito.trim() !== escribir.valor);
   return (
     <Dialog open={abierto} onOpenChange={(a) => !a && !enviando && onCerrar()}>
-      <DialogContent>
+      <DialogContent onCloseAutoFocus={alCerrarFoco}>
         <form
           className="flex flex-col gap-4"
           onSubmit={(e) => {
@@ -92,7 +96,7 @@ export function DialogoConfirmar({ abierto, titulo, mensaje, textoConfirmar, des
               </Button>
             )}
             <Button type="submit" variant={destructivo ? "destructive" : "default"} disabled={falta || enviando || confirmarBloqueado}>
-              {enviando ? "Procesando…" : textoConfirmar}
+              {enviando ? textoEnviando : textoConfirmar}
             </Button>
           </DialogFooter>
         </form>

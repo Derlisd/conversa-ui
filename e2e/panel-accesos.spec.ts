@@ -79,6 +79,14 @@ test.afterAll(() => {
 });
 
 const ficha = (page: Page, texto: string) => page.getByRole("listitem").filter({ hasText: texto });
+/** Una fila de la tabla de llaves o de webhooks (las de hosts siguen siendo fichas de una lista). */
+const fila = (page: Page, texto: string) => page.getByRole("row").filter({ hasText: texto });
+/** El primer paso de borrar/revocar: el botón de la fila abre un diálogo (que vive fuera de la fila, en un portal). */
+const abrirDialogo = async (f: ReturnType<typeof fila>, etiqueta: string) => {
+  // Antes de hidratar la fila trae un <details> (sin JavaScript): hay que esperar al botón de verdad.
+  await expect(f.locator("summary")).toHaveCount(0);
+  await f.getByText(etiqueta, { exact: true }).click();
+};
 const secretoEnPantalla = async (page: Page) => (await page.locator("[data-secreto]").textContent()) ?? "";
 /** El primer paso de una confirmación: abrir el resumen ("Quitar", "Revocar"). Exacto: "Sí, quitar" contiene "quitar". */
 const abrirConfirmacion = (f: ReturnType<typeof ficha>, etiqueta: string) => f.getByText(etiqueta, { exact: true }).click();
@@ -121,9 +129,9 @@ const estadoRetiene = (page: Page, id: string, secreto: string) =>
 const irPorElRouter = (page: Page, ruta: string) => page.evaluate((r) => (window as unknown as { next: { router: { push(r: string): void } } }).next.router.push(r), ruta);
 
 async function crearLlave(page: Page, nombre: string, comoEs: "click" | "dblclick" = "click") {
-  await page.getByLabel("Nombre", { exact: true }).fill(nombre);
-  await page.getByLabel("Enviar mensajes").check();
-  await page.getByLabel("WhatsApp").check();
+  await page.getByLabel("Nombre", { exact: true }).filter({ visible: true }).fill(nombre);
+  await page.getByLabel("Enviar mensajes").filter({ visible: true }).check();
+  await page.getByLabel("WhatsApp").filter({ visible: true }).check();
   await page.getByRole("button", { name: "Crear llave" })[comoEs]();
 }
 
@@ -151,12 +159,12 @@ test("la llave recién creada se muestra UNA vez y después sólo su prefijo", a
   expect(formaOk).toBe(true);
   expect(guardadoOk).toBe(true);
   // En la lista de la misma pantalla aparece su prefijo y NO el secreto.
-  const f = ficha(page, llaves.nueva);
+  const f = fila(page, llaves.nueva);
   await expect(f).toContainText(`${plaintext.slice(0, 14)}…`);
   expect((await f.innerText()).includes(plaintext)).toBe(false);
 
   await page.reload();
-  await expect(ficha(page, llaves.nueva)).toContainText(`${plaintext.slice(0, 14)}…`);
+  await expect(fila(page, llaves.nueva)).toContainText(`${plaintext.slice(0, 14)}…`);
   await expect(page.locator("[data-secreto]")).toHaveCount(0);
   expect((await page.content()).includes(plaintext)).toBe(false);
   expect((await page.locator("body").innerText()).includes(plaintext)).toBe(false);
@@ -195,7 +203,7 @@ test("tras 'Ya la guardé' el secreto no queda en el estado del cliente, ni vuel
   await page.waitForURL(/\/hosts$/);
   await page.goBack();
   await page.waitForURL(/\/llaves$/);
-  await expect(ficha(page, nombre)).toBeVisible();
+  await expect(fila(page, nombre)).toBeVisible();
   await expect(page.locator("[data-secreto]")).toHaveCount(0);
   expect((await page.locator("body").innerText()).includes(plaintext)).toBe(false);
   expect(await estadoRetiene(page, "llave-nombre", plaintext), "tras volver").toBe(false);
@@ -281,6 +289,49 @@ test.describe("sin hidratar (lo que pasa si se envía antes de que cargue el Jav
       await page.goto("about:blank");
     }
   });
+
+  // Revocar una llave y quitar un endpoint: la fila ofrece, antes de hidratar, un <details> con un <form action> (ConfirmarSinJs).
+  test("confirmar 'Sí, revocar' en una llave manda un POST y la revoca", async ({ page }) => {
+    const nombre = `Sin JS revocar ${S}`;
+    const id = randomUUID();
+    psql(`INSERT INTO api_keys (id, tenant_id, nombre, key_hash, key_prefix, scopes, tipos_canal)
+          VALUES ('${id}', '${tenantId}', '${nombre}', 'h-${randomUUID()}', 'convk_dddd4444', ARRAY['MENSAJES_ENVIAR']::api_scope[], ARRAY['WHATSAPP']::canal_tipo[]);`);
+    creados.llaves.push(id);
+    const pedidos: string[] = [];
+    page.on("request", (r) => pedidos.push(r.method()));
+    await page.route("**/_next/static/**/*.js", (r) => r.abort());
+    try {
+      await page.goto("/llaves");
+      await fila(page, nombre).getByText("Revocar", { exact: true }).click(); // un <details> abre sin JavaScript
+      await fila(page, nombre).getByRole("button", { name: "Sí, revocar" }).click();
+      await page.waitForLoadState("load");
+      await expect.poll(() => psql(`SELECT revocada_en IS NOT NULL FROM api_keys WHERE id = '${id}';`).trim()).toBe("t");
+      expect(pedidos.filter((m) => m === "POST").length, "hubo un POST").toBeGreaterThanOrEqual(1);
+    } finally {
+      await page.goto("about:blank");
+    }
+  });
+
+  test("confirmar 'Sí, quitar' en un endpoint manda un POST y lo quita", async ({ page }) => {
+    const url = `https://sinjs-${S}.example.org/hook`;
+    const id = randomUUID();
+    psql(`INSERT INTO webhooks_salientes (id, tenant_id, url, secreto_cifrado, eventos)
+          VALUES ('${id}', '${tenantId}', '${url}', 'no-es-un-secreto', ARRAY['MENSAJE_RECIBIDO']::webhook_evento[]);`);
+    creados.webhooks.push(id);
+    const pedidos: string[] = [];
+    page.on("request", (r) => pedidos.push(r.method()));
+    await page.route("**/_next/static/**/*.js", (r) => r.abort());
+    try {
+      await page.goto("/webhooks");
+      await fila(page, url).getByText("Quitar", { exact: true }).click(); // un <details> abre sin JavaScript
+      await fila(page, url).getByRole("button", { name: "Sí, quitar" }).click();
+      await page.waitForLoadState("load");
+      await expect.poll(() => psql(`SELECT count(*) FROM webhooks_salientes WHERE id = '${id}';`).trim()).toBe("0");
+      expect(pedidos.filter((m) => m === "POST").length, "hubo un POST").toBeGreaterThanOrEqual(1);
+    } finally {
+      await page.goto("about:blank");
+    }
+  });
 });
 
 /** El elemento con el foco, como `{ rol, texto }`: el foco tiene que estar en lo mismo que se anuncia, no en `<body>` (M7). */
@@ -289,45 +340,47 @@ const conFoco = (page: Page) =>
 
 test("una llave revocada sigue en la lista, marcada, y no ofrece revocarse otra vez", async ({ page }) => {
   await page.goto("/llaves");
-  const f = ficha(page, llaves.revocada);
+  const f = fila(page, llaves.revocada);
   await expect(f).toContainText("Revocada el 21 jun 2026");
   await expect(f.getByText("Revocar", { exact: true })).toHaveCount(0);
-  await expect(ficha(page, llaves.activa)).not.toContainText("Revocada");
-  await expect(ficha(page, llaves.activa).getByText("Revocar", { exact: true })).toBeVisible();
+  await expect(fila(page, llaves.activa)).not.toContainText("Revocada");
+  await expect(fila(page, llaves.activa).getByText("Revocar", { exact: true })).toBeVisible();
 });
 
 test("revocar pide confirmación que dice qué pasa, y sólo al confirmar la revoca", async ({ page }) => {
   await page.goto("/llaves");
-  const f = ficha(page, llaves.activa);
-  await abrirConfirmacion(f, "Revocar");
-  await expect(f).toContainText("deja de poder entrar en el acto");
-  // Un clic en "Revocar" NO revoca: sigue activa en la base.
+  const f = fila(page, llaves.activa);
+  await abrirDialogo(f, "Revocar");
+  const dialogo = page.getByRole("dialog");
+  await expect(dialogo).toContainText("deja de poder entrar en el acto");
+  // Abrir el diálogo NO revoca: sigue activa en la base.
   expect(psql(`SELECT revocada_en IS NULL FROM api_keys WHERE id = '${sembradas.activa}';`).trim()).toBe("t");
-  await f.getByRole("button", { name: "Sí, revocar" }).click();
+  await dialogo.getByRole("button", { name: "Sí, revocar" }).click();
   await expect(f).toContainText("Revocada el");
-  // M7: el foco no se cae a <body>: va al resultado, que es lo que se anuncia.
-  await expect(f.getByRole("status")).toContainText("Revocaste la llave");
+  // M7: el foco no se cae a <body>: va al resultado, que es lo que se anuncia (una región viva de la pantalla, fuera de la fila).
+  const resultado = page.getByRole("status").filter({ hasText: "Revocaste la llave" });
+  await expect(resultado).toBeFocused();
   expect(await conFoco(page)).toEqual({ rol: "status", texto: "Revocaste la llave: ya no puede entrar." });
   expect(psql(`SELECT revocada_en IS NOT NULL FROM api_keys WHERE id = '${sembradas.activa}';`).trim()).toBe("t");
 });
 
 test("la lista de llaves dice cuándo se usó cada una por última vez", async ({ page }) => {
   await page.goto("/llaves");
-  await expect(ficha(page, llaves.usada)).toContainText("04 mar 2026");
-  await expect(ficha(page, llaves.usada)).not.toContainText("nunca se usó");
-  await expect(ficha(page, llaves.revocada)).toContainText("nunca se usó");
+  await expect(fila(page, llaves.usada)).toContainText("04 mar 2026");
+  await expect(fila(page, llaves.usada)).not.toContainText("nunca se usó");
+  await expect(fila(page, llaves.revocada)).toContainText("nunca se usó");
 });
 
 test("un endpoint dado de baja dice que lo dimos de baja y cuándo, sin más, y no se ofrece quitarlo", async ({ page }) => {
   await page.goto("/webhooks");
-  const f = ficha(page, urlBaja);
+  const f = fila(page, urlBaja);
   // EXACTO, no "contiene": "sin más" es que la marca diga eso y nada detrás (ni un motivo, ni un autor).
   await expect(f.getByText("Lo dimos de baja")).toHaveText("Lo dimos de baja el 17 may 2026");
-  await expect(ficha(page, urlActivo)).not.toContainText("dimos de baja");
+  await expect(fila(page, urlActivo)).not.toContainText("dimos de baja");
   // Quitarlo borraría la constancia de la baja (quién y por qué): el cliente no puede.
   await expect(f.getByText("Quitar", { exact: true })).toHaveCount(0);
   await expect(f).toContainText("no se puede quitar desde acá");
-  await expect(ficha(page, urlActivo).getByText("Quitar", { exact: true })).toBeVisible();
+  await expect(fila(page, urlActivo).getByText("Quitar", { exact: true })).toBeVisible();
   // CANARIO DEL CONTRATO CON LA API (ver MARCADORES): ni el motivo ni el autor, en lo visible ni en lo que sirve el servidor.
   const bajaPor = psql(`SELECT baja_por FROM webhooks_salientes WHERE id = '${hooks.baja}';`).trim();
   expect(/^[0-9a-f-]{36}$/.test(bajaPor)).toBe(true);
@@ -459,16 +512,16 @@ test("un host inválido se explica y no se guarda", async ({ page }) => {
 
 test("quitar un endpoint pide confirmación que dice qué se pierde", async ({ page }) => {
   await page.goto("/webhooks");
-  const f = ficha(page, urlActivo);
-  await abrirConfirmacion(f, "Quitar");
-  await expect(f).toContainText("se borra el endpoint, con su secreto y sus entregas");
+  const f = fila(page, urlActivo);
+  await abrirDialogo(f, "Quitar");
+  await expect(page.getByRole("dialog")).toContainText("se borra el endpoint, con su secreto y sus entregas");
   expect(psql(`SELECT count(*) FROM webhooks_salientes WHERE id = '${hooks.activo}';`).trim()).toBe("1");
 });
 
 test("un endpoint nuevo muestra su secreto UNA vez, y quitarlo lo borra", async ({ page }) => {
   await page.goto("/webhooks");
-  await page.getByLabel("URL", { exact: true }).fill(urlNuevo);
-  await page.getByLabel("Llega un mensaje").check();
+  await page.getByLabel("URL", { exact: true }).filter({ visible: true }).fill(urlNuevo);
+  await page.getByLabel("Llega un mensaje").filter({ visible: true }).check();
   await page.getByRole("button", { name: "Registrar endpoint" }).click();
   await page.locator("[data-secreto]").waitFor();
   creados.webhooks.push(idPor("webhooks_salientes", "url", urlNuevo));
@@ -484,16 +537,16 @@ test("un endpoint nuevo muestra su secreto UNA vez, y quitarlo lo borra", async 
   expect(cifradoOk).toBe(true);
   expect(retenido, "control: el estado lo tiene mientras se muestra").toBe(true);
   expect(await estadoRetiene(page, "webhook-url", secreto), "tras cerrar").toBe(false);
-  expect((await ficha(page, urlNuevo).innerText()).includes(secreto)).toBe(false);
+  expect((await fila(page, urlNuevo).innerText()).includes(secreto)).toBe(false);
 
   await page.reload();
-  await expect(ficha(page, urlNuevo)).toBeVisible();
+  await expect(fila(page, urlNuevo)).toBeVisible();
   await expect(page.locator("[data-secreto]")).toHaveCount(0);
   expect((await page.content()).includes(secreto)).toBe(false);
 
-  await abrirConfirmacion(ficha(page, urlNuevo), "Quitar");
-  await ficha(page, urlNuevo).getByRole("button", { name: "Sí, quitar" }).click();
-  await expect(ficha(page, urlNuevo)).toHaveCount(0);
+  await abrirDialogo(fila(page, urlNuevo), "Quitar");
+  await page.getByRole("dialog").getByRole("button", { name: "Sí, quitar" }).click();
+  await expect(fila(page, urlNuevo)).toHaveCount(0);
   expect(idPor("webhooks_salientes", "url", urlNuevo)).toBe("");
   // M7: el foco no queda en <body>: va al recuento (región viva) de la lista, que sigue ahí.
   await expect(page.getByRole("status").filter({ hasText: /endpoints? registrados?/ })).toBeFocused();
