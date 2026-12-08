@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
 import { Webhook } from "lucide-react";
 import { Button, Card, EmptyState, Etiqueta, Nota, PageHeader } from "@/components/ui";
 import { formatearFecha, formatearNumero } from "@/lib/formato";
-import { leerEmpresas, leerWebhooksSalientes } from "@/lib/operador";
+import { leerEmpresa, leerWebhooksSalientes } from "@/lib/operador";
 import { DATO, FICHA, LISTA_FICHAS } from "../../../estilos";
 import { Migas } from "../../../migas";
+import { PestanasEmpresa } from "../pestanas";
 import { DarDeBaja } from "./baja";
 import { RegistroDeBaja } from "./registro-de-baja";
 import { avisoDeBaja } from "./motivo";
@@ -47,8 +47,7 @@ export default async function WebhooksDeEmpresa({
 }) {
   const { tenantId } = await params;
   const { baja } = await searchParams;
-  const empresa = (await leerEmpresas()).find((e) => e.id === tenantId);
-  if (!empresa) notFound();
+  const empresa = await leerEmpresa(tenantId);
   const webhooks = await leerWebhooksSalientes(empresa.id);
   const aviso = avisoDeBaja(baja);
 
@@ -68,6 +67,7 @@ export default async function WebhooksDeEmpresa({
           </Button>
         }
       />
+      <PestanasEmpresa tenantId={empresa.id} actual="webhooks" />
       <Nota tono="info">
         Dar de baja un endpoint desactiva el endpoint y cancela sus entregas pendientes y rendidas. Queda registrado quién lo hizo, cuándo y por qué. Las entregas que ya llegaron no se tocan.
       </Nota>

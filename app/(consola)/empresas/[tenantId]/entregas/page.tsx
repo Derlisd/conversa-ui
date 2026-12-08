@@ -1,12 +1,12 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
 import { Send } from "lucide-react";
 import { Button, Card, EmptyState, Etiqueta, Nota, PageHeader, type Tono } from "@/components/ui";
 import { calcularHilo, Hilo } from "@/componentes/hilo";
 import { formatearFecha, formatearHoraConSegundos, formatearNumero } from "@/lib/formato";
-import { ENTREGAS_POR_PAGINA, leerEmpresas, leerEntregas, type EstadoEntrega } from "@/lib/operador";
+import { ENTREGAS_POR_PAGINA, leerEmpresa, leerEntregas, type EstadoEntrega } from "@/lib/operador";
 import { DATO } from "../../../estilos";
 import { Migas } from "../../../migas";
+import { PestanasEmpresa } from "../pestanas";
 import { textoDeAviso } from "./aviso";
 import { ETIQUETA_ESTADO, ETIQUETA_EVENTO, ETIQUETA_FILTRO, FILTROS, filtroValido } from "./filtro";
 import { prepararLote } from "./lote";
@@ -34,8 +34,7 @@ export default async function EntregasDeEmpresa({
 }) {
   const { tenantId } = await params;
   const { estado, pagina: paginaCruda, r } = await searchParams;
-  const empresa = (await leerEmpresas()).find((e) => e.id === tenantId);
-  if (!empresa) notFound();
+  const empresa = await leerEmpresa(tenantId);
 
   const filtro = filtroValido(estado) ?? "RENDIDA";
   const pagina = /^\d{1,5}$/.test(paginaCruda ?? "") && Number(paginaCruda) >= 1 ? Number(paginaCruda) : 1;
@@ -61,6 +60,7 @@ export default async function EntregasDeEmpresa({
         }
         acciones={lote.enviar.length > 0 ? <ReintentarLote tenantId={empresa.id} ids={lote.enviar} omitidas={lote.omitidas} fueraDePagina={filtro === "RENDIDA" ? total - filas.length : 0} filtro={filtro} /> : null}
       />
+      <PestanasEmpresa tenantId={empresa.id} actual="entregas" />
 
       {aviso ? (
         <div role="status">

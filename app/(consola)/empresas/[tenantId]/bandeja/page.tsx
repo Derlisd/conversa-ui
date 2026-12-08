@@ -1,9 +1,9 @@
-import { notFound } from "next/navigation";
 import { Inbox, Users } from "lucide-react";
 import { Card, EmptyState, Etiqueta, Nota, PageHeader } from "@/components/ui";
-import { leerBandeja, leerEmpresas } from "@/lib/operador";
+import { leerBandeja, leerEmpresa } from "@/lib/operador";
 import { FICHA, LISTA_FICHAS } from "../../../estilos";
 import { Migas } from "../../../migas";
+import { PestanasEmpresa } from "../pestanas";
 import { GenerarEnlace } from "./enlace";
 
 export const metadata = { title: "Bandeja de la empresa — Conversa" };
@@ -17,8 +17,7 @@ export const metadata = { title: "Bandeja de la empresa — Conversa" };
  */
 export default async function BandejaDeEmpresa({ params }: { params: Promise<{ tenantId: string }> }) {
   const { tenantId } = await params;
-  const empresa = (await leerEmpresas()).find((e) => e.id === tenantId);
-  if (!empresa) notFound();
+  const empresa = await leerEmpresa(tenantId);
   const bandeja = await leerBandeja(empresa.id);
 
   return (
@@ -32,6 +31,7 @@ export default async function BandejaDeEmpresa({ params }: { params: Promise<{ t
           </>
         }
       />
+      <PestanasEmpresa tenantId={empresa.id} actual="bandeja" />
 
       {!bandeja.habilitada ? (
         <Card className={FICHA}>

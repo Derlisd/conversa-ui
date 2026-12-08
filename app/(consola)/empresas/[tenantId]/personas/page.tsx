@@ -1,5 +1,4 @@
-import { notFound } from "next/navigation";
-import { leerEmpresas } from "@/lib/operador";
+import { leerEmpresa } from "@/lib/operador";
 import { FormularioPersona } from "./formulario";
 
 export const metadata = { title: "Dar de alta una persona — Conversa" };
@@ -18,8 +17,7 @@ export default async function PersonasDeEmpresa({
 }) {
   const { tenantId } = await params;
   const { nueva } = await searchParams;
-  const empresa = (await leerEmpresas()).find((e) => e.id === tenantId);
-  if (!empresa) notFound();
+  const empresa = await leerEmpresa(tenantId);
 
   return <FormularioPersona tenantId={empresa.id} nombreEmpresa={empresa.nombre} empresaNueva={nueva === "1"} />;
 }

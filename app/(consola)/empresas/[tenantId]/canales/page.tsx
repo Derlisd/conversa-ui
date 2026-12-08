@@ -1,12 +1,12 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
 import { Plus, Radio } from "lucide-react";
 import { Button, Card, EmptyState, Etiqueta, Nota, PageHeader } from "@/components/ui";
 import { ChipCanal } from "@/componentes/chip-canal";
 import { formatearFecha } from "@/lib/formato";
-import { leerCanales, leerEmpresas, leerPlantillasAviso, leerTablero } from "@/lib/operador";
+import { leerCanales, leerEmpresa, leerPlantillasAviso, leerTablero } from "@/lib/operador";
 import { DATO, FICHA, LISTA_FICHAS } from "../../../estilos";
 import { Migas } from "../../../migas";
+import { PestanasEmpresa } from "../pestanas";
 import { esProveedor, esTipo, ETIQUETA_TIPO } from "./campos";
 import { PlantillasAviso } from "./plantillas-aviso";
 import { RenovarCredenciales } from "./renovar";
@@ -41,8 +41,7 @@ export default async function CanalesDeEmpresa({
 }) {
   const { tenantId } = await params;
   const { alta } = await searchParams;
-  const empresa = (await leerEmpresas()).find((e) => e.id === tenantId);
-  if (!empresa) notFound();
+  const empresa = await leerEmpresa(tenantId);
   const canales = await leerCanales(empresa.id);
   const plantillas = new Map(
     await Promise.all(canales.filter((c) => c.proveedor === "META_CLOUD").map(async (c) => [c.id, await leerPlantillasAviso(empresa.id, c.id)] as const)),
@@ -74,6 +73,7 @@ export default async function CanalesDeEmpresa({
           </Button>
         }
       />
+      <PestanasEmpresa tenantId={empresa.id} actual="canales" />
       {alta === "1" ? (
         <div role="status">
           <Nota tono="ok">Canal dado de alta. Si es de Meta, pedí abajo su verify token para terminar de conectarlo.</Nota>
