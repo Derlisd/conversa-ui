@@ -40,3 +40,5 @@ export { Campo } from "./Campo";
 export { SeccionFormulario } from "./SeccionFormulario";
 export { PaginaFormulario } from "./PaginaFormulario";
 export { DialogoConfirmar } from "./DialogoConfirmar";
+export { CajaSecreto } from "./CajaSecreto";
+export { BotonEnviar } from "./BotonEnviar";

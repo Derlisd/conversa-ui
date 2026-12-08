@@ -1,9 +1,8 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { BotonEnvio } from "@/componentes/boton-envio";
-import { SecretoUnaVez } from "@/componentes/secreto-una-vez";
-import estilos from "../accesos.module.css";
+import { BotonEnviar, Campo, CajaSecreto, Input, Nota, SeccionFormulario } from "@/components/ui";
+import { GrupoCasillas } from "../casillas";
 import { crearLlaveAction, type EstadoLlave } from "./acciones";
 import { PERMISOS, TIPOS_DE_CANAL } from "./catalogo";
 
@@ -38,50 +37,38 @@ function FormularioLlave({ alCerrar }: { alCerrar: () => void }) {
   const alternar = (lista: string[], valor: string) => (lista.includes(valor) ? lista.filter((v) => v !== valor) : [...lista, valor]);
 
   return (
-    <>
+    <div className="flex flex-col gap-4">
       {estado.creada ? (
-        <SecretoUnaVez
+        <CajaSecreto
           titulo={`Llave creada: ${estado.creada.nombre}`}
           aviso="Copiala ahora: es la única vez que se muestra. Después sólo vas a ver su comienzo, y si la perdés hay que crear otra."
           valor={estado.creada.plaintext}
           alCerrar={alCerrar}
         />
       ) : null}
-      <form action={accion} className={estilos.formulario}>
-        <h2>Crear una llave</h2>
-        {estado.error ? (
-          <p role="alert" className={estilos.aviso}>
-            {estado.error}
-          </p>
-        ) : null}
-        <div className={estilos.campo}>
-          <label className={estilos.etiqueta} htmlFor="llave-nombre">
-            Nombre
-          </label>
-          <input id="llave-nombre" name="nombre" value={nombre} onChange={(e) => setNombre(e.target.value)} autoComplete="off" className={estilos.entrada} />
-        </div>
-        <fieldset className={estilos.campo}>
-          <legend className={estilos.etiqueta}>Permisos</legend>
-          {PERMISOS.map((p) => (
-            <label key={p.valor} className={estilos.casilla}>
-              <input type="checkbox" name="scopes" value={p.valor} checked={scopes.includes(p.valor)} onChange={() => setScopes((l) => alternar(l, p.valor))} />
-              {p.etiqueta}
-            </label>
-          ))}
-        </fieldset>
-        <fieldset className={estilos.campo}>
-          <legend className={estilos.etiqueta}>Tipos de canal que puede usar</legend>
-          {TIPOS_DE_CANAL.map((t) => (
-            <label key={t.valor} className={estilos.casilla}>
-              <input type="checkbox" name="tipos_canal" value={t.valor} checked={tipos.includes(t.valor)} onChange={() => setTipos((l) => alternar(l, t.valor))} />
-              {t.etiqueta}
-            </label>
-          ))}
-        </fieldset>
-        <BotonEnvio enCurso="Creando…" className={estilos.primario}>
-          Crear llave
-        </BotonEnvio>
+      <form action={accion} className="flex flex-col gap-4">
+        <SeccionFormulario titulo="Crear una llave" descripcion="Elegí qué puede hacer y con qué tipos de canal.">
+          {estado.error ? (
+            <div className="col-span-full">
+              <Nota tono="bad">{estado.error}</Nota>
+            </div>
+          ) : null}
+          <Campo etiqueta="Nombre" id="llave-nombre" ayuda="Sirve para reconocerla después en la lista.">
+            <Input name="nombre" value={nombre} onChange={(e) => setNombre(e.target.value)} autoComplete="off" />
+          </Campo>
+          <GrupoCasillas leyenda="Permisos" nombre="scopes" opciones={PERMISOS} elegidas={scopes} onAlternar={(v) => setScopes((l) => alternar(l, v))} />
+          <GrupoCasillas
+            leyenda="Tipos de canal que puede usar"
+            nombre="tipos_canal"
+            opciones={TIPOS_DE_CANAL}
+            elegidas={tipos}
+            onAlternar={(v) => setTipos((l) => alternar(l, v))}
+          />
+          <div className="col-span-full">
+            <BotonEnviar enCurso="Creando…">Crear llave</BotonEnviar>
+          </div>
+        </SeccionFormulario>
       </form>
-    </>
+    </div>
   );
 }

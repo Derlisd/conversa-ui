@@ -1,9 +1,8 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { BotonEnvio } from "@/componentes/boton-envio";
-import { SecretoUnaVez } from "@/componentes/secreto-una-vez";
-import estilos from "../accesos.module.css";
+import { BotonEnviar, Campo, CajaSecreto, Input, Nota, SeccionFormulario } from "@/components/ui";
+import { GrupoCasillas } from "../casillas";
 import { crearWebhookAction, type EstadoWebhook } from "./acciones";
 import { EVENTOS } from "./catalogo";
 
@@ -27,47 +26,37 @@ function FormularioWebhook({ alCerrar }: { alCerrar: () => void }) {
     }
   }
   return (
-    <>
+    <div className="flex flex-col gap-4">
       {estado.creado ? (
-        <SecretoUnaVez
+        <CajaSecreto
           titulo="Endpoint registrado"
           aviso="Este es el secreto con el que firmamos cada envío. Copialo ahora: es la única vez que se muestra, y si lo perdés hay que quitar el endpoint y registrarlo de nuevo."
           valor={estado.creado.secreto}
           alCerrar={alCerrar}
         />
       ) : null}
-      <form action={accion} className={estilos.formulario}>
-        <h2>Registrar un endpoint</h2>
-        {estado.error ? (
-          <p role="alert" className={estilos.aviso}>
-            {estado.error}
-          </p>
-        ) : null}
-        <div className={estilos.campo}>
-          <label className={estilos.etiqueta} htmlFor="webhook-url">
-            URL
-          </label>
-          <input id="webhook-url" name="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://tuservicio.com/hook" autoComplete="off" spellCheck={false} className={estilos.entrada} />
-        </div>
-        <fieldset className={estilos.campo}>
-          <legend className={estilos.etiqueta}>Avisarme cuando</legend>
-          {EVENTOS.map((e) => (
-            <label key={e.valor} className={estilos.casilla}>
-              <input
-                type="checkbox"
-                name="eventos"
-                value={e.valor}
-                checked={eventos.includes(e.valor)}
-                onChange={() => setEventos((l) => (l.includes(e.valor) ? l.filter((v) => v !== e.valor) : [...l, e.valor]))}
-              />
-              {e.etiqueta}
-            </label>
-          ))}
-        </fieldset>
-        <BotonEnvio enCurso="Registrando…" className={estilos.primario}>
-          Registrar endpoint
-        </BotonEnvio>
+      <form action={accion} className="flex flex-col gap-4">
+        <SeccionFormulario titulo="Registrar un endpoint" descripcion="Firmamos cada envío con un secreto que se muestra una sola vez.">
+          {estado.error ? (
+            <div className="col-span-full">
+              <Nota tono="bad">{estado.error}</Nota>
+            </div>
+          ) : null}
+          <Campo etiqueta="URL" id="webhook-url" ancho>
+            <Input name="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://tuservicio.com/hook" autoComplete="off" spellCheck={false} className="font-mono" />
+          </Campo>
+          <GrupoCasillas
+            leyenda="Avisarme cuando"
+            nombre="eventos"
+            opciones={EVENTOS}
+            elegidas={eventos}
+            onAlternar={(v) => setEventos((l) => (l.includes(v) ? l.filter((x) => x !== v) : [...l, v]))}
+          />
+          <div className="col-span-full">
+            <BotonEnviar enCurso="Registrando…">Registrar endpoint</BotonEnviar>
+          </div>
+        </SeccionFormulario>
       </form>
-    </>
+    </div>
   );
 }
