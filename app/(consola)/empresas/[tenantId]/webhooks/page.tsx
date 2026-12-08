@@ -7,20 +7,11 @@ import { DATO, FICHA, LISTA_FICHAS } from "../../../estilos";
 import { Migas } from "../../../migas";
 import { PestanasEmpresa } from "../pestanas";
 import { DarDeBaja } from "./baja";
+import { destino } from "./destino";
 import { RegistroDeBaja } from "./registro-de-baja";
 import { avisoDeBaja } from "./motivo";
 
 export const metadata = { title: "Webhooks de la empresa — Conversa" };
-
-/** Sólo origen y ruta: la consulta o el usuario de una URL pueden llevar un token, y para decidir una baja no hacen falta. */
-function destino(url: string): string {
-  try {
-    const u = new URL(url);
-    return `${u.origin}${u.pathname === "/" ? "" : u.pathname}`;
-  } catch {
-    return "(dirección ilegible)";
-  }
-}
 
 function Cuenta({ rotulo, children }: { rotulo: string; children: React.ReactNode }) {
   return (

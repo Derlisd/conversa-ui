@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cantidadEnPalabras, formatearDiaLargo, formatearDuracion, formatearFecha, formatearHoraConSegundos, formatearHora, formatearNumero, inicioDeMes, rangoDePeriodo, resumenDeHoy } from "./formato";
+import { cantidadEnPalabras, formatearDiaLargo, formatearDuracion, formatearFecha, formatearHoraConSegundos, formatearHora, formatearNumero, finDeDia, inicioDeDia, inicioDeMes, rangoDePeriodo, resumenDeHoy } from "./formato";
 
 describe("formato", () => {
   it("separa miles como es-PY", () => expect(formatearNumero(1240)).toBe("1.240"));
@@ -109,5 +109,20 @@ describe("resumenDeHoy con la lista paginada", () => {
     expect(resumenDeHoy(45, 0, false, false)).toBe("45 empresas conectadas. Ninguna de las primeras necesita que hagas algo.");
     expect(resumenDeHoy(45, 2, false, false)).toBe("45 empresas conectadas. Dos de las primeras necesitan que hagas algo.");
     expect(resumenDeHoy(45, 1, true, false)).toContain("Una de las primeras necesita que hagas algo. El servicio también");
+  });
+});
+
+describe("inicioDeDia y finDeDia (días de Asunción)", () => {
+  it("las 00:00 de Asunción son 03:00 UTC con el horario actual (UTC-3)", () => {
+    expect(inicioDeDia("2026-12-08")?.toISOString()).toBe("2026-12-08T03:00:00.000Z");
+    expect(finDeDia("2026-12-08")?.toISOString()).toBe("2026-12-09T02:59:59.999Z");
+  });
+  it("rechaza lo que no es una fecha real", () => {
+    expect(inicioDeDia("2026-02-30")).toBeNull();
+    expect(inicioDeDia("08/12/2026")).toBeNull();
+    expect(finDeDia("")).toBeNull();
+  });
+  it("coincide con inicioDeMes el día 1", () => {
+    expect(inicioDeDia("2026-12-01")?.getTime()).toBe(inicioDeMes(new Date("2026-12-15T12:00:00Z")).getTime());
   });
 });

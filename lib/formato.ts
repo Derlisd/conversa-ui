@@ -104,6 +104,32 @@ export function inicioDeMes(ahora: Date): Date {
   return new Date(nominal - (comoUtc - nominal));
 }
 
+/**
+ * El instante (UTC) de las 00:00 en Asunción de un día `AAAA-MM-DD` (lo que entrega un `<input type="date">`), o `null` si no es
+ * una fecha real. Mismo cálculo que `inicioDeMes`, para cualquier día.
+ */
+export function inicioDeDia(fecha: string): Date | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(fecha);
+  if (!m) return null;
+  const [anio, mes, dia] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const nominal = Date.UTC(anio, mes - 1, dia);
+  const real = new Date(nominal);
+  if (real.getUTCFullYear() !== anio || real.getUTCMonth() !== mes - 1 || real.getUTCDate() !== dia) return null;
+  const local = partes(real);
+  const comoUtc = Date.UTC(Number(local.anio), local.mes - 1, Number(local.dia), Number(local.hora), Number(local.minuto));
+  return new Date(nominal - (comoUtc - nominal));
+}
+
+/** El último milisegundo de ese día en Asunción (para un `hasta` inclusivo), o `null` si no es una fecha real. */
+export function finDeDia(fecha: string): Date | null {
+  const inicio = inicioDeDia(fecha);
+  if (!inicio) return null;
+  // 25 h después cae siempre dentro del día siguiente, haya o no cambio de hora: se normaliza a su 00:00.
+  const siguiente = new Date(inicio.getTime() + 25 * 3600_000);
+  const sig = inicioDeDia(`${siguiente.toLocaleDateString("en-CA", { timeZone: ZONA })}`);
+  return sig ? new Date(sig.getTime() - 1) : null;
+}
+
 export type PeriodoDeConsumo = "actual" | "anterior";
 
 /**

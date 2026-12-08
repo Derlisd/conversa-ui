@@ -17,7 +17,8 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { ErrorApi } from "@/lib/api";
-import { darDeBajaWebhook, generarEnlaceDeBandeja, leerBandeja, leerTablero, leerWebhooksSalientes } from "./operador";
+import { leerConsulta } from "./listado";
+import { darDeBajaWebhook, generarEnlaceDeBandeja, leerBandeja, leerCanales, leerConsumoLista, leerEmpresa, leerEmpresasPagina, leerEntregas, leerPersonas, leerTablero, leerTableroPagina, leerWebhooksSalientes } from "./operador";
 
 beforeEach(() => vi.clearAllMocks());
 
@@ -120,5 +121,65 @@ describe("generarEnlaceDeBandeja", () => {
     expect(JSON.parse(init.body)).toEqual({ usuario_id: WEBHOOK });
     mocks.apiFetch.mockRejectedValue(new ErrorApi(502, null, "x"));
     await expect(generarEnlaceDeBandeja(EMPRESA, WEBHOOK)).rejects.toMatchObject({ status: 502 });
+  });
+});
+
+const T = "11111111-1111-4111-8111-111111111111";
+
+describe("lecturas paginadas del operador", () => {
+  it("leerEmpresasPagina manda la consulta saneada (filtros, orden, página) y devuelve el sobre", async () => {
+    mocks.apiFetch.mockResolvedValue({ items: [], total: 0, pagina: 2, tamanio: 50 });
+    const consulta = leerConsulta({ q: "ana", pagina: "2", tamanio: "50", orden: "nombre", dir: "desc", estado: "SUSPENDIDO" }, { ordenes: ["nombre"], filtros: { estado: ["ACTIVO", "SUSPENDIDO"] } });
+    await leerEmpresasPagina(consulta);
+    expect(mocks.apiFetch).toHaveBeenCalledWith("/operador/empresas?pagina=2&tamanio=50&q=ana&orden=nombre&dir=desc&estado=SUSPENDIDO");
+  });
+
+  it("si la API contesta el arreglo viejo, lo pagina acá", async () => {
+    mocks.apiFetch.mockResolvedValue(Array.from({ length: 30 }, (_, i) => ({ id: String(i) })));
+    const r = await leerEmpresasPagina(leerConsulta({}));
+    expect(r.items).toHaveLength(20);
+    expect(r.total).toBe(30);
+  });
+
+  it("un 404 de la colección manda al panel (no es operadora)", async () => {
+    mocks.apiFetch.mockRejectedValue(new ErrorApi(404, null, "/operador/consumo"));
+    await expect(leerConsumoLista(leerConsulta({}))).rejects.toThrow("REDIRECT /mi-empresa");
+  });
+
+  it("leerTableroPagina agrega el rango del mes", async () => {
+    mocks.apiFetch.mockResolvedValue({ items: [], total: 0, pagina: 1, tamanio: 20 });
+    await leerTableroPagina(leerConsulta({ q: "x" }), new Date("2026-12-08T15:00:00Z"));
+    const ruta = mocks.apiFetch.mock.calls[0][0] as string;
+    expect(ruta).toContain("/operador/tablero?pagina=1&tamanio=20&q=x&desde=");
+    expect(ruta).toContain("&hasta=2026-12-08T15%3A00%3A00.000Z");
+  });
+
+  it("leerPersonas va a la empresa y un 404 es notFound (recurso concreto)", async () => {
+    mocks.apiFetch.mockResolvedValue({ items: [], total: 0, pagina: 1, tamanio: 20 });
+    await leerPersonas(T, leerConsulta({ rol: "ADMIN" }, { filtros: { rol: ["ADMIN", "AGENTE"] } }));
+    expect(mocks.apiFetch).toHaveBeenCalledWith(`/operador/empresas/${T}/personas?pagina=1&tamanio=20&rol=ADMIN`);
+    mocks.apiFetch.mockRejectedValue(new ErrorApi(404, null, "x"));
+    await expect(leerPersonas(T, leerConsulta({}))).rejects.toThrow("NOT_FOUND");
+  });
+
+  it("leerEmpresa: un id que no es UUID es 404 sin llamar a la API; un 404 de la API también", async () => {
+    await expect(leerEmpresa("../x")).rejects.toThrow("NOT_FOUND");
+    expect(mocks.apiFetch).not.toHaveBeenCalled();
+    mocks.apiFetch.mockRejectedValue(new ErrorApi(404, null, "x"));
+    await expect(leerEmpresa(T)).rejects.toThrow("NOT_FOUND");
+  });
+
+  it("leerCanales pide el estado; leerEntregas manda endpoint y días", async () => {
+    mocks.apiFetch.mockResolvedValue([]);
+    await leerCanales(T, "baja");
+    expect(mocks.apiFetch).toHaveBeenCalledWith(`/operador/empresas/${T}/canales?estado=baja`);
+    mocks.apiFetch.mockResolvedValue({ filas: [], total: 0 });
+    await leerEntregas(T, { pagina: 1, webhookId: "w1", desde: "2026-12-01T03:00:00.000Z", hasta: "2026-12-02T02:59:59.999Z" });
+    const ruta = mocks.apiFetch.mock.calls.at(-1)![0] as string;
+    expect(ruta).toContain("webhook_id=w1");
+    expect(ruta).toContain("desde=2026-12-01T03%3A00%3A00.000Z");
+    expect(ruta).toContain("hasta=2026-12-02T02%3A59%3A59.999Z");
+    await leerEntregas(T, { pagina: 1 });
+    expect(mocks.apiFetch.mock.calls.at(-1)![0] as string).not.toContain("webhook_id");
   });
 });

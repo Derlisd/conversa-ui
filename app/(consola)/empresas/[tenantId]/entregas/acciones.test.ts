@@ -148,3 +148,13 @@ describe("textoDeAviso", () => {
     for (const raro of [undefined, "", "lote.1.2", "lote.a.b.c", "lote.1.2.3.4", "<b>x</b>", "lote.99999.0.0"]) expect(textoDeAviso(raro), String(raro)).toBeNull();
   });
 });
+
+describe("los otros filtros de la lista vuelven en la URL tras reintentar", () => {
+  it("reenvía endpoint y días válidos, y descarta lo inválido", async () => {
+    const W = "33333333-3333-4333-8333-333333333333";
+    mocks.apiFetch.mockResolvedValue({});
+    await expect(
+      reintentarUna({}, formulario({ tenant_id: TENANT, entrega_id: id(1), estado: "todas", webhook_id: W, desde: "2026-12-01", hasta: "mañana" })),
+    ).rejects.toThrow(`REDIRECT /empresas/${TENANT}/entregas?estado=todas&webhook_id=${W}&desde=2026-12-01&r=una`);
+  });
+});

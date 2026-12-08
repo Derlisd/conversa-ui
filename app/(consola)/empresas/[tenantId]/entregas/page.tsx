@@ -1,16 +1,19 @@
 import Link from "next/link";
 import { Send } from "lucide-react";
-import { Button, Card, EmptyState, Etiqueta, Nota, PageHeader, type Tono } from "@/components/ui";
+import { Button, Campo, Card, EmptyState, Etiqueta, Nota, PageHeader, type Tono } from "@/components/ui";
 import { calcularHilo, Hilo } from "@/componentes/hilo";
 import { formatearFecha, formatearHoraConSegundos, formatearNumero } from "@/lib/formato";
-import { ENTREGAS_POR_PAGINA, leerEmpresa, leerEntregas, type EstadoEntrega } from "@/lib/operador";
+import { ENTREGAS_POR_PAGINA, leerEmpresa, leerEntregas, leerWebhooksSalientes, type EstadoEntrega } from "@/lib/operador";
 import { DATO } from "../../../estilos";
 import { Migas } from "../../../migas";
 import { PestanasEmpresa } from "../pestanas";
 import { textoDeAviso } from "./aviso";
-import { ETIQUETA_ESTADO, ETIQUETA_EVENTO, ETIQUETA_FILTRO, FILTROS, filtroValido } from "./filtro";
+import { destino } from "../webhooks/destino";
+import { ETIQUETA_ESTADO, ETIQUETA_EVENTO, ETIQUETA_FILTRO, FILTROS, consultaExtra, filtroValido, leerFiltrosExtra, rangoParaApi } from "./filtro";
 import { prepararLote } from "./lote";
 import { ReintentarLote, ReintentarUna } from "./reintentar";
+
+const CONTROL = "h-9 rounded-lg border border-line bg-surface px-3 text-sm text-ink outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/15";
 
 export const metadata = { title: "Entregas de la empresa — Conversa" };
 
@@ -30,15 +33,20 @@ export default async function EntregasDeEmpresa({
   searchParams,
 }: {
   params: Promise<{ tenantId: string }>;
-  searchParams: Promise<{ estado?: string; pagina?: string; r?: string }>;
+  searchParams: Promise<{ estado?: string; pagina?: string; r?: string; webhook_id?: string; desde?: string; hasta?: string }>;
 }) {
   const { tenantId } = await params;
-  const { estado, pagina: paginaCruda, r } = await searchParams;
+  const { estado, pagina: paginaCruda, r, ...crudosExtra } = await searchParams;
   const empresa = await leerEmpresa(tenantId);
 
   const filtro = filtroValido(estado) ?? "RENDIDA";
   const pagina = /^\d{1,5}$/.test(paginaCruda ?? "") && Number(paginaCruda) >= 1 ? Number(paginaCruda) : 1;
-  const { filas, total } = await leerEntregas(empresa.id, { estado: filtro === "todas" ? undefined : (filtro as EstadoEntrega), pagina });
+  const extra = leerFiltrosExtra(crudosExtra);
+  const [{ filas, total }, webhooks] = await Promise.all([
+    leerEntregas(empresa.id, { estado: filtro === "todas" ? undefined : (filtro as EstadoEntrega), pagina, webhookId: extra.webhook_id, ...rangoParaApi(extra) }),
+    leerWebhooksSalientes(empresa.id),
+  ]);
+  const hayExtra = Object.keys(extra).length > 0;
   const aviso = textoDeAviso(r);
 
   // El lote lleva los ids de las RENDIDAS que esta página muestra (la API ignora lo demás, pero no se promete de más).
@@ -46,7 +54,7 @@ export default async function EntregasDeEmpresa({
   const desde = (pagina - 1) * ENTREGAS_POR_PAGINA + 1;
   const hasta = desde + filas.length - 1;
   const hayMas = total > hasta;
-  const href = (f: string, p = 1) => `/empresas/${empresa.id}/entregas?estado=${f}${p > 1 ? `&pagina=${p}` : ""}`;
+  const href = (f: string, p = 1) => `/empresas/${empresa.id}/entregas?estado=${f}${consultaExtra(extra)}${p > 1 ? `&pagina=${p}` : ""}`;
 
   return (
     <div className="flex flex-col gap-4">
@@ -58,7 +66,7 @@ export default async function EntregasDeEmpresa({
             de <b>{empresa.nombre}</b> · cada hilo tiene su propia escala: no se comparan largos entre filas
           </>
         }
-        acciones={lote.enviar.length > 0 ? <ReintentarLote tenantId={empresa.id} ids={lote.enviar} omitidas={lote.omitidas} fueraDePagina={filtro === "RENDIDA" ? total - filas.length : 0} filtro={filtro} /> : null}
+        acciones={lote.enviar.length > 0 ? <ReintentarLote tenantId={empresa.id} ids={lote.enviar} omitidas={lote.omitidas} fueraDePagina={filtro === "RENDIDA" ? total - filas.length : 0} filtro={filtro} extra={extra} /> : null}
       />
       <PestanasEmpresa tenantId={empresa.id} actual="entregas" />
 
@@ -78,6 +86,36 @@ export default async function EntregasDeEmpresa({
         ))}
       </nav>
 
+      {/* Un formulario GET: sin JavaScript también filtra (la URL lleva todo). */}
+      <form method="get" aria-label="Filtrar entregas" className="flex flex-wrap items-end gap-3">
+        <input type="hidden" name="estado" value={filtro} />
+        <Campo etiqueta="Endpoint" id="filtro-webhook">
+          <select id="filtro-webhook" name="webhook_id" defaultValue={extra.webhook_id ?? ""} className={`${CONTROL} max-w-72`}>
+            <option value="">Todos</option>
+            {webhooks.map((w) => (
+              <option key={w.id} value={w.id}>
+                {destino(w.url)}
+                {w.activo ? "" : " (de baja)"}
+              </option>
+            ))}
+          </select>
+        </Campo>
+        <Campo etiqueta="Desde" id="filtro-desde">
+          <input id="filtro-desde" name="desde" type="date" defaultValue={extra.desde ?? ""} className={CONTROL} />
+        </Campo>
+        <Campo etiqueta="Hasta" id="filtro-hasta">
+          <input id="filtro-hasta" name="hasta" type="date" defaultValue={extra.hasta ?? ""} className={CONTROL} />
+        </Campo>
+        <Button type="submit" variant="outline" size="sm">
+          Filtrar
+        </Button>
+        {hayExtra ? (
+          <Button asChild variant="ghost" size="sm">
+            <Link href={href(filtro).split("&")[0]}>Quitar estos filtros</Link>
+          </Button>
+        ) : null}
+      </form>
+
       {filas.length === 0 ? (
         <Card className="gap-0 rounded-2xl border-line bg-surface py-0 shadow-none" role="status">
           <EmptyState
@@ -85,7 +123,9 @@ export default async function EntregasDeEmpresa({
             titulo={
               total > 0
                 ? "No hay entregas en esta página."
-                : filtro === "RENDIDA"
+                : hayExtra
+                  ? "No hay entregas que coincidan con estos filtros."
+                  : filtro === "RENDIDA"
                   ? "Ninguna entrega se rindió. Los webhooks de esta empresa están recibiendo sus avisos."
                   : filtro === "todas"
                     ? "Esta empresa todavía no tiene ninguna entrega."
@@ -117,7 +157,7 @@ export default async function EntregasDeEmpresa({
                     <div className={`${DATO} mt-0.5 text-[11.5px] text-muted-foreground`}>{f.id.slice(0, 8)}</div>
                   </div>
                   <Hilo intentos={f.intentos_detalle} creadoEn={f.creado_en} estado={f.estado} contados={f.intentos} ultimoError={f.ultimo_error} />
-                  <div className="min-w-24">{f.estado === "RENDIDA" ? <ReintentarUna tenantId={empresa.id} entregaId={f.id} filtro={filtro} /> : null}</div>
+                  <div className="min-w-24">{f.estado === "RENDIDA" ? <ReintentarUna tenantId={empresa.id} entregaId={f.id} filtro={filtro} extra={extra} /> : null}</div>
                 </li>
               );
             })}
