@@ -170,13 +170,13 @@ test("la tabla alinea las cifras: tabular-nums y mono en RUC, cifras y fechas (Â
       const valor = getComputedStyle(el.querySelector("span") ?? el);
       return { numeros: s.fontVariantNumeric, fuente: valor.fontFamily, alineado: s.textAlign };
     });
-  for (const i of [2, 4]) {
+  for (const i of [3, 5]) {
     const e = await estilo(i);
     expect(e.numeros).toContain("tabular-nums");
     expect(e.alineado).toBe("right");
     expect(e.fuente.toLowerCase()).toContain("plex");
   }
-  expect((await estilo(5)).fuente.toLowerCase()).toContain("plex"); // la fecha de alta
+  expect((await estilo(6)).fuente.toLowerCase()).toContain("plex"); // la fecha de alta
   const ruc = await fila.getByText("RUC 80000001-9").evaluate((el) => getComputedStyle(el).fontFamily.toLowerCase());
   expect(ruc).toContain("plex");
 });

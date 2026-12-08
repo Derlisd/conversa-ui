@@ -84,6 +84,19 @@ const COLUMNAS: Columna<FilaTablero>[] = [
   { id: "alta", encabezado: "Alta", prioridad: 3, celda: (f) => <span className={DATO}>{formatearFecha(f.creado_en)}</span> },
 ];
 
+/** La peor alerta de cada empresa de la página (id de empresa -> severidad): la tabla la marca en su fila. */
+export type Atencion = Record<string, "alta" | "media">;
+
+const columnaAtencion = (atencion: Atencion): Columna<FilaTablero> => ({
+  id: "atencion",
+  encabezado: "Atención",
+  prioridad: 1,
+  celda: (f) => {
+    const a = atencion[f.id];
+    return a ? <Etiqueta tono={a === "alta" ? "bad" : "warn"}>{a === "alta" ? "Urgente" : "Revisar"}</Etiqueta> : <span className="text-muted-foreground">—</span>;
+  },
+});
+
 type Extra = {
   barra?: ReactNode;
   paginacion?: { pagina: number; totalPaginas: number; onCambiar: (pagina: number) => void };
@@ -95,7 +108,7 @@ type Extra = {
 
 const VACIO = <EmptyState icono={<Building2 className="size-5" aria-hidden />} titulo="Todavía no hay ninguna empresa dada de alta." />;
 
-function Tabla({ filas, barra, paginacion, filasPorPagina, total, cargando, vacio = VACIO }: { filas: FilaTablero[] } & Extra) {
+function Tabla({ filas, atencion, barra, paginacion, filasPorPagina, total, cargando, vacio = VACIO }: { filas: FilaTablero[]; atencion?: Atencion } & Extra) {
   return (
     <section aria-labelledby="titulo-empresas" className="flex flex-col gap-2">
       <h2 id="titulo-empresas" className="font-mono text-[11px] font-medium tracking-[0.13em] text-muted-foreground uppercase">
@@ -103,7 +116,7 @@ function Tabla({ filas, barra, paginacion, filasPorPagina, total, cargando, vaci
       </h2>
       <DataTable
         etiqueta="Empresas"
-        columnas={COLUMNAS}
+        columnas={atencion ? [...COLUMNAS.slice(0, 1), columnaAtencion(atencion), ...COLUMNAS.slice(1)] : COLUMNAS}
         datos={filas}
         getFilaId={(f) => f.id}
         menuColumnas={false}
@@ -116,7 +129,7 @@ function Tabla({ filas, barra, paginacion, filasPorPagina, total, cargando, vaci
       />
       <p className="m-0 text-[12.5px] leading-relaxed text-muted-foreground [&_b]:font-semibold [&_b]:text-ink">
         Los <b>fallados</b> ya están contados dentro de los mensajes: es la misma cifra que muestra Consumo. Las
-        alertas de arriba miran siempre las últimas 24 horas; estas columnas, lo que va del mes (el techo es mensual).
+        alertas miran siempre las últimas 24 horas; estas columnas, lo que va del mes (el techo es mensual).
       </p>
     </section>
   );
@@ -128,13 +141,14 @@ export function TablaEmpresas({ filas }: { filas: FilaTablero[] }) {
 }
 
 /** La tabla de «Hoy»: paginada en el servidor, con búsqueda en la URL (las empresas con alertas vienen primero). */
-export function TablaEmpresasPaginada({ filas, consulta, total }: { filas: FilaTablero[]; consulta: Consulta; total: number }) {
+export function TablaEmpresasPaginada({ filas, consulta, total, atencion }: { filas: FilaTablero[]; consulta: Consulta; total: number; atencion?: Atencion }) {
   const router = useRouter();
   const lista = useListado({ ruta: "/hoy", consulta, total });
   const buscando = hayBusqueda(consulta);
   return (
     <Tabla
       filas={filas}
+      atencion={atencion}
       total={total}
       cargando={lista.pendiente}
       paginacion={lista.paginacion}

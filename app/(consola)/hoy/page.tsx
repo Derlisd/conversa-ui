@@ -1,18 +1,21 @@
 import { connection } from "next/server";
 import { Alertas } from "@/componentes/alerta";
-import { TablaEmpresasPaginada } from "@/componentes/tabla-empresas";
-import { PageHeader } from "@/components/ui";
+import { TablaEmpresasPaginada, type Atencion } from "@/componentes/tabla-empresas";
+import { MetricStrip, PageHeader, type Metrica } from "@/components/ui";
 import { agruparPorEmpresa, calcularAlertas, empresasConAlerta } from "@/lib/alertas";
 import { formatearDiaLargo, formatearHora, resumenDeHoy } from "@/lib/formato";
 import { leerConsulta } from "@/lib/listado";
 import { leerTableroPagina } from "@/lib/operador";
 
+/** Hasta cuántas empresas con alertas se muestra el detalle desplegado; más y queda plegado. */
+const GRUPOS_ABIERTOS = 6;
+
 export const metadata = { title: "Hoy — Conversa" };
 
 /**
  * "Hoy": la pantalla por la que la consola existe. Avisa de un problema antes
- * de que suene el teléfono, así que lo que necesita acción va ARRIBA, con su
- * botón, y la tabla queda debajo como contexto.
+ * de que suene el teléfono: arriba, una tira de conteos; la tabla es el contenido (las empresas con alertas primero y marcadas
+ * en su columna «Atención»); el detalle de cada alerta, con su botón, va debajo (plegado si son muchas empresas).
  *
  * Server Component que llama a `apiFetch` (vía `leerTableroPagina`) directo, sin capa
  * intermedia (Pattern 1 de Next para lecturas). El tablero viene PAGINADO (búsqueda y
@@ -35,6 +38,16 @@ export default async function Hoy({ searchParams }: { searchParams: Promise<Reco
   // en la página dos de un scroll. `sort` es estable.
   const ordenadas = [...filas].sort((a, b) => Number(conAlerta.has(b.id)) - Number(conAlerta.has(a.id)));
   const completa = total <= filas.length;
+  const grupos = agruparPorEmpresa(alertas, filas);
+  const urgentes = alertas.filter((a) => a.severidad === "alta").length;
+  const atencion: Atencion = {};
+  for (const g of grupos) if (g.empresaId) atencion[g.empresaId] = g.peor;
+  const metricas: Metrica[] = [
+    { etiqueta: "Empresas", valor: total },
+    { etiqueta: "Con alertas", ayuda: "Empresas de esta página con alguna alerta", valor: conAlerta.size, tono: conAlerta.size > 0 ? "warn" : "ok" },
+    { etiqueta: "Urgentes", valor: urgentes, tono: urgentes > 0 ? "bad" : "ok" },
+    { etiqueta: "Para revisar", valor: alertas.length - urgentes, tono: alertas.length - urgentes > 0 ? "warn" : "ok" },
+  ];
 
   return (
     <div className="flex flex-col gap-5">
@@ -50,14 +63,28 @@ export default async function Hoy({ searchParams }: { searchParams: Promise<Reco
         }
       />
 
-      <section className="flex flex-col gap-2.5">
+      <MetricStrip densa metricas={metricas} />
+
+      <TablaEmpresasPaginada filas={ordenadas} consulta={consulta} total={total} atencion={atencion} />
+
+      <section id="alertas" className="flex flex-col gap-2.5">
         <h2 id="titulo-alertas" className="font-mono text-[11px] font-medium tracking-[0.13em] text-muted-foreground uppercase">
           Necesita tu atención
         </h2>
-        <Alertas grupos={agruparPorEmpresa(alertas, filas)} />
+        {grupos.length > GRUPOS_ABIERTOS ? (
+          // Con decenas de empresas el detalle es una pared: se ofrece plegado, y la tabla (con su columna «Atención») ya dice cuáles son.
+          <details className="group">
+            <summary className="cursor-pointer text-sm font-medium text-ink">
+              Ver el detalle de las {alertas.length} alertas de {grupos.length} empresas o servicios
+            </summary>
+            <div className="mt-2.5">
+              <Alertas grupos={grupos} />
+            </div>
+          </details>
+        ) : (
+          <Alertas grupos={grupos} />
+        )}
       </section>
-
-      <TablaEmpresasPaginada filas={ordenadas} consulta={consulta} total={total} />
     </div>
   );
 }
