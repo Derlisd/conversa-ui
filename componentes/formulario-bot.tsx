@@ -4,8 +4,8 @@ import { useActionState, useLayoutEffect, useRef, useState, useSyncExternalStore
 import { Button, Campo, Card, CardContent, CardDescription, CardHeader, CardTitle, Input, Label, Nota, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Switch, Textarea } from "@/components/ui";
 import { DATOS_CLIENTE_POR_DEFECTO, DIAS_DEL_BOT, PAGO_SUGERIDO_POR_DEFECTO, RUBROS_DEL_BOT } from "@/lib/bot-constantes";
 import type { BotDelPanel, MedioDePagoDeLaTienda, MetodoOnlineDelBot, DiaDelBot, FacturaDelBot, UbicacionDelBot, HerramientaDelBot, PlantillaDelBot, RubroDelBot } from "@/lib/panel";
-import { guardarBotAction, type EstadoBot } from "./acciones";
-import { MAX_INFORMACION, MAX_INSTRUCCIONES, MAX_PEDIDOS_24H, MENSAJE_TOPE_PEDIDOS, METODOS_ONLINE_DEL_BOT, MIN_PEDIDOS_24H, PEDIDOS_24H_POR_DEFECTO, leerTopePedidos } from "./limites";
+import type { EstadoBot } from "@/lib/bot-cuerpo";
+import { MAX_INFORMACION, MAX_INSTRUCCIONES, MAX_PEDIDOS_24H, MENSAJE_TOPE_PEDIDOS, METODOS_ONLINE_DEL_BOT, MIN_PEDIDOS_24H, PEDIDOS_24H_POR_DEFECTO, leerTopePedidos } from "@/lib/bot-limites";
 
 const NOMBRE_DEL_DIA: Record<DiaDelBot, string> = { lun: "Lunes", mar: "Martes", mie: "Miércoles", jue: "Jueves", vie: "Viernes", sab: "Sábado", dom: "Domingo" };
 
@@ -34,8 +34,11 @@ function formasDelMedio(medio: MedioDePagoDeLaTienda | undefined): MetodoOnlineD
 
 const sinSuscripcion = () => () => {};
 
-export function FormularioBot({ bot, plantillas, pagos, avisoSinErp }: { bot: BotDelPanel; plantillas: Partial<Record<RubroDelBot, PlantillaDelBot>>; pagos: MedioDePagoDeLaTienda[] | null; avisoSinErp: string | null }) {
-  const [estado, accion, enviando] = useActionState<EstadoBot, FormData>(guardarBotAction, {});
+/** `guardar` es la acción de servidor que recibe el formulario: la del panel (`PUT /panel/bot`) o la de la consola del operador. */
+export type GuardarBot = (previo: EstadoBot, formData: FormData) => Promise<EstadoBot>;
+
+export function FormularioBot({ bot, plantillas, pagos, avisoSinErp, guardar }: { bot: BotDelPanel; plantillas: Partial<Record<RubroDelBot, PlantillaDelBot>>; pagos: MedioDePagoDeLaTienda[] | null; avisoSinErp: string | null; guardar: GuardarBot }) {
+  const [estado, accion, enviando] = useActionState<EstadoBot, FormData>(guardar, {});
   // Falso en el servidor y hasta hidratar: antes de eso el formulario todavía no responde a sus controles.
   const hidratado = useSyncExternalStore(sinSuscripcion, () => true, () => false);
   const [activo, setActivo] = useState(bot.activo);

@@ -39,7 +39,7 @@ test("la ficha muestra la cabecera, las pestañas y las personas", async ({ page
   await expect(page.getByRole("heading", { name: E.nombre, level: 1 })).toBeVisible();
   await expect(page.getByText("Activa", { exact: true })).toBeVisible();
   const pestanas = page.getByRole("navigation", { name: "Pestañas de la empresa" });
-  for (const nombre of ["Personas", "Canales", "Consumo", "Webhooks", "Entregas", "Bandeja"]) await expect(pestanas.getByRole("link", { name: nombre })).toBeVisible();
+  for (const nombre of ["Personas", "Canales", "Consumo", "Bot", "Webhooks", "Entregas", "Bandeja"]) await expect(pestanas.getByRole("link", { name: nombre })).toBeVisible();
   await expect(pestanas.getByRole("link", { name: "Personas" })).toHaveAttribute("aria-current", "page");
   await expect(fila(page, ADMIN)).toHaveCount(1);
   await expect(fila(page, AGENTE)).toHaveCount(1);
