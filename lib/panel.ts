@@ -139,9 +139,9 @@ export type WebhookDelPanel = {
   baja_en: string | null;
 };
 
-/** Qué llaves lista `GET /api-keys?estado=`: la API devuelve las activas si no se le dice nada. */
+/** Qué llaves lista `GET /api-keys?estado=`. Siempre se manda: la API sin `estado` da sólo las activas, pero que lo diga el pedido y no el defecto. */
 export type EstadoDeLlaves = "activas" | "revocadas" | "todas";
-export const leerMisLlaves = (estado?: EstadoDeLlaves) => leerSeccionDelPanel<LlaveDelPanel[]>(estado ? `/api-keys?estado=${estado}` : "/api-keys");
+export const leerMisLlaves = (estado: EstadoDeLlaves = "activas") => leerSeccionDelPanel<LlaveDelPanel[]>(`/api-keys?estado=${estado}`);
 /** `GET /mi-empresa/personas` (sólo ADMIN: el AGENTE recibe 403 y va a `/sin-acceso`). Sólo manda los filtros que tienen valor. */
 export function leerMisPersonas(c: ConsultaDePersonas) {
   const query = new URLSearchParams();
