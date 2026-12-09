@@ -1,0 +1,16 @@
+node_modules
+.next
+.next-captura
+.git
+.github
+.superpowers
+.vitest
+test-results
+playwright-report
+docs
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+Dockerfile
+.dockerignore

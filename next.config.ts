@@ -6,6 +6,8 @@ const nextConfig: NextConfig = {
   // demanda y pierde contra el timeout de `expect` (ver `playwright.config.ts`). Sin la variable, el valor por defecto.
   distDir: process.env.NEXT_DIST_DIR ?? ".next",
   /* config options here */
+  // Imagen de producción autocontenida (ver Dockerfile): `.next/standalone` trae solo lo que el servidor necesita.
+  output: "standalone",
   cacheComponents: true,
   partialPrefetching: true,
   // Quién puede enmarcar la app. `/copiloto` NO se declara acá: `headers()` se congela en el build, y su `frame-ancestors` depende del
