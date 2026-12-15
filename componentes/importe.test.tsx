@@ -33,6 +33,15 @@ describe("Importe: el único lugar que da formato al dinero", () => {
     expect(textoImporte(usd("-0.0000001"))).toBe("mayor que US$ -0,0001");
     expect(textoImporte(usd("-1.5"))).toBe("US$ -1,50");
   });
+  it("guaraníes: lo que no llega a 0,5 no se muestra «Gs. 0»", () => {
+    const pyg = (importe: string) => ({ importe, moneda: "PYG", sin_dato: 0 });
+    expect(textoImporte(pyg("0.4"))).toBe("menos de Gs. 1");
+    expect(textoImporte(pyg("0.00000001"))).toBe("menos de Gs. 1");
+    expect(textoImporte(pyg("-0.3"))).toBe("mayor que Gs. -1");
+    expect(textoImporte({ importe: "0.2", moneda: "PYG", sin_dato: 2 })).toBe("menos de Gs. 1 + 2 sin dato");
+    expect(textoImporte(pyg("0.5"))).toBe("Gs. 1");
+    expect(textoImporte(pyg("0"))).toBe("Sin costo");
+  });
   it("redondea sin pasar por número de coma flotante", () => {
     expect(textoImporte(usd("0.125"))).toBe("US$ 0,13");
     expect(textoImporte(usd("99999999999999.995"))).toBe("US$ 100.000.000.000.000,00");

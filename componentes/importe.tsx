@@ -24,13 +24,15 @@ function redondear(entero: string, fraccion: string, dec: number): { entero: str
 
 const esCero = (valor: string) => /^[+-]?0*(\.0*)?$/.test(valor.trim());
 
-/** `signo` y cifra de un importe distinto de cero; `tope` si no llega a 0,0001 (en valor absoluto). */
+/** `signo` y cifra de un importe distinto de cero; `menor` si no llega a la unidad mínima (Gs. 1 o US$ 0,0001, en valor absoluto). */
 function cifra(valor: string, moneda: string): { texto: string; menor: boolean } {
   const limpio = valor.trim().replace(/^\+/, "");
   const signo = limpio.startsWith("-") ? "-" : "";
   const [e, f = ""] = limpio.replace(/^-/, "").split(".");
   if (moneda === "PYG") {
     const r = redondear(e || "0", f, 0);
+    // Menos de medio guaraní (y más de cero): no se redondea a cero (sería mentir).
+    if (/^0+$/.test(r.entero)) return { texto: `${signo}1`, menor: true };
     return { texto: `${signo}${agrupar(r.entero)}`, menor: false };
   }
   let r = redondear(e || "0", f, 2);
