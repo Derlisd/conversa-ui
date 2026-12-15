@@ -1,0 +1,137 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({ apiFetch: vi.fn(), leerSesion: vi.fn(), revalidatePath: vi.fn() }));
+vi.mock("@/lib/api", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/api")>()), apiFetch: mocks.apiFetch }));
+vi.mock("@/lib/sesion", () => ({ leerSesion: mocks.leerSesion }));
+vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidatePath }));
+vi.mock("next/navigation", () => ({
+  redirect: (destino: string) => {
+    throw new Error(`REDIRECT ${destino}`);
+  },
+}));
+
+import { ErrorApi } from "@/lib/api";
+import { anularTarifa, completarSinDato, crearTarifa, guardarCondiciones, guardarCuentaMeta } from "./acciones";
+
+const T = "22222222-2222-4222-8222-222222222222";
+const C = "33333333-3333-4333-8333-333333333333";
+const form = (o: Record<string, string | string[]>) => {
+  const f = new FormData();
+  for (const [k, v] of Object.entries(o)) for (const x of Array.isArray(v) ? v : [v]) f.append(k, x);
+  return f;
+};
+const COND = { origen: "MANUAL", control: "REGISTROS", si_clave_falla: "DERIVAR", techo_inferencia_usd: "" };
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  mocks.leerSesion.mockResolvedValue({});
+});
+
+describe("guardarCondiciones", () => {
+  it("sin sesión va a /entrar y no llama a la API", async () => {
+    mocks.leerSesion.mockResolvedValue(null);
+    await expect(guardarCondiciones(T, {}, form(COND))).rejects.toThrow("REDIRECT /entrar");
+    expect(mocks.apiFetch).not.toHaveBeenCalled();
+  });
+  it("un valor inválido no llega a la API y apunta a su campo", async () => {
+    await expect(guardarCondiciones(T, {}, form({ ...COND, cupo_respuestas: "x" }))).resolves.toMatchObject({ campo: "cupo_respuestas" });
+    expect(mocks.apiFetch).not.toHaveBeenCalled();
+  });
+  it("guarda con PUT a la empresa atada y refresca", async () => {
+    mocks.apiFetch.mockResolvedValue({});
+    await expect(guardarCondiciones(T, {}, form(COND))).resolves.toEqual({ hecho: "Guardamos las condiciones." });
+    expect(mocks.apiFetch).toHaveBeenCalledWith(`/operador/empresas/${T}/costos/condiciones`, expect.objectContaining({ method: "PUT" }));
+    expect(mocks.revalidatePath).toHaveBeenCalledWith(`/empresas/${T}/costos`);
+  });
+  it("un id que no es UUID no llega a la API", async () => {
+    await expect(guardarCondiciones("../x", {}, form(COND))).resolves.toMatchObject({ error: expect.stringContaining("ya no existe") });
+    expect(mocks.apiFetch).not.toHaveBeenCalled();
+  });
+  it("un 400 de la API va junto a su campo, con el texto de la API", async () => {
+    mocks.apiFetch.mockRejectedValue(new ErrorApi(400, { message: "El precio de la respuesta extra va con su moneda (o los dos vacíos)." }, "/x"));
+    await expect(guardarCondiciones(T, {}, form(COND))).resolves.toEqual({ error: "El precio de la respuesta extra va con su moneda (o los dos vacíos).", campo: "precio_extra" });
+  });
+  it("un 400 de validación (arreglo de mensajes) usa el primero", async () => {
+    mocks.apiFetch.mockRejectedValue(new ErrorApi(400, { message: ["tope_extra_holding debe ser un entero", "otro"] }, "/x"));
+    await expect(guardarCondiciones(T, {}, form(COND))).resolves.toMatchObject({ campo: "tope_extra_holding" });
+  });
+  it("con una clave propia guardada, pasar a REGISTROS da 409 y se explica qué hacer", async () => {
+    mocks.apiFetch.mockRejectedValue(new ErrorApi(409, { message: "La empresa tiene una clave propia de IA guardada: con clave propia el control tiene que ser el libro." }, "/x"));
+    const r = await guardarCondiciones(T, {}, form(COND));
+    expect(r.campo).toBe("control");
+    expect(r.error).toContain("clave propia de IA guardada");
+    expect(r.error).toContain("la borre");
+  });
+  it("un 409 del libro apagado va junto al control", async () => {
+    mocks.apiFetch.mockRejectedValue(new ErrorApi(409, { message: "El libro de costos está apagado en este servidor: la empresa no puede pasar a controlarse por el libro." }, "/x"));
+    await expect(guardarCondiciones(T, {}, form({ ...COND, control: "LIBRO" }))).resolves.toMatchObject({ campo: "control", error: expect.stringContaining("apagado") });
+  });
+  it("un 500 no muestra el cuerpo de la API", async () => {
+    mocks.apiFetch.mockRejectedValue(new ErrorApi(500, { message: "detalle interno secreto" }, "/x"));
+    const r = await guardarCondiciones(T, {}, form(COND));
+    expect(JSON.stringify(r)).not.toContain("secreto");
+    expect(r.campo).toBeUndefined();
+  });
+});
+
+describe("crearTarifa", () => {
+  const OK = { tipo: "META", clave: "META_MARKETING", precio_entrada: "0,0350", moneda: "usd", vigente_desde: "2026-12-01", prefijos: "595, 54" };
+  it("valida antes de llamar y manda decimales como texto", async () => {
+    await expect(crearTarifa({}, form({ ...OK, precio_entrada: "abc" }))).resolves.toMatchObject({ campo: "precio_entrada" });
+    expect(mocks.apiFetch).not.toHaveBeenCalled();
+    mocks.apiFetch.mockResolvedValue({});
+    await expect(crearTarifa({}, form(OK))).resolves.toMatchObject({ hecho: expect.any(String) });
+    const cuerpo = JSON.parse(mocks.apiFetch.mock.calls[0][1].body);
+    expect(cuerpo).toMatchObject({ tipo: "META", clave: "META_MARKETING", precio_entrada: "0.0350", moneda: "USD", prefijos: ["595", "54"] });
+    expect(typeof cuerpo.precio_entrada).toBe("string");
+  });
+  it("un 409 por tarifa repetida va junto a la fecha", async () => {
+    mocks.apiFetch.mockRejectedValue(new ErrorApi(409, { message: "Ya hay una tarifa vigente para eso desde la misma fecha. Anulala antes de cargar la nueva." }, "/x"));
+    await expect(crearTarifa({}, form(OK))).resolves.toMatchObject({ campo: "vigente_desde" });
+  });
+  it("prefijos repetidos o con letras se rechazan", async () => {
+    await expect(crearTarifa({}, form({ ...OK, prefijos: "595, 595" }))).resolves.toMatchObject({ campo: "prefijos" });
+    await expect(crearTarifa({}, form({ ...OK, prefijos: "59a" }))).resolves.toMatchObject({ campo: "prefijos" });
+  });
+});
+
+describe("anularTarifa", () => {
+  it("anula con POST y un id que no es UUID no sale", async () => {
+    await expect(anularTarifa("x", {}, form({}))).resolves.toMatchObject({ error: expect.any(String) });
+    mocks.apiFetch.mockResolvedValue({ anulada: true });
+    await expect(anularTarifa(T, {}, form({}))).resolves.toEqual({ ok: true });
+    expect(mocks.apiFetch).toHaveBeenCalledWith(`/operador/tarifas/${T}/anular`, { method: "POST" });
+  });
+});
+
+describe("completarSinDato", () => {
+  it("manda el mes (y la empresa si está atada) y cuenta lo completado", async () => {
+    mocks.apiFetch.mockResolvedValue({ completados: 7 });
+    const r = await completarSinDato("", {}, form({ mes: "2026-11" }));
+    expect(r).toMatchObject({ ok: true, aviso: expect.stringContaining("7 costos") });
+    expect(JSON.parse(mocks.apiFetch.mock.calls[0][1].body)).toEqual({ mes: "2026-11" });
+    await completarSinDato(T, {}, form({ mes: "2026-11" }));
+    expect(JSON.parse(mocks.apiFetch.mock.calls[1][1].body)).toEqual({ mes: "2026-11", tenant_id: T });
+  });
+  it("si no había nada, no dice que completó algo", async () => {
+    mocks.apiFetch.mockResolvedValue({ completados: 0 });
+    const r = await completarSinDato("", {}, form({ mes: "2026-11" }));
+    expect(r.aviso).toContain("No había nada para completar");
+  });
+  it("un mes inválido no llega a la API", async () => {
+    await expect(completarSinDato("", {}, form({ mes: "2026-13" }))).resolves.toMatchObject({ error: expect.any(String) });
+    expect(mocks.apiFetch).not.toHaveBeenCalled();
+  });
+});
+
+describe("guardarCuentaMeta", () => {
+  it("manda los dos campos, null si están vacíos, y valida la forma", async () => {
+    await expect(guardarCuentaMeta(T, C, {}, form({ zona_horaria: "Asuncion", moneda: "" }))).resolves.toMatchObject({ campo: "zona_horaria" });
+    await expect(guardarCuentaMeta(T, C, {}, form({ zona_horaria: "", moneda: "dolar" }))).resolves.toMatchObject({ campo: "moneda" });
+    mocks.apiFetch.mockResolvedValue({});
+    await guardarCuentaMeta(T, C, {}, form({ zona_horaria: "America/Asuncion", moneda: "usd" }));
+    expect(JSON.parse(mocks.apiFetch.mock.calls[0][1].body)).toEqual({ zona_horaria: "America/Asuncion", moneda: "USD" });
+    await guardarCuentaMeta(T, C, {}, form({ zona_horaria: "", moneda: "" }));
+    expect(JSON.parse(mocks.apiFetch.mock.calls[1][1].body)).toEqual({ zona_horaria: null, moneda: null });
+  });
+});

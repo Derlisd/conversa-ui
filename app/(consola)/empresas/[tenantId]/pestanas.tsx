@@ -5,6 +5,7 @@ export const SECCIONES_EMPRESA = [
   { clave: "personas", nombre: "Personas", ruta: "" },
   { clave: "canales", nombre: "Canales", ruta: "/canales" },
   { clave: "consumo", nombre: "Consumo", ruta: "/consumo" },
+  { clave: "costos", nombre: "Costos", ruta: "/costos" },
   { clave: "bot", nombre: "Bot", ruta: "/bot" },
   { clave: "ruteo", nombre: "Derivación a vendedores", ruta: "/ruteo" },
   { clave: "integracion-crm", nombre: "Integración CRM", ruta: "/integracion-crm" },

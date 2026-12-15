@@ -9,7 +9,7 @@ import { defineConfig, devices } from "@playwright/test";
 const PUERTO = 3020;
 export default defineConfig({
   testDir: "./e2e",
-  testMatch: /panel-costos\.spec\.ts/,
+  testMatch: /(panel-costos|consola-costos)\.spec\.ts/,
   expect: { timeout: 20_000 },
   timeout: 90_000,
   workers: 1,

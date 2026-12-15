@@ -8,7 +8,7 @@ import { formatearFecha, rangoDePeriodo, type PeriodoDeConsumo } from "@/lib/for
 import { leerConsulta } from "@/lib/listado";
 import { leerConsumo, leerConsumoLista, leerEmpresa } from "@/lib/operador";
 import { FICHA, LISTA_FICHAS } from "../estilos";
-import { CONFIG_CONSUMO } from "./config";
+import { CONFIG_CONSUMO, NOTA_TECHO } from "./config";
 import { FormularioTecho } from "./formulario";
 import { TablaConsumo } from "./tabla";
 
@@ -24,7 +24,7 @@ export const metadata = { title: "Consumo y techo — Novasis Conecta" };
  *
  * Los meses son CALENDARIO de Asunción (P2-I), los mismos que usa "Hoy": no 30 días móviles.
  * Un `empresa` que no es un UUID, o que no es de una empresa del operador, da 404: lo que no se puede ver no existe.
- * El techo se guarda y se muestra; nada lo hace cumplir todavía.
+ * El techo frena al bot (no a las personas ni a los envíos por API): ver `NOTA_TECHO`.
  */
 export default async function Consumo({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const crudos = await searchParams;
@@ -37,7 +37,7 @@ export default async function Consumo({ searchParams }: { searchParams: Promise<
   const cabecera = (
     <>
       <PageHeader titulo="Consumo y techo" descripcion="Mensajes salientes por mes calendario (hora de Asunción), no por 30 días móviles." />
-      <Nota tono="info">El techo se guarda y se muestra, pero todavía no corta ningún envío: llegar a él no frena nada.</Nota>
+      <Nota tono="info">{NOTA_TECHO}</Nota>
     </>
   );
 

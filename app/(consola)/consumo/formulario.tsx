@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { Button, Campo, Input, Nota } from "@/components/ui";
+import { AYUDA_TECHO } from "./config";
 import { cambiarTecho, type EstadoTecho } from "./acciones";
 
 /**
@@ -15,7 +16,7 @@ export function FormularioTecho({ tenantId, techo, periodo }: { tenantId: string
       {estado.error ? <Nota tono="bad">{estado.error}</Nota> : null}
       <input type="hidden" name="tenant_id" value={tenantId} />
       <input type="hidden" name="periodo" value={periodo} />
-      <Campo etiqueta="Techo mensual (mensajes)" id={`techo-${tenantId}`} ayuda="Vacío o 0 es sin techo. Se guarda y se muestra, pero todavía no corta ningún envío.">
+      <Campo etiqueta="Techo mensual (mensajes)" id={`techo-${tenantId}`} ayuda={AYUDA_TECHO}>
         <Input
           key={`${techo}-${estado.valor ?? ""}`}
           name="techo"

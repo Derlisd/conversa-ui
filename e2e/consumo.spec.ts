@@ -229,9 +229,9 @@ test("un techo negativo se rechaza antes de mandarlo: ni cambia el techo ni lleg
   expect(parches(), `ningún PATCH llegó a la API (auditoría: ${escalar(`SELECT string_agg(status::text || '@' || creado_en::text, ' | ' ORDER BY creado_en) FROM operador_audit WHERE tenant_objetivo = '${A.id}' AND metodo = 'PATCH';`)})`).toBe(parchesAntes);
 });
 
-test("la pantalla dice, con estas palabras, que el techo no corta nada todavía", async ({ page }) => {
-  const NOTA = "El techo se guarda y se muestra, pero todavía no corta ningún envío: llegar a él no frena nada.";
-  const AYUDA = "Vacío o 0 es sin techo. Se guarda y se muestra, pero todavía no corta ningún envío.";
+test("la pantalla dice, con estas palabras, que el techo frena al bot y no a las personas ni a los envíos por API", async ({ page }) => {
+  const NOTA = "El techo se guarda, se muestra y frena al bot: cuando una empresa lo alcanza, el bot deja de responder solo. No frena a las personas que escriben desde el panel ni los envíos por API.";
+  const AYUDA = "Vacío o 0 es sin techo. Al alcanzarlo, el bot deja de responder; las personas y los envíos por API siguen.";
   // Texto COMPLETO y exacto, no una lista de frases prohibidas (una mentira reformulada la esquivaría): si alguien reescribe la nota, este test se lee y se decide.
   await abrirTabla(page);
   await expect(page.getByLabel("Techo mensual (mensajes)")).toHaveCount(0);

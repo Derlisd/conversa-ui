@@ -90,6 +90,8 @@ export const config = {
     "/ruteo/:path*",
     "/costos",
     "/costos/:path*",
+    "/costos-empresas",
+    "/costos-empresas/:path*",
     "/integracion-crm",
     "/integracion-crm/:path*",
     "/entregas",

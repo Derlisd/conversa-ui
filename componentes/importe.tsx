@@ -42,19 +42,20 @@ function cifra(valor: string, moneda: string): { texto: string; menor: boolean }
   return { texto: `${signo}${agrupar(r.entero)},${r.fraccion}`, menor: false };
 }
 
-export function textoImporte(v: ImporteApi): string {
+/** `cero` es lo que se dice de un cero conocido: «Sin costo» por defecto; un margen o una venta lo dicen con sus palabras. */
+export function textoImporte(v: ImporteApi, cero = "Sin costo"): string {
   if (v.importe === null) return "Sin dato";
   const faltan = v.sin_dato > 0 ? `${v.sin_dato} sin dato` : "";
-  if (esCero(v.importe)) return faltan || "Sin costo";
+  if (esCero(v.importe)) return faltan || cero;
   const c = cifra(v.importe, v.moneda);
   const base = c.menor ? `${c.texto.startsWith("-") ? "mayor que" : "menos de"} ${simbolo(v.moneda)} ${c.texto}` : `${simbolo(v.moneda)} ${c.texto}`;
   return faltan ? `${base} + ${faltan}` : base;
 }
 
 /** Varios totales (uno por moneda: nunca se suman entre monedas). */
-export function textoImportes(totales: readonly ImporteApi[], incluido: boolean): string {
-  if (totales.length === 0) return incluido ? "Incluido en tu plan" : "Sin costo";
-  const partes = totales.map(textoImporte);
+export function textoImportes(totales: readonly ImporteApi[], incluido: boolean, cero = "Sin costo"): string {
+  if (totales.length === 0) return incluido ? "Incluido en tu plan" : cero;
+  const partes = totales.map((t) => textoImporte(t, cero));
   if (incluido) partes.push("el resto, incluido en tu plan");
   return partes.join(" · ");
 }
@@ -63,12 +64,15 @@ export function Importe({
   valor,
   incluido = false,
   estimado = false,
+  cero = "Sin costo",
 }: {
   valor: ImporteApi | readonly ImporteApi[] | null;
   incluido?: boolean;
   estimado?: boolean;
+  /** Cómo se dice un cero conocido (y la lista vacía): «Sin costo» salvo que sea una venta o un margen. */
+  cero?: string;
 }) {
-  const texto = valor === null ? "Sin dato" : textoImportes(Array.isArray(valor) ? (valor as readonly ImporteApi[]) : [valor as ImporteApi], incluido);
+  const texto = valor === null ? "Sin dato" : textoImportes(Array.isArray(valor) ? (valor as readonly ImporteApi[]) : [valor as ImporteApi], incluido, cero);
   return (
     <span className="tabular-nums">
       {texto}

@@ -13,7 +13,7 @@ import { comoPagina, consultaParaApi, type Consulta, type Pagina } from "./lista
  * por qué (el mensaje de un error de servidor no llega al cliente en producción) y mandaba a buscar la causa en
  * la API o en la base. `/limite` nombra el throttle con palabras fijas.
  */
-function sinCupo(error: unknown): void {
+export function sinCupo(error: unknown): void {
   if (error instanceof ErrorApi && error.status === 429) redirect("/limite");
 }
 

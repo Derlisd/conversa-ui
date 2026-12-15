@@ -1,13 +1,14 @@
 "use client";
 
-import { Building2, ChartColumn, CircleUser, Clock, ShieldCheck } from "lucide-react";
+import { Building2, ChartColumn, CircleUser, Clock, Coins, ShieldCheck } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { Navegacion, type SeccionNav } from "@/components/shell/navegacion";
 
 /**
  * La navegación de la consola (la barra lateral del marco), con los íconos de lucide.
  *
- * **Cinco secciones: Hoy, Empresas, Consumo, Operadores, Tu cuenta.**
+ * **Seis secciones: Hoy, Empresas, Consumo, Costos, Operadores, Tu cuenta.** Costos es `/costos-empresas` (no `/costos`: esa URL es la del panel de la
+ * empresa y los dos grupos de rutas comparten el espacio de URL).
  *
  * El mockup trae una sexta, **Plantillas**, y NO se porta a propósito: no hay
  * nada en el backend para plantillas de WhatsApp, y el anti-objetivo §5 del
@@ -24,6 +25,7 @@ const SECCIONES: readonly SeccionNav[] = [
   { href: "/hoy", nombre: "Hoy", icono: Clock },
   { href: "/empresas", nombre: "Empresas", icono: Building2 },
   { href: "/consumo", nombre: "Consumo", icono: ChartColumn },
+  { href: "/costos-empresas", nombre: "Costos", icono: Coins },
   { href: "/operadores", nombre: "Operadores", icono: ShieldCheck },
   { href: "/cuenta", nombre: "Tu cuenta", icono: CircleUser, abajo: true },
 ];
