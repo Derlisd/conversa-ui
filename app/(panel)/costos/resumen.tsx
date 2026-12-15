@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Nota, EmptyState } from "@/components/ui";
 import { Importe } from "@/componentes/importe";
 import { formatearFecha, formatearNumero } from "@/lib/formato";
-import { AVISO_TEXTO, DETALLE_DESTINO, ETIQUETA_DESTINO, etiquetaHabilidad, mesesElegibles, nombreDeMes, type ResumenCostos } from "@/lib/costos";
+import { DETALLE_DESTINO, ETIQUETA_DESTINO, etiquetaHabilidad, mesesElegibles, nombreDeMes, type ResumenCostos } from "@/lib/costos";
 import { Seccion, TD, TH, TablaScroll } from "./seccion";
 
 /** Elegir el mes: un formulario GET (anda sin JavaScript). Cambiar de mes vuelve a la primera página de la lista. */
@@ -175,16 +175,6 @@ export function esVacio(r: ResumenCostos, hayConversaciones: boolean): boolean {
 export function Resumen({ r, vacio }: { r: ResumenCostos; vacio: boolean }) {
   return (
     <>
-      {r.avisos.length > 0 ? (
-        <div className="flex flex-col gap-2">
-          {r.avisos.map((a) => (
-            <Nota key={`${a.tipo}-${a.umbral}`} tono={a.umbral === 100 ? "bad" : "warn"}>
-              {AVISO_TEXTO[a.tipo](a.umbral)}{" "}
-              <Link href="#topes" className="underline">Ver los topes</Link>
-            </Nota>
-          ))}
-        </div>
-      ) : null}
       {vacio ? (
         <EstadoVacio r={r} />
       ) : (

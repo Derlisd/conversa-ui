@@ -4,10 +4,11 @@ import { PageHeader } from "@/components/ui";
 import { Seccion } from "@/app/(panel)/costos/seccion";
 import { nombreDeMes } from "@/lib/costos";
 import { MES, mesDeAsuncion } from "@/lib/costos-operador";
-import { leerCondiciones, leerDetalleCostos } from "@/lib/costos-operador-servidor";
+import { leerAvisosDeEmpresa, leerCondiciones, leerDetalleCostos } from "@/lib/costos-operador-servidor";
 import { leerCanales, leerEmpresa } from "@/lib/operador";
 import { AccionConDialogo } from "../../../accion-con-dialogo";
 import { completarSinDato } from "../../../costos-empresas/acciones";
+import { AvisosDeLaEmpresa } from "../../../costos-empresas/avisos";
 import { SelectorDeMes } from "../../../costos-empresas/selector-mes";
 import { Migas } from "../../../migas";
 import { PestanasEmpresa } from "../pestanas";
@@ -31,7 +32,7 @@ export default async function CostosDeEmpresa({ params, searchParams }: { params
   const mesCrudo = uno((await searchParams).mes);
   const mes = MES.test(mesCrudo) ? mesCrudo : actual;
   const empresa = await leerEmpresa(tenantId);
-  const [detalle, condiciones, canales] = await Promise.all([leerDetalleCostos(empresa.id, mes), leerCondiciones(empresa.id), leerCanales(empresa.id)]);
+  const [detalle, condiciones, canales, avisos] = await Promise.all([leerDetalleCostos(empresa.id, mes), leerCondiciones(empresa.id), leerCanales(empresa.id), leerAvisosDeEmpresa(empresa.id)]);
   const canalesMeta = canales.filter((c) => c.proveedor === "META_CLOUD");
   return (
     <div className="flex flex-col gap-4">
@@ -47,6 +48,7 @@ export default async function CostosDeEmpresa({ params, searchParams }: { params
         acciones={<SelectorDeMes mes={mes} actual={actual} accion={`/empresas/${empresa.id}/costos`} />}
       />
       <PestanasEmpresa tenantId={empresa.id} actual="costos" />
+      <AvisosDeLaEmpresa avisos={avisos} />
       <DetalleCostos d={detalle} />
       <div>
         <AccionConDialogo

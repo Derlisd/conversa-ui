@@ -1,6 +1,7 @@
 import "server-only";
 import { redirect } from "next/navigation";
 import { ErrorApi, apiFetch } from "./api";
+import type { AvisoGasto } from "./avisos-gasto";
 import type { ConsultaCostos, EstadoClaveIa, FilaConversacion, Pagina, RespuestaDeConversacion, ResumenCostos, TopesCostos } from "./costos";
 import { RUTA_DEL_PANEL, irASinAccesoSi403 } from "./panel";
 
@@ -26,6 +27,9 @@ export function leerConversacionesCostos(c: ConsultaCostos) {
   if (c.habilidad) p.set("habilidad", c.habilidad);
   return leer<Pagina<FilaConversacion>>(`/panel/costos/conversaciones?${p}`);
 }
+
+/** Avisos de gasto vigentes del mes en curso (solo los que la empresa puede ver). */
+export const leerAvisosCostos = async () => (await leer<{ avisos: AvisoGasto[] }>("/panel/costos/avisos")).avisos;
 
 export const leerTopesCostos = () => leer<TopesCostos>("/panel/costos/topes");
 

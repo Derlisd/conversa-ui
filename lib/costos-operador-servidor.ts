@@ -1,6 +1,7 @@
 import "server-only";
 import { notFound } from "next/navigation";
 import { ErrorApi, apiFetch } from "./api";
+import type { AvisoGasto, AvisosDeEmpresa } from "./avisos-gasto";
 import type { CondicionesHolding, DetalleCostosEmpresa, FaltanteTarifa, FilaCostosEmpresa, Tarifa } from "./costos-operador";
 import { comoPagina, consultaParaApi, type Consulta, type Pagina } from "./listado";
 import { leerColeccionDeOperador, sinCupo } from "./operador";
@@ -40,4 +41,13 @@ export function leerFaltantes(mes: string, q: string, pagina: number, tamanio: n
   const p = new URLSearchParams({ mes, pagina: String(pagina), tamanio: String(tamanio) });
   if (q) p.set("q", q);
   return leerColeccionDeOperador<Pagina<FaltanteTarifa>>(`/operador/tarifas/faltantes?${p}`);
+}
+
+/** Empresas con avisos de gasto vigentes este mes (incluye los de uso interno). */
+export async function leerAvisosHolding(): Promise<AvisosDeEmpresa[]> {
+  return (await leerColeccionDeOperador<{ empresas: AvisosDeEmpresa[] }>("/operador/costos/avisos")).empresas;
+}
+
+export async function leerAvisosDeEmpresa(tenantId: string): Promise<AvisoGasto[]> {
+  return (await leerDeEmpresa<{ avisos: AvisoGasto[] }>(`/operador/empresas/${tenantId}/costos/avisos`)).avisos;
 }

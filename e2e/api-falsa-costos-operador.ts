@@ -33,6 +33,9 @@ function fila(i: number) {
 export type EstadoOperador = {
   filas: Fila[];
   detalle: unknown;
+  /** Avisos de gasto vigentes: de la lista de empresas y de la empresa del detalle. */
+  avisosHolding: { tenant_id: string; nombre: string; avisos: unknown[] }[];
+  avisosEmpresa: unknown[];
   condiciones: Record<string, unknown>;
   tarifas: Record<string, unknown>[];
   faltantes: Record<string, unknown>[];
@@ -55,6 +58,15 @@ export function estadoOperador(): EstadoOperador {
   };
   return {
     filas: Array.from({ length: 45 }, (_, i) => fila(i)),
+    avisosHolding: [{ tenant_id: EMPRESA, nombre: "Acme 1", avisos: [
+      { tipo: "CUPO", umbral: 100, desde: "2026-12-12T12:00:00.000Z", visto: false },
+      { tipo: "TECHO_INTERNO", umbral: 80, desde: "2026-12-13T12:00:00.000Z", visto: false },
+    ] }],
+    avisosEmpresa: [
+      { tipo: "CUPO", umbral: 100, desde: "2026-12-12T12:00:00.000Z", visto: false },
+      { tipo: "TECHO_INTERNO", umbral: 80, desde: "2026-12-13T12:00:00.000Z", visto: false },
+      { tipo: "SIN_DATO", umbral: 100, desde: "2026-12-13T12:00:00.000Z", visto: false },
+    ],
     detalle: {
       mes: "2026-12", tenant_id: EMPRESA, nombre: "Acme 1",
       costo: [usd("3.80", 2)], venta: [usd("4.00"), { importe: "45000", moneda: "PYG", sin_dato: 0 }], margen: null,
@@ -126,6 +138,7 @@ export function levantarApiOperador(estado: { actual: EstadoOperador }, puerto: 
       const q = url.searchParams;
       e.consultas.push(`${req.method} ${ruta}${url.search}`);
       if (e.forzar) return responder(res, e.forzar, { statusCode: e.forzar, message: "Not Found" });
+      let m0: RegExpExecArray | null;
       const pagina = (items: unknown[]) => {
         const p = Math.max(1, Number(q.get("pagina") ?? 1));
         const t = Number(q.get("tamanio") ?? 20);
@@ -143,6 +156,9 @@ export function levantarApiOperador(estado: { actual: EstadoOperador }, puerto: 
         f = [...f].sort((a, b) => dir * (orden === "usadas" ? a.usadas - b.usadas : orden === "alerta" ? (a.alerta ?? 0) - (b.alerta ?? 0) : a.nombre.localeCompare(b.nombre)));
         return responder(res, 200, pagina(f));
       }
+      if (req.method === "GET" && ruta === "/operador/costos/avisos") return responder(res, 200, { empresas: e.avisosHolding });
+      m0 = /^\/operador\/empresas\/([0-9a-f-]{36})\/costos\/avisos$/.exec(ruta);
+      if (req.method === "GET" && m0) return m0[1] === EMPRESA ? responder(res, 200, { avisos: e.avisosEmpresa }) : responder(res, 404, { statusCode: 404, message: "Not Found" });
       if (req.method === "GET" && ruta === "/operador/costos/exportar.csv") {
         res.writeHead(200, { "content-type": "text/csv; charset=utf-8" });
         return res.end(e.csv);

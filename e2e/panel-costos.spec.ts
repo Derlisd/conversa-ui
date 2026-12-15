@@ -35,6 +35,13 @@ test.beforeEach(async ({ context }) => {
 const foto = (page: Page, nombre: string) => page.screenshot({ path: `${CAPTURAS}/${nombre}.png`, fullPage: true });
 const poner = (e: EstadoFalso) => (estado.actual = e);
 
+test("sin avisos vigentes no hay avisos en pantalla", async ({ page }) => {
+  estado.actual.avisos = [];
+  await page.goto("/costos");
+  await expect(page.getByRole("heading", { name: "Costos", level: 1 })).toBeVisible();
+  await expect(page.getByTestId("avisos-de-gasto")).toHaveCount(0);
+});
+
 test("con datos: orden de secciones, sin dato nunca como cero, y estado de cada tarjeta", async ({ page }) => {
   await page.goto("/costos");
   await expect(page.getByRole("heading", { name: "Costos", level: 1 })).toBeVisible();
@@ -45,7 +52,10 @@ test("con datos: orden de secciones, sin dato nunca como cero, y estado de cada 
   await expect(page.getByText("US$ 1,20 + 3 sin dato").first()).toBeVisible();
   await expect(page.getByText("Sin dato", { exact: true }).first()).toBeVisible();
   await expect(page.getByText("Incluido en tu plan").first()).toBeVisible();
-  await expect(page.getByText("Ya usaste el 80 % de las respuestas incluidas")).toBeVisible();
+  // Avisos de gasto: uno por tipo, sin repetir (el resumen ya no pinta los suyos).
+  await expect(page.getByText("Ya usaste el 80 % de las respuestas incluidas")).toHaveCount(1);
+  await expect(page.getByText("Llegaste al tope de gasto con tu clave propia de IA.")).toHaveCount(1);
+  await expect(page.getByTestId("avisos-de-gasto").getByRole("link", { name: "Ver la clave propia" })).toBeVisible();
   const cuerpo = await page.locator("main").innerText();
   expect(cuerpo).not.toMatch(/token|inferencia|payer|openrouter\/|modelo|margen|tarifa/i);
   await foto(page, "01-con-datos");

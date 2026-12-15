@@ -11,6 +11,8 @@ export type EstadoFalso = {
   clave: unknown | "apagada";
   conversaciones: { conversacion_id: string; contacto: { nombre: string | null; telefono: string | null }; canal: string; ultima: string; respuestas: number; mensajes: number; incluidas: number; extra: number; totales: unknown[] }[];
   respuestas: unknown[];
+  /** Avisos de gasto vigentes de la empresa (`GET /panel/costos/avisos`). */
+  avisos: unknown[];
   /** Fuerza este status en toda la API (403, 401…). */
   forzar: number | null;
   /** Fuerza una respuesta de error para una escritura. */
@@ -64,6 +66,10 @@ export function estadoLleno(): EstadoFalso {
       { turno_id: "t2", mensaje_id: null, fecha: "2026-12-14T15:05:00.000Z", habilidad: "fotos", mensajes: 1, fotos: 3, totales: [usd("0.1")], incluido: false, habilidad_deducida: false, estimado: false },
       { turno_id: null, mensaje_id: "m3", fecha: "2026-12-13T09:00:00.000Z", habilidad: "seguimiento", mensajes: 1, fotos: 0, totales: [usd(null, 1)], incluido: false, habilidad_deducida: true, estimado: false },
     ],
+    avisos: [
+      { tipo: "CUPO", umbral: 80, desde: "2026-12-10T12:00:00.000Z", visto: false },
+      { tipo: "CLAVE_PROPIA", umbral: 100, desde: "2026-12-11T12:00:00.000Z", visto: false },
+    ],
     forzar: null,
     errorPut: null,
     errorClave: null,
@@ -76,6 +82,7 @@ export function estadoVacio(): EstadoFalso {
   const e = estadoLleno();
   e.resumen = { mes: "2026-12", desde_cuando: "2026-11-20T12:00:00.000Z", plan: { incluidas: 1000, usadas: 0, extra_usadas: 0, tope_extra: null, precio_extra: null }, a_pagar: [], sin_conversacion: [], por_habilidad: [], gratis_meta: [], avisos: [] };
   e.conversaciones = [];
+  e.avisos = [];
   e.topes = { al_agotar: "DERIVAR", tope_extra_empresa: null, tope_clave_propia_usd: null, puede_extra: false, tope_extra_maximo: null };
   e.clave = { usa_clave_propia: false, terminada_en: null, estado: null, motivo: null, probada_en: null };
   return e;
@@ -103,6 +110,7 @@ export function levantarApiFalsa(estado: { actual: EstadoFalso }, puerto: number
       e.consultas.push(`${req.method} ${ruta}${url.search}`);
       if (e.forzar) return responder(res, e.forzar, { statusCode: e.forzar, message: e.forzar === 403 ? "Rol insuficiente para este endpoint." : "no" });
       if (req.method === "GET" && ruta === "/panel/costos/resumen") return responder(res, 200, e.resumen);
+      if (req.method === "GET" && ruta === "/panel/costos/avisos") return responder(res, 200, { avisos: e.avisos });
       if (req.method === "GET" && ruta === "/panel/costos/topes") return responder(res, 200, e.topes);
       if (req.method === "GET" && ruta === "/panel/costos/clave-ia") return e.clave === "apagada" ? responder(res, 404, { statusCode: 404, message: "Not Found" }) : responder(res, 200, e.clave);
       if (req.method === "GET" && ruta === "/panel/costos/conversaciones") {

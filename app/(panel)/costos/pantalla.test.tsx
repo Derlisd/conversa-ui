@@ -28,7 +28,8 @@ describe("Resumen", () => {
     expect(html).toContain("Sin dato");
     expect(html).toContain("Incluido en tu plan");
     expect(html).toContain("Cuánto debés y a quién");
-    expect(html).toContain("Ya usaste el 80 % de las respuestas incluidas");
+    // Los avisos de gasto los pinta `AvisosDeGasto` (una sola fuente): el resumen no repite el suyo.
+    expect(html).not.toContain("Ya usaste el 80 % de las respuestas incluidas");
     expect(html).toContain('aria-valuenow="85"');
     expect(html).not.toMatch(/US\$ 0|Gs\. 0|>0,00</);
   });

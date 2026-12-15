@@ -111,6 +111,23 @@ test("con una sesión que no es de operador: la lista y la exportación no dan d
   await expect(page.getByText("US$ 3,80")).toHaveCount(0);
 });
 
+test("avisos de gasto: la lista los muestra con enlace y la pestaña de la empresa incluye los de uso interno", async ({ page }) => {
+  await page.goto("/costos-empresas");
+  const lista = page.getByTestId("avisos-del-holding");
+  await expect(lista.getByText("Usó todas las respuestas incluidas en su plan.")).toBeVisible();
+  await expect(lista.getByText("Usó el 80 % del techo interno de gasto de IA.")).toBeVisible();
+  await foto(page, "07-avisos-lista");
+  await lista.getByRole("link", { name: "Acme 1" }).click();
+  await expect(page).toHaveURL(new RegExp(`${DETALLE}$`));
+  const pestana = page.getByTestId("avisos-de-la-empresa");
+  await expect(pestana.getByText("Tiene consumos de IA sin importe este mes")).toBeVisible();
+  await expect(pestana.getByText("techo interno")).toBeVisible();
+  await foto(page, "08-avisos-empresa");
+  estado.actual.avisosHolding = [];
+  await page.goto("/costos-empresas");
+  await expect(page.getByTestId("avisos-del-holding")).toHaveCount(0);
+});
+
 test("el detalle de la empresa: margen sin dato, modelos, habilidad deducida y estimados", async ({ page }) => {
   await page.goto(DETALLE);
   await expect(page.getByRole("heading", { name: "Costos", level: 1 })).toBeVisible();

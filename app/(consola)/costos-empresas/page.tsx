@@ -3,8 +3,9 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Button, PageHeader } from "@/components/ui";
 import { CONFIG_COSTOS_EMPRESAS, mesDeAsuncion } from "@/lib/costos-operador";
-import { leerCostosEmpresas } from "@/lib/costos-operador-servidor";
+import { leerAvisosHolding, leerCostosEmpresas } from "@/lib/costos-operador-servidor";
 import { hrefDeListado, leerConsulta, totalDePaginas } from "@/lib/listado";
+import { AvisosDelHolding } from "./avisos";
 import { Exportacion } from "./exportacion";
 import { SelectorDeMes } from "./selector-mes";
 import { TablaCostosEmpresas } from "./tabla";
@@ -21,7 +22,7 @@ export default async function CostosEmpresas({ searchParams }: { searchParams: P
   const actual = mesDeAsuncion();
   const consulta = leerConsulta(await searchParams, CONFIG_COSTOS_EMPRESAS);
   const mes = consulta.filtros.mes ?? actual;
-  const pagina = await leerCostosEmpresas(consulta, mes);
+  const [pagina, avisos] = await Promise.all([leerCostosEmpresas(consulta, mes), leerAvisosHolding()]);
   // Una página que ya no existe (otra búsqueda, una URL vieja): a la última, no una tabla vacía.
   const ultima = totalDePaginas(pagina.total, consulta.tamanio);
   if (consulta.pagina > ultima) redirect(hrefDeListado("/costos-empresas", consulta, { pagina: ultima }, CONFIG_COSTOS_EMPRESAS));
@@ -40,6 +41,7 @@ export default async function CostosEmpresas({ searchParams }: { searchParams: P
           </>
         }
       />
+      <AvisosDelHolding empresas={avisos} />
       <Exportacion mes={mes} actual={actual} />
       <TablaCostosEmpresas filas={pagina.items} consulta={consulta} total={pagina.total} mes={mes} />
     </div>

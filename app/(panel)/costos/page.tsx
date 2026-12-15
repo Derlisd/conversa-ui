@@ -2,7 +2,8 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { PageHeader } from "@/components/ui";
 import { leerConsultaCostos, mesActual, urlDeCostos } from "@/lib/costos";
-import { leerClaveIa, leerConversacionesCostos, leerResumenCostos, leerTopesCostos } from "@/lib/costos-servidor";
+import { leerAvisosCostos, leerClaveIa, leerConversacionesCostos, leerResumenCostos, leerTopesCostos } from "@/lib/costos-servidor";
+import { AvisosDeGasto } from "./avisos";
 import { ClaveIa } from "./clave-ia";
 import { Resumen, SelectorDeMes, esVacio } from "./resumen";
 import { TablaConversaciones } from "./tabla-conversaciones";
@@ -19,11 +20,13 @@ export default async function Costos({ searchParams }: { searchParams: Promise<R
   await connection();
   const actual = mesActual();
   const consulta = leerConsultaCostos(await searchParams, actual);
-  const [resumen, conversaciones, topes, clave] = await Promise.all([
+  const enCurso = consulta.mes === actual;
+  const [resumen, conversaciones, topes, clave, avisos] = await Promise.all([
     leerResumenCostos(consulta.mes),
     leerConversacionesCostos(consulta),
     leerTopesCostos(),
     leerClaveIa(),
+    enCurso ? leerAvisosCostos() : Promise.resolve([]),
   ]);
   // Una página que ya no existe (otra búsqueda, una URL vieja): se va a la última, no se pinta una tabla vacía.
   const ultima = Math.max(1, Math.ceil(conversaciones.total / consulta.tamanio));
@@ -37,6 +40,7 @@ export default async function Costos({ searchParams }: { searchParams: Promise<R
         descripcion="Cuántas respuestas usaste de tu plan, qué debés a cada proveedor y en qué conversaciones se gastó."
         acciones={<SelectorDeMes mes={consulta.mes} actual={actual} />}
       />
+      <AvisosDeGasto avisos={avisos} />
       <Resumen r={resumen} vacio={vacio} />
       {!vacio ? <TablaConversaciones filas={conversaciones.items} total={conversaciones.total} consulta={consulta} mesActual={actual} /> : null}
       <Topes topes={topes} conClavePropia={clave !== null} />
