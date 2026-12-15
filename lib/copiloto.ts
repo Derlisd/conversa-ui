@@ -81,6 +81,8 @@ export type Sugerencia = { uso_id: string; texto: string; no_verificados: string
 export const TEXTOS = {
   erpNoDisponible: "Datos del ERP no disponibles",
   sinTecho: "Se alcanzó el tope de IA del mes",
+  fueraDelPlan: "El copiloto no está incluido en el plan.",
+  claveRechazada: "La clave propia de IA de la empresa fue rechazada. Un administrador tiene que revisarla en Novasis Conecta.",
   sinAcceso: "Para usar el copiloto, pedile a un administrador que te dé acceso en Novasis Conecta.",
   topeDiario: "Llegaste al máximo de sugerencias de hoy.",
   envioEnCurso: "Ya se está enviando…",
@@ -95,6 +97,7 @@ export const TEXTOS = {
 
 /** El texto que corresponde a una respuesta de error del copiloto (`codigo` del cuerpo y status). */
 export function textoDeErrorCopiloto(status: number, codigo: string | null, porDefecto: string, accion: "contexto" | "enviar" = "contexto"): string {
+  if (status === 404 && codigo === "COPILOTO_FUERA_DEL_PLAN") return TEXTOS.fueraDelPlan;
   // Un 404 al enviar es una conversación que ya no está, no un permiso que falte.
   if (status === 404) return accion === "enviar" ? TEXTOS.noEncontrada : TEXTOS.sinAcceso;
   if (status === 429 && codigo === "TOPE_DIARIO") return TEXTOS.topeDiario;
@@ -103,6 +106,12 @@ export function textoDeErrorCopiloto(status: number, codigo: string | null, porD
   if (status === 409 && codigo === "ENVIO_INCIERTO") return TEXTOS.envioIncierto;
   if (status === 502 && codigo === "ENVIO_FALLIDO") return TEXTOS.envioFallido;
   if (status === 409 && codigo === "SIN_TECHO") return TEXTOS.sinTecho;
+  if (status === 409 && codigo === "CLAVE_IA_RECHAZADA") return TEXTOS.claveRechazada;
   if (status === 409 && codigo === "FUERA_DE_VENTANA") return TEXTOS.fueraDeVentana;
   return porDefecto;
+}
+
+/** Errores que no se arreglan reintentando (el copiloto fuera del plan, la clave propia rechazada): la pantalla deja de ofrecer sugerir. */
+export function esBloqueoCopiloto(status: number, codigo: string | null): boolean {
+  return (status === 404 && codigo === "COPILOTO_FUERA_DEL_PLAN") || (status === 409 && codigo === "CLAVE_IA_RECHAZADA");
 }

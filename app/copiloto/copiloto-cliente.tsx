@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Button, Campo, Nota, Textarea } from "@/components/ui";
 import { abrirEntrar } from "./entrar-popup";
-import { TEXTOS, copiarTexto, parsearContextoChatwoot, textoDeErrorCopiloto, type ContextoChatwoot, type ContextoCopiloto, type Sugerencia } from "@/lib/copiloto";
+import { TEXTOS, copiarTexto, esBloqueoCopiloto, parsearContextoChatwoot, textoDeErrorCopiloto, type ContextoChatwoot, type ContextoCopiloto, type Sugerencia } from "@/lib/copiloto";
 
 type Respuesta<T> = { ok: true; datos: T } | { ok: false; status: number; codigo: string | null };
 
@@ -71,6 +71,8 @@ function PanelCopiloto({ ctx }: { ctx: ContextoChatwoot | null }) {
   const [aviso, setAviso] = useState<{ tono: "ok" | "bad"; texto: string } | null>(null);
   const [confirmando, setConfirmando] = useState(false);
   const [enviando, setEnviando] = useState(false);
+  /** Fuera del plan o clave propia rechazada: pedir otra sugerencia daría el mismo error. */
+  const [bloqueado, setBloqueado] = useState(false);
 
   useEffect(() => {
     if (!ctx) return;
@@ -80,6 +82,7 @@ function PanelCopiloto({ ctx }: { ctx: ContextoChatwoot | null }) {
       if (r.ok) setContexto(r.datos);
       else {
         if (r.status === 401) setSinSesion(true);
+        if (esBloqueoCopiloto(r.status, r.codigo)) setBloqueado(true);
         setErrorContexto(textoDeErrorCopiloto(r.status, r.codigo, "No pudimos cargar los datos del cliente."));
       }
     });
@@ -102,6 +105,7 @@ function PanelCopiloto({ ctx }: { ctx: ContextoChatwoot | null }) {
       return;
     }
     if (r.status === 401) setSinSesion(true);
+    if (esBloqueoCopiloto(r.status, r.codigo)) setBloqueado(true);
     setErrorSugerencia(textoDeErrorCopiloto(r.status, r.codigo, TEXTOS.falloLlm));
   };
 
@@ -239,7 +243,7 @@ function PanelCopiloto({ ctx }: { ctx: ContextoChatwoot | null }) {
             <Textarea rows={2} maxLength={300} value={indicacion} onChange={(e) => setIndicacion(e.target.value)} />
           </Campo>
           <div>
-            <Button type="button" onClick={sugerir} disabled={generando}>
+            <Button type="button" onClick={sugerir} disabled={generando || bloqueado}>
               {generando ? "Pensando…" : "Sugerir respuesta"}
             </Button>
           </div>

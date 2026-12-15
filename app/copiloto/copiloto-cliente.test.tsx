@@ -82,6 +82,12 @@ describe("CopilotoCliente", () => {
     expect(await screen.findByText("Para usar el copiloto, pedile a un administrador que te dé acceso en Novasis Conecta.")).toBeInTheDocument();
   });
 
+  it("404 por fuera del plan: lo dice y no ofrece sugerir", async () => {
+    await montar({ status: 404, cuerpo: { codigo: "COPILOTO_FUERA_DEL_PLAN" } });
+    expect(await screen.findByText("El copiloto no está incluido en el plan.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sugerir respuesta" })).toBeDisabled();
+  });
+
   it("avisa cuando el ERP no está disponible y cuando se alcanzó el tope de IA", async () => {
     await montar({ ...CONTEXTO, erp: null, aviso: "ERP_NO_DISPONIBLE" });
     expect(await screen.findByText("Datos del ERP no disponibles")).toBeInTheDocument();
@@ -137,6 +143,13 @@ describe("CopilotoCliente", () => {
     it("el tope diario y el error del modelo tienen su texto", async () => {
       await sugerir({ codigo: "TOPE_DIARIO" }, 429);
       expect(await screen.findByText("Llegaste al máximo de sugerencias de hoy.")).toBeInTheDocument();
+    });
+
+    it("clave propia rechazada: mensaje claro, sin «Probar de nuevo» y sin volver a pedir", async () => {
+      await sugerir({ codigo: "CLAVE_IA_RECHAZADA" }, 409);
+      expect(await screen.findByText(/clave propia de IA/)).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Probar de nuevo" })).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Sugerir respuesta" })).toBeDisabled();
     });
 
     it("un error del modelo ofrece «Probar de nuevo»", async () => {

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { TEXTOS, copiarTexto, parsearContextoChatwoot, textoDeErrorCopiloto } from "./copiloto";
+import { TEXTOS, copiarTexto, esBloqueoCopiloto, parsearContextoChatwoot, textoDeErrorCopiloto } from "./copiloto";
 
 const ORIGEN = "https://chat.example.com";
 const evento = (data: unknown, origin = ORIGEN) => new MessageEvent("message", { data, origin });
@@ -61,6 +61,19 @@ describe("textoDeErrorCopiloto", () => {
   it("un 429 sin código pide esperar; con TOPE_DIARIO, el tope", () => {
     expect(textoDeErrorCopiloto(429, null, "x")).toBe(TEXTOS.espera);
     expect(textoDeErrorCopiloto(429, "TOPE_DIARIO", "x")).toBe(TEXTOS.topeDiario);
+  });
+  it("fuera del plan (404 con su código) y clave propia rechazada (409) tienen su texto", () => {
+    expect(textoDeErrorCopiloto(404, "COPILOTO_FUERA_DEL_PLAN", "x")).toBe("El copiloto no está incluido en el plan.");
+    expect(textoDeErrorCopiloto(409, "CLAVE_IA_RECHAZADA", "x")).toBe(TEXTOS.claveRechazada);
+    expect(TEXTOS.claveRechazada).toMatch(/clave propia de IA/);
+    expect(TEXTOS.claveRechazada).not.toMatch(/token|inferencia/i);
+  });
+  it("esBloqueoCopiloto: solo lo que no se arregla reintentando", () => {
+    expect(esBloqueoCopiloto(404, "COPILOTO_FUERA_DEL_PLAN")).toBe(true);
+    expect(esBloqueoCopiloto(409, "CLAVE_IA_RECHAZADA")).toBe(true);
+    expect(esBloqueoCopiloto(404, null)).toBe(false);
+    expect(esBloqueoCopiloto(502, null)).toBe(false);
+    expect(esBloqueoCopiloto(409, "ENVIO_EN_CURSO")).toBe(false);
   });
   it("errores de «Enviar»: en curso, fallido e incierto", () => {
     expect(textoDeErrorCopiloto(409, "ENVIO_EN_CURSO", "x", "enviar")).toBe("Ya se está enviando…");
