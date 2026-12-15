@@ -22,7 +22,9 @@ export default async function CostosEmpresas({ searchParams }: { searchParams: P
   const actual = mesDeAsuncion();
   const consulta = leerConsulta(await searchParams, CONFIG_COSTOS_EMPRESAS);
   const mes = consulta.filtros.mes ?? actual;
-  const [pagina, avisos] = await Promise.all([leerCostosEmpresas(consulta, mes), leerAvisosHolding()]);
+  const pagina = await leerCostosEmpresas(consulta, mes);
+  // Los avisos son de las empresas de esta página: una consulta por página, nunca una por empresa.
+  const avisos = await leerAvisosHolding(pagina.items.map((f) => f.tenant_id));
   // Una página que ya no existe (otra búsqueda, una URL vieja): a la última, no una tabla vacía.
   const ultima = totalDePaginas(pagina.total, consulta.tamanio);
   if (consulta.pagina > ultima) redirect(hrefDeListado("/costos-empresas", consulta, { pagina: ultima }, CONFIG_COSTOS_EMPRESAS));

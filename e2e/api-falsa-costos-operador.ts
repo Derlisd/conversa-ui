@@ -156,7 +156,10 @@ export function levantarApiOperador(estado: { actual: EstadoOperador }, puerto: 
         f = [...f].sort((a, b) => dir * (orden === "usadas" ? a.usadas - b.usadas : orden === "alerta" ? (a.alerta ?? 0) - (b.alerta ?? 0) : a.nombre.localeCompare(b.nombre)));
         return responder(res, 200, pagina(f));
       }
-      if (req.method === "GET" && ruta === "/operador/costos/avisos") return responder(res, 200, { empresas: e.avisosHolding });
+      if (req.method === "GET" && ruta === "/operador/costos/avisos") {
+        const ids = (q.get("tenant_ids") ?? "").split(",");
+        return responder(res, 200, { empresas: e.avisosHolding.filter((x) => ids.includes(x.tenant_id)) });
+      }
       m0 = /^\/operador\/empresas\/([0-9a-f-]{36})\/costos\/avisos$/.exec(ruta);
       if (req.method === "GET" && m0) return m0[1] === EMPRESA ? responder(res, 200, { avisos: e.avisosEmpresa }) : responder(res, 404, { statusCode: 404, message: "Not Found" });
       if (req.method === "GET" && ruta === "/operador/costos/exportar.csv") {

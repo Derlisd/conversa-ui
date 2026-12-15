@@ -43,9 +43,11 @@ export function leerFaltantes(mes: string, q: string, pagina: number, tamanio: n
   return leerColeccionDeOperador<Pagina<FaltanteTarifa>>(`/operador/tarifas/faltantes?${p}`);
 }
 
-/** Empresas con avisos de gasto vigentes este mes (incluye los de uso interno). */
-export async function leerAvisosHolding(): Promise<AvisosDeEmpresa[]> {
-  return (await leerColeccionDeOperador<{ empresas: AvisosDeEmpresa[] }>("/operador/costos/avisos")).empresas;
+/** Avisos de gasto vigentes (incluye los de uso interno) de las empresas de la página que se está mirando (hasta 100). */
+export async function leerAvisosHolding(tenantIds: string[]): Promise<AvisosDeEmpresa[]> {
+  if (tenantIds.length === 0) return [];
+  const p = new URLSearchParams({ tenant_ids: tenantIds.join(",") });
+  return (await leerColeccionDeOperador<{ empresas: AvisosDeEmpresa[] }>(`/operador/costos/avisos?${p}`)).empresas;
 }
 
 export async function leerAvisosDeEmpresa(tenantId: string): Promise<AvisoGasto[]> {

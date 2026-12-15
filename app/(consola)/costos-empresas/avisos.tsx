@@ -14,12 +14,12 @@ export function AvisosDeLaEmpresa({ avisos }: { avisos: AvisoGasto[] }) {
   );
 }
 
-/** Avisos de todas las empresas en `/costos-empresas`: una nota por empresa con sus avisos vigentes, con enlace a su pestaña de costos. */
+/** Avisos de las empresas de la página de `/costos-empresas`: una nota por empresa con sus avisos vigentes, con enlace a su pestaña de costos. */
 export function AvisosDelHolding({ empresas }: { empresas: AvisosDeEmpresa[] }) {
   if (empresas.length === 0) return null;
   return (
     <section aria-label="Avisos de gasto" className="flex flex-col gap-2" data-testid="avisos-del-holding">
-      <h2 className="text-sm font-semibold">Avisos de gasto de este mes</h2>
+      <h2 className="text-sm font-semibold">Avisos de gasto de este mes <span className="font-normal text-muted-foreground">(de las empresas de esta página)</span></h2>
       {empresas.map((e) => {
         const peor = e.avisos.some((a) => a.umbral === 100) ? 100 : 80;
         return (

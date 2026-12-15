@@ -119,6 +119,7 @@ test("avisos de gasto: la lista los muestra con enlace y la pestaña de la empre
   await foto(page, "07-avisos-lista");
   await lista.getByRole("link", { name: "Acme 1" }).click();
   await expect(page).toHaveURL(new RegExp(`${DETALLE}$`));
+  expect(estado.actual.consultas.filter((c) => c.includes("/operador/costos/avisos?"))).toHaveLength(1);
   const pestana = page.getByTestId("avisos-de-la-empresa");
   await expect(pestana.getByText("Tiene consumos de IA sin importe este mes")).toBeVisible();
   await expect(pestana.getByText("techo interno")).toBeVisible();
