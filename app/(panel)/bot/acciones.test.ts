@@ -62,6 +62,21 @@ describe("guardarBotAction", () => {
     await guardarBotAction({}, form([]));
     expect(JSON.parse(mocks.apiFetch.mock.calls[1][1].body)).not.toHaveProperty("max_pedidos_24h");
   });
+  it("el máximo de fotos viaja como número (0 incluido) y, si el formulario no lo manda (API vieja), no viaja", async () => {
+    mocks.apiFetch.mockResolvedValue({});
+    await guardarBotAction({}, form([["max_fotos", "3"]]));
+    expect(JSON.parse(mocks.apiFetch.mock.calls[0][1].body).max_fotos).toBe(3);
+    await guardarBotAction({}, form([["max_fotos", "0"]]));
+    expect(JSON.parse(mocks.apiFetch.mock.calls[1][1].body).max_fotos).toBe(0);
+    await guardarBotAction({}, form([]));
+    expect(JSON.parse(mocks.apiFetch.mock.calls[2][1].body)).not.toHaveProperty("max_fotos");
+  });
+  it.each(["6", "-1", "2.5", "abc", ""])("rechaza el máximo de fotos «%s» con el texto de la API, sin llamar a la API", async (valor) => {
+    mocks.apiFetch.mockClear();
+    const r = await guardarBotAction({}, form([["max_fotos", valor]]));
+    expect(r.error).toBe("El máximo de fotos por respuesta debe ser un número entero entre 0 y 5.");
+    expect(mocks.apiFetch).not.toHaveBeenCalled();
+  });
   it("los datos que pide al cliente viajan completos si el formulario los trae, y si no, no viajan", async () => {
     mocks.apiFetch.mockResolvedValue({});
     await guardarBotAction({}, form([["dc_cedula", "on"], ["dc_factura", "preguntar"], ["dc_ubicacion", "obligatoria"]]));

@@ -6,7 +6,7 @@ import { DATOS_CLIENTE_POR_DEFECTO, DIAS_DEL_BOT, PAGO_SUGERIDO_POR_DEFECTO, RUB
 import type { BotDelPanel, MedioDePagoDeLaTienda, MetodoOnlineDelBot, DiaDelBot, FacturaDelBot, UbicacionDelBot, HerramientaDelBot, PlantillaDelBot, RubroDelBot } from "@/lib/panel";
 import { HabilidadesBot } from "@/componentes/habilidades-bot";
 import type { EstadoBot } from "@/lib/bot-cuerpo";
-import { MAX_INFORMACION, MAX_INSTRUCCIONES, MAX_PEDIDOS_24H, MENSAJE_TOPE_PEDIDOS, METODOS_ONLINE_DEL_BOT, MIN_PEDIDOS_24H, PEDIDOS_24H_POR_DEFECTO, leerTopePedidos } from "@/lib/bot-limites";
+import { MAX_INFORMACION, MAX_INSTRUCCIONES, MAX_PEDIDOS_24H, MENSAJE_TOPE_PEDIDOS, METODOS_ONLINE_DEL_BOT, MIN_PEDIDOS_24H, PEDIDOS_24H_POR_DEFECTO, FOTOS_POR_DEFECTO, FOTOS_SUGERIDAS, MAX_FOTOS, MENSAJE_MAX_FOTOS, MIN_FOTOS, leerMaxFotos, leerTopePedidos } from "@/lib/bot-limites";
 
 const NOMBRE_DEL_DIA: Record<DiaDelBot, string> = { lun: "Lunes", mar: "Martes", mie: "Miércoles", jue: "Jueves", vie: "Viernes", sab: "Sábado", dom: "Domingo" };
 
@@ -48,6 +48,10 @@ export function FormularioBot({ bot, plantillas, pagos, avisoSinErp, guardar }: 
   const [informacion, setInformacion] = useState(bot.informacion);
   const [prendidas, setPrendidas] = useState<string[]>(bot.herramientas);
   const [tope, setTope] = useState(String(bot.max_pedidos_24h ?? PEDIDOS_24H_POR_DEFECTO));
+  // Una API vieja no manda `max_fotos`: el campo no se muestra y no se envía.
+  const traeFotos = bot.max_fotos !== undefined;
+  const [fotos, setFotos] = useState(String(bot.max_fotos ?? FOTOS_POR_DEFECTO));
+  const [errorFotos, setErrorFotos] = useState<string | null>(null);
   // Una API vieja no manda `datos_cliente`: se muestran los valores por defecto y el formulario no los envía.
   const trae = bot.datos_cliente !== undefined;
   const dc = { ...DATOS_CLIENTE_POR_DEFECTO, ...bot.datos_cliente };
@@ -103,6 +107,9 @@ export function FormularioBot({ bot, plantillas, pagos, avisoSinErp, guardar }: 
     if (leerTopePedidos(tope) === null) {
       e.preventDefault();
       setErrorTope(MENSAJE_TOPE_PEDIDOS);
+    } else if (traeFotos && leerMaxFotos(fotos) === null) {
+      e.preventDefault();
+      setErrorFotos(MENSAJE_MAX_FOTOS);
     }
   };
   const interruptor = (h: HerramientaDelBot) => {
@@ -270,6 +277,37 @@ export function FormularioBot({ bot, plantillas, pagos, avisoSinErp, guardar }: 
           </Campo>
         </CardContent>
       </Card>
+
+      {traeFotos ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Fotos de productos</CardTitle>
+            <CardDescription>Cuántas fotos de productos puede mandar el bot en cada respuesta.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Campo
+              etiqueta="Fotos de productos por respuesta"
+              ayuda={`Cada foto es un mensaje más. Te sugerimos ${FOTOS_SUGERIDAS}. Con 0, el bot no manda fotos.`}
+              error={errorFotos}
+              className="max-w-xs"
+            >
+              <Input
+                type="number"
+                inputMode="numeric"
+                name="max_fotos"
+                min={MIN_FOTOS}
+                max={MAX_FOTOS}
+                step={1}
+                value={fotos}
+                onChange={(e) => {
+                  setFotos(e.target.value);
+                  setErrorFotos(null);
+                }}
+              />
+            </Campo>
+          </CardContent>
+        </Card>
+      ) : null}
 
       <Card>
         <CardHeader>

@@ -10,6 +10,9 @@ export type EstadoBotFalso = {
   conHabilidades: boolean;
   /** Simula el control de cifras por debajo de «Aplicar». */
   validadorBajo: boolean;
+  /** Falso: simula una API anterior a B14 (sin `max_fotos`). */
+  conMaxFotos: boolean;
+  maxFotos: number;
   escrituras: unknown[];
 };
 
@@ -17,6 +20,8 @@ export const estadoBotInicial = (): EstadoBotFalso => ({
   habilidades: { condiciones_comerciales: { activa: false, libertad: "INFORMA" }, cuotas: { activa: false, libertad: "INFORMA" } },
   conHabilidades: true,
   validadorBajo: false,
+  conMaxFotos: true,
+  maxFotos: 5,
   escrituras: [],
 });
 
@@ -26,7 +31,7 @@ const NOMBRES: Record<string, string> = { condiciones_comerciales: "Condiciones 
 function vista(e: EstadoBotFalso) {
   const base = {
     activo: true, rubro: "COMERCIO", instrucciones: "", informacion: "", horario: {}, herramientas: [], herramientas_disponibles: [],
-    erp_vinculado: false, max_pedidos_24h: 3,
+    erp_vinculado: false, max_pedidos_24h: 3, ...(e.conMaxFotos ? { max_fotos: e.maxFotos } : {}),
   };
   if (!e.conHabilidades) return base;
   const disponibles = Object.keys(LIBERTADES).map((clave) => ({
@@ -55,8 +60,12 @@ export function levantarApiBotFalsa(estado: { actual: EstadoBotFalso }, puerto: 
       if (ruta === "/panel/bot" && req.method === "PUT") {
         const trozos: Buffer[] = [];
         for await (const t of req) trozos.push(t as Buffer);
-        const cuerpo = JSON.parse(Buffer.concat(trozos).toString("utf8")) as { habilidades?: Record<string, { activa?: boolean; libertad?: string }> };
+        const cuerpo = JSON.parse(Buffer.concat(trozos).toString("utf8")) as { habilidades?: Record<string, { activa?: boolean; libertad?: string }>; max_fotos?: number };
         e.escrituras.push(cuerpo);
+        if (cuerpo.max_fotos !== undefined) {
+          if (!Number.isInteger(cuerpo.max_fotos) || cuerpo.max_fotos < 0 || cuerpo.max_fotos > 5) return responder(400, { message: "El máximo de fotos por respuesta debe ser un número entero entre 0 y 5." });
+          e.maxFotos = cuerpo.max_fotos;
+        }
         const nuevas = { ...e.habilidades };
         for (const [k, h] of Object.entries(cuerpo.habilidades ?? {})) {
           if (!LIBERTADES[k]) return responder(400, { message: "Habilidad desconocida." });

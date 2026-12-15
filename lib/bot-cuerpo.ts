@@ -1,7 +1,7 @@
 import { texto } from "@/lib/formulario";
 import { DIAS_DEL_BOT, HABILIDAD_REQUERIDA, LIBERTADES_DEL_BOT, RUBROS_DEL_BOT } from "@/lib/bot-constantes";
 import type { DatosClienteDelBot, FacturaDelBot, HorarioDelBot, PagoSugeridoDelBot, RubroDelBot, UbicacionDelBot } from "@/lib/panel";
-import { FACTURAS_DEL_BOT, MAX_INFORMACION, METODOS_ONLINE_DEL_BOT, MAX_INSTRUCCIONES, MENSAJE_TOPE_PEDIDOS, UBICACIONES_DEL_BOT, leerTopePedidos } from "@/lib/bot-limites";
+import { FACTURAS_DEL_BOT, MAX_INFORMACION, METODOS_ONLINE_DEL_BOT, MAX_INSTRUCCIONES, MENSAJE_MAX_FOTOS, MENSAJE_TOPE_PEDIDOS, UBICACIONES_DEL_BOT, leerMaxFotos, leerTopePedidos } from "@/lib/bot-limites";
 
 /**
  * Lo que comparten las acciones que guardan el bot (la del panel y la de la consola del operador): leer el formulario, validarlo y
@@ -9,6 +9,7 @@ import { FACTURAS_DEL_BOT, MAX_INFORMACION, METODOS_ONLINE_DEL_BOT, MAX_INSTRUCC
  * - Un día marcado «Cerrado» (o sin horas) no viaja en el horario: la API entiende "ausente" como cerrado.
  * - Las herramientas viajan como lista de nombres (`herramienta`); una no disponible pero prendida llega por un campo oculto y se conserva.
  * - El tope de pedidos por cliente es opcional en la API: si el formulario no lo manda, no viaja y se conserva el actual.
+ * - El máximo de fotos por respuesta (`max_fotos`, 0 a 5) también es opcional: una API vieja no lo manda, el formulario no lo trae y entonces no viaja.
  * - Los datos que pide al cliente (`datos_cliente`) viajan completos sólo si el formulario los trae (`dc_factura`/`dc_ubicacion`); una API vieja no los manda y entonces no se envían.
  * - Las habilidades (`hab_<clave>_libertad` y `hab_<clave>_activa`) viajan completas sólo si el formulario las trae: una API vieja no manda `habilidades_disponibles` y entonces no se envían.
  * - El pago sugerido (`pago_medio`/`pago_metodo`, vacío = ninguno) viaja completo sólo si el formulario lo trae.
@@ -37,6 +38,13 @@ export function armarCuerpoBot(formData: FormData): { error: string; campo?: "ha
     const n = leerTopePedidos(textoTope);
     if (n === null) return { error: MENSAJE_TOPE_PEDIDOS };
     tope = n;
+  }
+  const textoFotos = formData.get("max_fotos");
+  let maxFotos: number | undefined;
+  if (typeof textoFotos === "string") {
+    const n = leerMaxFotos(textoFotos);
+    if (n === null) return { error: MENSAJE_MAX_FOTOS };
+    maxFotos = n;
   }
   let datosCliente: DatosClienteDelBot | undefined;
   const factura = formData.get("dc_factura");
@@ -75,7 +83,7 @@ export function armarCuerpoBot(formData: FormData): { error: string; campo?: "ha
     if (rangos.length) horario[dia] = rangos;
   }
 
-  return { cuerpo: { activo: formData.get("activo") !== null, rubro, instrucciones, informacion, horario, herramientas, ...(tope === undefined ? {} : { max_pedidos_24h: tope }), ...(datosCliente ? { datos_cliente: datosCliente } : {}), ...(pagoSugerido ? { pago_sugerido: pagoSugerido } : {}), ...(habilidades.valor ? { habilidades: habilidades.valor } : {}) } };
+  return { cuerpo: { activo: formData.get("activo") !== null, rubro, instrucciones, informacion, horario, herramientas, ...(tope === undefined ? {} : { max_pedidos_24h: tope }), ...(maxFotos === undefined ? {} : { max_fotos: maxFotos }), ...(datosCliente ? { datos_cliente: datosCliente } : {}), ...(pagoSugerido ? { pago_sugerido: pagoSugerido } : {}), ...(habilidades.valor ? { habilidades: habilidades.valor } : {}) } };
 }
 
 type HabilidadesDelCuerpo = Record<string, { activa: boolean; libertad: string }>;

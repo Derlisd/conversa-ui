@@ -41,6 +41,16 @@ describe("pantalla Bot", () => {
     html = await render();
     expect(html).toMatch(/<input[^>]*name="max_pedidos_24h"[^>]*value="7"/);
   });
+  it("muestra el máximo de fotos con su sugerencia; sin el campo en la respuesta (API vieja) no muestra nada", async () => {
+    mocks.leerPlantillasDelBot.mockResolvedValue({});
+    let html = await render();
+    expect(html).not.toContain("max_fotos");
+    mocks.leerMiBot.mockResolvedValue({ ...BOT, max_fotos: 4 });
+    html = await render();
+    expect(html).toContain("Fotos de productos por respuesta");
+    expect(html).toContain("Cada foto es un mensaje más");
+    expect(html).toMatch(/<input[^>]*name="max_fotos"[^>]*value="4"/);
+  });
   it("muestra «Datos que pide al cliente» con sus valores y los campos ocultos; sin el campo en la respuesta no los envía", async () => {
     mocks.leerPlantillasDelBot.mockResolvedValue({});
     mocks.leerMiBot.mockResolvedValue({ ...BOT, datos_cliente: { cedula: true, factura: "preguntar", ubicacion: "pedir" } });

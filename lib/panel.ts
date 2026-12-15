@@ -171,6 +171,8 @@ export type BotDelPanel = {
   erp_vinculado: boolean;
   /** Pedidos por cliente en 24 h por el chat (1–20). Una API vieja no lo manda: se toma como 3. */
   max_pedidos_24h?: number;
+  /** Fotos de productos por respuesta (0–5). Una API vieja no lo manda: no se muestra el campo y no se envía. */
+  max_fotos?: number;
   /** Qué datos pide el bot al cliente nuevo. Una API vieja no lo manda: se toma el valor por defecto y no se envía. */
   datos_cliente?: DatosClienteDelBot;
   /** Medio de pago (y forma online) que el bot recomienda. Una API vieja no lo manda: se toma «ninguno» y no se envía. */

@@ -72,11 +72,42 @@ test("el requisito del control de cifras se muestra", async ({ page }) => {
 
 test("API vieja: sin tarjeta y sin el campo en el PUT", async ({ page }) => {
   estado.actual.conHabilidades = false;
+  estado.actual.conMaxFotos = false;
   await page.goto("/bot");
   await expect(page.getByText("Compras", { exact: true })).toBeVisible();
   await expect(page.getByText("Habilidades", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Guardar cambios" }).click();
   await expect(page.getByText("Cambios guardados.")).toBeVisible();
   expect(estado.actual.escrituras.at(-1)).not.toHaveProperty("habilidades");
+  expect(estado.actual.escrituras.at(-1)).not.toHaveProperty("max_fotos");
+  await expect(page.getByText("Fotos de productos por respuesta")).toHaveCount(0);
   await foto(page, "05-api-vieja");
+});
+
+test("máximo de fotos: se ve con la sugerencia, un valor inválido no se envía, y 3 y 0 se guardan y persisten", async ({ page }) => {
+  await page.goto("/bot");
+  const campo = page.getByLabel("Fotos de productos por respuesta");
+  await expect(campo).toHaveValue("5");
+  await expect(page.getByText("Cada foto es un mensaje más. Te sugerimos 3.")).toBeVisible();
+  await foto(page, "06-fotos-por-defecto");
+
+  await campo.fill("9");
+  await page.getByRole("button", { name: "Guardar cambios" }).click();
+  await expect(page.getByText("El máximo de fotos por respuesta debe ser un número entero entre 0 y 5.")).toBeVisible();
+  expect(estado.actual.escrituras).toHaveLength(0);
+  await foto(page, "07-fotos-invalido");
+
+  await campo.fill("3");
+  await page.getByRole("button", { name: "Guardar cambios" }).click();
+  await expect(page.getByText("Cambios guardados.")).toBeVisible();
+  expect(estado.actual.escrituras.at(-1)).toMatchObject({ max_fotos: 3 });
+  await page.reload();
+  await expect(page.getByLabel("Fotos de productos por respuesta")).toHaveValue("3");
+  await foto(page, "08-fotos-guardado");
+
+  await page.getByLabel("Fotos de productos por respuesta").fill("0");
+  await page.getByRole("button", { name: "Guardar cambios" }).click();
+  await expect(page.getByText("Cambios guardados.")).toBeVisible();
+  expect(estado.actual.escrituras.at(-1)).toMatchObject({ max_fotos: 0 });
+  expect(estado.actual.maxFotos).toBe(0);
 });
