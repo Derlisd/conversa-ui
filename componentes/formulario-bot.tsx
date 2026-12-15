@@ -4,6 +4,7 @@ import { useActionState, useLayoutEffect, useRef, useState, useSyncExternalStore
 import { Button, Campo, Card, CardContent, CardDescription, CardHeader, CardTitle, Input, Label, Nota, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Switch, Textarea } from "@/components/ui";
 import { DATOS_CLIENTE_POR_DEFECTO, DIAS_DEL_BOT, PAGO_SUGERIDO_POR_DEFECTO, RUBROS_DEL_BOT } from "@/lib/bot-constantes";
 import type { BotDelPanel, MedioDePagoDeLaTienda, MetodoOnlineDelBot, DiaDelBot, FacturaDelBot, UbicacionDelBot, HerramientaDelBot, PlantillaDelBot, RubroDelBot } from "@/lib/panel";
+import { HabilidadesBot } from "@/componentes/habilidades-bot";
 import type { EstadoBot } from "@/lib/bot-cuerpo";
 import { MAX_INFORMACION, MAX_INSTRUCCIONES, MAX_PEDIDOS_24H, MENSAJE_TOPE_PEDIDOS, METODOS_ONLINE_DEL_BOT, MIN_PEDIDOS_24H, PEDIDOS_24H_POR_DEFECTO, leerTopePedidos } from "@/lib/bot-limites";
 
@@ -238,6 +239,8 @@ export function FormularioBot({ bot, plantillas, pagos, avisoSinErp, guardar }: 
           {bot.herramientas_disponibles.length === 0 ? <p className="text-sm text-muted-foreground">Todavía no hay herramientas para este bot.</p> : null}
         </CardContent>
       </Card>
+
+      {bot.habilidades_disponibles ? <HabilidadesBot disponibles={bot.habilidades_disponibles} guardadas={bot.habilidades} /> : null}
 
       <Card>
         <CardHeader>

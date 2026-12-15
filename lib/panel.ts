@@ -175,6 +175,18 @@ export type BotDelPanel = {
   datos_cliente?: DatosClienteDelBot;
   /** Medio de pago (y forma online) que el bot recomienda. Una API vieja no lo manda: se toma «ninguno» y no se envía. */
   pago_sugerido?: PagoSugeridoDelBot;
+  /** Lo que el bot puede hacer con cada habilidad. Una API vieja no lo manda. */
+  habilidades?: HabilidadesGuardadas;
+  /** Habilidades configurables, con el requisito que falta. Una API vieja no lo manda: no se muestra nada y no se envía `habilidades`. */
+  habilidades_disponibles?: HabilidadDelBot[];
+};
+export type LibertadDelBot = "INFORMA" | "PROPONE" | "HACE";
+export type HabilidadesGuardadas = Record<string, { activa: boolean; libertad: LibertadDelBot }>;
+export type HabilidadDelBot = {
+  clave: string;
+  nombre: string;
+  libertades: LibertadDelBot[];
+  falta: { codigo: "REQUIERE_HABILIDAD" | "VALIDADOR_LIMITADO" | "VALIDADOR_BAJO"; mensaje: string } | null;
 };
 export type FacturaDelBot = "si_pide" | "preguntar";
 export type UbicacionDelBot = "no" | "pedir" | "obligatoria";

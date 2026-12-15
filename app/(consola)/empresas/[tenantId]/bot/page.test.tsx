@@ -44,4 +44,19 @@ describe("pestaña Bot de la empresa", () => {
     mocks.leerPlantillas.mockRejectedValue(new Error("x"));
     expect(await render()).toContain("Kiosco Demo");
   });
+  it("con habilidades_disponibles muestra las tarjetas y los campos; una API vieja no muestra nada ni envía el campo", async () => {
+    mocks.leerBot.mockResolvedValue({ ...BOT, habilidades: { condiciones_comerciales: { activa: true, libertad: "HACE" }, cuotas: { activa: false, libertad: "INFORMA" } }, habilidades_disponibles: [
+      { clave: "condiciones_comerciales", nombre: "Condiciones comerciales", libertades: ["INFORMA", "HACE"], falta: null },
+      { clave: "cuotas", nombre: "Cuotas", libertades: ["INFORMA", "PROPONE"], falta: null },
+    ] });
+    let html = await render();
+    expect(html).toContain("Habilidades");
+    expect(html).toContain("Lo hace");
+    expect(html).toMatch(/<input[^>]*name="hab_condiciones_comerciales_libertad"[^>]*value="HACE"/);
+    expect(html).toContain('name="hab_cuotas_libertad"');
+    mocks.leerBot.mockResolvedValue(BOT);
+    html = await render();
+    expect(html).not.toContain("Habilidades");
+    expect(html).not.toContain('name="hab_');
+  });
 });

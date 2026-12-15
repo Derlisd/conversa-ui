@@ -124,4 +124,26 @@ describe("guardarBotAction", () => {
     expect((await guardarBotAction({}, form([["pago_medio", "m1"], ["pago_metodo", "cheque"]]))).error).toBeDefined();
     expect(mocks.apiFetch).not.toHaveBeenCalled();
   });
+  it("las habilidades viajan con activa y libertad sólo si el formulario las trae; sin ellas no viajan", async () => {
+    mocks.apiFetch.mockResolvedValue({});
+    await guardarBotAction({}, form([["hab_condiciones_comerciales_activa", "on"], ["hab_condiciones_comerciales_libertad", "HACE"], ["hab_cuotas_libertad", "PROPONE"]]));
+    expect(JSON.parse(mocks.apiFetch.mock.calls[0][1].body).habilidades).toEqual({ condiciones_comerciales: { activa: true, libertad: "HACE" }, cuotas: { activa: false, libertad: "PROPONE" } });
+    await guardarBotAction({}, form([["instrucciones", ""]]));
+    expect(JSON.parse(mocks.apiFetch.mock.calls[1][1].body)).not.toHaveProperty("habilidades");
+  });
+  it("rechaza una libertad desconocida, cuotas sin condiciones y cuotas en «Lo hace», sin llamar a la API", async () => {
+    mocks.apiFetch.mockClear();
+    expect((await guardarBotAction({}, form([["hab_condiciones_comerciales_libertad", "XX"]]))).error).toBeDefined();
+    expect((await guardarBotAction({}, form([["hab_cuotas_activa", "on"], ["hab_cuotas_libertad", "PROPONE"]]))).error).toContain("Condiciones comerciales");
+    expect((await guardarBotAction({}, form([["hab_condiciones_comerciales_activa", "on"], ["hab_condiciones_comerciales_libertad", "INFORMA"], ["hab_cuotas_activa", "on"], ["hab_cuotas_libertad", "HACE"]]))).error).toBeDefined();
+    expect(mocks.apiFetch).not.toHaveBeenCalled();
+  });
+  it("la consola y el panel arman el mismo cuerpo", async () => {
+    const { armarCuerpoBot } = await import("@/lib/bot-cuerpo");
+    const campos: [string, string][] = [["activo", "on"], ["hab_condiciones_comerciales_activa", "on"], ["hab_condiciones_comerciales_libertad", "INFORMA"], ["hab_cuotas_libertad", "INFORMA"]];
+    mocks.apiFetch.mockResolvedValue({});
+    await guardarBotAction({}, form(campos));
+    const armado = armarCuerpoBot(form(campos));
+    expect("cuerpo" in armado && JSON.parse(mocks.apiFetch.mock.calls.at(-1)![1].body)).toEqual("cuerpo" in armado && armado.cuerpo);
+  });
 });

@@ -1,5 +1,5 @@
 import { texto } from "@/lib/formulario";
-import { DIAS_DEL_BOT, RUBROS_DEL_BOT } from "@/lib/bot-constantes";
+import { DIAS_DEL_BOT, HABILIDAD_REQUERIDA, LIBERTADES_DEL_BOT, RUBROS_DEL_BOT } from "@/lib/bot-constantes";
 import type { DatosClienteDelBot, FacturaDelBot, HorarioDelBot, PagoSugeridoDelBot, RubroDelBot, UbicacionDelBot } from "@/lib/panel";
 import { FACTURAS_DEL_BOT, MAX_INFORMACION, METODOS_ONLINE_DEL_BOT, MAX_INSTRUCCIONES, MENSAJE_TOPE_PEDIDOS, UBICACIONES_DEL_BOT, leerTopePedidos } from "@/lib/bot-limites";
 
@@ -10,6 +10,7 @@ import { FACTURAS_DEL_BOT, MAX_INFORMACION, METODOS_ONLINE_DEL_BOT, MAX_INSTRUCC
  * - Las herramientas viajan como lista de nombres (`herramienta`); una no disponible pero prendida llega por un campo oculto y se conserva.
  * - El tope de pedidos por cliente es opcional en la API: si el formulario no lo manda, no viaja y se conserva el actual.
  * - Los datos que pide al cliente (`datos_cliente`) viajan completos sólo si el formulario los trae (`dc_factura`/`dc_ubicacion`); una API vieja no los manda y entonces no se envían.
+ * - Las habilidades (`hab_<clave>_libertad` y `hab_<clave>_activa`) viajan completas sólo si el formulario las trae: una API vieja no manda `habilidades_disponibles` y entonces no se envían.
  * - El pago sugerido (`pago_medio`/`pago_metodo`, vacío = ninguno) viaja completo sólo si el formulario lo trae.
  */
 export type EstadoBot = { error?: string; guardado?: boolean };
@@ -47,6 +48,8 @@ export function armarCuerpoBot(formData: FormData): { error: string } | { cuerpo
     if (metodoTexto !== "" && !(METODOS_ONLINE_DEL_BOT as readonly string[]).includes(metodoTexto)) return { error: "Elegí una forma de pago online válida." };
     pagoSugerido = { medio_id: pagoMedio === "" ? null : pagoMedio, metodo: pagoMedio === "" || metodoTexto === "" ? null : (metodoTexto as PagoSugeridoDelBot["metodo"]) };
   }
+  const habilidades = leerHabilidades(formData);
+  if ("error" in habilidades) return habilidades;
   const herramientas = [...new Set(formData.getAll("herramienta").filter((h): h is string => typeof h === "string" && h !== ""))];
 
   const horario: HorarioDelBot = {};
@@ -66,7 +69,26 @@ export function armarCuerpoBot(formData: FormData): { error: string } | { cuerpo
     if (rangos.length) horario[dia] = rangos;
   }
 
-  return { cuerpo: { activo: formData.get("activo") !== null, rubro, instrucciones, informacion, horario, herramientas, ...(tope === undefined ? {} : { max_pedidos_24h: tope }), ...(datosCliente ? { datos_cliente: datosCliente } : {}), ...(pagoSugerido ? { pago_sugerido: pagoSugerido } : {}) } };
+  return { cuerpo: { activo: formData.get("activo") !== null, rubro, instrucciones, informacion, horario, herramientas, ...(tope === undefined ? {} : { max_pedidos_24h: tope }), ...(datosCliente ? { datos_cliente: datosCliente } : {}), ...(pagoSugerido ? { pago_sugerido: pagoSugerido } : {}), ...(habilidades.valor ? { habilidades: habilidades.valor } : {}) } };
+}
+
+type HabilidadesDelCuerpo = Record<string, { activa: boolean; libertad: string }>;
+
+/** `undefined` si el formulario no trae habilidades (API vieja). La API vuelve a validar claves y libertades; acá sólo lo evidente. */
+function leerHabilidades(formData: FormData): { error: string } | { valor: HabilidadesDelCuerpo | undefined } {
+  const claves = [...new Set([...formData.keys()].map((k) => /^hab_([a-z][a-z_]*)_libertad$/.exec(k)?.[1]).filter((c): c is string => c !== undefined))];
+  if (claves.length === 0) return { valor: undefined };
+  const valor: HabilidadesDelCuerpo = {};
+  for (const clave of claves) {
+    const libertad = formData.get(`hab_${clave}_libertad`);
+    if (typeof libertad !== "string" || !(LIBERTADES_DEL_BOT as readonly string[]).includes(libertad)) return { error: "Elegí una opción válida en lo que puede hacer el bot." };
+    valor[clave] = { activa: formData.get(`hab_${clave}_activa`) !== null, libertad };
+  }
+  for (const [clave, requerida] of Object.entries(HABILIDAD_REQUERIDA)) {
+    if (valor[clave]?.activa && !valor[requerida]?.activa) return { error: "Para usar las cuotas primero activá «Condiciones comerciales»." };
+  }
+  if (valor.cuotas?.libertad === "HACE") return { error: "Las cuotas no pueden ir en «Lo hace»: las aprueba siempre una persona." };
+  return { valor };
 }
 
 /** El 400 de la API trae un `message` pensado para la persona: es el único cuerpo que se muestra. */

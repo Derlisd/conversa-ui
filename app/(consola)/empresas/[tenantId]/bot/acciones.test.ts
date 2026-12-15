@@ -58,4 +58,8 @@ describe("guardarBotDeEmpresa", () => {
     expect((await guardarBotDeEmpresa(T, {}, form([]))).error).toContain("No pudimos guardar");
     expect(mocks.revalidatePath).not.toHaveBeenCalled();
   });
+  it("las habilidades viajan igual que en el panel", async () => {
+    await guardarBotDeEmpresa(T, {}, form([["hab_condiciones_comerciales_activa", "on"], ["hab_condiciones_comerciales_libertad", "HACE"], ["hab_cuotas_libertad", "INFORMA"]]));
+    expect(JSON.parse(mocks.apiFetch.mock.calls[0][1].body).habilidades).toEqual({ condiciones_comerciales: { activa: true, libertad: "HACE" }, cuotas: { activa: false, libertad: "INFORMA" } });
+  });
 });
