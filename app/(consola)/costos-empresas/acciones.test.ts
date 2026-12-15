@@ -131,21 +131,24 @@ describe("guardarCuentaMeta", () => {
     await expect(guardarCuentaMeta(T, C, {}, form({ zona_horaria: "", moneda: "dolar" }))).resolves.toMatchObject({ campo: "moneda" });
     expect(mocks.apiFetch).not.toHaveBeenCalled();
   });
-  it("manda solo el campo cambiado: guardar la moneda no borra la zona", async () => {
+  it("manda siempre los dos campos (la API los exige): lo precargado más lo cambiado; guardar la moneda no borra la zona", async () => {
     mocks.apiFetch.mockResolvedValue({});
     await guardarCuentaMeta(T, C, {}, form({ zona_horaria: "America/Asuncion", zona_horaria_guardada: "America/Asuncion", moneda: "usd", moneda_guardada: "" }));
-    expect(cuerpo(0)).toEqual({ moneda: "USD" });
+    expect(cuerpo(0)).toEqual({ zona_horaria: "America/Asuncion", moneda: "USD" });
     await guardarCuentaMeta(T, C, {}, form({ zona_horaria: "America/Sao_Paulo", zona_horaria_guardada: "America/Asuncion", moneda: "USD", moneda_guardada: "USD" }));
-    expect(cuerpo(1)).toEqual({ zona_horaria: "America/Sao_Paulo" });
+    expect(cuerpo(1)).toEqual({ zona_horaria: "America/Sao_Paulo", moneda: "USD" });
+    // Lo que nunca se cargó y sigue vacío viaja como null (no informado), igual que hoy.
+    await guardarCuentaMeta(T, C, {}, form({ zona_horaria: "America/Sao_Paulo", zona_horaria_guardada: "", moneda: "", moneda_guardada: "" }));
+    expect(cuerpo(2)).toEqual({ zona_horaria: "America/Sao_Paulo", moneda: null });
   });
   it("sin cambios no llama a la API", async () => {
     await expect(guardarCuentaMeta(T, C, {}, form({ zona_horaria: "America/Asuncion", zona_horaria_guardada: "America/Asuncion", moneda: "USD", moneda_guardada: "USD" }))).resolves.toMatchObject({ error: expect.stringMatching(/no cambiaste/i) });
     await expect(guardarCuentaMeta(T, C, {}, form({ zona_horaria: "", zona_horaria_guardada: "", moneda: "", moneda_guardada: "" }))).resolves.toMatchObject({ error: expect.any(String) });
     expect(mocks.apiFetch).not.toHaveBeenCalled();
   });
-  it("vaciar un campo que tenía valor lo borra (null) y solo a ese", async () => {
+  it("vaciar un campo que tenía valor lo borra (null) y el otro viaja con lo guardado", async () => {
     mocks.apiFetch.mockResolvedValue({});
     await guardarCuentaMeta(T, C, {}, form({ zona_horaria: "", zona_horaria_guardada: "America/Asuncion", moneda: "USD", moneda_guardada: "USD" }));
-    expect(cuerpo(0)).toEqual({ zona_horaria: null });
+    expect(cuerpo(0)).toEqual({ zona_horaria: null, moneda: "USD" });
   });
 });

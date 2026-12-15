@@ -5,8 +5,8 @@ import { BotonEnviar, Campo, Input, Nota } from "@/components/ui";
 import { guardarCuentaMeta, type EstadoCuentaMeta } from "../../../costos-empresas/acciones";
 
 /**
- * La zona horaria y la moneda de la cuenta de Meta de un canal: definen el mes de los mensajes gratis y la moneda del cobro. La API no
- * viene precargado con lo guardado y solo viaja lo que se cambió, así que guardar uno no toca el otro. Vaciar un campo con valor lo borra
+ * La zona horaria y la moneda de la cuenta de Meta de un canal: definen el mes de los mensajes gratis y la moneda del cobro. El formulario
+ * viene precargado con lo guardado y viajan siempre los dos campos (la API los exige), así que guardar uno no toca el otro. Vaciar un campo con valor lo borra
  * (queda «no informado»: se supone Asunción y dólares y el costo queda «estimado»), y la pantalla lo dice. Rige para lo que se asiente
  * de ahí en adelante.
  */

@@ -193,9 +193,14 @@ export function levantarApiOperador(estado: { actual: EstadoOperador }, puerto: 
       if (req.method === "PATCH" && /^\/operador\/canales\/[^/]+\/cuenta-meta$/.test(ruta)) {
         const cuerpo = (await cuerpoDe(req)) as { zona_horaria?: string | null; moneda?: string | null };
         e.escrituras.push({ ruta, metodo: "PATCH", cuerpo });
-        // Como la API real: solo cambia lo que viene en el cuerpo.
-        if ("zona_horaria" in cuerpo) e.cuentaMeta.zona_horaria = cuerpo.zona_horaria ?? null;
-        if ("moneda" in cuerpo) e.cuentaMeta.moneda = cuerpo.moneda ?? null;
+        // Como la API real (`CuentaMetaDto`): los dos campos son obligatorios, `null` para borrar; si falta uno, 400.
+        const errores = [
+          ...(cuerpo.zona_horaria === null || typeof cuerpo.zona_horaria === "string" ? [] : ["zona_horaria must be a string"]),
+          ...(cuerpo.moneda === null || (typeof cuerpo.moneda === "string" && /^[A-Z]{3}$/.test(cuerpo.moneda)) ? [] : ["moneda va en tres letras mayúsculas"]),
+        ];
+        if (errores.length) return responder(res, 400, { statusCode: 400, message: errores, error: "Bad Request" });
+        e.cuentaMeta.zona_horaria = cuerpo.zona_horaria ?? null;
+        e.cuentaMeta.moneda = cuerpo.moneda ?? null;
         return responder(res, 200, { canal_id: CANAL_META });
       }
       if (req.method === "GET" && ruta === "/operador/tarifas/faltantes") {

@@ -62,12 +62,12 @@ export async function guardarCuentaMeta(tenantId: string, canalId: string, _prev
   const moneda = textoDe(formData, "moneda").trim().toUpperCase();
   if (zona !== "" && !/^[A-Za-z_]+(\/[A-Za-z_+\-0-9]+){1,2}$|^UTC$/.test(zona)) return { error: "La zona va como Región/Ciudad, por ejemplo America/Asuncion.", campo: "zona_horaria" };
   if (moneda !== "" && !/^[A-Z]{3}$/.test(moneda)) return { error: "La moneda va en tres letras, por ejemplo USD.", campo: "moneda" };
-  // Solo viaja lo que cambió respecto de lo guardado (que el formulario trae precargado): guardar un campo no toca el otro. Vaciar uno
-  // que tenía valor es borrarlo (null), y la pantalla lo avisa antes de guardar.
-  const cuerpo: { zona_horaria?: string | null; moneda?: string | null } = {};
-  if (zona !== textoDe(formData, "zona_horaria_guardada").trim()) cuerpo.zona_horaria = zona === "" ? null : zona;
-  if (moneda !== textoDe(formData, "moneda_guardada").trim().toUpperCase()) cuerpo.moneda = moneda === "" ? null : moneda;
-  if (Object.keys(cuerpo).length === 0) return { error: "No cambiaste nada: no hay nada que guardar." };
+  // La API exige los dos campos (`CuentaMetaDto`): viajan siempre, con lo guardado (el formulario lo trae precargado) más lo que se
+  // cambió, así que guardar uno no toca el otro. Vacío es `null`: borrar uno que tenía valor es explícito y la pantalla lo avisa antes.
+  if (zona === textoDe(formData, "zona_horaria_guardada").trim() && moneda === textoDe(formData, "moneda_guardada").trim().toUpperCase()) {
+    return { error: "No cambiaste nada: no hay nada que guardar." };
+  }
+  const cuerpo = { zona_horaria: zona === "" ? null : zona, moneda: moneda === "" ? null : moneda };
   try {
     await apiFetch(`/operador/canales/${canalId}/cuenta-meta`, { method: "PATCH", body: JSON.stringify(cuerpo) });
   } catch (error) {
