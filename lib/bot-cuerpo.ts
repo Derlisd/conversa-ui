@@ -13,11 +13,17 @@ import { FACTURAS_DEL_BOT, MAX_INFORMACION, METODOS_ONLINE_DEL_BOT, MAX_INSTRUCC
  * - Las habilidades (`hab_<clave>_libertad` y `hab_<clave>_activa`) viajan completas sólo si el formulario las trae: una API vieja no manda `habilidades_disponibles` y entonces no se envían.
  * - El pago sugerido (`pago_medio`/`pago_metodo`, vacío = ninguno) viaja completo sólo si el formulario lo trae.
  */
-export type EstadoBot = { error?: string; guardado?: boolean };
+export type EstadoBot = { error?: string; guardado?: boolean; /** Dónde mostrar el error: `habilidades` lo pone dentro de esa tarjeta. */ campo?: "habilidades" };
+
+const ERROR_DE_HABILIDADES = /habilidad|condiciones comerciales|«cuotas»|las cuotas|lo que puede hacer/i;
+/** Un 400 de la API que habla de habilidades, cuando el cuerpo las llevaba, se muestra en su tarjeta. */
+export function campoDelError400(mensaje: string, enviadas: boolean): EstadoBot["campo"] {
+  return enviadas && ERROR_DE_HABILIDADES.test(mensaje) ? "habilidades" : undefined;
+}
 
 const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-export function armarCuerpoBot(formData: FormData): { error: string } | { cuerpo: Record<string, unknown> } {
+export function armarCuerpoBot(formData: FormData): { error: string; campo?: "habilidades" } | { cuerpo: Record<string, unknown> } {
   const instrucciones = texto(formData, "instrucciones");
   if (instrucciones.length > MAX_INSTRUCCIONES) return { error: `Las instrucciones pueden tener hasta ${MAX_INSTRUCCIONES} caracteres.` };
 
@@ -75,19 +81,19 @@ export function armarCuerpoBot(formData: FormData): { error: string } | { cuerpo
 type HabilidadesDelCuerpo = Record<string, { activa: boolean; libertad: string }>;
 
 /** `undefined` si el formulario no trae habilidades (API vieja). La API vuelve a validar claves y libertades; acá sólo lo evidente. */
-function leerHabilidades(formData: FormData): { error: string } | { valor: HabilidadesDelCuerpo | undefined } {
+function leerHabilidades(formData: FormData): { error: string; campo: "habilidades" } | { valor: HabilidadesDelCuerpo | undefined } {
   const claves = [...new Set([...formData.keys()].map((k) => /^hab_([a-z][a-z_]*)_libertad$/.exec(k)?.[1]).filter((c): c is string => c !== undefined))];
   if (claves.length === 0) return { valor: undefined };
   const valor: HabilidadesDelCuerpo = {};
   for (const clave of claves) {
     const libertad = formData.get(`hab_${clave}_libertad`);
-    if (typeof libertad !== "string" || !(LIBERTADES_DEL_BOT as readonly string[]).includes(libertad)) return { error: "Elegí una opción válida en lo que puede hacer el bot." };
+    if (typeof libertad !== "string" || !(LIBERTADES_DEL_BOT as readonly string[]).includes(libertad)) return { error: "Elegí una opción válida en lo que puede hacer el bot.", campo: "habilidades" };
     valor[clave] = { activa: formData.get(`hab_${clave}_activa`) !== null, libertad };
   }
   for (const [clave, requerida] of Object.entries(HABILIDAD_REQUERIDA)) {
-    if (valor[clave]?.activa && !valor[requerida]?.activa) return { error: "Para usar las cuotas primero activá «Condiciones comerciales»." };
+    if (valor[clave]?.activa && !valor[requerida]?.activa) return { error: "Para usar las cuotas primero activá «Condiciones comerciales».", campo: "habilidades" };
   }
-  if (valor.cuotas?.libertad === "HACE") return { error: "Las cuotas no pueden ir en «Lo hace»: las aprueba siempre una persona." };
+  if (valor.cuotas?.libertad === "HACE") return { error: "Las cuotas no pueden ir en «Lo hace»: las aprueba siempre una persona.", campo: "habilidades" };
   return { valor };
 }
 

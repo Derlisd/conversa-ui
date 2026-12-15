@@ -41,6 +41,7 @@ test("apagadas: Cuotas deshabilitada y con su requisito; encender, elegir y guar
   await page.getByRole("radio", { name: /Lo hace/ }).check();
   await cuotas.click();
   await page.getByRole("radio", { name: /Prepara y una persona aprueba/ }).check();
+  await expect(page.getByText("Al activarla, el bot revisa cada precio antes de enviarlo.")).toBeVisible();
   await foto(page, "02-encendidas");
   await page.getByRole("button", { name: "Guardar cambios" }).click();
   await expect(page.getByText("Cambios guardados.")).toBeVisible();
@@ -65,7 +66,7 @@ test("el requisito del control de cifras se muestra", async ({ page }) => {
   estado.actual.habilidades.condiciones_comerciales.activa = true;
   estado.actual.validadorBajo = true;
   await page.goto("/bot");
-  await expect(page.getByText(/El control de cifras tiene que estar en «Aplicar»/)).toBeVisible();
+  await expect(page.getByText(/Validador de números/)).toBeVisible();
   await foto(page, "04-control-de-cifras");
 });
 

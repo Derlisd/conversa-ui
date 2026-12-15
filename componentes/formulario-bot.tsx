@@ -131,7 +131,7 @@ export function FormularioBot({ bot, plantillas, pagos, avisoSinErp, guardar }: 
   const sinErp = bot.herramientas_disponibles.filter((h) => !h.disponible);
   return (
     <form action={accion} onSubmit={validarAntesDeEnviar} noValidate className="mt-6 flex flex-col gap-6">
-      {aviso.error ? <Nota tono="bad">{aviso.error}</Nota> : null}
+      {aviso.error && aviso.campo !== "habilidades" ? <Nota tono="bad">{aviso.error}</Nota> : null}
       {aviso.guardado ? (
         <div role="status">
           <Nota tono="ok">Cambios guardados.</Nota>
@@ -240,7 +240,7 @@ export function FormularioBot({ bot, plantillas, pagos, avisoSinErp, guardar }: 
         </CardContent>
       </Card>
 
-      {bot.habilidades_disponibles ? <HabilidadesBot disponibles={bot.habilidades_disponibles} guardadas={bot.habilidades} /> : null}
+      {bot.habilidades_disponibles ? <HabilidadesBot disponibles={bot.habilidades_disponibles} guardadas={bot.habilidades} error={aviso.campo === "habilidades" ? aviso.error : undefined} /> : null}
 
       <Card>
         <CardHeader>

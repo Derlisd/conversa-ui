@@ -146,4 +146,11 @@ describe("guardarBotAction", () => {
     const armado = armarCuerpoBot(form(campos));
     expect("cuerpo" in armado && JSON.parse(mocks.apiFetch.mock.calls.at(-1)![1].body)).toEqual("cuerpo" in armado && armado.cuerpo);
   });
+  it("un 400 que habla de habilidades se marca para mostrarlo en su tarjeta; otro 400 no", async () => {
+    mocks.apiFetch.mockRejectedValueOnce(new ErrorApi(400, { message: "Para usar «Cuotas» primero activá «Condiciones comerciales»." }, "/panel/bot"));
+    expect(await guardarBotAction({}, form([["hab_condiciones_comerciales_libertad", "INFORMA"]]))).toMatchObject({ campo: "habilidades" });
+    mocks.apiFetch.mockRejectedValueOnce(new ErrorApi(400, { message: "Herramienta desconocida." }, "/panel/bot"));
+    expect((await guardarBotAction({}, form([["hab_condiciones_comerciales_libertad", "INFORMA"]]))).campo).toBeUndefined();
+    expect((await guardarBotAction({}, form([["hab_cuotas_activa", "on"], ["hab_cuotas_libertad", "PROPONE"]]))).campo).toBe("habilidades");
+  });
 });

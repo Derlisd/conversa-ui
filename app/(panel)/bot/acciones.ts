@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ErrorApi, apiFetch } from "@/lib/api";
-import { armarCuerpoBot, mensajeDe400, type EstadoBot } from "@/lib/bot-cuerpo";
+import { armarCuerpoBot, campoDelError400, mensajeDe400, type EstadoBot } from "@/lib/bot-cuerpo";
 import { irASinAccesoSi403 } from "@/lib/panel";
 import { leerSesion } from "@/lib/sesion";
 
@@ -14,13 +14,16 @@ import { leerSesion } from "@/lib/sesion";
 export async function guardarBotAction(_previo: EstadoBot, formData: FormData): Promise<EstadoBot> {
   if (!(await leerSesion())) redirect("/entrar");
   const armado = armarCuerpoBot(formData);
-  if ("error" in armado) return { error: armado.error };
+  if ("error" in armado) return { error: armado.error, campo: armado.campo };
 
   try {
     await apiFetch("/panel/bot", { method: "PUT", body: JSON.stringify(armado.cuerpo) });
   } catch (error) {
     irASinAccesoSi403(error);
-    if (error instanceof ErrorApi && error.status === 400) return { error: mensajeDe400(error.cuerpo) };
+    if (error instanceof ErrorApi && error.status === 400) {
+      const error400 = mensajeDe400(error.cuerpo);
+      return { error: error400, campo: campoDelError400(error400, "habilidades" in armado.cuerpo) };
+    }
     if (error instanceof ErrorApi && error.status === 429) return { error: "Demasiados intentos seguidos. Esperá un minuto y probá de nuevo." };
     return { error: "No pudimos guardar los cambios ahora. Probá de nuevo en un momento." };
   }

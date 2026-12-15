@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { ErrorApi, apiFetch } from "@/lib/api";
-import { armarCuerpoBot, mensajeDe400, type EstadoBot } from "@/lib/bot-cuerpo";
+import { armarCuerpoBot, campoDelError400, mensajeDe400, type EstadoBot } from "@/lib/bot-cuerpo";
 import { mensajeDeApi } from "@/lib/mensaje-api";
 import { UUID, exigirSesion } from "../../../accion";
 
@@ -14,11 +14,14 @@ export async function guardarBotDeEmpresa(tenantId: string, _previo: EstadoBot, 
   await exigirSesion();
   if (!UUID.test(tenantId)) return { error: "Esa empresa ya no existe. Recargá la pantalla." };
   const armado = armarCuerpoBot(formData);
-  if ("error" in armado) return { error: armado.error };
+  if ("error" in armado) return { error: armado.error, campo: armado.campo };
   try {
     await apiFetch(`/operador/empresas/${tenantId}/bot`, { method: "PUT", body: JSON.stringify(armado.cuerpo) });
   } catch (error) {
-    if (error instanceof ErrorApi && error.status === 400) return { error: mensajeDe400(error.cuerpo) };
+    if (error instanceof ErrorApi && error.status === 400) {
+      const error400 = mensajeDe400(error.cuerpo);
+      return { error: error400, campo: campoDelError400(error400, "habilidades" in armado.cuerpo) };
+    }
     return { error: mensajeDeApi(error, "No pudimos guardar los cambios ahora. Probá de nuevo en un momento.", { 404: "Esa empresa ya no existe. Recargá la pantalla." }) };
   }
   revalidatePath(`/empresas/${tenantId}/bot`);

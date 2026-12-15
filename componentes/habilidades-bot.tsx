@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, Label, Nota, Switch } from "@/components/ui";
 import { HABILIDAD_REQUERIDA, NOMBRE_DE_LA_LIBERTAD } from "@/lib/bot-constantes";
 import type { HabilidadDelBot, HabilidadesGuardadas, LibertadDelBot } from "@/lib/panel";
@@ -21,10 +21,15 @@ const AYUDA: Record<string, Partial<Record<LibertadDelBot, string>>> = {
  * Tarjetas de las habilidades del bot: encendido y «Qué puede hacer». Lo que viaja sale de campos ocultos (`hab_<clave>_libertad`,
  * `hab_<clave>_activa`), como el resto del formulario. Una habilidad que exige otra no se puede encender (y se apaga) si la otra está apagada.
  */
-export function HabilidadesBot({ disponibles, guardadas }: { disponibles: HabilidadDelBot[]; guardadas: HabilidadesGuardadas | undefined }) {
+export function HabilidadesBot({ disponibles, guardadas, error }: { disponibles: HabilidadDelBot[]; guardadas: HabilidadesGuardadas | undefined; error?: string }) {
   const [estado, setEstado] = useState<HabilidadesGuardadas>(() =>
     Object.fromEntries(disponibles.map((h) => [h.clave, { activa: guardadas?.[h.clave]?.activa === true, libertad: guardadas?.[h.clave]?.libertad ?? h.libertades[0] }])),
   );
+  // Un error de esta tarjeta se lleva la vista: si no, queda arriba del formulario, fuera de lo que se está tocando.
+  const cajaError = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (error) cajaError.current?.scrollIntoView?.({ block: "center" });
+  }, [error]);
   const nombreDe = (clave: string) => disponibles.find((h) => h.clave === clave)?.nombre ?? clave;
   // Lo que rige de verdad: una habilidad queda apagada si falta la que requiere.
   const requiereFaltante = (clave: string): boolean => {
@@ -40,6 +45,11 @@ export function HabilidadesBot({ disponibles, guardadas }: { disponibles: Habili
         <CardDescription>Elegí qué puede hacer el bot con las condiciones comerciales de tu negocio. Todo arranca apagado.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-5">
+        {error ? (
+          <div ref={cajaError} id="bot-habilidades-error">
+            <Nota tono="bad">{error}</Nota>
+          </div>
+        ) : null}
         {disponibles.map((h) => {
           const id = `bot-habilidad-${h.clave}`;
           const bloqueada = requiereFaltante(h.clave);
@@ -61,12 +71,13 @@ export function HabilidadesBot({ disponibles, guardadas }: { disponibles: Habili
                   <label key={l} className="flex items-start gap-2 text-sm">
                     <input type="radio" name={`ui_${id}`} value={l} checked={libertad === l} onChange={() => setEstado((e) => ({ ...e, [h.clave]: { ...e[h.clave], libertad: l } }))} className="mt-1" />
                     <span>
-                      <span className="font-medium">{NOMBRE_DE_LA_LIBERTAD[l]}</span>
-                      {AYUDA[h.clave]?.[l] ? <span className="block text-xs text-muted-foreground">{AYUDA[h.clave][l]}</span> : null}
+                      <span className="font-medium">{NOMBRE_DE_LA_LIBERTAD[l as keyof typeof NOMBRE_DE_LA_LIBERTAD] ?? l}</span>
+                      {AYUDA[h.clave]?.[l] ? <span className="block text-xs text-muted-foreground">{AYUDA[h.clave]?.[l]}</span> : null}
                     </span>
                   </label>
                 ))}
               </fieldset>
+              {h.clave === "condiciones_comerciales" && activa(h.clave) ? <p className="ps-12 text-xs text-muted-foreground">Al activarla, el bot revisa cada precio antes de enviarlo.</p> : null}
               {aviso ? <Nota tono="warn">{aviso}</Nota> : null}
             </div>
           );

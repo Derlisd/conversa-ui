@@ -48,8 +48,24 @@ describe("HabilidadesBot", () => {
     expect(campos(container).hab_condiciones_comerciales_libertad).toBe("HACE");
   });
   it("muestra el requisito que falta de la API (control de cifras) sin impedir activar", () => {
-    montar([{ ...DISPONIBLES[0], falta: { codigo: "VALIDADOR_BAJO", mensaje: "El control de cifras tiene que estar en «Aplicar». Cambialo en la configuración de la integración con el CRM." } }, DISPONIBLES[1]]);
-    expect(screen.getByText(/El control de cifras tiene que estar en «Aplicar»/)).toBeTruthy();
+    montar([{ ...DISPONIBLES[0], falta: { codigo: "VALIDADOR_BAJO", mensaje: "Para que el bot no diga precios equivocados, en Integración CRM el campo «Validador de números» tiene que estar en «Aplicar»." } }, DISPONIBLES[1]]);
+    expect(screen.getByText(/Validador de números/)).toBeTruthy();
     expect(screen.getByRole("switch", { name: /Condiciones comerciales/ }).hasAttribute("disabled")).toBe(false);
+  });
+  it("un error de habilidades se muestra dentro de la tarjeta", () => {
+    render(<HabilidadesBot disponibles={DISPONIBLES} guardadas={APAGADAS} error="Para usar «Cuotas» primero activá «Condiciones comerciales»." />);
+    expect(screen.getByRole("alert").textContent).toContain("Para usar «Cuotas»");
+  });
+  it("al encender Condiciones comerciales avisa que el bot revisa cada precio", () => {
+    montar();
+    expect(screen.queryByText("Al activarla, el bot revisa cada precio antes de enviarlo.")).toBeNull();
+    fireEvent.click(screen.getByRole("switch", { name: /Condiciones comerciales/ }));
+    expect(screen.getByText("Al activarla, el bot revisa cada precio antes de enviarlo.")).toBeTruthy();
+  });
+  it("una libertad sin texto conocido muestra solo su nombre, sin romper", () => {
+    montar([{ clave: "otra", nombre: "Otra", libertades: ["INFORMA", "PROPONE", "HACE"], falta: null }], { otra: { activa: false, libertad: "INFORMA" } });
+    expect(screen.getAllByRole("radio")).toHaveLength(3);
+    montar([{ clave: "nueva", nombre: "Nueva", libertades: ["AUTONOMA" as never], falta: null }], undefined);
+    expect(screen.getByRole("radio", { name: "AUTONOMA" })).toBeTruthy();
   });
 });

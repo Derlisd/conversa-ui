@@ -34,7 +34,7 @@ function vista(e: EstadoBotFalso) {
     falta: clave === "cuotas" && !e.habilidades.condiciones_comerciales.activa
       ? { codigo: "REQUIERE_HABILIDAD", mensaje: "Primero activá «Condiciones comerciales»." }
       : e.validadorBajo && e.habilidades[clave].activa
-        ? { codigo: "VALIDADOR_BAJO", mensaje: "El control de cifras tiene que estar en «Aplicar». Cambialo en la configuración de la integración con el CRM." }
+        ? { codigo: "VALIDADOR_BAJO", mensaje: "Para que el bot no diga precios equivocados, en Integración CRM el campo «Validador de números» tiene que estar en «Aplicar»." }
         : null,
   }));
   return { ...base, habilidades: e.habilidades, habilidades_disponibles: disponibles };
