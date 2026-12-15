@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { ErrorApi, apiFetch } from "@/lib/api";
 import { MES } from "@/lib/costos-operador";
 import { mensajeDeApi } from "@/lib/mensaje-api";
+import { MEDIANOCHE_ASUNCION } from "@/lib/ruteo-fechas";
 import { UUID, exigirSesion, textoDe, type EstadoAccion } from "../accion";
 import { EXPLICACION_CLAVE_PROPIA, armarCondiciones, campoDelError, type CampoCondiciones } from "./condiciones-cuerpo";
 
@@ -61,11 +62,14 @@ export async function guardarCuentaMeta(tenantId: string, canalId: string, _prev
   const moneda = textoDe(formData, "moneda").trim().toUpperCase();
   if (zona !== "" && !/^[A-Za-z_]+(\/[A-Za-z_+\-0-9]+){1,2}$|^UTC$/.test(zona)) return { error: "La zona va como Región/Ciudad, por ejemplo America/Asuncion.", campo: "zona_horaria" };
   if (moneda !== "" && !/^[A-Z]{3}$/.test(moneda)) return { error: "La moneda va en tres letras, por ejemplo USD.", campo: "moneda" };
+  // Solo viaja lo que cambió respecto de lo guardado (que el formulario trae precargado): guardar un campo no toca el otro. Vaciar uno
+  // que tenía valor es borrarlo (null), y la pantalla lo avisa antes de guardar.
+  const cuerpo: { zona_horaria?: string | null; moneda?: string | null } = {};
+  if (zona !== textoDe(formData, "zona_horaria_guardada").trim()) cuerpo.zona_horaria = zona === "" ? null : zona;
+  if (moneda !== textoDe(formData, "moneda_guardada").trim().toUpperCase()) cuerpo.moneda = moneda === "" ? null : moneda;
+  if (Object.keys(cuerpo).length === 0) return { error: "No cambiaste nada: no hay nada que guardar." };
   try {
-    await apiFetch(`/operador/canales/${canalId}/cuenta-meta`, {
-      method: "PATCH",
-      body: JSON.stringify({ zona_horaria: zona === "" ? null : zona, moneda: moneda === "" ? null : moneda }),
-    });
+    await apiFetch(`/operador/canales/${canalId}/cuenta-meta`, { method: "PATCH", body: JSON.stringify(cuerpo) });
   } catch (error) {
     const mensaje = error instanceof ErrorApi && error.status === 400 ? primerMensaje(error.cuerpo) : null;
     if (mensaje) return { error: mensaje, campo: /moneda/i.test(mensaje) ? "moneda" : "zona_horaria" };
@@ -118,7 +122,7 @@ export async function crearTarifa(_previo: EstadoTarifa, formData: FormData): Pr
   const mercado = textoDe(formData, "mercado").trim();
   const nota = textoDe(formData, "nota").trim();
   const cuerpo = {
-    tipo, clave, precio_entrada: precio, moneda, vigente_desde: `${desde}T00:00:00-03:00`,
+    tipo, clave, precio_entrada: precio, moneda, vigente_desde: `${desde}${MEDIANOCHE_ASUNCION}`,
     ...(salidaCruda !== "" ? { precio_salida: salidaCruda } : {}),
     ...(gratisCrudo !== "" ? { gratis_por_mes: Number(gratisCrudo) } : {}),
     ...(prefijos.length ? { prefijos } : {}),

@@ -6,6 +6,7 @@ vi.mock("next/link", () => ({ default: ({ children, ...p }: { children: React.Re
 
 import type { CondicionesHolding, DetalleCostosEmpresa } from "@/lib/costos-operador";
 import { Condiciones } from "./condiciones";
+import { CuentaMeta } from "./cuenta-meta";
 import { DetalleCostos } from "./detalle";
 
 /** El `<input>` de ese nombre (y valor, si lo hay), con todos sus atributos: React no los escribe siempre en el mismo orden. */
@@ -87,5 +88,20 @@ describe("Condiciones", () => {
     const c = cond();
     c.efectivas.erp_desactualizado = true;
     expect(renderToStaticMarkup(<Condiciones tenantId="t1" condiciones={c} />)).toContain("es viejo");
+  });
+});
+
+describe("CuentaMeta", () => {
+  const T = "22222222-2222-4222-8222-222222222222";
+  it("precarga lo guardado y lo lleva como valor de partida oculto", () => {
+    const h = renderToStaticMarkup(<CuentaMeta tenantId={T} canalId={T} identificador="+595" zonaGuardada="America/Sao_Paulo" monedaGuardada="BRL" />);
+    expect(entrada(h, "zona_horaria", "America/Sao_Paulo")).not.toBe("");
+    expect(entrada(h, "moneda", "BRL")).not.toBe("");
+    expect(entrada(h, "zona_horaria_guardada", "America/Sao_Paulo")).not.toBe("");
+    expect(entrada(h, "moneda_guardada", "BRL")).not.toBe("");
+  });
+  it("sin nada guardado arranca vacío y no avisa de ningún borrado", () => {
+    const h = renderToStaticMarkup(<CuentaMeta tenantId={T} canalId={T} identificador="+595" zonaGuardada={null} monedaGuardada={null} />);
+    expect(h).not.toMatch(/se borra/i);
   });
 });

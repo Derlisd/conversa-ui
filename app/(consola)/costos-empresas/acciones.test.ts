@@ -125,13 +125,27 @@ describe("completarSinDato", () => {
 });
 
 describe("guardarCuentaMeta", () => {
-  it("manda los dos campos, null si están vacíos, y valida la forma", async () => {
+  const cuerpo = (n: number) => JSON.parse(mocks.apiFetch.mock.calls[n][1].body);
+  it("valida la forma y no llama a la API si algo está mal", async () => {
     await expect(guardarCuentaMeta(T, C, {}, form({ zona_horaria: "Asuncion", moneda: "" }))).resolves.toMatchObject({ campo: "zona_horaria" });
     await expect(guardarCuentaMeta(T, C, {}, form({ zona_horaria: "", moneda: "dolar" }))).resolves.toMatchObject({ campo: "moneda" });
+    expect(mocks.apiFetch).not.toHaveBeenCalled();
+  });
+  it("manda solo el campo cambiado: guardar la moneda no borra la zona", async () => {
     mocks.apiFetch.mockResolvedValue({});
-    await guardarCuentaMeta(T, C, {}, form({ zona_horaria: "America/Asuncion", moneda: "usd" }));
-    expect(JSON.parse(mocks.apiFetch.mock.calls[0][1].body)).toEqual({ zona_horaria: "America/Asuncion", moneda: "USD" });
-    await guardarCuentaMeta(T, C, {}, form({ zona_horaria: "", moneda: "" }));
-    expect(JSON.parse(mocks.apiFetch.mock.calls[1][1].body)).toEqual({ zona_horaria: null, moneda: null });
+    await guardarCuentaMeta(T, C, {}, form({ zona_horaria: "America/Asuncion", zona_horaria_guardada: "America/Asuncion", moneda: "usd", moneda_guardada: "" }));
+    expect(cuerpo(0)).toEqual({ moneda: "USD" });
+    await guardarCuentaMeta(T, C, {}, form({ zona_horaria: "America/Sao_Paulo", zona_horaria_guardada: "America/Asuncion", moneda: "USD", moneda_guardada: "USD" }));
+    expect(cuerpo(1)).toEqual({ zona_horaria: "America/Sao_Paulo" });
+  });
+  it("sin cambios no llama a la API", async () => {
+    await expect(guardarCuentaMeta(T, C, {}, form({ zona_horaria: "America/Asuncion", zona_horaria_guardada: "America/Asuncion", moneda: "USD", moneda_guardada: "USD" }))).resolves.toMatchObject({ error: expect.stringMatching(/no cambiaste/i) });
+    await expect(guardarCuentaMeta(T, C, {}, form({ zona_horaria: "", zona_horaria_guardada: "", moneda: "", moneda_guardada: "" }))).resolves.toMatchObject({ error: expect.any(String) });
+    expect(mocks.apiFetch).not.toHaveBeenCalled();
+  });
+  it("vaciar un campo que tenía valor lo borra (null) y solo a ese", async () => {
+    mocks.apiFetch.mockResolvedValue({});
+    await guardarCuentaMeta(T, C, {}, form({ zona_horaria: "", zona_horaria_guardada: "America/Asuncion", moneda: "USD", moneda_guardada: "USD" }));
+    expect(cuerpo(0)).toEqual({ zona_horaria: null });
   });
 });

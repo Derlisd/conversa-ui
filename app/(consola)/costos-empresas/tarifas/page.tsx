@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Nota, PageHeader } from "@/components/ui";
 import { Seccion } from "@/app/(panel)/costos/seccion";
@@ -5,6 +6,7 @@ import { CONFIG_TARIFAS, MES, mesDeAsuncion } from "@/lib/costos-operador";
 import { leerFaltantes, leerTarifas } from "@/lib/costos-operador-servidor";
 import { leerConsulta } from "@/lib/listado";
 import { Migas } from "../../migas";
+import { SelectorDeMes } from "../selector-mes";
 import { Faltantes } from "./faltantes";
 import { NuevaTarifa } from "./nueva";
 import { TablaTarifas } from "./tabla";
@@ -30,9 +32,18 @@ export default async function Tarifas({ searchParams }: { searchParams: Promise<
   const [tarifas, faltantes] = await Promise.all([leerTarifas(consulta), leerFaltantes(mes, fq, fpagina, 10)]);
   // Los parámetros de la lista de abajo viajan en el formulario de búsqueda de los faltantes para no perderse.
   const deLista = Object.entries(crudos).flatMap(([k, val]) => (["q", "pagina", "tamanio", "orden", "dir", "tipo", "moneda", "incluir_anuladas"].includes(k) && typeof val === "string" ? [[k, val] as [string, string]] : []));
+  // Una página de faltantes que ya no existe (otra búsqueda u otro mes, una URL vieja): a la última, no una tabla vacía.
+  const ultima = Math.max(1, Math.ceil(faltantes.total / faltantes.tamanio));
+  if (fpagina > ultima) {
+    const p = new URLSearchParams(deLista);
+    if (mes !== actual) p.set("mes", mes);
+    if (fq) p.set("fq", fq);
+    if (ultima > 1) p.set("fpagina", String(ultima));
+    redirect(`/costos-empresas/tarifas${p.size ? `?${p}` : ""}#faltantes`);
+  }
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader eyebrow={<Migas href="/costos-empresas">Costos por empresa</Migas>} titulo="Tarifas" descripcion="Los precios con los que se calcula lo que el proveedor no informa: IA por modelo, mensajes de Meta por categoría y destino, y el tipo de cambio." />
+      <PageHeader eyebrow={<Migas href="/costos-empresas">Costos por empresa</Migas>} titulo="Tarifas" descripcion="Los precios con los que se calcula lo que el proveedor no informa: IA por modelo, mensajes de Meta por categoría y destino, y el tipo de cambio." acciones={<SelectorDeMes mes={mes} actual={actual} consulta={consulta} accion="/costos-empresas/tarifas" />} />
       <Nota tono="info">
         <b>Cargalas desde la tabla oficial de Meta.</b> No inventes precios: si una tarifa está mal, todo lo que se complete con ella queda mal. Para cambiar una, anulala y cargá la correcta.
       </Nota>

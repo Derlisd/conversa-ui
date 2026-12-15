@@ -42,6 +42,8 @@ export type EstadoOperador = {
   errorTarifa: { status: number; cuerpo: unknown } | null;
   completados: number;
   csv: string;
+  /** Lo guardado de la cuenta de Meta del canal (la API real lo devuelve en la lista de canales). */
+  cuentaMeta: { zona_horaria: string | null; moneda: string | null };
   escrituras: { ruta: string; metodo: string; cuerpo: unknown }[];
   consultas: string[];
 };
@@ -97,6 +99,7 @@ export function estadoOperador(): EstadoOperador {
     errorTarifa: null,
     completados: 7,
     csv: "﻿Mes;Empresa;Id de la empresa;Período;Quién paga;Categoría;Moneda;Eventos;Sin dato;Costo;Venta;Estimados;Habilidad deducida\r\n2026-11;Acme 1;x;2026-11;PLAN;IA_BOT;USD;640;0;2,6;;0;no\r\n",
+    cuentaMeta: { zona_horaria: "America/Asuncion", moneda: null },
     escrituras: [],
     consultas: [],
   };
@@ -156,7 +159,7 @@ export function levantarApiOperador(estado: { actual: EstadoOperador }, puerto: 
         return responder(res, 200, { id: EMPRESA, nombre: "Acme 1", slug: "acme-1", ruc: "80012345-6", estado: "ACTIVO", creado_en: "2026-01-01T00:00:00.000Z", cantidad_canales: 1, cantidad_personas: 3, techo_mensual: null });
       }
       if (req.method === "GET" && /\/canales$/.test(ruta)) {
-        return responder(res, 200, [{ id: CANAL_META, tipo: "WHATSAPP", proveedor: "META_CLOUD", identificador: "+595 981 000 111", identificador_externo: null, credencial_modo: "TENANT", creado_en: "2026-01-01T00:00:00.000Z", dado_de_baja: false, baja_motivo: null, baja_en: null }]);
+        return responder(res, 200, [{ id: CANAL_META, tipo: "WHATSAPP", proveedor: "META_CLOUD", identificador: "+595 981 000 111", identificador_externo: null, credencial_modo: "TENANT", creado_en: "2026-01-01T00:00:00.000Z", dado_de_baja: false, baja_motivo: null, baja_en: null, meta_zona_horaria: e.cuentaMeta.zona_horaria, meta_moneda: e.cuentaMeta.moneda }]);
       }
       if (/\/costos\/condiciones$/.test(ruta)) {
         if (req.method === "GET") return responder(res, 200, e.condiciones);
@@ -169,7 +172,11 @@ export function levantarApiOperador(estado: { actual: EstadoOperador }, puerto: 
         }
       }
       if (req.method === "PATCH" && /^\/operador\/canales\/[^/]+\/cuenta-meta$/.test(ruta)) {
-        e.escrituras.push({ ruta, metodo: "PATCH", cuerpo: await cuerpoDe(req) });
+        const cuerpo = (await cuerpoDe(req)) as { zona_horaria?: string | null; moneda?: string | null };
+        e.escrituras.push({ ruta, metodo: "PATCH", cuerpo });
+        // Como la API real: solo cambia lo que viene en el cuerpo.
+        if ("zona_horaria" in cuerpo) e.cuentaMeta.zona_horaria = cuerpo.zona_horaria ?? null;
+        if ("moneda" in cuerpo) e.cuentaMeta.moneda = cuerpo.moneda ?? null;
         return responder(res, 200, { canal_id: CANAL_META });
       }
       if (req.method === "GET" && ruta === "/operador/tarifas/faltantes") {

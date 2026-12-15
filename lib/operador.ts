@@ -178,6 +178,9 @@ export type CanalListado = {
   baja_motivo: string | null;
   /** ISO 8601. */
   baja_en: string | null;
+  /** La cuenta de Meta del canal (null = no informada): la pantalla de costos precarga el formulario con esto. */
+  meta_zona_horaria?: string | null;
+  meta_moneda?: string | null;
 };
 
 export type EstadoCanales = "activos" | "baja" | "todos";

@@ -68,7 +68,7 @@ export default async function CostosDeEmpresa({ params, searchParams }: { params
         <Seccion id="cuenta-meta" titulo="Cuenta de Meta de los canales" ayuda="Meta cobra y regala mensajes según la zona horaria y la moneda de la cuenta. Sin cargarlas, se supone Asunción y dólares y el costo queda estimado.">
           <div className="flex flex-col gap-3">
             {canalesMeta.map((c) => (
-              <CuentaMeta key={c.id} tenantId={empresa.id} canalId={c.id} identificador={c.identificador} />
+              <CuentaMeta key={c.id} tenantId={empresa.id} canalId={c.id} identificador={c.identificador} zonaGuardada={c.meta_zona_horaria ?? null} monedaGuardada={c.meta_moneda ?? null} />
             ))}
           </div>
         </Seccion>

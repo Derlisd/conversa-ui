@@ -231,14 +231,46 @@ test("tarifas: faltantes paginados, aviso de Meta, alta con error junto al campo
   await expect.poll(() => estado.actual.escrituras.some((e) => e.ruta.endsWith("/anular"))).toBe(true);
 });
 
-test("la cuenta de Meta del canal manda los dos campos", async ({ page }) => {
+test("la cuenta de Meta del canal viene precargada y guardar uno no borra el otro", async ({ page }) => {
   await page.goto(DETALLE);
   const form = page.getByRole("form", { name: /Cuenta de Meta del canal/ });
-  await form.getByLabel("Zona horaria de la cuenta").fill("America/Sao_Paulo");
+  await expect(form.getByLabel("Zona horaria de la cuenta")).toHaveValue("America/Asuncion");
+  await expect(form.getByLabel("Moneda de la cuenta")).toHaveValue("");
+  await foto(page, "16-cuenta-meta-precargada");
   await form.getByLabel("Moneda de la cuenta").fill("brl");
   await form.getByRole("button", { name: "Guardar cuenta de Meta" }).click();
   await expect(page.getByText(/Guardamos la cuenta de Meta/)).toBeVisible();
-  expect(estado.actual.escrituras.at(-1)?.cuerpo).toEqual({ zona_horaria: "America/Sao_Paulo", moneda: "BRL" });
+  expect(estado.actual.escrituras.at(-1)?.cuerpo).toEqual({ moneda: "BRL" });
+  expect(estado.actual.cuentaMeta).toEqual({ zona_horaria: "America/Asuncion", moneda: "BRL" });
+  // Al recargar vuelve lo guardado, y guardar sin tocar nada no escribe.
+  await page.goto(DETALLE);
+  await expect(form.getByLabel("Zona horaria de la cuenta")).toHaveValue("America/Asuncion");
+  await expect(form.getByLabel("Moneda de la cuenta")).toHaveValue("BRL");
+  const n = estado.actual.escrituras.length;
+  await form.getByRole("button", { name: "Guardar cuenta de Meta" }).click();
+  await expect(form.getByText(/No cambiaste nada/)).toBeVisible();
+  expect(estado.actual.escrituras.length).toBe(n);
+});
+
+test("la cuenta de Meta: vaciar un campo lo borra solo si se avisa, y solo a ese", async ({ page }) => {
+  await page.goto(DETALLE);
+  const form = page.getByRole("form", { name: /Cuenta de Meta del canal/ });
+  await form.getByLabel("Zona horaria de la cuenta").fill("");
+  await expect(form.getByText(/Al guardar se borra la zona guardada \(America\/Asuncion\)/)).toBeVisible();
+  await foto(page, "17-cuenta-meta-borrar");
+  await form.getByRole("button", { name: "Guardar cuenta de Meta" }).click();
+  await expect(page.getByText(/Guardamos la cuenta de Meta/)).toBeVisible();
+  expect(estado.actual.escrituras.at(-1)?.cuerpo).toEqual({ zona_horaria: null });
+});
+
+test("tarifas: selector de mes y una página de faltantes que no existe va a la última", async ({ page }) => {
+  await page.goto("/costos-empresas/tarifas?fpagina=99");
+  await expect(page).not.toHaveURL(/fpagina=99/);
+  await expect(page.getByText("Meta · marketing, destino +595")).toBeVisible();
+  await page.locator('select[name="mes"]').selectOption("2026-11");
+  await page.getByRole("button", { name: "Ver", exact: true }).click();
+  await expect(page).toHaveURL(/mes=2026-11/);
+  expect(estado.actual.consultas.some((c) => c.includes("/operador/tarifas/faltantes?") && c.includes("mes=2026-11"))).toBe(true);
 });
 
 test("vista angosta y teclado: la lista no desborda y los controles se alcanzan con Tab", async ({ page }) => {
