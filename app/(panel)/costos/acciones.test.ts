@@ -1,0 +1,131 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({ apiFetch: vi.fn(), leerSesion: vi.fn(), revalidatePath: vi.fn() }));
+
+vi.mock("server-only", () => ({}));
+vi.mock("@/lib/api", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/api")>()), apiFetch: mocks.apiFetch }));
+vi.mock("@/lib/sesion", () => ({ leerSesion: mocks.leerSesion }));
+vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidatePath }));
+vi.mock("next/navigation", () => ({
+  redirect: (destino: string) => {
+    throw new Error(`REDIRECT ${destino}`);
+  },
+}));
+
+import { ErrorApi } from "@/lib/api";
+import { borrarClaveAction, guardarClaveAction, guardarTopesAction, probarClaveAction } from "./acciones";
+
+const form = (campos: [string, string][]) => {
+  const f = new FormData();
+  for (const [k, v] of campos) f.append(k, v);
+  return f;
+};
+const CLAVE = "sk-or-v1-inventada-0123456789abcdef";
+beforeEach(() => {
+  vi.clearAllMocks();
+  mocks.leerSesion.mockResolvedValue({ exp: 1 });
+});
+
+describe("guardarTopesAction", () => {
+  it("manda solo lo que cambia y trata vacío como «sin tope» (null)", async () => {
+    mocks.apiFetch.mockResolvedValue({});
+    const r = await guardarTopesAction({}, form([["al_agotar", "EXTRA"], ["tope_extra_empresa", " "], ["tope_clave_propia_usd", "25,5"], ["campos", "extra,clave"]]));
+    expect(r.hecho).toBeTruthy();
+    const [ruta, init] = mocks.apiFetch.mock.calls[0];
+    expect(ruta).toBe("/panel/costos/topes");
+    expect(init.method).toBe("PUT");
+    expect(JSON.parse(init.body)).toEqual({ al_agotar: "EXTRA", tope_extra_empresa: null, tope_clave_propia_usd: "25.5" });
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/costos");
+  });
+  it("sin el campo no lo manda (queda igual)", async () => {
+    mocks.apiFetch.mockResolvedValue({});
+    await guardarTopesAction({}, form([["al_agotar", "DERIVAR"]]));
+    expect(JSON.parse(mocks.apiFetch.mock.calls[0][1].body)).toEqual({ al_agotar: "DERIVAR" });
+  });
+  it.each([
+    [[["al_agotar", "OTRO"]]],
+    [[["tope_extra_empresa", "-1"], ["campos", "extra"]]],
+    [[["tope_extra_empresa", "1.5"], ["campos", "extra"]]],
+    [[["tope_clave_propia_usd", "0"], ["campos", "clave"]]],
+    [[["tope_clave_propia_usd", "abc"], ["campos", "clave"]]],
+    [[["tope_clave_propia_usd", "1.23456"], ["campos", "clave"]]],
+  ] as [[string, string][]][])("un valor inválido no llega a la API: %j", async (campos) => {
+    const r = await guardarTopesAction({}, form(campos));
+    expect(r.error).toBeTruthy();
+    expect(mocks.apiFetch).not.toHaveBeenCalled();
+  });
+  it("400 por encima del máximo: dice el texto de la API; 409 sin permiso también", async () => {
+    mocks.apiFetch.mockRejectedValueOnce(new ErrorApi(400, { message: "El máximo de respuestas extra que permite tu plan es 100", tope_extra_maximo: 100 }, "/panel/costos/topes"));
+    expect((await guardarTopesAction({}, form([["tope_extra_empresa", "500"], ["campos", "extra"]]))).error).toContain("100");
+    mocks.apiFetch.mockRejectedValueOnce(new ErrorApi(409, { message: "Tu plan no permite respuestas extra" }, "/panel/costos/topes"));
+    expect((await guardarTopesAction({}, form([["al_agotar", "EXTRA"]]))).error).toBe("Tu plan no permite respuestas extra");
+  });
+  it("403 va a /sin-acceso", async () => {
+    mocks.apiFetch.mockRejectedValueOnce(new ErrorApi(403, { message: "Rol insuficiente para este endpoint." }, "/panel/costos/topes"));
+    await expect(guardarTopesAction({}, form([["al_agotar", "DERIVAR"]]))).rejects.toThrow("REDIRECT /sin-acceso");
+  });
+  it("un 500 no filtra el cuerpo", async () => {
+    mocks.apiFetch.mockRejectedValueOnce(new ErrorApi(500, { message: "detalle-interno" }, "/panel/costos/topes"));
+    const r = await guardarTopesAction({}, form([["al_agotar", "DERIVAR"]]));
+    expect(JSON.stringify(r)).not.toContain("detalle-interno");
+  });
+  it("sin sesión va a /entrar", async () => {
+    mocks.leerSesion.mockResolvedValue(null);
+    await expect(guardarTopesAction({}, form([["al_agotar", "DERIVAR"]]))).rejects.toThrow("REDIRECT /entrar");
+  });
+});
+
+describe("guardarClaveAction: la clave entra y nunca vuelve", () => {
+  it("la manda en el cuerpo y el estado devuelto no la contiene", async () => {
+    mocks.apiFetch.mockResolvedValue({ usa_clave_propia: true, terminada_en: "cdef", estado: "ACTIVA", motivo: null, probada_en: "2026-12-14T10:00:00Z" });
+    const r = await guardarClaveAction({}, form([["clave", `  ${CLAVE} `]]));
+    expect(JSON.parse(mocks.apiFetch.mock.calls[0][1].body)).toEqual({ clave: CLAVE });
+    expect(mocks.apiFetch.mock.calls[0][0]).toBe("/panel/costos/clave-ia");
+    expect(JSON.stringify(r)).not.toContain(CLAVE);
+    expect(r.hecho).toBeTruthy();
+  });
+  it("tras un error el estado no trae la clave, ni siquiera dentro del texto de la API", async () => {
+    mocks.apiFetch.mockRejectedValueOnce(new ErrorApi(400, { codigo: "CLAVE_INVALIDA", message: `La clave ${CLAVE} no sirve` }, "/panel/costos/clave-ia"));
+    const r = await guardarClaveAction({}, form([["clave", CLAVE]]));
+    expect(r.error).toBeTruthy();
+    expect(JSON.stringify(r)).not.toContain(CLAVE);
+  });
+  it.each([["", "vacía"], ["con espacios en medio", "espacios"], ["x".repeat(201), "larga"]])("forma inválida (%s) no llega a la API", async (valor) => {
+    const r = await guardarClaveAction({}, form([["clave", valor]]));
+    expect(r.error).toBeTruthy();
+    expect(JSON.stringify(r)).not.toContain(valor.length > 10 ? valor : "\u0000");
+    expect(mocks.apiFetch).not.toHaveBeenCalled();
+  });
+  it("sin saldo, de administración y sin conexión se dicen con el texto de la API; 503 y 409 también", async () => {
+    mocks.apiFetch.mockRejectedValueOnce(new ErrorApi(400, { codigo: "CLAVE_SIN_SALDO", message: "La clave no tiene saldo. Cargá saldo en tu cuenta del proveedor y probá de nuevo." }, "/x"));
+    expect((await guardarClaveAction({}, form([["clave", CLAVE]]))).error).toContain("saldo");
+    mocks.apiFetch.mockRejectedValueOnce(new ErrorApi(503, { codigo: "PRUEBA_NO_DISPONIBLE", message: "No pudimos probar la clave ahora. Probá de nuevo en unos minutos." }, "/x"));
+    expect((await guardarClaveAction({}, form([["clave", CLAVE]]))).error).toContain("No pudimos probar");
+    mocks.apiFetch.mockRejectedValueOnce(new ErrorApi(409, { codigo: "CONTROL_DE_COSTOS_APAGADO", message: "La clave propia todavía no está disponible para tu empresa." }, "/x"));
+    expect((await guardarClaveAction({}, form([["clave", CLAVE]]))).error).toContain("todavía no está disponible");
+  });
+  it("429 se dice con un texto propio", async () => {
+    mocks.apiFetch.mockRejectedValueOnce(new ErrorApi(429, {}, "/x"));
+    expect((await guardarClaveAction({}, form([["clave", CLAVE]]))).error).toContain("Demasiados");
+  });
+  it("403 va a /sin-acceso", async () => {
+    mocks.apiFetch.mockRejectedValueOnce(new ErrorApi(403, { message: "Forbidden resource" }, "/x"));
+    await expect(guardarClaveAction({}, form([["clave", CLAVE]]))).rejects.toThrow("REDIRECT /sin-acceso");
+  });
+});
+
+describe("probar y borrar la clave", () => {
+  it("probar llama a POST …/probar y dice cómo quedó", async () => {
+    mocks.apiFetch.mockResolvedValue({ usa_clave_propia: true, terminada_en: "cdef", estado: "RECHAZADA", motivo: "SIN_SALDO", probada_en: "2026-12-14T10:00:00Z" });
+    const r = await probarClaveAction();
+    expect(mocks.apiFetch).toHaveBeenCalledWith("/panel/costos/clave-ia/probar", { method: "POST" });
+    expect(r.error ?? r.hecho).toBeTruthy();
+  });
+  it("borrar llama a DELETE y relee la pantalla", async () => {
+    mocks.apiFetch.mockResolvedValue({ usa_clave_propia: false, aviso: "x" });
+    const r = await borrarClaveAction();
+    expect(mocks.apiFetch).toHaveBeenCalledWith("/panel/costos/clave-ia", { method: "DELETE" });
+    expect(r.hecho).toContain("plan de Novasis");
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/costos");
+  });
+});

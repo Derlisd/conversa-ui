@@ -1,0 +1,80 @@
+import type { ImporteApi } from "@/lib/costos";
+
+/**
+ * **El único lugar que da formato al dinero** de la pantalla de costos. Reglas (sin dato no es cero):
+ *   - `importe: null`            → «Sin dato»
+ *   - parcial (hay `sin_dato`)   → «US$ 1,20 + 3 sin dato»
+ *   - cero conocido              → «Sin costo»
+ *   - evento incluido en el plan → «Incluido en tu plan»
+ * Las cifras se redondean sobre el texto decimal de la API (BigInt), nunca pasando por `number`.
+ */
+
+const SIMBOLO: Record<string, string> = { USD: "US$", PYG: "Gs." };
+const simbolo = (moneda: string) => SIMBOLO[moneda] ?? moneda;
+
+const agrupar = (entero: string) => entero.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+
+/** Redondea `entero.fraccion` (texto decimal sin signo) a `dec` decimales, mitad hacia arriba. */
+function redondear(entero: string, fraccion: string, dec: number): { entero: string; fraccion: string } {
+  const f = fraccion.padEnd(dec + 1, "0");
+  const n = BigInt(entero + f.slice(0, dec)) + (Number(f[dec] ?? "0") >= 5 ? BigInt(1) : BigInt(0));
+  const s = n.toString().padStart(dec + 1, "0");
+  return { entero: s.slice(0, s.length - dec), fraccion: s.slice(s.length - dec) };
+}
+
+const esCero = (valor: string) => /^[+-]?0*(\.0*)?$/.test(valor.trim());
+
+function cifra(valor: string, moneda: string): string {
+  const limpio = valor.trim().replace(/^\+/, "");
+  const negativo = limpio.startsWith("-");
+  const [e, f = ""] = limpio.replace(/^-/, "").split(".");
+  const signo = negativo ? "-" : "";
+  if (moneda === "PYG") {
+    const r = redondear(e || "0", f, 0);
+    return `${signo}${agrupar(r.entero)}`;
+  }
+  let r = redondear(e || "0", f, 2);
+  if (/^0+$/.test(r.entero + r.fraccion)) {
+    // Menos de un centavo: no se redondea a cero (sería mentir); se muestran hasta 4 decimales.
+    r = redondear(e || "0", f, 4);
+    if (/^0+$/.test(r.entero + r.fraccion)) return "menos de 0,0001";
+  }
+  return `${signo}${agrupar(r.entero)},${r.fraccion}`;
+}
+
+export function textoImporte(v: ImporteApi): string {
+  if (v.importe === null) return "Sin dato";
+  let base: string;
+  if (esCero(v.importe)) base = "Sin costo";
+  else {
+    const c = cifra(v.importe, v.moneda);
+    base = c.startsWith("menos de") ? `menos de ${simbolo(v.moneda)} ${c.slice(9)}` : `${simbolo(v.moneda)} ${c}`;
+  }
+  return v.sin_dato > 0 ? `${base} + ${v.sin_dato} sin dato` : base;
+}
+
+/** Varios totales (uno por moneda: nunca se suman entre monedas). */
+export function textoImportes(totales: readonly ImporteApi[], incluido: boolean): string {
+  if (totales.length === 0) return incluido ? "Incluido en tu plan" : "Sin costo";
+  const partes = totales.map(textoImporte);
+  if (incluido) partes.push("el resto, incluido en tu plan");
+  return partes.join(" · ");
+}
+
+export function Importe({
+  valor,
+  incluido = false,
+  estimado = false,
+}: {
+  valor: ImporteApi | readonly ImporteApi[] | null;
+  incluido?: boolean;
+  estimado?: boolean;
+}) {
+  const texto = valor === null ? "Sin dato" : textoImportes(Array.isArray(valor) ? (valor as readonly ImporteApi[]) : [valor as ImporteApi], incluido);
+  return (
+    <span className="tabular-nums">
+      {texto}
+      {estimado ? <span className="ms-1 text-xs text-muted-foreground">(estimado)</span> : null}
+    </span>
+  );
+}
