@@ -22,7 +22,7 @@ export async function guardarBotAction(_previo: EstadoBot, formData: FormData): 
     irASinAccesoSi403(error);
     if (error instanceof ErrorApi && error.status === 400) {
       const error400 = mensajeDe400(error.cuerpo);
-      return { error: error400, campo: campoDelError400(error400, "habilidades" in armado.cuerpo) };
+      return { error: error400, campo: campoDelError400(error400, "habilidades" in armado.cuerpo, error.cuerpo) };
     }
     if (error instanceof ErrorApi && error.status === 429) return { error: "Demasiados intentos seguidos. Esperá un minuto y probá de nuevo." };
     return { error: "No pudimos guardar los cambios ahora. Probá de nuevo en un momento." };

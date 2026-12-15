@@ -16,10 +16,17 @@ import { FACTURAS_DEL_BOT, MAX_INFORMACION, METODOS_ONLINE_DEL_BOT, MAX_INSTRUCC
  */
 export type EstadoBot = { error?: string; guardado?: boolean; /** Dónde mostrar el error: `habilidades` lo pone dentro de esa tarjeta. */ campo?: "habilidades" };
 
+/** Solo para una API anterior al código `HABILIDADES` en sus 400: se reconoce por el texto. */
 const ERROR_DE_HABILIDADES = /habilidad|condiciones comerciales|«cuotas»|las cuotas|lo que puede hacer/i;
-/** Un 400 de la API que habla de habilidades, cuando el cuerpo las llevaba, se muestra en su tarjeta. */
-export function campoDelError400(mensaje: string, enviadas: boolean): EstadoBot["campo"] {
-  return enviadas && ERROR_DE_HABILIDADES.test(mensaje) ? "habilidades" : undefined;
+/**
+ * Un 400 de habilidades, cuando el cuerpo las llevaba, se muestra en su tarjeta. La API lo marca con
+ * `codigo: "HABILIDADES"`; si trae otro código no es de habilidades; sin código (API anterior), decide el texto.
+ */
+export function campoDelError400(mensaje: string, enviadas: boolean, cuerpo?: unknown): EstadoBot["campo"] {
+  if (!enviadas) return undefined;
+  const codigo = typeof cuerpo === "object" && cuerpo !== null ? (cuerpo as { codigo?: unknown }).codigo : undefined;
+  if (typeof codigo === "string") return codigo === "HABILIDADES" ? "habilidades" : undefined;
+  return ERROR_DE_HABILIDADES.test(mensaje) ? "habilidades" : undefined;
 }
 
 const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;

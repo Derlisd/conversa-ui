@@ -20,7 +20,7 @@ export async function guardarBotDeEmpresa(tenantId: string, _previo: EstadoBot, 
   } catch (error) {
     if (error instanceof ErrorApi && error.status === 400) {
       const error400 = mensajeDe400(error.cuerpo);
-      return { error: error400, campo: campoDelError400(error400, "habilidades" in armado.cuerpo) };
+      return { error: error400, campo: campoDelError400(error400, "habilidades" in armado.cuerpo, error.cuerpo) };
     }
     return { error: mensajeDeApi(error, "No pudimos guardar los cambios ahora. Probá de nuevo en un momento.", { 404: "Esa empresa ya no existe. Recargá la pantalla." }) };
   }

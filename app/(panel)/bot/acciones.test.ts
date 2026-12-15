@@ -161,6 +161,12 @@ describe("guardarBotAction", () => {
     const armado = armarCuerpoBot(form(campos));
     expect("cuerpo" in armado && JSON.parse(mocks.apiFetch.mock.calls.at(-1)![1].body)).toEqual("cuerpo" in armado && armado.cuerpo);
   });
+  it("un 400 con código HABILIDADES va a su tarjeta aunque el texto no las nombre; con otro código, no", async () => {
+    mocks.apiFetch.mockRejectedValueOnce(new ErrorApi(400, { codigo: "HABILIDADES", message: "La tienda está en dólares." }, "/panel/bot"));
+    expect(await guardarBotAction({}, form([["hab_condiciones_comerciales_libertad", "INFORMA"]]))).toMatchObject({ campo: "habilidades", error: "La tienda está en dólares." });
+    mocks.apiFetch.mockRejectedValueOnce(new ErrorApi(400, { codigo: "OTRO", message: "Para usar «Cuotas» primero activá «Condiciones comerciales»." }, "/panel/bot"));
+    expect((await guardarBotAction({}, form([["hab_condiciones_comerciales_libertad", "INFORMA"]]))).campo).toBeUndefined();
+  });
   it("un 400 que habla de habilidades se marca para mostrarlo en su tarjeta; otro 400 no", async () => {
     mocks.apiFetch.mockRejectedValueOnce(new ErrorApi(400, { message: "Para usar «Cuotas» primero activá «Condiciones comerciales»." }, "/panel/bot"));
     expect(await guardarBotAction({}, form([["hab_condiciones_comerciales_libertad", "INFORMA"]]))).toMatchObject({ campo: "habilidades" });
