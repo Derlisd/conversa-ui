@@ -25,7 +25,7 @@ export type IntegracionCrm = {
   capacidades: Record<string, unknown> | null;
   /** Por qué las capacidades no sirven (la API lo agrega; los campos ausentes se tratan con cautela). */
   capacidades_motivo?: MotivoCapacidades | null;
-  /** Piezas apagadas por configuración del servidor: nombres de variables para el operador (`PUBLIC_BASE_URL`), texto claro para la empresa. */
+  /** Piezas apagadas por configuración del servidor: nombres de variables para el operador (`PUBLIC_BASE_URL`), nombre de la pieza para la empresa («Resúmenes»). */
   faltantes?: string[];
   copiloto_estado: CopilotoEstado;
   /** Gasto de IA del mes en dólares: solo lo manda la consola del operador. El panel de la empresa no lo recibe (es costo de Novasis). */
@@ -51,11 +51,7 @@ export function avisoCapacidades(d: Pick<IntegracionCrm, "capacidades_motivo">):
 /** «Apagado: falta configurar X» por cada pieza que falta; tolera que el campo no venga o traiga basura. */
 export function avisosFaltantes(faltantes: unknown): string[] {
   if (!Array.isArray(faltantes)) return [];
-  // El operador recibe nombres de variables (`PUBLIC_BASE_URL`); la empresa, un texto claro por pieza que se muestra tal cual.
-  return faltantes
-    .filter((f): f is string => typeof f === "string" && f.trim() !== "")
-    .map((f) => f.trim())
-    .map((f) => (/^[A-Z0-9_]+$/.test(f) ? `Apagado: falta configurar ${f}` : f));
+  return faltantes.filter((f): f is string => typeof f === "string" && f.trim() !== "").map((f) => `Apagado: falta configurar ${f.trim()}`);
 }
 
 export const TEXTO_ACTIVAR_EMPRESA = "Activá la integración para esta empresa";

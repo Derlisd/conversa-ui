@@ -69,10 +69,10 @@ describe("FormularioIntegracionCrm", () => {
     expect(screen.getByText("Apagado: falta configurar COPILOTO_URL")).toBeInTheDocument();
   });
 
-  it("los textos claros que manda la API a la empresa se muestran tal cual, sin anteponer «falta configurar»", () => {
-    montar({ faltantes: ["Resúmenes: falta configurar el servicio"] });
-    expect(screen.getByText("Resúmenes: falta configurar el servicio")).toBeInTheDocument();
-    expect(screen.queryByText(/Apagado: falta configurar Resúmenes/)).not.toBeInTheDocument();
+  it("a la pieza que manda la API a la empresa también le antepone «Apagado: falta configurar»", () => {
+    montar({ faltantes: ["Resúmenes", "Fotos y archivos"] });
+    expect(screen.getByText("Apagado: falta configurar Resúmenes")).toBeInTheDocument();
+    expect(screen.getByText("Apagado: falta configurar Fotos y archivos")).toBeInTheDocument();
   });
 
   it("con todo apagado invita a activar la integración de la empresa", () => {
