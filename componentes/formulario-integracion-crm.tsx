@@ -40,7 +40,6 @@ export function FormularioIntegracionCrm({ datos, guardar, soloLectura = false }
   };
 
   const uso = datos.uso_ia;
-  const tipos = Object.entries(uso.por_tipo);
   const avisoClave = avisoCapacidades(datos);
   const faltantes = avisosFaltantes(datos.faltantes);
   const todoApagado = !datos.resumenes && !datos.captura_leads && !datos.copiloto && !datos.transcripcion;
@@ -134,22 +133,24 @@ export function FormularioIntegracionCrm({ datos, guardar, soloLectura = false }
         </Card>
       </fieldset>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{uso.techo_usd === null ? `IA del mes: ${usd(uso.total_usd)} USD (sin tope)` : `IA del mes: ${usd(uso.total_usd)} de ${usd(uso.techo_usd)} USD`}</CardTitle>
-          <CardDescription>Lo que gastaron el bot, los resúmenes, el copiloto y la transcripción desde el {uso.desde.slice(0, 10)}.</CardDescription>
-        </CardHeader>
-        <CardContent className="@container">
-          <dl className="grid gap-x-6 gap-y-1 text-sm @md:grid-cols-2">
-            {tipos.map(([tipo, costo]) => (
-              <div key={tipo} className="flex justify-between gap-4 border-b border-line py-1">
-                <dt className="text-muted-foreground">{ETIQUETA_USO_IA[tipo] ?? tipo}</dt>
-                <dd className="font-mono text-ink">{usd(costo)}</dd>
-              </div>
-            ))}
-          </dl>
-        </CardContent>
-      </Card>
+      {uso ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>{uso.techo_usd === null ? `IA del mes: ${usd(uso.total_usd)} USD (sin tope)` : `IA del mes: ${usd(uso.total_usd)} de ${usd(uso.techo_usd)} USD`}</CardTitle>
+            <CardDescription>Lo que gastaron el bot, los resúmenes, el copiloto y la transcripción desde el {uso.desde.slice(0, 10)}.</CardDescription>
+          </CardHeader>
+          <CardContent className="@container">
+            <dl className="grid gap-x-6 gap-y-1 text-sm @md:grid-cols-2">
+              {Object.entries(uso.por_tipo).map(([tipo, costo]) => (
+                <div key={tipo} className="flex justify-between gap-4 border-b border-line py-1">
+                  <dt className="text-muted-foreground">{ETIQUETA_USO_IA[tipo] ?? tipo}</dt>
+                  <dd className="font-mono text-ink">{usd(costo)}</dd>
+                </div>
+              ))}
+            </dl>
+          </CardContent>
+        </Card>
+      ) : null}
 
       {soloLectura ? null : (
         <div>

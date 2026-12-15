@@ -28,7 +28,8 @@ export type IntegracionCrm = {
   /** Piezas de configuración que faltan en el servidor y mantienen apagada la integración (p. ej. `PUBLIC_BASE_URL`). */
   faltantes?: string[];
   copiloto_estado: CopilotoEstado;
-  uso_ia: UsoIaDelMes;
+  /** Gasto de IA del mes en dólares: solo lo manda la consola del operador. El panel de la empresa no lo recibe (es costo de Novasis). */
+  uso_ia?: UsoIaDelMes;
   erp: { vinculado: boolean; invalida: boolean };
 };
 

@@ -41,6 +41,15 @@ describe("FormularioIntegracionCrm", () => {
     expect(screen.getByText("Copiloto: pendiente de instalar")).toBeInTheDocument();
   });
 
+  it("sin uso_ia (panel de la empresa) el formulario se dibuja sin la tarjeta «IA del mes» ni dólares", () => {
+    const sinUso: IntegracionCrm = { ...datos };
+    delete sinUso.uso_ia;
+    const { container } = render(<FormularioIntegracionCrm datos={sinUso} guardar={vi.fn().mockResolvedValue({})} />);
+    expect(screen.getByRole("button", { name: "Guardar cambios" })).toBeInTheDocument();
+    expect(screen.queryByText(/IA del mes/)).not.toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/USD/);
+  });
+
   it("AGENTE ve el formulario deshabilitado", () => {
     montar({}, true);
     expect(screen.getByRole("switch", { name: "Resúmenes" })).toBeDisabled();
