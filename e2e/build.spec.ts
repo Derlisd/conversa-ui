@@ -75,6 +75,7 @@ const PANTALLAS: { ruta: string; identidad: string[] }[] = [
   { ruta: "/webhooks", identidad: ["A qué direcciones tuyas les avisamos"] },
   { ruta: "/bot", identidad: ["Un asistente que responde las consultas de tus clientes"] },
   { ruta: "/integracion-crm", identidad: ["Qué hace Novasis Conecta con los datos de tus conversaciones"] },
+  { ruta: "/costos", identidad: ["Cuántas respuestas usaste de tu plan"] },
 ];
 
 let servidor: ChildProcess | undefined;
