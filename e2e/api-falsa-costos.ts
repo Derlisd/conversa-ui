@@ -124,6 +124,7 @@ export function levantarApiFalsa(estado: { actual: EstadoFalso }, puerto: number
         e.topes = { ...(e.topes as object), ...(cuerpo as object) };
         return responder(res, 200, e.topes);
       }
+      if (req.method === "POST" && ruta === "/panel/costos/clave-ia/probar") return responder(res, 200, e.clave);
       if (ruta === "/panel/costos/clave-ia" && (req.method === "PUT" || req.method === "DELETE")) {
         const cuerpo = req.method === "PUT" ? await cuerpoDe(req) : undefined;
         e.escrituras.push({ ruta, metodo: req.method, cuerpo });

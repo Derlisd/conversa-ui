@@ -129,3 +129,37 @@ describe("probar y borrar la clave", () => {
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/costos");
   });
 });
+
+describe("ronda 1 de la revisión", () => {
+  it("el texto de la API que repite la clave pasado el carácter 240 tampoco sale", async () => {
+    mocks.apiFetch.mockRejectedValueOnce(new ErrorApi(400, { message: `${"x".repeat(300)} ${CLAVE}` }, "/x"));
+    const r = await guardarClaveAction({}, form([["clave", CLAVE]]));
+    expect(JSON.stringify(r)).not.toContain(CLAVE);
+    expect(r.error).toContain("No pudimos guardar");
+  });
+  it("el tope de la clave acepta «1.000,50» y «25,5», y no confunde «25.5»", async () => {
+    mocks.apiFetch.mockResolvedValue({});
+    for (const [entrada, salida] of [["1.000,50", "1000.50"], ["25,5", "25.5"], ["25.5", "25.5"], ["1.250.000", "1250000"]]) {
+      await guardarTopesAction({}, form([["tope_clave_propia_usd", entrada], ["campos", "clave"]]));
+      expect(JSON.parse(mocks.apiFetch.mock.calls.at(-1)![1].body)).toEqual({ tope_clave_propia_usd: salida });
+    }
+  });
+  it("un 400 por encima del máximo marca el campo, dice el máximo y devuelve lo escrito", async () => {
+    mocks.apiFetch.mockRejectedValueOnce(new ErrorApi(400, { message: "El máximo es 100", tope_extra_maximo: 100 }, "/x"));
+    const r = await guardarTopesAction({}, form([["al_agotar", "EXTRA"], ["tope_extra_empresa", "500"], ["tope_clave_propia_usd", "7,5"], ["campos", "extra,clave"]]));
+    expect(r.campo).toBe("extra");
+    expect(r.error).toBe("Tu plan permite hasta 100 respuestas extra por mes.");
+    expect(r.valores).toEqual({ al_agotar: "EXTRA", tope_extra_empresa: "500", tope_clave_propia_usd: "7,5" });
+  });
+  it("un 409 marca la opción de qué hacer al agotar", async () => {
+    mocks.apiFetch.mockRejectedValueOnce(new ErrorApi(409, { message: "Tu plan no permite respuestas extra" }, "/x"));
+    const r = await guardarTopesAction({}, form([["al_agotar", "EXTRA"]]));
+    expect(r.campo).toBe("al_agotar");
+  });
+  it("un valor inválido marca su campo y conserva lo escrito", async () => {
+    const r = await guardarTopesAction({}, form([["tope_clave_propia_usd", "abc"], ["tope_extra_empresa", "5"], ["campos", "extra,clave"]]));
+    expect(r.campo).toBe("clave");
+    expect(r.valores?.tope_extra_empresa).toBe("5");
+    expect((await guardarTopesAction({}, form([["tope_extra_empresa", "x"], ["campos", "extra"]]))).campo).toBe("extra");
+  });
+});

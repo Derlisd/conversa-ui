@@ -2,7 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { apiFetch } from "@/lib/api";
+import { ErrorApi, apiFetch } from "@/lib/api";
+import type { EstadoTopes } from "@/lib/costos";
+import { formatearNumero } from "@/lib/formato";
 import { texto, type EstadoAccion } from "@/lib/formulario";
 import { leerSesion } from "@/lib/sesion";
 import { errorDeCostos } from "./errores";
@@ -18,34 +20,50 @@ import { errorDeCostos } from "./errores";
 const FALLO_TOPES = "No pudimos guardar los topes ahora. Probá de nuevo en un momento.";
 const FALLO_CLAVE = "No pudimos guardar la clave ahora. Probá de nuevo en un momento.";
 
-export async function guardarTopesAction(_previo: EstadoAccion, formData: FormData): Promise<EstadoAccion> {
+/** «25,5» y «1.000,50» (es-PY) o «25.5» (punto decimal); «1.250.000» son miles. Devuelve el texto decimal de la API. */
+function decimalDeEntrada(v: string): string {
+  if (v.includes(",")) return v.replace(/\./g, "").replace(",", ".");
+  return /^\d{1,3}(\.\d{3})+$/.test(v) ? v.replace(/\./g, "") : v;
+}
+
+export async function guardarTopesAction(_previo: EstadoTopes, formData: FormData): Promise<EstadoTopes> {
   if (!(await leerSesion())) redirect("/entrar");
   const campos = texto(formData, "campos").split(",");
+  const alAgotar = texto(formData, "al_agotar");
+  const crudoExtra = texto(formData, "tope_extra_empresa");
+  const crudoClave = texto(formData, "tope_clave_propia_usd");
+  // Lo escrito vuelve con el error: la persona no pierde lo que tipeó ni vuelve a «Sin tope».
+  const valores = { al_agotar: alAgotar, tope_extra_empresa: crudoExtra, tope_clave_propia_usd: crudoClave };
   const cuerpo: { al_agotar?: "DERIVAR" | "EXTRA"; tope_extra_empresa?: number | null; tope_clave_propia_usd?: string | null } = {};
 
-  const alAgotar = texto(formData, "al_agotar");
   if (alAgotar) {
-    if (alAgotar !== "DERIVAR" && alAgotar !== "EXTRA") return { error: "Elegí qué hacer cuando se acaben las respuestas incluidas." };
+    if (alAgotar !== "DERIVAR" && alAgotar !== "EXTRA") return { error: "Elegí qué hacer cuando se acaben las respuestas incluidas.", campo: "al_agotar", valores };
     cuerpo.al_agotar = alAgotar;
   }
   if (campos.includes("extra")) {
-    const v = texto(formData, "tope_extra_empresa").trim();
+    const v = crudoExtra.trim();
     if (v === "") cuerpo.tope_extra_empresa = null;
-    else if (!/^\d{1,7}$/.test(v) || Number(v) > 1_000_000) return { error: "El tope de respuestas extra tiene que ser un número entero, de 0 en adelante. Para no poner tope, dejalo vacío." };
+    else if (!/^\d{1,7}$/.test(v) || Number(v) > 1_000_000) return { error: "El tope de respuestas extra tiene que ser un número entero, de 0 en adelante. Para no poner tope, dejalo vacío.", campo: "extra", valores };
     else cuerpo.tope_extra_empresa = Number(v);
   }
   if (campos.includes("clave")) {
-    const v = texto(formData, "tope_clave_propia_usd").trim().replace(",", ".");
+    const v = decimalDeEntrada(crudoClave.trim());
     if (v === "") cuerpo.tope_clave_propia_usd = null;
-    else if (!/^\d{1,14}(\.\d{1,4})?$/.test(v) || Number(v) <= 0) return { error: "El tope con tu clave propia tiene que ser un monto en dólares mayor a 0, con hasta 4 decimales. Para no poner tope, dejalo vacío." };
+    else if (!/^\d{1,14}(\.\d{1,4})?$/.test(v) || Number(v) <= 0) return { error: "El tope con tu clave propia tiene que ser un monto en dólares mayor a 0, con hasta 4 decimales. Para no poner tope, dejalo vacío.", campo: "clave", valores };
     else cuerpo.tope_clave_propia_usd = v;
   }
-  if (Object.keys(cuerpo).length === 0) return { error: "No hay nada para guardar." };
+  if (Object.keys(cuerpo).length === 0) return { error: "No hay nada para guardar.", valores };
 
   try {
     await apiFetch("/panel/costos/topes", { method: "PUT", body: JSON.stringify(cuerpo) });
   } catch (error) {
-    return errorDeCostos(error, FALLO_TOPES);
+    if (error instanceof ErrorApi && error.status === 400) {
+      const maximo = (error.cuerpo as { tope_extra_maximo?: unknown } | null)?.tope_extra_maximo;
+      if (typeof maximo === "number") return { error: `Tu plan permite hasta ${formatearNumero(maximo)} respuestas extra por mes.`, campo: "extra", valores };
+    }
+    const e = errorDeCostos(error, FALLO_TOPES);
+    const campo = error instanceof ErrorApi && error.status === 409 ? "al_agotar" : undefined;
+    return { ...e, ...(campo ? { campo } : {}), valores };
   }
   revalidatePath("/costos");
   return { hecho: "Guardamos tus topes." };

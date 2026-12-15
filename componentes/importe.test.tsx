@@ -17,7 +17,8 @@ describe("Importe: el único lugar que da formato al dinero", () => {
   it("cero conocido es «Sin costo»", () => {
     expect(textoImporte(usd("0"))).toBe("Sin costo");
     expect(textoImporte(usd("0.00000000"))).toBe("Sin costo");
-    expect(textoImporte(usd("0", 2))).toBe("Sin costo + 2 sin dato");
+    expect(textoImporte(usd("0", 2))).toBe("2 sin dato");
+    expect(textoImporte(usd("0", 1))).toBe("1 sin dato");
   });
   it("guaraníes sin decimales y con punto de miles; dólares con coma", () => {
     expect(textoImporte({ importe: "1234567.00000000", moneda: "PYG", sin_dato: 0 })).toBe("Gs. 1.234.567");
@@ -26,6 +27,11 @@ describe("Importe: el único lugar que da formato al dinero", () => {
   it("lo que no llega al centavo no se redondea a cero", () => {
     expect(textoImporte(usd("0.00042"))).toBe("US$ 0,0004");
     expect(textoImporte(usd("0.0000001"))).toBe("menos de US$ 0,0001");
+  });
+  it("un negativo menor a un centavo conserva el signo", () => {
+    expect(textoImporte(usd("-0.00042"))).toBe("US$ -0,0004");
+    expect(textoImporte(usd("-0.0000001"))).toBe("mayor que US$ -0,0001");
+    expect(textoImporte(usd("-1.5"))).toBe("US$ -1,50");
   });
   it("redondea sin pasar por número de coma flotante", () => {
     expect(textoImporte(usd("0.125"))).toBe("US$ 0,13");

@@ -60,6 +60,21 @@ export type RespuestaDeConversacion = {
 };
 
 export type AlAgotar = "DERIVAR" | "EXTRA";
+
+/** Qué campo de los topes falló y lo que la persona había escrito (para no devolverlo a «Sin tope»). */
+export type EstadoTopes = {
+  error?: string;
+  hecho?: string;
+  campo?: "al_agotar" | "extra" | "clave";
+  valores?: { al_agotar?: string; tope_extra_empresa?: string; tope_clave_propia_usd?: string };
+};
+
+/** `25.0000` → «25»; `25.5000` → «25,50»; `0.0125` → «0,0125». Sin punto de miles ni ceros finales. */
+export function textoTopeUsd(valor: string): string {
+  const [e, f = ""] = valor.split(".");
+  const frac = f.replace(/0+$/, "");
+  return frac === "" ? e : `${e},${frac.padEnd(2, "0")}`;
+}
 export type TopesCostos = {
   al_agotar: AlAgotar;
   tope_extra_empresa: number | null;

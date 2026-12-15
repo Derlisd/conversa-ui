@@ -85,6 +85,12 @@ describe("Topes", () => {
     expect(html).toContain('value="extra"');
     expect(html).not.toContain("tope_clave_propia_usd");
   });
+  it("el tope de la clave se muestra en es-PY, sin ceros finales", () => {
+    const con = (v: string) => renderToStaticMarkup(<Topes topes={{ ...topes, tope_clave_propia_usd: v }} conClavePropia />);
+    expect(con("25.0000")).toContain('value="25"');
+    expect(con("25.5000")).toContain('value="25,50"');
+    expect(con("25.0000")).not.toContain("25.0000");
+  });
   it("sin permiso de extra no se ofrece, y con clave propia aparece su tope", () => {
     const html = renderToStaticMarkup(<Topes topes={{ ...topes, puede_extra: false, tope_extra_maximo: null }} conClavePropia />);
     expect(html).toContain("Tu plan no incluye respuestas extra");

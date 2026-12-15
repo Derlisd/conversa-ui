@@ -111,12 +111,18 @@ test("topes: guarda lo que cambia; sin tope es vacío; los rechazos de la API se
   estado.actual.errorPut = { status: 400, cuerpo: { message: "El máximo de respuestas extra que permite tu plan es 100", tope_extra_maximo: 100 } };
   await tope.fill("500");
   await page.getByRole("button", { name: "Guardar topes" }).click();
-  await expect(page.getByRole("alert").filter({ hasText: "El máximo de respuestas extra que permite tu plan es 100" })).toBeVisible();
+  await expect(page.getByText("Tu plan permite hasta 100 respuestas extra por mes.", { exact: true })).toBeVisible();
+  // El error va junto al campo que falló y el campo conserva lo escrito (no vuelve a «Sin tope»).
+  await expect(tope).toHaveAttribute("aria-invalid", "true");
+  const ids = (await tope.getAttribute("aria-describedby")) ?? "";
+  expect(await page.locator(`#${ids.split(" ")[0]}`).innerText()).toContain("Tu plan permite hasta 100");
+  await expect(tope).toHaveValue("500");
   await foto(page, "07-topes-sobre-el-maximo");
 
   estado.actual.errorPut = { status: 409, cuerpo: { message: "Tu plan no permite respuestas extra" } };
   await page.getByRole("button", { name: "Guardar topes" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Tu plan no permite respuestas extra" })).toBeVisible();
+  await expect(page.getByRole("radio", { name: /Seguir respondiendo/ })).toHaveAttribute("aria-invalid", "true");
 
   const escrituras = estado.actual.escrituras.length;
   await tope.fill("-3");
@@ -174,12 +180,16 @@ test("clave propia: rechazada, probar de nuevo y borrar con su confirmación", a
   await foto(page, "10-clave-rechazada");
   estado.actual.clave = { usa_clave_propia: true, terminada_en: "a1b2", estado: "ACTIVA", motivo: null, probada_en: "2026-12-12T13:00:00.000Z" };
   await page.goto("/costos");
+  await page.getByRole("button", { name: "Probar de nuevo" }).click();
+  await expect(page.getByText("La clave funciona.", { exact: true })).toBeVisible();
   await page.locator("summary", { hasText: "Borrar la clave" }).click();
   await expect(page.getByText("Las respuestas vuelven a usar el plan de Novasis").first()).toBeVisible();
   await foto(page, "11-borrar-confirmacion");
   await page.getByRole("button", { name: /Sí, borrar la clave/ }).click();
   await expect(page.getByText("Hoy las respuestas de IA usan el plan de Novasis Conecta")).toBeVisible();
   expect(estado.actual.escrituras.at(-1)).toMatchObject({ metodo: "DELETE" });
+  // El resultado de «Probar de nuevo» no queda de una clave que ya no existe.
+  await expect(page.getByText("La clave funciona.", { exact: true })).toHaveCount(0);
 });
 
 test("interruptor apagado (404): la tarjeta de la clave no se muestra", async ({ page }) => {

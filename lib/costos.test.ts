@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ETIQUETA_DESTINO, etiquetaHabilidad, leerConsultaCostos, mesActual, mesesElegibles, nombreDeMes, urlDeCostos } from "./costos";
+import { ETIQUETA_DESTINO, textoTopeUsd, etiquetaHabilidad, leerConsultaCostos, mesActual, mesesElegibles, nombreDeMes, urlDeCostos } from "./costos";
 
 describe("la consulta de costos sale de la URL, saneada", () => {
   it("valores por defecto", () => {
@@ -41,4 +41,8 @@ describe("etiquetas visibles", () => {
     expect(todo).not.toMatch(/token|inferencia|payer|openrouter|modelo/i);
   });
   it("una habilidad desconocida no muestra la clave cruda", () => expect(etiquetaHabilidad("zzz_nueva")).toBe("Otra"));
+});
+
+describe("textoTopeUsd", () => {
+  it.each([["25.0000", "25"], ["25.5000", "25,50"], ["25.50", "25,50"], ["0.0125", "0,0125"], ["1000.0000", "1000"]])("%s → %s", (e, s) => expect(textoTopeUsd(e)).toBe(s));
 });

@@ -24,33 +24,31 @@ function redondear(entero: string, fraccion: string, dec: number): { entero: str
 
 const esCero = (valor: string) => /^[+-]?0*(\.0*)?$/.test(valor.trim());
 
-function cifra(valor: string, moneda: string): string {
+/** `signo` y cifra de un importe distinto de cero; `tope` si no llega a 0,0001 (en valor absoluto). */
+function cifra(valor: string, moneda: string): { texto: string; menor: boolean } {
   const limpio = valor.trim().replace(/^\+/, "");
-  const negativo = limpio.startsWith("-");
+  const signo = limpio.startsWith("-") ? "-" : "";
   const [e, f = ""] = limpio.replace(/^-/, "").split(".");
-  const signo = negativo ? "-" : "";
   if (moneda === "PYG") {
     const r = redondear(e || "0", f, 0);
-    return `${signo}${agrupar(r.entero)}`;
+    return { texto: `${signo}${agrupar(r.entero)}`, menor: false };
   }
   let r = redondear(e || "0", f, 2);
   if (/^0+$/.test(r.entero + r.fraccion)) {
     // Menos de un centavo: no se redondea a cero (sería mentir); se muestran hasta 4 decimales.
     r = redondear(e || "0", f, 4);
-    if (/^0+$/.test(r.entero + r.fraccion)) return "menos de 0,0001";
+    if (/^0+$/.test(r.entero + r.fraccion)) return { texto: `${signo}0,0001`, menor: true };
   }
-  return `${signo}${agrupar(r.entero)},${r.fraccion}`;
+  return { texto: `${signo}${agrupar(r.entero)},${r.fraccion}`, menor: false };
 }
 
 export function textoImporte(v: ImporteApi): string {
   if (v.importe === null) return "Sin dato";
-  let base: string;
-  if (esCero(v.importe)) base = "Sin costo";
-  else {
-    const c = cifra(v.importe, v.moneda);
-    base = c.startsWith("menos de") ? `menos de ${simbolo(v.moneda)} ${c.slice(9)}` : `${simbolo(v.moneda)} ${c}`;
-  }
-  return v.sin_dato > 0 ? `${base} + ${v.sin_dato} sin dato` : base;
+  const faltan = v.sin_dato > 0 ? `${v.sin_dato} sin dato` : "";
+  if (esCero(v.importe)) return faltan || "Sin costo";
+  const c = cifra(v.importe, v.moneda);
+  const base = c.menor ? `${c.texto.startsWith("-") ? "mayor que" : "menos de"} ${simbolo(v.moneda)} ${c.texto}` : `${simbolo(v.moneda)} ${c.texto}`;
+  return faltan ? `${base} + ${faltan}` : base;
 }
 
 /** Varios totales (uno por moneda: nunca se suman entre monedas). */

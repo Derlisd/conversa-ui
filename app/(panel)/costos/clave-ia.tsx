@@ -42,6 +42,19 @@ function EstadoDeLaClave({ e }: { e: EstadoClaveIa }) {
   );
 }
 
+/** «Probar de nuevo» con su resultado. Se monta con `key` de la clave cargada: al borrarla (o cambiarla) el resultado viejo no queda. */
+function ProbarDeNuevo() {
+  const [probada, probar] = useActionState<EstadoAccion, FormData>(probarClaveAction, {});
+  return (
+    <div className="flex min-w-0 flex-col items-start gap-2">
+      <Resultado estado={probada} />
+      <form action={probar}>
+        <BotonEnviar enCurso="Probando…">Probar de nuevo</BotonEnviar>
+      </form>
+    </div>
+  );
+}
+
 /**
  * Clave propia de IA. **La clave entra y no vuelve**: el campo es `type="password"`, sin autocompletar, y se vacía después de cada
  * envío (React reinicia el formulario al terminar la acción); la acción nunca la devuelve y la API solo informa los últimos 4
@@ -49,17 +62,13 @@ function EstadoDeLaClave({ e }: { e: EstadoClaveIa }) {
  */
 export function ClaveIa({ estado }: { estado: EstadoClaveIa }) {
   const [guardada, guardar] = useActionState<EstadoAccion, FormData>(guardarClaveAction, {});
-  const [probada, probar] = useActionState<EstadoAccion, FormData>(probarClaveAction, {});
   return (
     <Seccion id="clave" titulo="Clave propia de IA" ayuda="Si querés pagar el consumo de IA en tu propia cuenta del proveedor (OpenRouter), cargá tu clave. Probamos que funcione antes de guardarla.">
       <div className="flex max-w-xl flex-col gap-4">
         <EstadoDeLaClave e={estado} />
-        <Resultado estado={probada} />
         {estado.usa_clave_propia ? (
           <div className="flex flex-wrap items-start gap-4">
-            <form action={probar}>
-              <BotonEnviar enCurso="Probando…">Probar de nuevo</BotonEnviar>
-            </form>
+            <ProbarDeNuevo key={estado.terminada_en ?? "sin-clave"} />
             <ConfirmarSinJs etiqueta="Borrar la clave" consecuencia="Las respuestas vuelven a usar el plan de Novasis. Tu clave se elimina de nuestros sistemas." confirmar="Sí, borrar la clave" enCurso="Borrando…" accion={borrarClaveAction} />
           </div>
         ) : null}
