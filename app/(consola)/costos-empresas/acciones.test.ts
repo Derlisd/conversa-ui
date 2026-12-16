@@ -134,12 +134,12 @@ describe("guardarCuentaMeta", () => {
   it("manda siempre los dos campos (la API los exige): lo precargado más lo cambiado; guardar la moneda no borra la zona", async () => {
     mocks.apiFetch.mockResolvedValue({});
     await guardarCuentaMeta(T, C, {}, form({ zona_horaria: "America/Asuncion", zona_horaria_guardada: "America/Asuncion", moneda: "usd", moneda_guardada: "" }));
-    expect(cuerpo(0)).toEqual({ zona_horaria: "America/Asuncion", moneda: "USD" });
+    expect(cuerpo(0)).toMatchObject({ zona_horaria: "America/Asuncion", moneda: "USD" });
     await guardarCuentaMeta(T, C, {}, form({ zona_horaria: "America/Sao_Paulo", zona_horaria_guardada: "America/Asuncion", moneda: "USD", moneda_guardada: "USD" }));
-    expect(cuerpo(1)).toEqual({ zona_horaria: "America/Sao_Paulo", moneda: "USD" });
+    expect(cuerpo(1)).toMatchObject({ zona_horaria: "America/Sao_Paulo", moneda: "USD" });
     // Lo que nunca se cargó y sigue vacío viaja como null (no informado), igual que hoy.
     await guardarCuentaMeta(T, C, {}, form({ zona_horaria: "America/Sao_Paulo", zona_horaria_guardada: "", moneda: "", moneda_guardada: "" }));
-    expect(cuerpo(2)).toEqual({ zona_horaria: "America/Sao_Paulo", moneda: null });
+    expect(cuerpo(2)).toMatchObject({ zona_horaria: "America/Sao_Paulo", moneda: null });
   });
   it("sin cambios no llama a la API", async () => {
     await expect(guardarCuentaMeta(T, C, {}, form({ zona_horaria: "America/Asuncion", zona_horaria_guardada: "America/Asuncion", moneda: "USD", moneda_guardada: "USD" }))).resolves.toMatchObject({ error: expect.stringMatching(/no cambiaste/i) });
@@ -149,6 +149,19 @@ describe("guardarCuentaMeta", () => {
   it("vaciar un campo que tenía valor lo borra (null) y el otro viaja con lo guardado", async () => {
     mocks.apiFetch.mockResolvedValue({});
     await guardarCuentaMeta(T, C, {}, form({ zona_horaria: "", zona_horaria_guardada: "America/Asuncion", moneda: "USD", moneda_guardada: "USD" }));
-    expect(cuerpo(0)).toEqual({ zona_horaria: null, moneda: "USD" });
+    expect(cuerpo(0)).toMatchObject({ zona_horaria: null, moneda: "USD" });
+  });
+  it("manda la versión leída (lo guardado al cargar la pantalla) como anterior, con vacío = null", async () => {
+    mocks.apiFetch.mockResolvedValue({});
+    await guardarCuentaMeta(T, C, {}, form({ zona_horaria: "America/Sao_Paulo", zona_horaria_guardada: "America/Asuncion", moneda: "USD", moneda_guardada: "" }));
+    expect(cuerpo(0)).toEqual({ zona_horaria: "America/Sao_Paulo", moneda: "USD", anterior: { zona_horaria: "America/Asuncion", moneda: null } });
+  });
+  it("un 409 (otro operador la cambió) avisa que hay que recargar, fuera de los campos", async () => {
+    mocks.apiFetch.mockRejectedValue(new ErrorApi(409, { statusCode: 409, message: "Otro operador cambió esta cuenta; recargá para ver los datos nuevos." }, "/operador/canales/x/cuenta-meta"));
+    const r = await guardarCuentaMeta(T, C, {}, form({ zona_horaria: "America/Sao_Paulo", zona_horaria_guardada: "America/Asuncion", moneda: "USD", moneda_guardada: "USD" }));
+    expect(r).toEqual({ error: "Otro operador cambió esta cuenta; recargá para ver los datos nuevos." });
+    expect(mocks.revalidatePath).not.toHaveBeenCalled();
+    mocks.apiFetch.mockRejectedValue(new ErrorApi(409, { statusCode: 409, message: "Solo los canales de WhatsApp con Meta tienen cuenta de Meta." }, "/x"));
+    expect(await guardarCuentaMeta(T, C, {}, form({ zona_horaria: "America/Sao_Paulo", zona_horaria_guardada: "", moneda: "", moneda_guardada: "" }))).toEqual({ error: "Solo los canales de WhatsApp con Meta tienen cuenta de Meta." });
   });
 });

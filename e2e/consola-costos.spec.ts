@@ -258,7 +258,7 @@ test("la cuenta de Meta del canal viene precargada y guardar uno no borra el otr
   await form.getByLabel("Moneda de la cuenta").fill("brl");
   await form.getByRole("button", { name: "Guardar cuenta de Meta" }).click();
   await expect(page.getByText(/Guardamos la cuenta de Meta/)).toBeVisible();
-  expect(estado.actual.escrituras.at(-1)?.cuerpo).toEqual({ zona_horaria: "America/Asuncion", moneda: "BRL" });
+  expect(estado.actual.escrituras.at(-1)?.cuerpo).toEqual({ zona_horaria: "America/Asuncion", moneda: "BRL", anterior: { zona_horaria: "America/Asuncion", moneda: null } });
   expect(estado.actual.cuentaMeta).toEqual({ zona_horaria: "America/Asuncion", moneda: "BRL" });
   // Al recargar vuelve lo guardado, y guardar sin tocar nada no escribe.
   await page.goto(DETALLE);
@@ -278,7 +278,7 @@ test("la cuenta de Meta: vaciar un campo lo borra solo si se avisa, y solo a ese
   await foto(page, "17-cuenta-meta-borrar");
   await form.getByRole("button", { name: "Guardar cuenta de Meta" }).click();
   await expect(page.getByText(/Guardamos la cuenta de Meta/)).toBeVisible();
-  expect(estado.actual.escrituras.at(-1)?.cuerpo).toEqual({ zona_horaria: null, moneda: null });
+  expect(estado.actual.escrituras.at(-1)?.cuerpo).toEqual({ zona_horaria: null, moneda: null, anterior: { zona_horaria: "America/Asuncion", moneda: null } });
   expect(estado.actual.cuentaMeta).toEqual({ zona_horaria: null, moneda: null });
 });
 
@@ -290,8 +290,25 @@ test("la cuenta de Meta: corregir solo la zona manda también la moneda guardada
   await form.getByLabel("Zona horaria de la cuenta").fill("America/Sao_Paulo");
   await form.getByRole("button", { name: "Guardar cuenta de Meta" }).click();
   await expect(page.getByText(/Guardamos la cuenta de Meta/)).toBeVisible();
-  expect(estado.actual.escrituras.at(-1)?.cuerpo).toEqual({ zona_horaria: "America/Sao_Paulo", moneda: "USD" });
+  expect(estado.actual.escrituras.at(-1)?.cuerpo).toEqual({ zona_horaria: "America/Sao_Paulo", moneda: "USD", anterior: { zona_horaria: "America/Asuncion", moneda: "USD" } });
   expect(estado.actual.cuentaMeta).toEqual({ zona_horaria: "America/Sao_Paulo", moneda: "USD" });
+});
+
+test("la cuenta de Meta: si otro operador la cambió después de cargar la pantalla, avisa que hay que recargar y no la pisa", async ({ page }) => {
+  estado.actual.cuentaMeta = { zona_horaria: "America/Asuncion", moneda: "USD" };
+  await page.goto(DETALLE);
+  const form = page.getByRole("form", { name: /Cuenta de Meta del canal/ });
+  await expect(form.getByLabel("Moneda de la cuenta")).toHaveValue("USD");
+  // Otro operador cambia la moneda mientras esta pantalla está abierta.
+  estado.actual.cuentaMeta = { zona_horaria: "America/Asuncion", moneda: "BRL" };
+  await form.getByLabel("Zona horaria de la cuenta").fill("America/Sao_Paulo");
+  await form.getByRole("button", { name: "Guardar cuenta de Meta" }).click();
+  await expect(form.getByText("Otro operador cambió esta cuenta; recargá para ver los datos nuevos.")).toBeVisible();
+  await foto(page, "18-cuenta-meta-cambiada-por-otro");
+  expect(estado.actual.cuentaMeta).toEqual({ zona_horaria: "America/Asuncion", moneda: "BRL" });
+  // Al recargar se ven los datos nuevos.
+  await page.goto(DETALLE);
+  await expect(form.getByLabel("Moneda de la cuenta")).toHaveValue("BRL");
 });
 
 test("tarifas: selector de mes y una página de faltantes que no existe va a la última", async ({ page }) => {

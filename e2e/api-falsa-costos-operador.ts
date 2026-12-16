@@ -191,7 +191,7 @@ export function levantarApiOperador(estado: { actual: EstadoOperador }, puerto: 
         }
       }
       if (req.method === "PATCH" && /^\/operador\/canales\/[^/]+\/cuenta-meta$/.test(ruta)) {
-        const cuerpo = (await cuerpoDe(req)) as { zona_horaria?: string | null; moneda?: string | null };
+        const cuerpo = (await cuerpoDe(req)) as { zona_horaria?: string | null; moneda?: string | null; anterior?: { zona_horaria: string | null; moneda: string | null } };
         e.escrituras.push({ ruta, metodo: "PATCH", cuerpo });
         // Como la API real (`CuentaMetaDto`): los dos campos son obligatorios, `null` para borrar; si falta uno, 400.
         const errores = [
@@ -199,6 +199,10 @@ export function levantarApiOperador(estado: { actual: EstadoOperador }, puerto: 
           ...(cuerpo.moneda === null || (typeof cuerpo.moneda === "string" && /^[A-Z]{3}$/.test(cuerpo.moneda)) ? [] : ["moneda va en tres letras mayúsculas"]),
         ];
         if (errores.length) return responder(res, 400, { statusCode: 400, message: errores, error: "Bad Request" });
+        // Como la API real: con la versión leída (`anterior`), si la cuenta cambió desde entonces, 409 y no se pisa.
+        if (cuerpo.anterior && (cuerpo.anterior.zona_horaria !== e.cuentaMeta.zona_horaria || cuerpo.anterior.moneda !== e.cuentaMeta.moneda)) {
+          return responder(res, 409, { statusCode: 409, message: "Otro operador cambió esta cuenta; recargá para ver los datos nuevos.", error: "Conflict" });
+        }
         e.cuentaMeta.zona_horaria = cuerpo.zona_horaria ?? null;
         e.cuentaMeta.moneda = cuerpo.moneda ?? null;
         return responder(res, 200, { canal_id: CANAL_META });

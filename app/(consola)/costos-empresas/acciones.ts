@@ -53,6 +53,8 @@ export async function guardarCondiciones(tenantId: string, _previo: EstadoCondic
 
 // ---- cuenta de Meta del canal ----------------------------------------------------------------------------------------
 
+const CUENTA_META_CAMBIADA = "Otro operador cambió esta cuenta; recargá para ver los datos nuevos.";
+
 export type EstadoCuentaMeta = { hecho?: string; error?: string; campo?: "zona_horaria" | "moneda" };
 
 export async function guardarCuentaMeta(tenantId: string, canalId: string, _previo: EstadoCuentaMeta, formData: FormData): Promise<EstadoCuentaMeta> {
@@ -67,10 +69,18 @@ export async function guardarCuentaMeta(tenantId: string, canalId: string, _prev
   if (zona === textoDe(formData, "zona_horaria_guardada").trim() && moneda === textoDe(formData, "moneda_guardada").trim().toUpperCase()) {
     return { error: "No cambiaste nada: no hay nada que guardar." };
   }
-  const cuerpo = { zona_horaria: zona === "" ? null : zona, moneda: moneda === "" ? null : moneda };
+  // La versión leída: lo guardado al cargar la pantalla. Si otro operador cambió la cuenta en el medio, la API responde 409 y no se pisa.
+  const leida = (campo: string) => textoDe(formData, campo).trim() || null;
+  const anterior = formData.has("zona_horaria_guardada") && formData.has("moneda_guardada") ? { anterior: { zona_horaria: leida("zona_horaria_guardada"), moneda: leida("moneda_guardada") } } : {};
+  const cuerpo = { zona_horaria: zona === "" ? null : zona, moneda: moneda === "" ? null : moneda, ...anterior };
   try {
     await apiFetch(`/operador/canales/${canalId}/cuenta-meta`, { method: "PATCH", body: JSON.stringify(cuerpo) });
   } catch (error) {
+    if (error instanceof ErrorApi && error.status === 409) {
+      // El 409 de la versión; otro 409 (p. ej. un canal que no es de Meta) trae su propia regla.
+      const regla = primerMensaje(error.cuerpo);
+      return { error: !regla || /otro operador/i.test(regla) ? CUENTA_META_CAMBIADA : regla };
+    }
     const mensaje = error instanceof ErrorApi && error.status === 400 ? primerMensaje(error.cuerpo) : null;
     if (mensaje) return { error: mensaje, campo: /moneda/i.test(mensaje) ? "moneda" : "zona_horaria" };
     return { error: mensajeDeApi(error, "No pudimos guardar la cuenta de Meta ahora. Probá de nuevo en un momento.", { 404: "Ese canal ya no existe. Recargá la pantalla." }) };
