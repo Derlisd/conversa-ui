@@ -24,6 +24,7 @@
  *   - `sonda`:          hay mediciones rancias: UNA alerta para todo el sistema, de ninguna empresa.
  *   - `entrante`:       un canal dejó de recibir, o nunca recibió, o es de Meta y no confirmó el webhook.
  *   - `sin-despachar` / `trabados` / `entregas` (estancadas): error NUESTRO.  `sin-acuse`: el proveedor.
+ *   - `libro-costos`:   cobros de Meta que el libro rechazó y quedaron aparcados (deuda 76): error NUESTRO, alta.
  *   - `tasa`:           tasa de mensajes fallados en las últimas 24 h, con piso de volumen (el techo sigue siendo del mes).
  *   - `incompleta`:     UNA por empresa, la de severidad más baja: es un estado, no un evento.
  * La empresa del propio operador (`es_operador_propio`) y las empresas SUSPENDIDAS no generan ninguna alerta de cliente.
@@ -106,6 +107,10 @@ export type FilaTablero = {
   mensajes_trabados_en_enviado_desde: string | null;
   entregas_estancadas: number;
   entregas_estancadas_desde: string | null;
+  /** Deuda 76: cobros de Meta que el libro de costos rechazó varias veces y quedaron aparcados (plata sin anotar). */
+  costos_asientos_fallidos: number;
+  /** El aviso aparcado más viejo (su última actualización); `null` si no hay. */
+  costos_asientos_fallidos_desde: string | null;
 };
 
 export type ClaseAlerta =
@@ -120,6 +125,7 @@ export type ClaseAlerta =
   | "sin-despachar"
   | "sin-acuse"
   | "trabados"
+  | "libro-costos"
   | "tasa"
   | "incompleta"
   | "sonda";
@@ -404,6 +410,19 @@ function alertasDeSilencio(f: FilaTablero, ahora: Date): Alerta[] {
       detalle: "Es un error nuestro: la entrega no avanza. Lleva tiempo pendiente y no hubo un intento reciente.",
       accion: { texto: "Ver entregas", href: `/empresas/${f.id}/entregas` },
       desde: fecha(f.entregas_estancadas_desde),
+    });
+  }
+
+  if (f.costos_asientos_fallidos > 0) {
+    const n = f.costos_asientos_fallidos;
+    alertas.push({
+      ...base,
+      clase: "libro-costos",
+      severidad: "alta",
+      titulo: `${plural(n, "cobro", "cobros")} de Meta de ${f.nombre} ${n === 1 ? "quedó" : "quedaron"} fuera del libro de costos`,
+      detalle: "Es un error nuestro: el libro rechazó el asiento varias veces y ya no lo reintenta. El gasto no está contado hasta que se corrija la causa y se reintente.",
+      accion: { texto: "Ver costos", href: `/empresas/${f.id}/costos` },
+      desde: fecha(f.costos_asientos_fallidos_desde),
     });
   }
 

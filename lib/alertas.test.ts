@@ -52,6 +52,8 @@ function fila(cambios: Omit<Partial<FilaTablero>, "canales"> & { canales?: Parti
     mensajes_trabados_en_enviado_desde: null,
     entregas_estancadas: 0,
     entregas_estancadas_desde: null,
+    costos_asientos_fallidos: 0,
+    costos_asientos_fallidos_desde: null,
     ...resto,
     canales: canales.map((c) => canalNuevo(c)),
   };
@@ -817,6 +819,20 @@ describe("mensajes atascados: nuestro error se lee distinto de problema del clie
     expect(a.detalle).toContain("no avanza");
   });
 
+  it("deuda 76: cobros de Meta aparcados por el libro alertan (alta, error nuestro, con desde)", () => {
+    const [a] = calcular(madura({ costos_asientos_fallidos: 3, costos_asientos_fallidos_desde: hace(5) }));
+    expect(a).toMatchObject({ clase: "libro-costos", severidad: "alta", desde: hace(5), empresaId: "11111111-1111-4111-8111-111111111111" });
+    expect(a.titulo).toContain("3 cobros de Meta de Empresa de prueba quedaron fuera del libro de costos");
+    expect(a.detalle).toContain("error nuestro");
+    expect(a.accion.href).toBe("/empresas/11111111-1111-4111-8111-111111111111/costos");
+  });
+
+  it("deuda 76: un solo cobro, en singular; sin aparcados no alerta", () => {
+    const [a] = calcular(madura({ costos_asientos_fallidos: 1, costos_asientos_fallidos_desde: hace(5) }));
+    expect(a.titulo).toContain("1 cobro de Meta de Empresa de prueba quedó fuera");
+    expect(calcular(madura({}))).toEqual([]);
+  });
+
   it("estancadas: plural", () => {
     const [a] = calcular(madura({ entregas_estancadas: 3, entregas_estancadas_desde: hace(9) }));
     expect(a.titulo).toContain("3 avisos a Empresa de prueba llevan sin avanzar");
@@ -1152,6 +1168,7 @@ describe("cada clase con desde lo rotula según lo que su fecha SIGNIFICA (la cu
     "sin-despachar": "Desde el",
     "sin-acuse": "Desde el",
     trabados: "Desde el",
+    "libro-costos": "Desde el",
     tasa: null,
     incompleta: "Desde el",
     sonda: "Desde el",
@@ -1169,6 +1186,8 @@ describe("cada clase con desde lo rotula según lo que su fecha SIGNIFICA (la cu
         mensajes_sin_acuse_desde: hace(3),
         mensajes_trabados_en_enviado: 1,
         mensajes_trabados_en_enviado_desde: hace(4),
+        costos_asientos_fallidos: 1,
+        costos_asientos_fallidos_desde: hace(6),
         personas: 0,
         canales: [{ id: "c1", fallando: true, fallando_desde: hace(5) }, { id: "c2", chequeo: chequeo("DESCONECTADO") }, { id: "c3", chequeo: chequeo("FALLA_INTERNA") }],
       }),
