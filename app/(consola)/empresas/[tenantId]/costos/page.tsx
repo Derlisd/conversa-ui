@@ -12,6 +12,7 @@ import { AvisosDeLaEmpresa } from "../../../costos-empresas/avisos";
 import { SelectorDeMes } from "../../../costos-empresas/selector-mes";
 import { Migas } from "../../../migas";
 import { PestanasEmpresa } from "../pestanas";
+import { ClavePropia } from "./clave-propia";
 import { Condiciones } from "./condiciones";
 import { CuentaMeta } from "./cuenta-meta";
 import { DetalleCostos } from "./detalle";
@@ -66,6 +67,7 @@ export default async function CostosDeEmpresa({ params, searchParams }: { params
       <Seccion id="condiciones" titulo="Condiciones" ayuda="Qué incluye su plan, cómo se controla el gasto y qué pasa si falla su clave propia de IA.">
         <Condiciones tenantId={empresa.id} condiciones={condiciones} />
       </Seccion>
+      <ClavePropia tenantId={empresa.id} nombre={empresa.nombre} clave={condiciones.clave_propia} />
       {canalesMeta.length > 0 ? (
         <Seccion id="cuenta-meta" titulo="Cuenta de Meta de los canales" ayuda="Meta cobra y regala mensajes según la zona horaria y la moneda de la cuenta. Sin cargarlas, se supone Asunción y dólares y el costo queda estimado.">
           <div className="flex flex-col gap-3">

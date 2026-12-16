@@ -26,6 +26,26 @@ beforeEach(() => {
   mocks.leerSesion.mockResolvedValue({ exp: 1 });
 });
 
+describe("deuda 80: lo que dice la API en los errores de la clave", () => {
+  it("un 400 con cuerpo de texto (JSON mal formado) muestra su primera línea sin etiquetas, no el genérico", async () => {
+    mocks.apiFetch.mockRejectedValueOnce(new ErrorApi(400, "<pre>SyntaxError: Unexpected token } in JSON at position 5<br> &nbsp; &nbsp;at JSON.parse (&lt;anonymous&gt;)</pre>", "/panel/costos/clave-ia"));
+    const r = await guardarClaveAction({}, form([["clave", CLAVE]]));
+    expect(r.error).toBe("SyntaxError: Unexpected token } in JSON at position 5");
+  });
+
+  it("un cuerpo de texto que repite la clave se descarta (genérico)", async () => {
+    mocks.apiFetch.mockRejectedValueOnce(new ErrorApi(400, `<pre>SyntaxError: ${CLAVE}</pre>`, "/x"));
+    expect((await guardarClaveAction({}, form([["clave", CLAVE]]))).error).toMatch(/No pudimos guardar la clave/);
+  });
+
+  it("el tope de 5 pruebas por hora por empresa dice lo que dijo la API; otro 429 sigue con el genérico", async () => {
+    mocks.apiFetch.mockRejectedValueOnce(new ErrorApi(429, { codigo: "CLAVE_DEMASIADAS_PRUEBAS", message: "Se probó la clave demasiadas veces en la última hora (máximo 5). Probá de nuevo en 42 minutos." }, "/x"));
+    expect((await guardarClaveAction({}, form([["clave", CLAVE]]))).error).toContain("42 minutos");
+    mocks.apiFetch.mockRejectedValueOnce(new ErrorApi(429, {}, "/x"));
+    expect((await probarClaveAction()).error).toMatch(/Demasiados intentos seguidos/);
+  });
+});
+
 describe("guardarTopesAction", () => {
   it("manda solo lo que cambia y trata vacío como «sin tope» (null)", async () => {
     mocks.apiFetch.mockResolvedValue({});

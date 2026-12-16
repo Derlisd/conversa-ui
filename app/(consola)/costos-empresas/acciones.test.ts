@@ -11,7 +11,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { ErrorApi } from "@/lib/api";
-import { anularTarifa, completarSinDato, crearTarifa, guardarCondiciones, guardarCuentaMeta } from "./acciones";
+import { anularTarifa, borrarClavePropia, completarSinDato, crearTarifa, guardarCondiciones, guardarCuentaMeta } from "./acciones";
 
 const T = "22222222-2222-4222-8222-222222222222";
 const C = "33333333-3333-4333-8333-333333333333";
@@ -163,5 +163,30 @@ describe("guardarCuentaMeta", () => {
     expect(mocks.revalidatePath).not.toHaveBeenCalled();
     mocks.apiFetch.mockRejectedValue(new ErrorApi(409, { statusCode: 409, message: "Solo los canales de WhatsApp con Meta tienen cuenta de Meta." }, "/x"));
     expect(await guardarCuentaMeta(T, C, {}, form({ zona_horaria: "America/Sao_Paulo", zona_horaria_guardada: "", moneda: "", moneda_guardada: "" }))).toEqual({ error: "Solo los canales de WhatsApp con Meta tienen cuenta de Meta." });
+  });
+});
+
+describe("borrarClavePropia (deuda 80)", () => {
+  it("sin sesión va a /entrar y no llama a la API", async () => {
+    mocks.leerSesion.mockResolvedValue(null);
+    await expect(borrarClavePropia(T, {}, form({}))).rejects.toThrow("REDIRECT /entrar");
+    expect(mocks.apiFetch).not.toHaveBeenCalled();
+  });
+  it("borra con DELETE a la empresa atada, confirmando, y refresca su pantalla", async () => {
+    mocks.apiFetch.mockResolvedValue({ usa_clave_propia: false });
+    const r = await borrarClavePropia(T, {}, form({}));
+    expect(mocks.apiFetch).toHaveBeenCalledWith(`/operador/empresas/${T}/costos/clave-ia?confirmar=true`, { method: "DELETE" });
+    expect(r).toMatchObject({ ok: true });
+    expect(mocks.revalidatePath).toHaveBeenCalledWith(`/empresas/${T}/costos`);
+  });
+  it("un id que no es uuid no llega a la API", async () => {
+    expect(await borrarClavePropia("no-es-uuid", {}, form({}))).toMatchObject({ error: expect.stringContaining("ya no existe") });
+    expect(mocks.apiFetch).not.toHaveBeenCalled();
+  });
+  it("si la API falla, lo dice sin devolver su cuerpo", async () => {
+    mocks.apiFetch.mockRejectedValueOnce(new ErrorApi(500, { message: "detalle-interno" }, "/x"));
+    const r = await borrarClavePropia(T, {}, form({}));
+    expect(r.error).toMatch(/No pudimos borrar la clave/);
+    expect(r.error).not.toContain("detalle-interno");
   });
 });

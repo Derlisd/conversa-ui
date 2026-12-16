@@ -1,10 +1,11 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("../../../costos-empresas/acciones", () => ({ guardarCondiciones: vi.fn(), guardarCuentaMeta: vi.fn(), completarSinDato: vi.fn() }));
+vi.mock("../../../costos-empresas/acciones", () => ({ guardarCondiciones: vi.fn(), guardarCuentaMeta: vi.fn(), completarSinDato: vi.fn(), borrarClavePropia: vi.fn() }));
 vi.mock("next/link", () => ({ default: ({ children, ...p }: { children: React.ReactNode }) => <a {...p}>{children}</a> }));
 
 import type { CondicionesHolding, DetalleCostosEmpresa } from "@/lib/costos-operador";
+import { ClavePropia } from "./clave-propia";
 import { Condiciones } from "./condiciones";
 import { CuentaMeta } from "./cuenta-meta";
 import { DetalleCostos } from "./detalle";
@@ -103,5 +104,18 @@ describe("CuentaMeta", () => {
   it("sin nada guardado arranca vacío y no avisa de ningún borrado", () => {
     const h = renderToStaticMarkup(<CuentaMeta tenantId={T} canalId={T} identificador="+595" zonaGuardada={null} monedaGuardada={null} />);
     expect(h).not.toMatch(/se borra/i);
+  });
+});
+
+describe("ClavePropia (deuda 80)", () => {
+  it("sin clave guardada no muestra nada", () => {
+    expect(renderToStaticMarkup(<ClavePropia tenantId="t1" nombre="Acme" clave={{ guardada: false, estado: null, motivo: null }} />)).toBe("");
+  });
+  it("con clave guardada ofrece borrarla, con el estado y sin mostrar la clave", () => {
+    const h = renderToStaticMarkup(<ClavePropia tenantId="t1" nombre="Acme" clave={{ guardada: true, estado: "RECHAZADA", motivo: "SIN_SALDO" }} />);
+    expect(h).toContain("Clave propia de IA");
+    expect(h).toContain("Borrar la clave propia");
+    expect(h).toContain("rechazada por el proveedor");
+    expect(h).toContain("sin saldo");
   });
 });

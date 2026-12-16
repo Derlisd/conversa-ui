@@ -184,3 +184,23 @@ export async function completarSinDato(tenantId: string, _previo: EstadoAccion, 
     aviso: n > 0 ? `Completamos ${n} ${n === 1 ? "costo" : "costos"} con la tarifa vigente.` : "No había nada para completar: lo que sigue sin dato no tiene una tarifa vigente. Cargala y volvé a probar.",
   };
 }
+
+// ---- borrar la clave propia de IA ---------------------------------------------------------------------------------------
+
+/**
+ * Deuda 80: el operador borra la clave propia de IA de una empresa (hace falta al apagar `IA_CLAVE_PROPIA_HABILITADA` con claves
+ * guardadas). Las respuestas vuelven al plan de Novasis: la pantalla lo dice en su diálogo (`AccionConDialogo`) y esta acción manda
+ * `?confirmar=true`. La API lo deja auditado con la empresa objetivo. No hace falta saber la clave, ni se muestra.
+ */
+export async function borrarClavePropia(tenantId: string, _previo: EstadoAccion, _formData: FormData): Promise<EstadoAccion> {
+  await exigirSesion();
+  if (!UUID.test(tenantId)) return { error: "Esa empresa ya no existe. Recargá la pantalla." };
+  try {
+    await apiFetch(`/operador/empresas/${tenantId}/costos/clave-ia?confirmar=true`, { method: "DELETE" });
+  } catch (error) {
+    return { error: mensajeDeApi(error, "No pudimos borrar la clave ahora. Probá de nuevo en un momento.", { 404: "Esa empresa ya no existe. Recargá la pantalla." }) };
+  }
+  revalidatePath(`/empresas/${tenantId}/costos`);
+  refrescar();
+  return { ok: true, aviso: "Borramos la clave. Las respuestas de esa empresa vuelven a usar el plan de Novasis." };
+}
