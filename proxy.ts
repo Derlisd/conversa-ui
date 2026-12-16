@@ -86,6 +86,8 @@ export const config = {
     "/webhooks/:path*",
     "/bot",
     "/bot/:path*",
+    "/seguimientos",
+    "/seguimientos/:path*",
     "/ruteo",
     "/ruteo/:path*",
     "/costos",

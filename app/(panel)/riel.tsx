@@ -1,6 +1,6 @@
 "use client";
 
-import { Bot, Building2, Globe, KeyRound, MessageSquare, Plug, Receipt, Route, Users, Webhook } from "lucide-react";
+import { Bell, Bot, Building2, Globe, KeyRound, MessageSquare, Plug, Receipt, Route, Users, Webhook } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { Navegacion } from "@/components/shell/navegacion";
 
@@ -14,13 +14,14 @@ import { Navegacion } from "@/components/shell/navegacion";
  * del panel que contenga "Secciones" dejaría esa prueba sin forma de fallar. Dos públicos distintos, dos landmarks
  * con nombres distintos.
  *
- * Son las diez pantallas que hay; cada una lleva su ícono de lucide. Una pantalla nueva del panel entra acá A MANO: no hay otra lista de las pantallas del panel
+ * Son las once pantallas que hay (Recordatorios solo si la API los tiene: `sinRecordatorios` la quita); cada una lleva su ícono de lucide. Una pantalla nueva del panel entra acá A MANO: no hay otra lista de las pantallas del panel
  * que la gobierne (el matcher de `proxy.ts` sí está atado por test, pero no dice cómo se llama cada una).
  */
 export const SECCIONES_DEL_PANEL = [
   { href: "/mi-empresa", nombre: "Mi empresa", icono: Building2 },
   { href: "/canales", nombre: "Canales", icono: MessageSquare },
   { href: "/bot", nombre: "Bot", icono: Bot },
+  { href: "/seguimientos", nombre: "Recordatorios", icono: Bell },
   { href: "/integracion-crm", nombre: "Integración CRM", icono: Plug },
   { href: "/ruteo", nombre: "Ruteo", icono: Route },
   { href: "/costos", nombre: "Costos", icono: Receipt },
@@ -32,11 +33,14 @@ export const SECCIONES_DEL_PANEL = [
 
 const ETIQUETA = "Panel de tu empresa";
 
-export function RielDelPanel() {
-  return <Navegacion etiqueta={ETIQUETA} secciones={SECCIONES_DEL_PANEL} ruta={usePathname()} />;
+/** Sin recordatorios en la API (404), la sección no se ofrece. */
+export const seccionesVisibles = (sinRecordatorios: boolean) => (sinRecordatorios ? SECCIONES_DEL_PANEL.filter((s) => s.href !== "/seguimientos") : SECCIONES_DEL_PANEL);
+
+export function RielDelPanel({ sinRecordatorios = false }: { sinRecordatorios?: boolean }) {
+  return <Navegacion etiqueta={ETIQUETA} secciones={seccionesVisibles(sinRecordatorios)} ruta={usePathname()} />;
 }
 
 /** Lo que se ve mientras `usePathname()` se resuelve: la misma navegación sin la sección marcada, para que el marco no salte. */
-export function RielDelPanelVacio() {
-  return <Navegacion etiqueta={ETIQUETA} secciones={SECCIONES_DEL_PANEL} />;
+export function RielDelPanelVacio({ sinRecordatorios = false }: { sinRecordatorios?: boolean }) {
+  return <Navegacion etiqueta={ETIQUETA} secciones={seccionesVisibles(sinRecordatorios)} />;
 }

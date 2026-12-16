@@ -17,7 +17,10 @@ export type EstadoBotFalso = {
 };
 
 export const estadoBotInicial = (): EstadoBotFalso => ({
-  habilidades: { condiciones_comerciales: { activa: false, libertad: "INFORMA" }, cuotas: { activa: false, libertad: "INFORMA" } },
+  habilidades: {
+    condiciones_comerciales: { activa: false, libertad: "INFORMA" }, cuotas: { activa: false, libertad: "INFORMA" },
+    fotos: { activa: false, libertad: "INFORMA" }, seguimiento: { activa: false, libertad: "HACE" }, oportunidades: { activa: false, libertad: "HACE" },
+  },
   conHabilidades: true,
   validadorBajo: false,
   conMaxFotos: true,
@@ -25,8 +28,8 @@ export const estadoBotInicial = (): EstadoBotFalso => ({
   escrituras: [],
 });
 
-const LIBERTADES: Record<string, string[]> = { condiciones_comerciales: ["INFORMA", "HACE"], cuotas: ["INFORMA", "PROPONE"] };
-const NOMBRES: Record<string, string> = { condiciones_comerciales: "Condiciones comerciales", cuotas: "Cuotas" };
+const LIBERTADES: Record<string, string[]> = { condiciones_comerciales: ["INFORMA", "HACE"], cuotas: ["INFORMA", "PROPONE"], fotos: ["INFORMA"], seguimiento: ["HACE"], oportunidades: ["HACE"] };
+const NOMBRES: Record<string, string> = { condiciones_comerciales: "Condiciones comerciales", cuotas: "Cuotas", fotos: "Fotos de clientes", seguimiento: "Recordatorios", oportunidades: "Oportunidades" };
 
 function vista(e: EstadoBotFalso) {
   const base = {

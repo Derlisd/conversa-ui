@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { Cargando } from "@/componentes/cargando";
 import { salir } from "@/app/entrar/acciones";
 import { leerSesion } from "@/lib/sesion";
+import { hayRecordatorios } from "@/lib/seguimiento-servidor";
 import { MarcoApp } from "@/components/shell/marco-app";
 import { Button } from "@/components/ui";
 import { LogOut } from "lucide-react";
@@ -24,6 +25,15 @@ async function ExigirSesion({ children }: { children: React.ReactNode }) {
 /** Lo que dice la pestaña y quien comparte el enlace: el panel de la empresa, no la consola del operador del layout raíz (cada pantalla pone su `title`). */
 export const metadata = { description: "El panel de tu empresa en Novasis Conecta: canales, consumo, llaves de API, hosts permitidos y webhooks." };
 
+/**
+ * El riel decide si ofrece «Recordatorios» preguntándole a la API (404 = versión sin ellos). Sin sesión no pregunta: el marco
+ * se dibuja igual y `ExigirSesion` manda a entrar.
+ */
+async function RielConRecordatorios() {
+  const con = (await leerSesion()) ? await hayRecordatorios() : true;
+  return <RielDelPanel sinRecordatorios={!con} />;
+}
+
 export default function LayoutPanel({ children }: { children: React.ReactNode }) {
   return (
     <MarcoApp
@@ -31,7 +41,7 @@ export default function LayoutPanel({ children }: { children: React.ReactNode })
       navegacion={
         /* `usePathname()` pide un Suspense (como el riel de la consola); el fallback es la misma navegación sin la sección marcada. */
         <Suspense fallback={<RielDelPanelVacio />}>
-          <RielDelPanel />
+          <RielConRecordatorios />
         </Suspense>
       }
       acciones={

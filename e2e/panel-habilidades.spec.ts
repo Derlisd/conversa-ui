@@ -52,6 +52,14 @@ test("apagadas: Cuotas deshabilitada y con su requisito; encender, elegir y guar
   await foto(page, "03-guardadas");
 });
 
+test("las habilidades nuevas explican lo que hacen con las palabras del plan", async ({ page }) => {
+  await page.goto("/bot");
+  await expect(page.getByText("Mira las fotos que manda el cliente, busca productos parecidos y pasa los comprobantes de pago a una persona. Cada foto es una consulta de IA (la ves en Costos).")).toBeVisible();
+  await expect(page.getByText("Le recuerda al cliente el carrito o lo que quedó pensando, con el precio de hoy.")).toBeVisible();
+  await expect(page.getByText("Mueve las oportunidades del CRM del ERP por lo que pasa en la conversación.")).toBeVisible();
+  await foto(page, "09-habilidades-nuevas");
+});
+
 test("apagar Condiciones comerciales apaga Cuotas al guardar", async ({ page }) => {
   estado.actual.habilidades = { condiciones_comerciales: { activa: true, libertad: "INFORMA" }, cuotas: { activa: true, libertad: "PROPONE" } };
   await page.goto("/bot");

@@ -15,6 +15,15 @@ const AYUDA: Record<string, Partial<Record<LibertadDelBot, string>>> = {
     INFORMA: "Cuenta en cuántas cuotas se puede pagar y de cuánto es cada una.",
     PROPONE: "Deja la solicitud de crédito preparada y una persona la aprueba.",
   },
+  fotos: {
+    INFORMA: "Mira las fotos que manda el cliente, busca productos parecidos y pasa los comprobantes de pago a una persona. Cada foto es una consulta de IA (la ves en Costos).",
+  },
+  seguimiento: {
+    HACE: "Le recuerda al cliente el carrito o lo que quedó pensando, con el precio de hoy.",
+  },
+  oportunidades: {
+    HACE: "Mueve las oportunidades del CRM del ERP por lo que pasa en la conversación.",
+  },
 };
 
 /**
@@ -42,7 +51,7 @@ export function HabilidadesBot({ disponibles, guardadas, error }: { disponibles:
     <Card>
       <CardHeader>
         <CardTitle>Habilidades</CardTitle>
-        <CardDescription>Elegí qué puede hacer el bot con las condiciones comerciales de tu negocio. Todo arranca apagado.</CardDescription>
+        <CardDescription>Elegí qué puede hacer el bot en tu negocio. Todo arranca apagado. Todo arranca apagado.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-5">
         {error ? (
