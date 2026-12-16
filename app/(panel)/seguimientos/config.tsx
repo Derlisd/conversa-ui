@@ -52,7 +52,8 @@ function Motivo({ m }: { m: MotivoConfig }) {
       {m.disponible === false ? <p className="ps-11 text-xs text-muted-foreground">Todavía no está disponible.</p> : null}
       {m.pausado ? <p className="ps-11 text-xs text-muted-foreground">Pausado: reactivalo con el botón de arriba.</p> : null}
       <div className="ps-11">
-        <input type="hidden" name={`motivo_${m.clave}_horas_antes`} value={horas} />
+        {/* Solo si se puede editar: el campo deshabilitado no viaja, y con el valor anterior solo la acción leería «borró las horas». */}
+        {editable ? <input type="hidden" name={`motivo_${m.clave}_horas_antes`} value={horas} /> : null}
         <Campo etiqueta="Cuántas horas después del último mensaje del cliente" ayuda="Hasta 3 horas, de menor a mayor y entre 1 y 47, separadas por coma. Dejalo vacío para usar las habituales. Si el horario no deja salir antes de las 24 horas, el recordatorio sale como mensaje de marketing de Meta.">
           <Input name={`motivo_${m.clave}_horas`} type="text" inputMode="numeric" autoComplete="off" defaultValue={horas} disabled={!editable} className="w-40" />
         </Campo>

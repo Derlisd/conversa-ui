@@ -70,11 +70,12 @@ export async function guardarConfigAction(_previo: EstadoConfig, formData: FormD
   const motivos: { clave: string; activo?: boolean; intentos_horas?: number[] | null }[] = [];
   for (const clave of claves) {
     const m: { clave: string; activo?: boolean; intentos_horas?: number[] | null } = { clave };
-    if (formData.get(`motivo_${clave}_editable`) !== null) {
-      const ahora = formData.get(`motivo_${clave}_activo`) !== null;
-      // Solo lo que cambió: guardar sin tocar no reactiva ni apaga nada por el camino.
-      if (ahora !== (formData.get(`motivo_${clave}_activo_antes`) !== null)) m.activo = ahora;
-    }
+    // Un motivo pausado o no disponible no se edita: ni encendido ni horas (su campo deshabilitado no viaja, y leerlo vacío
+    // borraría las horas propias que tenía).
+    if (formData.get(`motivo_${clave}_editable`) === null) continue;
+    const ahora = formData.get(`motivo_${clave}_activo`) !== null;
+    // Solo lo que cambió: guardar sin tocar no reactiva ni apaga nada por el camino.
+    if (ahora !== (formData.get(`motivo_${clave}_activo_antes`) !== null)) m.activo = ahora;
     const crudas = texto(formData, `motivo_${clave}_horas`).trim();
     if (crudas !== texto(formData, `motivo_${clave}_horas_antes`).trim()) {
       if (crudas === "") m.intentos_horas = null;

@@ -72,6 +72,8 @@ describe("configuración", () => {
     expect(h).toContain("pidieron no recibir más mensajes");
     expect(h).toContain("Reactivar");
     expect(h).not.toContain("motivo_CARRITO_editable");
+    // Ni las horas: el campo deshabilitado no viaja y la acción lo leería como «borró las horas».
+    expect(entrada(h, "motivo_CARRITO_horas_antes")).toBe("");
   });
   it("un motivo que todavía no está disponible no se puede encender", () => {
     const h = html(<ConfigSeguimientoForm config={config({ motivos: [{ clave: "LO_PIENSA", nombre: "Lo está pensando", activo: false, disponible: false, intentos_horas: [3, 22], pausado: null }] })} />);

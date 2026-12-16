@@ -49,13 +49,18 @@ describe("guardarConfigAction", () => {
     expect(r.hecho).toMatch(/No había cambios/);
     expect(mocks.apiFetch).not.toHaveBeenCalled();
   });
-  it("un motivo pausado o no disponible no manda «activo» (no se reactiva sin querer)", async () => {
+  it("un motivo pausado o no disponible no manda «activo» ni horas: guardar otra cosa no le borra las horas propias", async () => {
     mocks.apiFetch.mockResolvedValue({});
-    await guardarConfigAction({}, form([["motivo", "CARRITO"], ["motivo_CARRITO_horas", "3"], ["motivo_CARRITO_horas_antes", "3, 22"]]));
-    expect(cuerpo()).toEqual({ motivos: [{ clave: "CARRITO", intentos_horas: [3] }] });
+    // El campo de horas está deshabilitado y no viaja; aunque viaje el valor anterior, no es «borró las horas».
+    await guardarConfigAction({}, form([["motivo", "CARRITO"], ["motivo_CARRITO_horas_antes", "5, 30"], ["tope", "1"], ["tope_antes", "2"]]));
+    expect(cuerpo()).toEqual({ tope_por_contacto_7d: 1 });
+    mocks.apiFetch.mockClear();
+    const r = await guardarConfigAction({}, form([["motivo", "LO_PIENSA"], ["motivo_LO_PIENSA_horas", "3"], ["motivo_LO_PIENSA_horas_antes", "3, 22"]]));
+    expect(r.hecho).toMatch(/No había cambios/);
+    expect(mocks.apiFetch).not.toHaveBeenCalled();
   });
   it.each(["60", "5, 2", "1, 2, 3, 4", "tres"])("horas inválidas «%s»: se dice antes de llamar a la API", async (horas) => {
-    const r = await guardarConfigAction({}, form([["motivo", "CARRITO"], ["motivo_CARRITO_horas", horas], ["motivo_CARRITO_horas_antes", "3, 22"]]));
+    const r = await guardarConfigAction({}, form([["motivo", "CARRITO"], ["motivo_CARRITO_editable", "on"], ["motivo_CARRITO_horas", horas], ["motivo_CARRITO_horas_antes", "3, 22"]]));
     expect(r.error).toMatch(/1 a 3 horas/);
     expect(mocks.apiFetch).not.toHaveBeenCalled();
   });
