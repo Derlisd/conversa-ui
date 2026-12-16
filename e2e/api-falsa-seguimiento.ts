@@ -11,7 +11,7 @@ const SEG = (n: number) => `a0000000-0000-4000-8000-${String(n).padStart(12, "0"
 
 type Fila = {
   id: string; contacto_id: string; nombre: string | null; e164: string; conversacion_id: string; motivo: string; estado: "ACTIVO" | "CERRADO";
-  resultado: string | null; intentos_hechos: number; proximo_en: string | null; creado_en: string; compra_codigo: string | null;
+  resultado: string | null; intentos_hechos: number; intentos_enviados: number; proximo_en: string | null; creado_en: string; compra_codigo: string | null;
 };
 export type EstadoSeguimientoFalso = {
   /** Falso: simula una API anterior a los recordatorios (404 en todo). */
@@ -36,6 +36,8 @@ export function estadoSeguimientoInicial(): EstadoSeguimientoFalso {
       id: SEG(i + 1), contacto_id: CONTACTO(i + 1), nombre: NOMBRES[i % NOMBRES.length], e164: `+5959811${String(10000 + i * 37).slice(-5)}`.slice(0, 13),
       conversacion_id: CONTACTO(100 + i), motivo: i % 3 === 0 ? "LO_PIENSA" : "CARRITO", estado: activo ? "ACTIVO" : "CERRADO",
       resultado: activo ? null : RESULTADOS[i % RESULTADOS.length], intentos_hechos: activo ? i % 2 : 1 + (i % 2),
+      // «No se pudo enviar» (SIN_VIA): intentos hechos, ninguno salió.
+      intentos_enviados: activo ? i % 2 : RESULTADOS[i % RESULTADOS.length] === "SIN_VIA" ? 0 : 1 + (i % 2),
       proximo_en: activo ? new Date(Date.UTC(2026, 11, 17, 12 + (i % 6), 0)).toISOString() : null,
       creado_en: new Date(Date.UTC(2026, 11, 15 - (i % 14), 14, 30)).toISOString(), compra_codigo: !activo && i % 10 === 0 ? `PED-${1000 + i}` : null,
     };
@@ -85,7 +87,7 @@ function listar(e: EstadoSeguimientoFalso, q: URLSearchParams) {
   filas = [...filas].sort((a, b) => (clave(a) < clave(b) ? -dir : clave(a) > clave(b) ? dir : 0));
   const items = filas.slice((pagina - 1) * tam, pagina * tam).map((f) => ({
     id: f.id, contacto_id: f.contacto_id, contacto: { nombre: f.nombre, telefono: mascara(f.e164) }, conversacion_id: f.conversacion_id, motivo: f.motivo, estado: f.estado,
-    resultado: f.resultado, intentos_hechos: f.intentos_hechos, proximo_en: f.proximo_en, creado_en: f.creado_en, compra_codigo: f.compra_codigo,
+    resultado: f.resultado, intentos_hechos: f.intentos_hechos, intentos_enviados: f.intentos_enviados, proximo_en: f.proximo_en, creado_en: f.creado_en, compra_codigo: f.compra_codigo,
   }));
   return { items, total: filas.length, pagina, tamanio: tam };
 }

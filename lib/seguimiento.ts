@@ -43,6 +43,8 @@ export type FilaSeguimiento = {
   estado: EstadoSeguimiento;
   resultado: ResultadoSeguimiento | null;
   intentos_hechos: number;
+  /** Los que salieron de verdad (`intentos_hechos` cuenta también los omitidos). */
+  intentos_enviados: number;
   proximo_en: string | null;
   creado_en: string;
   compra_codigo: string | null;

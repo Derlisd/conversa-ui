@@ -131,7 +131,7 @@ export default async function SeguimientosDeEmpresa({ params, searchParams }: { 
                   </th>
                   <td className={TD}>{nombreDeMotivo(f.motivo)}</td>
                   <td className={TD}>{f.estado === "ACTIVO" ? <Etiqueta tono="info">Programado</Etiqueta> : <Etiqueta tono={tonoDeResultado(f.resultado)}>{nombreDeResultado(f.resultado)}</Etiqueta>}</td>
-                  <td className={`${TD} text-right tabular-nums`}>{f.intentos_hechos}</td>
+                  <td className={`${TD} text-right tabular-nums`}>{f.intentos_enviados}</td>
                   <td className={`${TD} whitespace-nowrap tabular-nums`}>{f.proximo_en ? fechaHora(f.proximo_en) : "—"}</td>
                   <td className={`${TD} whitespace-nowrap tabular-nums`}>{fechaHora(f.creado_en)}</td>
                 </tr>

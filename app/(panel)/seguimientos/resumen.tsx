@@ -33,8 +33,8 @@ export function FranjaDelMes({ r, mes }: { r: ResumenSeguimiento; mes: string })
   const metricas: Metrica[] = [
     { etiqueta: "Programados", valor: formatearNumero(r.programados), ayuda: `Recordatorios creados en ${nombreDeMes(mes)}.` },
     { etiqueta: "Enviados", valor: formatearNumero(r.enviados), ayuda: "Los que llegaron a salir al menos una vez." },
-    { etiqueta: "Respondieron", valor: formatearNumero(r.respondieron), tono: r.respondieron > 0 ? "ok" : undefined },
-    { etiqueta: "Compraron", valor: formatearNumero(r.compraron), tono: r.compraron > 0 ? "ok" : undefined, ayuda: "Compras dentro de las 72 horas siguientes a un recordatorio." },
+    { etiqueta: "Respondieron", valor: formatearNumero(r.respondieron), tono: r.respondieron > 0 ? "ok" : undefined, ayuda: "Clientes que contestaron después de recibir un recordatorio." },
+    { etiqueta: "Compraron", valor: formatearNumero(r.compraron), tono: r.compraron > 0 ? "ok" : undefined, ayuda: "Compras con el recordatorio programado o dentro de las 72 horas siguientes a uno enviado." },
     { etiqueta: "Bajas", valor: formatearNumero(r.bajas), tono: r.bajas > 0 ? "warn" : undefined, ayuda: "Clientes que pidieron no recibir más mensajes." },
     { etiqueta: "No enviados", valor: formatearNumero(r.sin_via), ayuda: "Sin permiso del cliente y fuera de las 24 horas, o fuera de horario." },
   ];
