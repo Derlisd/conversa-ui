@@ -51,7 +51,7 @@ export function HabilidadesBot({ disponibles, guardadas, error }: { disponibles:
     <Card>
       <CardHeader>
         <CardTitle>Habilidades</CardTitle>
-        <CardDescription>Elegí qué puede hacer el bot en tu negocio. Todo arranca apagado. Todo arranca apagado.</CardDescription>
+        <CardDescription>Elegí qué puede hacer el bot en tu negocio. Todo arranca apagado.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-5">
         {error ? (
