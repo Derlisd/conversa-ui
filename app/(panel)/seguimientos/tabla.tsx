@@ -61,7 +61,7 @@ export function TablaSeguimientos({ filas, total, consulta, soloLectura = false 
       celda: (f) =>
         f.estado === "ACTIVO" ? <Etiqueta tono="info">Programado</Etiqueta> : <Etiqueta tono={tonoDeResultado(f.resultado)}>{nombreDeResultado(f.resultado)}</Etiqueta>,
     },
-    { id: "enviados", encabezado: "Enviados", prioridad: 3, alinear: "derecha", celda: (f) => <span className="tabular-nums">{f.intentos_hechos}</span> },
+    { id: "enviados", encabezado: "Enviados", prioridad: 3, alinear: "derecha", celda: (f) => <span className="tabular-nums">{f.intentos_enviados}</span> },
     { id: "proximo", encabezado: "Próximo envío", prioridad: 2, orden: "proximo_en", celda: (f) => (f.proximo_en ? <span className="whitespace-nowrap tabular-nums">{fechaHora(f.proximo_en)}</span> : <span className="text-muted-foreground">—</span>) },
     { id: "creado", encabezado: "Creado", prioridad: 3, orden: "creado_en", celda: (f) => <span className="inline-block max-w-[5.5rem] tabular-nums">{fechaHora(f.creado_en)}</span> },
     { id: "compra", encabezado: "Compra", prioridad: 3, celda: (f) => (f.compra_codigo ? <span className="tabular-nums">{f.compra_codigo}</span> : <span className="text-muted-foreground">—</span>) },
