@@ -50,6 +50,8 @@ test("costo de la plantilla sin tarifa: «Sin dato», nunca cero", async ({ page
 
 test("configurar: encender, cambiar las horas y el tope; guardar persiste", async ({ page }) => {
   await page.goto("/seguimientos");
+  await expect(page.getByRole("switch", { name: "Descuento aprobado sin usar" })).toBeDisabled();
+  await expect(page.getByText("Requiere Descuento especial")).toBeVisible();
   await page.getByRole("switch", { name: "Lo está pensando" }).click();
   await page.getByRole("textbox", { name: /Cuántas horas/ }).first().fill("2, 20");
   await page.getByRole("radio", { name: /^1 recordatorio/ }).check();

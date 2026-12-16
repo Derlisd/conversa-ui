@@ -75,6 +75,20 @@ describe("configuración", () => {
     // Ni las horas: el campo deshabilitado no viaja y la acción lo leería como «borró las horas».
     expect(entrada(h, "motivo_CARRITO_horas_antes")).toBe("");
   });
+  it("«Descuento sin usar» con Descuento especial apagado: deshabilitado, dice que lo requiere y no viaja en el formulario", () => {
+    const motivo = { clave: "DESCUENTO_SIN_USAR", nombre: "Descuento aprobado sin usar", activo: true, disponible: true, intentos_horas: [3, 22], pausado: null };
+    const apagado = html(<ConfigSeguimientoForm config={config({ motivos: [{ ...motivo, requiere: { habilidad: "descuento_especial", nombre: "Descuento especial" } }] })} />);
+    expect(apagado).toContain("Requiere Descuento especial");
+    expect(apagado).not.toContain("motivo_DESCUENTO_SIN_USAR_editable");
+    expect(apagado).not.toContain('name="motivo_DESCUENTO_SIN_USAR_activo"');
+    expect(entrada(apagado, "motivo_DESCUENTO_SIN_USAR_horas")).toContain("disabled");
+    const interruptor = (apagado.match(/<button[^>]*>/g) ?? []).find((t) => t.includes('id="seg-motivo-DESCUENTO_SIN_USAR"')) ?? "";
+    expect(interruptor).toContain("disabled");
+    expect(interruptor).toContain('aria-checked="false"');
+    const prendido = html(<ConfigSeguimientoForm config={config({ motivos: [{ ...motivo, requiere: null }] })} />);
+    expect(prendido).not.toContain("Requiere Descuento especial");
+    expect(prendido).toContain("motivo_DESCUENTO_SIN_USAR_editable");
+  });
   it("un motivo que todavía no está disponible no se puede encender", () => {
     const h = html(<ConfigSeguimientoForm config={config({ motivos: [{ clave: "LO_PIENSA", nombre: "Lo está pensando", activo: false, disponible: false, intentos_horas: [3, 22], pausado: null }] })} />);
     expect(h).toContain("Todavía no está disponible");

@@ -9,7 +9,7 @@ import type { ImporteApi } from "./costos";
 import type { ConfigListado } from "./listado";
 import type { HorarioDelBot } from "./panel";
 
-export type ClaveMotivo = "CARRITO" | "LO_PIENSA";
+export type ClaveMotivo = "CARRITO" | "LO_PIENSA" | "DESCUENTO_SIN_USAR";
 export type CalidadCanal = "GREEN" | "YELLOW" | "RED";
 export type EstadoSeguimiento = "ACTIVO" | "CERRADO";
 export type ResultadoSeguimiento =
@@ -21,6 +21,8 @@ export type MotivoConfig = {
   activo: boolean;
   /** Falso: el motivo todavía no tiene implementación; no se puede activar. */
   disponible?: boolean;
+  /** La habilidad que el motivo exige además de Recordatorios, si está apagada (se ve deshabilitado). Null o ausente: no exige otra o está prendida. */
+  requiere?: { habilidad: string; nombre: string } | null;
   intentos_horas: number[];
   pausado: { desde: string; causa: string } | null;
 };
@@ -53,7 +55,7 @@ export type ResumenSeguimiento = { programados: number; enviados: number; respon
 
 // ---- consulta de la lista (la URL manda; los filtros y el orden los resuelve la API) ------------------------------------
 
-export const MOTIVOS_FILTRO = ["CARRITO", "LO_PIENSA"] as const;
+export const MOTIVOS_FILTRO = ["CARRITO", "LO_PIENSA", "DESCUENTO_SIN_USAR"] as const;
 export const RESULTADOS = ["COMPRO", "RESPONDIO", "BAJA", "PERSONA", "AGOTADO", "VENCIDO", "SIN_VIA", "REEMPLAZADO", "CANCELADO", "APAGADO", "PAUSADO_CALIDAD", "FALLIDO"] as const;
 
 export const CONFIG_SEGUIMIENTOS: ConfigListado = {
@@ -64,7 +66,7 @@ export const CONFIG_SEGUIMIENTOS: ConfigListado = {
 
 // ---- nombres que se ven ------------------------------------------------------------------------------------------------
 
-const NOMBRE_MOTIVO: Record<string, string> = { CARRITO: "Carrito sin terminar", LO_PIENSA: "Lo está pensando" };
+const NOMBRE_MOTIVO: Record<string, string> = { CARRITO: "Carrito sin terminar", LO_PIENSA: "Lo está pensando", DESCUENTO_SIN_USAR: "Descuento sin usar" };
 /** Un motivo que esta versión no conoce no muestra su clave cruda. */
 export const nombreDeMotivo = (m: string): string => NOMBRE_MOTIVO[m] ?? "Otro";
 

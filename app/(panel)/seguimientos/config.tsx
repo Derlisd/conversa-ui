@@ -33,7 +33,7 @@ function AvisoDePausa({ motivo }: { motivo: MotivoConfig }) {
 }
 
 function Motivo({ m }: { m: MotivoConfig }) {
-  const editable = m.disponible !== false && !m.pausado;
+  const editable = m.disponible !== false && !m.pausado && !m.requiere;
   const [activo, setActivo] = useState(m.activo);
   const id = `seg-motivo-${m.clave}`;
   const horas = textoDeHoras(m.intentos_horas);
@@ -44,12 +44,13 @@ function Motivo({ m }: { m: MotivoConfig }) {
       {editable && m.activo ? <input type="hidden" name={`motivo_${m.clave}_activo_antes`} value="on" /> : null}
       {editable && activo ? <input type="hidden" name={`motivo_${m.clave}_activo`} value="on" /> : null}
       <div className="flex items-start gap-3">
-        <Switch id={id} checked={m.pausado ? false : activo} disabled={!editable} onCheckedChange={setActivo} className="mt-0.5" />
+        <Switch id={id} checked={m.pausado || m.requiere ? false : activo} disabled={!editable} onCheckedChange={setActivo} className="mt-0.5" />
         <Label variante="opcion" htmlFor={id}>
           {m.nombre}
         </Label>
       </div>
       {m.disponible === false ? <p className="ps-11 text-xs text-muted-foreground">Todavía no está disponible.</p> : null}
+      {m.disponible !== false && m.requiere ? <p className="ps-11 text-xs text-muted-foreground">Requiere {m.requiere.nombre}: prendé esa habilidad en Bot › Habilidades.</p> : null}
       {m.pausado ? <p className="ps-11 text-xs text-muted-foreground">Pausado: reactivalo con el botón de arriba.</p> : null}
       <div className="ps-11">
         {/* Solo si se puede editar: el campo deshabilitado no viaja, y con el valor anterior solo la acción leería «borró las horas». */}

@@ -53,6 +53,7 @@ export function estadoSeguimientoInicial(): EstadoSeguimientoFalso {
       motivos: [
         { clave: "CARRITO", nombre: "Carrito sin terminar", activo: true, disponible: true, intentos_horas: [3, 22], pausado: null },
         { clave: "LO_PIENSA", nombre: "Lo está pensando", activo: false, disponible: true, intentos_horas: [3, 22], pausado: null },
+        { clave: "DESCUENTO_SIN_USAR", nombre: "Descuento aprobado sin usar", activo: false, disponible: true, intentos_horas: [3, 22], pausado: null, requiere: { habilidad: "descuento_especial", nombre: "Descuento especial" } },
       ],
       horario: null,
       horario_efectivo: { lun: [{ desde: "09:00", hasta: "20:00" }], mar: [{ desde: "09:00", hasta: "20:00" }], mie: [{ desde: "09:00", hasta: "20:00" }], jue: [{ desde: "09:00", hasta: "20:00" }], vie: [{ desde: "09:00", hasta: "20:00" }], sab: [{ desde: "09:00", hasta: "20:00" }] },

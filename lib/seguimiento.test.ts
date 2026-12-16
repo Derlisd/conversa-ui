@@ -16,7 +16,8 @@ describe("nombres que se ven", () => {
     }
   });
   it("lo que esta versión no conoce no muestra la clave", () => {
-    expect(nombreDeMotivo("DESCUENTO_SIN_USAR")).toBe("Otro");
+    expect(nombreDeMotivo("MOTIVO_NUEVO")).toBe("Otro");
+    expect(nombreDeMotivo("DESCUENTO_SIN_USAR")).toBe("Descuento sin usar");
     expect(nombreDeResultado("NUEVO_RESULTADO")).toBe("Terminado");
   });
 });
