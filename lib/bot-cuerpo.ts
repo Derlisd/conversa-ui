@@ -14,7 +14,7 @@ import { FACTURAS_DEL_BOT, MAX_INFORMACION, METODOS_ONLINE_DEL_BOT, MAX_INSTRUCC
  * - Las habilidades (`hab_<clave>_libertad` y `hab_<clave>_activa`) viajan completas sólo si el formulario las trae: una API vieja no manda `habilidades_disponibles` y entonces no se envían.
  * - El pago sugerido (`pago_medio`/`pago_metodo`, vacío = ninguno) viaja completo sólo si el formulario lo trae.
  */
-export type EstadoBot = { error?: string; guardado?: boolean; /** Dónde mostrar el error: `habilidades` lo pone dentro de esa tarjeta. */ campo?: "habilidades" };
+export type EstadoBot = { error?: string; guardado?: boolean; /** Dónde mostrar el error: `habilidades` lo pone dentro de esa tarjeta. */ campo?: "habilidades"; /** Adónde lleva el enlace del error (p. ej. la pantalla de Recordatorios). */ enlace?: string };
 
 /** Solo para una API anterior al código `HABILIDADES` en sus 400: se reconoce por el texto. */
 const ERROR_DE_HABILIDADES = /habilidad|condiciones comerciales|«cuotas»|las cuotas|lo que puede hacer/i;
@@ -106,10 +106,17 @@ function leerHabilidades(formData: FormData): { error: string; campo: "habilidad
     valor[clave] = { activa: formData.get(`hab_${clave}_activa`) !== null, libertad };
   }
   for (const [clave, requerida] of Object.entries(HABILIDAD_REQUERIDA)) {
-    if (valor[clave]?.activa && !valor[requerida]?.activa) return { error: "Para usar las cuotas primero activá «Condiciones comerciales».", campo: "habilidades" };
+    if (valor[clave]?.activa && !valor[requerida]?.activa) return { error: `Para usar ${clave === "cuotas" ? "las cuotas" : "el descuento especial"} primero activá «Condiciones comerciales».`, campo: "habilidades" };
   }
   if (valor.cuotas?.libertad === "HACE") return { error: "Las cuotas no pueden ir en «Lo hace»: las aprueba siempre una persona.", campo: "habilidades" };
   return { valor };
+}
+
+/** Texto cuando la API pide Recordatorios para el descuento especial (409 `REQUIERE_SEGUIMIENTO`). */
+export const ERROR_REQUIERE_SEGUIMIENTO = "Para usar el descuento especial tenés que tener prendidos los Recordatorios.";
+/** `true` si la API respondió 409 `REQUIERE_SEGUIMIENTO`. */
+export function esRequiereSeguimiento(cuerpo: unknown): boolean {
+  return typeof cuerpo === "object" && cuerpo !== null && (cuerpo as { codigo?: unknown }).codigo === "REQUIERE_SEGUIMIENTO";
 }
 
 /** El 400 de la API trae un `message` pensado para la persona: es el único cuerpo que se muestra. */

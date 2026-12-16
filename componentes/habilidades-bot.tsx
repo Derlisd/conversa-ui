@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, Label, Nota, Switch } from "@/components/ui";
 import { HABILIDAD_REQUERIDA, NOMBRE_DE_LA_LIBERTAD } from "@/lib/bot-constantes";
 import type { HabilidadDelBot, HabilidadesGuardadas, LibertadDelBot } from "@/lib/panel";
@@ -21,6 +22,11 @@ const AYUDA: Record<string, Partial<Record<LibertadDelBot, string>>> = {
   seguimiento: {
     HACE: "Le recuerda al cliente el carrito o lo que quedó pensando, con el precio de hoy.",
   },
+  descuento_especial: {
+    INFORMA: "Cuando el cliente pide un descuento, lo pasa con una persona.",
+    PROPONE: "Pide el descuento a quien aprueba en el ERP y le avisa al cliente la respuesta.",
+    HACE: "Aplica solo el margen que elegiste en el ERP; por encima, pide aprobación.",
+  },
   oportunidades: {
     HACE: "Mueve las oportunidades del CRM del ERP por lo que pasa en la conversación.",
   },
@@ -30,7 +36,7 @@ const AYUDA: Record<string, Partial<Record<LibertadDelBot, string>>> = {
  * Tarjetas de las habilidades del bot: encendido y «Qué puede hacer». Lo que viaja sale de campos ocultos (`hab_<clave>_libertad`,
  * `hab_<clave>_activa`), como el resto del formulario. Una habilidad que exige otra no se puede encender (y se apaga) si la otra está apagada.
  */
-export function HabilidadesBot({ disponibles, guardadas, error }: { disponibles: HabilidadDelBot[]; guardadas: HabilidadesGuardadas | undefined; error?: string }) {
+export function HabilidadesBot({ disponibles, guardadas, error, enlace }: { disponibles: HabilidadDelBot[]; guardadas: HabilidadesGuardadas | undefined; error?: string; enlace?: string }) {
   const [estado, setEstado] = useState<HabilidadesGuardadas>(() =>
     Object.fromEntries(disponibles.map((h) => [h.clave, { activa: guardadas?.[h.clave]?.activa === true, libertad: guardadas?.[h.clave]?.libertad ?? h.libertades[0] }])),
   );
@@ -56,7 +62,17 @@ export function HabilidadesBot({ disponibles, guardadas, error }: { disponibles:
       <CardContent className="flex flex-col gap-5">
         {error ? (
           <div ref={cajaError} id="bot-habilidades-error">
-            <Nota tono="bad">{error}</Nota>
+            <Nota tono="bad">
+              {error}
+              {enlace ? (
+                <>
+                  {" "}
+                  <Link href={enlace} className="font-medium underline">
+                    Ir a Recordatorios
+                  </Link>
+                </>
+              ) : null}
+            </Nota>
           </div>
         ) : null}
         {disponibles.map((h) => {
@@ -87,6 +103,12 @@ export function HabilidadesBot({ disponibles, guardadas, error }: { disponibles:
                 ))}
               </fieldset>
               {h.clave === "condiciones_comerciales" && activa(h.clave) ? <p className="ps-12 text-xs text-muted-foreground">Al activarla, el bot revisa cada precio antes de enviarlo.</p> : null}
+              {h.clave === "descuento_especial" ? (
+                <p className="ps-12 text-xs text-muted-foreground">El margen, el máximo y quién aprueba se configuran en el ERP, en Precios del bot. También necesita los Recordatorios prendidos.</p>
+              ) : null}
+              {h.clave === "descuento_especial" && !activa("seguimiento") && h.falta?.codigo !== "REQUIERE_SEGUIMIENTO" ? (
+                <Nota tono="warn">Activá Recordatorios para que el bot le recuerde al cliente un descuento aprobado que no usó.</Nota>
+              ) : null}
               {aviso ? <Nota tono="warn">{aviso}</Nota> : null}
             </div>
           );

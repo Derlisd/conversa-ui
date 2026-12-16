@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { ErrorApi, apiFetch } from "@/lib/api";
-import { armarCuerpoBot, campoDelError400, mensajeDe400, type EstadoBot } from "@/lib/bot-cuerpo";
+import { ERROR_REQUIERE_SEGUIMIENTO, armarCuerpoBot, campoDelError400, esRequiereSeguimiento, mensajeDe400, type EstadoBot } from "@/lib/bot-cuerpo";
 import { mensajeDeApi } from "@/lib/mensaje-api";
 import { UUID, exigirSesion } from "../../../accion";
 
@@ -22,6 +22,7 @@ export async function guardarBotDeEmpresa(tenantId: string, _previo: EstadoBot, 
       const error400 = mensajeDe400(error.cuerpo);
       return { error: error400, campo: campoDelError400(error400, "habilidades" in armado.cuerpo, error.cuerpo) };
     }
+    if (error instanceof ErrorApi && error.status === 409 && esRequiereSeguimiento(error.cuerpo)) return { error: ERROR_REQUIERE_SEGUIMIENTO, campo: "habilidades", enlace: `/empresas/${tenantId}/seguimientos` };
     return { error: mensajeDeApi(error, "No pudimos guardar los cambios ahora. Probá de nuevo en un momento.", { 404: "Esa empresa ya no existe. Recargá la pantalla." }) };
   }
   revalidatePath(`/empresas/${tenantId}/bot`);

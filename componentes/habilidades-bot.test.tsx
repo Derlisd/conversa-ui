@@ -68,4 +68,34 @@ describe("HabilidadesBot", () => {
     montar([{ clave: "nueva", nombre: "Nueva", libertades: ["AUTONOMA" as never], falta: null }], undefined);
     expect(screen.getByRole("radio", { name: "AUTONOMA" })).toBeTruthy();
   });
+  describe("descuento especial", () => {
+    const DESC: HabilidadDelBot = { clave: "descuento_especial", nombre: "Descuento especial", libertades: ["INFORMA", "PROPONE", "HACE"], falta: { codigo: "REQUIERE_HABILIDAD", mensaje: "Primero activá «Condiciones comerciales»." } };
+    const SEG: HabilidadDelBot = { clave: "seguimiento", nombre: "Recordatorios", libertades: ["HACE"], falta: null };
+    const TODAS = [...DISPONIBLES, SEG, DESC];
+    const OFF = { ...APAGADAS, seguimiento: { activa: false, libertad: "HACE" as const }, descuento_especial: { activa: false, libertad: "INFORMA" as const } };
+    it("sin condiciones comerciales queda deshabilitado", () => {
+      montar(TODAS, OFF);
+      expect(screen.getByRole("switch", { name: /Descuento especial/ }).hasAttribute("disabled")).toBe(true);
+      fireEvent.click(screen.getByRole("switch", { name: /Condiciones comerciales/ }));
+      expect(screen.getByRole("switch", { name: /Descuento especial/ }).hasAttribute("disabled")).toBe(false);
+    });
+    it("explica cada opción, la configuración en el ERP y pide Recordatorios si no rigen", () => {
+      montar(TODAS, OFF);
+      expect(screen.getByText("Cuando el cliente pide un descuento, lo pasa con una persona.")).toBeTruthy();
+      expect(screen.getByText("Pide el descuento a quien aprueba en el ERP y le avisa al cliente la respuesta.")).toBeTruthy();
+      expect(screen.getByText("Aplica solo el margen que elegiste en el ERP; por encima, pide aprobación.")).toBeTruthy();
+      expect(screen.getByText(/Precios del bot/)).toBeTruthy();
+      expect(screen.getByText("Activá Recordatorios para que el bot le recuerde al cliente un descuento aprobado que no usó.")).toBeTruthy();
+      fireEvent.click(screen.getByRole("switch", { name: /Recordatorios/ }));
+      expect(screen.queryByText(/Activá Recordatorios para que el bot/)).toBeNull();
+    });
+    it("API sin la habilidad: no se muestra", () => {
+      montar([...DISPONIBLES, SEG], OFF);
+      expect(screen.queryByText("Descuento especial")).toBeNull();
+    });
+    it("el error de Recordatorios trae el enlace", () => {
+      render(<HabilidadesBot disponibles={TODAS} guardadas={OFF} error="Para usar el descuento especial tenés que tener prendidos los Recordatorios." enlace="/seguimientos" />);
+      expect(screen.getByRole("link", { name: "Ir a Recordatorios" }).getAttribute("href")).toBe("/seguimientos");
+    });
+  });
 });

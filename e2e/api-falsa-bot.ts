@@ -20,6 +20,7 @@ export const estadoBotInicial = (): EstadoBotFalso => ({
   habilidades: {
     condiciones_comerciales: { activa: false, libertad: "INFORMA" }, cuotas: { activa: false, libertad: "INFORMA" },
     fotos: { activa: false, libertad: "INFORMA" }, seguimiento: { activa: false, libertad: "HACE" }, oportunidades: { activa: false, libertad: "HACE" },
+    descuento_especial: { activa: false, libertad: "INFORMA" },
   },
   conHabilidades: true,
   validadorBajo: false,
@@ -28,8 +29,8 @@ export const estadoBotInicial = (): EstadoBotFalso => ({
   escrituras: [],
 });
 
-const LIBERTADES: Record<string, string[]> = { condiciones_comerciales: ["INFORMA", "HACE"], cuotas: ["INFORMA", "PROPONE"], fotos: ["INFORMA"], seguimiento: ["HACE"], oportunidades: ["HACE"] };
-const NOMBRES: Record<string, string> = { condiciones_comerciales: "Condiciones comerciales", cuotas: "Cuotas", fotos: "Fotos de clientes", seguimiento: "Recordatorios", oportunidades: "Oportunidades" };
+const LIBERTADES: Record<string, string[]> = { condiciones_comerciales: ["INFORMA", "HACE"], cuotas: ["INFORMA", "PROPONE"], fotos: ["INFORMA"], seguimiento: ["HACE"], oportunidades: ["HACE"], descuento_especial: ["INFORMA", "PROPONE", "HACE"] };
+const NOMBRES: Record<string, string> = { condiciones_comerciales: "Condiciones comerciales", cuotas: "Cuotas", fotos: "Fotos de clientes", seguimiento: "Recordatorios", oportunidades: "Oportunidades", descuento_especial: "Descuento especial" };
 
 function vista(e: EstadoBotFalso) {
   const base = {
@@ -76,6 +77,7 @@ export function levantarApiBotFalsa(estado: { actual: EstadoBotFalso }, puerto: 
           nuevas[k] = { activa: h.activa ?? nuevas[k].activa, libertad: h.libertad ?? nuevas[k].libertad };
         }
         if (nuevas.cuotas.activa && !nuevas.condiciones_comerciales.activa) return responder(400, { message: "Para usar «Cuotas» primero activá «Condiciones comerciales»." });
+        if (nuevas.descuento_especial.activa && !nuevas.seguimiento.activa) return responder(409, { codigo: "REQUIERE_SEGUIMIENTO", message: "El descuento especial necesita Recordatorios." });
         e.habilidades = nuevas;
         return responder(200, vista(e));
       }

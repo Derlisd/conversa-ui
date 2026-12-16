@@ -188,7 +188,7 @@ export type HabilidadDelBot = {
   clave: string;
   nombre: string;
   libertades: LibertadDelBot[];
-  falta: { codigo: "REQUIERE_HABILIDAD" | "VALIDADOR_LIMITADO" | "VALIDADOR_BAJO"; mensaje: string } | null;
+  falta: { codigo: "REQUIERE_HABILIDAD" | "REQUIERE_SEGUIMIENTO" | "REQUIERE_ERP" | "VALIDADOR_LIMITADO" | "VALIDADOR_BAJO"; mensaje: string } | null;
 };
 export type FacturaDelBot = "si_pide" | "preguntar";
 export type UbicacionDelBot = "no" | "pedir" | "obligatoria";

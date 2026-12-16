@@ -174,4 +174,13 @@ describe("guardarBotAction", () => {
     expect((await guardarBotAction({}, form([["hab_condiciones_comerciales_libertad", "INFORMA"]]))).campo).toBeUndefined();
     expect((await guardarBotAction({}, form([["hab_cuotas_activa", "on"], ["hab_cuotas_libertad", "PROPONE"]]))).campo).toBe("habilidades");
   });
+  it("un 409 REQUIERE_SEGUIMIENTO se muestra en la tarjeta con el enlace a Recordatorios", async () => {
+    mocks.apiFetch.mockRejectedValueOnce(new ErrorApi(409, { codigo: "REQUIERE_SEGUIMIENTO", message: "x" }, "/panel/bot"));
+    expect(await guardarBotAction({}, form([["hab_condiciones_comerciales_libertad", "INFORMA"]]))).toMatchObject({ campo: "habilidades", enlace: "/seguimientos", error: expect.stringContaining("Recordatorios") });
+  });
+  it("descuento especial sin condiciones comerciales se rechaza sin llamar a la API", async () => {
+    mocks.apiFetch.mockClear();
+    expect((await guardarBotAction({}, form([["hab_descuento_especial_activa", "on"], ["hab_descuento_especial_libertad", "PROPONE"]]))).error).toContain("descuento especial");
+    expect(mocks.apiFetch).not.toHaveBeenCalled();
+  });
 });

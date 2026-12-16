@@ -33,14 +33,14 @@ test("apagadas: Cuotas deshabilitada y con su requisito; encender, elegir y guar
   await expect(page.getByText("Habilidades", { exact: true })).toBeVisible();
   const cuotas = page.getByRole("switch", { name: "Cuotas" });
   await expect(cuotas).toBeDisabled();
-  await expect(page.getByText("Primero activá «Condiciones comerciales».")).toBeVisible();
+  await expect(page.getByText("Primero activá «Condiciones comerciales».").first()).toBeVisible();
   await foto(page, "01-apagadas");
 
   await page.getByRole("switch", { name: "Condiciones comerciales" }).click();
   await expect(cuotas).toBeEnabled();
-  await page.getByRole("radio", { name: /Lo hace/ }).check();
+  await page.getByRole("radio", { name: /Lo hace Además toma/ }).check();
   await cuotas.click();
-  await page.getByRole("radio", { name: /Prepara y una persona aprueba/ }).check();
+  await page.getByRole("radio", { name: /Prepara y una persona aprueba Deja la solicitud/ }).check();
   await expect(page.getByText("Al activarla, el bot revisa cada precio antes de enviarlo.")).toBeVisible();
   await foto(page, "02-encendidas");
   await page.getByRole("button", { name: "Guardar cambios" }).click();
@@ -48,7 +48,7 @@ test("apagadas: Cuotas deshabilitada y con su requisito; encender, elegir y guar
   expect(estado.actual.escrituras.at(-1)).toMatchObject({ habilidades: { condiciones_comerciales: { activa: true, libertad: "HACE" }, cuotas: { activa: true, libertad: "PROPONE" } } });
   await page.reload();
   await expect(page.getByRole("switch", { name: "Cuotas" })).toBeChecked();
-  await expect(page.getByRole("radio", { name: /Lo hace/ })).toBeChecked();
+  await expect(page.getByRole("radio", { name: /Lo hace Además toma/ })).toBeChecked();
   await foto(page, "03-guardadas");
 });
 
@@ -118,4 +118,25 @@ test("máximo de fotos: se ve con la sugerencia, un valor inválido no se envía
   await expect(page.getByText("Cambios guardados.")).toBeVisible();
   expect(estado.actual.escrituras.at(-1)).toMatchObject({ max_fotos: 0 });
   expect(estado.actual.maxFotos).toBe(0);
+});
+
+test("descuento especial: pide Recordatorios y, si la API responde 409, muestra el aviso con el enlace", async ({ page }) => {
+  estado.actual.habilidades.condiciones_comerciales.activa = true;
+  await page.goto("/bot");
+  await expect(page.getByText("Activá Recordatorios para que el bot le recuerde al cliente un descuento aprobado que no usó.")).toBeVisible();
+  await expect(page.getByText(/Precios del bot/)).toBeVisible();
+  await page.getByRole("switch", { name: "Descuento especial" }).click();
+  await page.getByRole("radio", { name: /Prepara y una persona aprueba Pide el descuento/ }).check();
+  await foto(page, "10-descuento-encendido");
+  await page.getByRole("button", { name: "Guardar cambios" }).click();
+  await expect(page.getByText("Para usar el descuento especial tenés que tener prendidos los Recordatorios.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Ir a Recordatorios" })).toHaveAttribute("href", "/seguimientos");
+  await foto(page, "11-descuento-409");
+  await page.getByRole("switch", { name: "Recordatorios" }).click();
+  // Tras un error el formulario se reinicia: el encendido del descuento se vuelve a marcar.
+  if (!(await page.getByRole("switch", { name: "Descuento especial" }).isChecked())) await page.getByRole("switch", { name: "Descuento especial" }).click();
+  await page.getByRole("button", { name: "Guardar cambios" }).click();
+  await expect(page.getByText("Cambios guardados.")).toBeVisible();
+  expect(estado.actual.habilidades.descuento_especial).toEqual({ activa: true, libertad: "PROPONE" });
+  await foto(page, "12-descuento-guardado");
 });

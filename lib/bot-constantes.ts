@@ -19,4 +19,4 @@ export const NOMBRE_DE_LA_LIBERTAD: Record<(typeof LIBERTADES_DEL_BOT)[number], 
   HACE: "Lo hace",
 };
 /** Habilidad que debe estar activa antes que otra (la API lo valida igual). */
-export const HABILIDAD_REQUERIDA: Record<string, string> = { cuotas: "condiciones_comerciales" };
+export const HABILIDAD_REQUERIDA: Record<string, string> = { cuotas: "condiciones_comerciales", descuento_especial: "condiciones_comerciales" };

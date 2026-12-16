@@ -247,7 +247,7 @@ export function FormularioBot({ bot, plantillas, pagos, avisoSinErp, guardar }: 
         </CardContent>
       </Card>
 
-      {bot.habilidades_disponibles ? <HabilidadesBot disponibles={bot.habilidades_disponibles} guardadas={bot.habilidades} error={aviso.campo === "habilidades" ? aviso.error : undefined} /> : null}
+      {bot.habilidades_disponibles ? <HabilidadesBot disponibles={bot.habilidades_disponibles} guardadas={bot.habilidades} error={aviso.campo === "habilidades" ? aviso.error : undefined} enlace={aviso.campo === "habilidades" ? aviso.enlace : undefined} /> : null}
 
       <Card>
         <CardHeader>
