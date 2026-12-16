@@ -1,5 +1,5 @@
 import "server-only";
-import { notFound, redirect } from "next/navigation";
+import { notFound, redirect, unstable_rethrow } from "next/navigation";
 import { ErrorApi, apiFetch } from "./api";
 import { sinCupo } from "./operador";
 import { RUTA_DEL_PANEL, irASinAccesoSi403 } from "./panel";
@@ -18,6 +18,22 @@ async function leer<T>(ruta: string): Promise<T | null> {
     if (error instanceof ErrorApi && error.status === 401) redirect(RUTA_DEL_PANEL);
     if (error instanceof ErrorApi && error.status === 404) return null;
     throw error;
+  }
+}
+
+/**
+ * ¿Quien mira es ADMIN? El JWT no lleva el rol: se averigua con la única lectura que es solo de administradores (`/mi-empresa/personas`),
+ * como en `integracion-crm`. El AGENTE (403) ve la lista de recordatorios en solo lectura. Una falla de otra causa cuenta como ADMIN:
+ * la pantalla pide config y resumen, y si la API rechaza, cada lectura lo maneja.
+ */
+export async function esAdministrador(): Promise<boolean> {
+  try {
+    await apiFetch("/mi-empresa/personas?pagina=1&tamanio=1");
+    return true;
+  } catch (error) {
+    if (error instanceof ErrorApi && error.status === 403) return false;
+    unstable_rethrow(error);
+    return true;
   }
 }
 

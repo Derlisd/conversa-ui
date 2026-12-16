@@ -22,6 +22,8 @@ export type EstadoSeguimientoFalso = {
   resumen: Record<string, number>;
   /** Falso: simula un 500 al leer la lista. */
   listaRota: boolean;
+  /** AGENTE: la lista sí; configuración, resumen, cancelar y permisos dan 403 (como `RolGuard` de la API). */
+  rol: "ADMIN" | "AGENTE";
 };
 
 const NOMBRES = ["Ana Benítez", "Luis Gómez", null, "María Duarte", "Carlos Villalba", "Sofía Acosta", null, "Pedro Rojas", "Lucía Ferreira", "Jorge Báez"];
@@ -41,6 +43,7 @@ export function estadoSeguimientoInicial(): EstadoSeguimientoFalso {
   return {
     conRecordatorios: true,
     listaRota: false,
+    rol: "ADMIN",
     filas,
     escrituras: [],
     resumen: { programados: 47, enviados: 33, respondieron: 9, compraron: 5, bajas: 2, sin_via: 4 },
@@ -113,6 +116,9 @@ export function levantarApiSeguimientoFalsa(estado: { actual: EstadoSeguimientoF
       }
       const rutaEmpresa = op && op[1] === ID_EMPRESA_FALSA ? (op[2] ?? "") : null;
       if (!e.conRecordatorios && (ruta.includes("seguimiento"))) return responder(404, { statusCode: 404, message: "Not Found" });
+      if (ruta === "/mi-empresa/personas") return e.rol === "ADMIN" ? responder(200, { items: [], total: 0, pagina: 1, tamanio: 1 }) : responder(403, { message: "Forbidden" });
+      const soloAdmin = ruta.startsWith("/panel/") && !(ruta === "/panel/seguimientos" && req.method === "GET");
+      if (soloAdmin && e.rol !== "ADMIN") return responder(403, { statusCode: 403, message: "Forbidden" });
       if ((ruta === "/panel/seguimiento/config" || rutaEmpresa === "/seguimiento/config") && req.method === "GET") return responder(200, e.config);
       if (ruta === "/panel/seguimiento/config" && req.method === "PUT") {
         const c = await leerCuerpo();

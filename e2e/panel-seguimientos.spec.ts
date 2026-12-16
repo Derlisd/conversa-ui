@@ -124,8 +124,8 @@ test("la lista: filtros, búsqueda y página viven en la URL y sobreviven al ref
 
 test("el buscador: nombre, número completo o últimos 4 dígitos; un pedazo no busca", async ({ page }) => {
   await page.goto("/seguimientos");
-  const buscar = page.getByRole("textbox", { name: "Buscar recordatorios" });
-  await expect(buscar).toHaveAttribute("placeholder", "Nombre, número completo o últimos 4 dígitos");
+  const buscar = page.getByRole("textbox", { name: /Buscar recordatorios por nombre, número completo o últimos 4 dígitos/ });
+  await expect(buscar).toHaveAttribute("placeholder", "Nombre o teléfono");
   await buscar.fill("benitez");
   await expect(page).toHaveURL(/q=benitez/);
   await expect(page.getByText("Ana Benítez").first()).toBeVisible();
@@ -142,16 +142,19 @@ test("el buscador: nombre, número completo o últimos 4 dígitos; un pedazo no 
 
 test("cancelar con confirmación: por teclado, y la fila pasa a «Cancelado»", async ({ page }) => {
   await page.goto("/seguimientos?estado=ACTIVO");
-  const boton = page.getByRole("button", { name: /Cancelar el recordatorio de/ }).first();
+  const boton = page.getByRole("button", { name: /^Acciones \(/ }).first();
   await boton.focus();
   await page.keyboard.press("Enter");
+  await page.getByRole("menuitem", { name: "Cancelar recordatorio" }).click();
   const dialogo = page.getByRole("alertdialog").or(page.getByRole("dialog"));
   await expect(dialogo).toContainText("No va a salir ningún mensaje más");
   await foto(page, "11-cancelar-confirmacion");
   await page.keyboard.press("Escape");
   await expect(dialogo).toBeHidden();
+  await expect(boton).toBeFocused();
   expect(estado.actual.escrituras).toHaveLength(0);
   await boton.click();
+  await page.getByRole("menuitem", { name: "Cancelar recordatorio" }).click();
   await dialogo.getByRole("button", { name: "Sí, cancelar" }).click();
   await expect(page.getByText("Cancelamos el recordatorio: no va a salir ningún mensaje más.")).toBeVisible();
   expect(ultima()?.ruta).toMatch(/\/cancelar$/);
@@ -160,8 +163,10 @@ test("cancelar con confirmación: por teclado, y la fila pasa a «Cancelado»", 
 
 test("permiso y bajas: registrar una baja con nota", async ({ page }) => {
   await page.goto("/seguimientos?estado=ACTIVO");
-  await page.getByRole("button", { name: /Permiso y bajas de/ }).first().click();
+  await page.getByRole("button", { name: /^Acciones \(/ }).first().click();
+  await page.getByRole("menuitem", { name: "Permiso y bajas" }).click();
   const dialogo = page.getByRole("dialog");
+  await expect(dialogo.getByRole("heading", { name: /^Permiso y bajas de \S/ })).toBeVisible();
   await dialogo.getByRole("button", { name: "Registrar" }).click();
   await foto(page, "13-permiso-vacio");
   await dialogo.getByRole("radio", { name: /Pidió no recibir más mensajes/ }).check();
@@ -193,6 +198,32 @@ test("vista angosta: sin desborde horizontal de la página", async ({ page }) =>
   const desborde = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(desborde).toBeLessThanOrEqual(1);
   await foto(page, "17-angosta");
+});
+
+test("a 1280 px la tabla no se desborda y cada fila tiene su menú «Acciones»", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/seguimientos?estado=ACTIVO");
+  const tabla = page.getByRole("table", { name: "Recordatorios" });
+  await expect(tabla).toBeVisible();
+  const botones = page.getByRole("button", { name: /^Acciones \(/ });
+  await expect(botones.first()).toBeVisible();
+  const caja = await botones.first().boundingBox();
+  const contenedor = await tabla.boundingBox();
+  expect(caja && contenedor && caja.x + caja.width <= contenedor.x + contenedor.width + 1).toBe(true);
+  await foto(page, "01-pantalla");
+});
+
+test("AGENTE: ve la lista en solo lectura, sin configuración, resumen, cancelar ni permiso", async ({ page }) => {
+  estado.actual.rol = "AGENTE";
+  await page.goto("/seguimientos");
+  await expect(page).toHaveURL(/\/seguimientos$/);
+  await expect(page.getByRole("heading", { name: "Recordatorios", level: 1 })).toBeVisible();
+  await expect(page.getByRole("table", { name: "Recordatorios" })).toBeVisible();
+  await expect(page.getByText("Ana Benítez").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Acciones \(/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Guardar|Cancelar|Permiso/ })).toHaveCount(0);
+  await expect(page.getByText("Calidad del número: Regular")).toHaveCount(0);
+  await foto(page, "19-agente");
 });
 
 test("consola: la pestaña «Recordatorios» de una empresa, solo lectura", async ({ page }) => {

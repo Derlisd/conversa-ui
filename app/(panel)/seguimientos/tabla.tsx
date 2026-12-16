@@ -1,9 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { BellRing } from "lucide-react";
-import { BarraListado, Button, CLASES_TONO, Campo, DataTable, DialogoConfirmar, EmptyState, Etiqueta, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, cn, type Columna } from "@/components/ui";
+import { BarraListado, CLASES_TONO, Campo, DataTable, DialogoConfirmar, EmptyState, Etiqueta, MenuAcciones, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, cn, type Columna } from "@/components/ui";
 import { useListado } from "@/componentes/usar-listado";
 import { formatearFecha, formatearHora } from "@/lib/formato";
 import { hayBusqueda, type Consulta } from "@/lib/listado";
@@ -23,13 +23,20 @@ const ESTADOS = [
 const fechaHora = (iso: string) => `${formatearFecha(iso)} ${formatearHora(new Date(iso))}`;
 
 /** Los recordatorios con búsqueda, filtros, orden y página en el servidor (el estado vive en la URL) y «Cancelar» con confirmación. */
-export function TablaSeguimientos({ filas, total, consulta }: { filas: FilaSeguimiento[]; total: number; consulta: Consulta }) {
+export function TablaSeguimientos({ filas, total, consulta, soloLectura = false }: { filas: FilaSeguimiento[]; total: number; consulta: Consulta; soloLectura?: boolean }) {
   const router = useRouter();
   const hidratado = useHidratado();
   const lista = useListado({ ruta: "/seguimientos", consulta, total, config: CONFIG_SEGUIMIENTOS });
   const { region, ...c } = useConfirmarFila<FilaSeguimiento>(cancelarSeguimientoAction, "Cancelamos el recordatorio.");
   const [permiso, setPermiso] = useState<{ id: string; nombre: string } | null>(null);
   const [permisoAbierto, setPermisoAbierto] = useState(false);
+  // El botón «Acciones» que abrió el diálogo: al cerrarse (sin resultado que anunciar) el foco vuelve ahí, no a `<body>`.
+  const disparador = useRef<HTMLElement | null>(null);
+  const devolverFoco = (e: Event) => {
+    if (e.defaultPrevented || !disparador.current?.isConnected) return;
+    e.preventDefault();
+    disparador.current.focus();
+  };
   const nombreDe = (f: FilaSeguimiento) => f.contacto.nombre?.trim() || f.contacto.telefono;
 
   const columnas: Columna<FilaSeguimiento>[] = [
@@ -40,13 +47,13 @@ export function TablaSeguimientos({ filas, total, consulta }: { filas: FilaSegui
       ocultable: false,
       orden: "contacto",
       celda: (f) => (
-        <div className="flex flex-col">
+        <div className="flex min-w-[180px] flex-col">
           <span className="font-semibold text-ink">{nombreDe(f)}</span>
           {f.contacto.nombre?.trim() ? <span className="text-xs text-muted-foreground tabular-nums">{f.contacto.telefono}</span> : null}
         </div>
       ),
     },
-    { id: "motivo", encabezado: "Motivo", prioridad: 1, orden: "motivo", celda: (f) => nombreDeMotivo(f.motivo) },
+    { id: "motivo", encabezado: "Motivo", prioridad: 1, orden: "motivo", celda: (f) => <span className="inline-block min-w-[140px] whitespace-nowrap">{nombreDeMotivo(f.motivo)}</span> },
     {
       id: "estado",
       encabezado: "Estado",
@@ -54,48 +61,49 @@ export function TablaSeguimientos({ filas, total, consulta }: { filas: FilaSegui
       celda: (f) =>
         f.estado === "ACTIVO" ? <Etiqueta tono="info">Programado</Etiqueta> : <Etiqueta tono={tonoDeResultado(f.resultado)}>{nombreDeResultado(f.resultado)}</Etiqueta>,
     },
-    { id: "enviados", encabezado: "Enviados", prioridad: 2, alinear: "derecha", celda: (f) => <span className="tabular-nums">{f.intentos_hechos}</span> },
+    { id: "enviados", encabezado: "Enviados", prioridad: 3, alinear: "derecha", celda: (f) => <span className="tabular-nums">{f.intentos_hechos}</span> },
     { id: "proximo", encabezado: "Próximo envío", prioridad: 2, orden: "proximo_en", celda: (f) => (f.proximo_en ? <span className="whitespace-nowrap tabular-nums">{fechaHora(f.proximo_en)}</span> : <span className="text-muted-foreground">—</span>) },
-    { id: "creado", encabezado: "Creado", prioridad: 3, orden: "creado_en", celda: (f) => <span className="whitespace-nowrap tabular-nums">{fechaHora(f.creado_en)}</span> },
+    { id: "creado", encabezado: "Creado", prioridad: 3, orden: "creado_en", celda: (f) => <span className="inline-block max-w-[5.5rem] tabular-nums">{fechaHora(f.creado_en)}</span> },
     { id: "compra", encabezado: "Compra", prioridad: 3, celda: (f) => (f.compra_codigo ? <span className="tabular-nums">{f.compra_codigo}</span> : <span className="text-muted-foreground">—</span>) },
-    {
-      id: "acciones",
-      encabezado: <span className="sr-only">Acciones</span>,
-      prioridad: 1,
-      ocultable: false,
-      alinear: "derecha",
-      celda: (f) => (
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          {f.estado === "ACTIVO" ? (
-            hidratado ? (
-              <Button type="button" variant="outline" size="sm" aria-label={`Cancelar el recordatorio de ${nombreDe(f)}`} onClick={() => c.abrir(f)}>
-                Cancelar
-              </Button>
-            ) : (
-              <ConfirmarSinJs etiqueta="Cancelar" consecuencia={CONSECUENCIA} confirmar="Sí, cancelar" enCurso="Cancelando…" accion={cancelarSeguimientoAction.bind(null, f.id)} />
-            )
-          ) : null}
-          {f.contacto_id ? (
-            hidratado ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                aria-label={`Permiso y bajas de ${nombreDe(f)}`}
-                onClick={() => {
-                  setPermiso({ id: f.contacto_id as string, nombre: nombreDe(f) });
-                  setPermisoAbierto(true);
-                }}
-              >
-                Permiso y bajas
-              </Button>
-            ) : (
-              <PermisoSinJs contactoId={f.contacto_id} />
-            )
-          ) : null}
-        </div>
-      ),
-    },
+    ...(soloLectura
+      ? []
+      : [
+          {
+            id: "acciones",
+            encabezado: <span className="sr-only">Acciones</span>,
+            prioridad: 1 as const,
+            ocultable: false,
+            fija: true,
+            alinear: "derecha" as const,
+            celda: (f: FilaSeguimiento) => {
+              const acciones = [...(f.estado === "ACTIVO" ? [{ id: "cancelar", etiqueta: "Cancelar recordatorio", destructiva: true }] : []), ...(f.contacto_id ? [{ id: "permiso", etiqueta: "Permiso y bajas" }] : [])];
+              if (!hidratado) {
+                return (
+                  <div className="flex flex-col items-end gap-2">
+                    {f.estado === "ACTIVO" ? <ConfirmarSinJs etiqueta="Cancelar" consecuencia={CONSECUENCIA} confirmar="Sí, cancelar" enCurso="Cancelando…" accion={cancelarSeguimientoAction.bind(null, f.id)} /> : null}
+                    {f.contacto_id ? <PermisoSinJs contactoId={f.contacto_id} /> : null}
+                  </div>
+                );
+              }
+              if (acciones.length === 0) return null;
+              return (
+                <MenuAcciones
+                  etiqueta="Acciones"
+                  contexto={nombreDe(f)}
+                  acciones={acciones}
+                  alElegir={(id, boton) => {
+                    disparador.current = boton;
+                    if (id === "cancelar") c.abrir(f);
+                    else if (f.contacto_id) {
+                      setPermiso({ id: f.contacto_id, nombre: nombreDe(f) });
+                      setPermisoAbierto(true);
+                    }
+                  }}
+                />
+              );
+            },
+          },
+        ]),
   ];
 
   const filtro = (nombre: string) => consulta.filtros[nombre];
@@ -116,7 +124,7 @@ export function TablaSeguimientos({ filas, total, consulta }: { filas: FilaSegui
         total={total}
         barra={
           <BarraListado
-            busqueda={lista.busqueda("Nombre, número completo o últimos 4 dígitos", "Buscar recordatorios")}
+            busqueda={lista.busqueda("Nombre o teléfono", "Buscar recordatorios por nombre, número completo o últimos 4 dígitos")}
             filtrosSinJs={[
               { nombre: "estado", etiqueta: "Estado", valor: filtro("estado"), opciones: ESTADOS },
               { nombre: "motivo", etiqueta: "Motivo", valor: filtro("motivo"), opciones: MOTIVOS_FILTRO.map((m) => ({ valor: m, etiqueta: nombreDeMotivo(m) })) },
@@ -176,7 +184,7 @@ export function TablaSeguimientos({ filas, total, consulta }: { filas: FilaSegui
           )
         }
       />
-      <DialogoDePermiso contacto={permiso} abierto={permisoAbierto} alCambiar={setPermisoAbierto} />
+      {soloLectura ? null : <DialogoDePermiso contacto={permiso} abierto={permisoAbierto} alCambiar={setPermisoAbierto} alCerrarFoco={devolverFoco} />}
       {c.fila ? (
         <DialogoConfirmar
           key={c.fila.id}
@@ -190,7 +198,10 @@ export function TablaSeguimientos({ filas, total, consulta }: { filas: FilaSegui
           error={c.error}
           onConfirmar={c.confirmar}
           onCerrar={c.cerrar}
-          alCerrarFoco={c.alCerrarFoco}
+          alCerrarFoco={(e) => {
+            c.alCerrarFoco(e);
+            devolverFoco(e);
+          }}
         />
       ) : null}
     </div>

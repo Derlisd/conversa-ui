@@ -58,12 +58,12 @@ export function PermisoSinJs({ contactoId }: { contactoId: string }) {
  * El diálogo de «Permiso y bajas». Lo tiene la tabla (no la fila): al registrar una baja la fila puede salir de la lista
  * (los recordatorios del contacto se cancelan) y el diálogo tiene que seguir ahí para decir que se hizo.
  */
-export function DialogoDePermiso({ contacto, abierto, alCambiar }: { contacto: { id: string; nombre: string } | null; abierto: boolean; alCambiar: (abierto: boolean) => void }) {
+export function DialogoDePermiso({ contacto, abierto, alCambiar, alCerrarFoco }: { contacto: { id: string; nombre: string } | null; abierto: boolean; alCambiar: (abierto: boolean) => void; alCerrarFoco?: (e: Event) => void }) {
   return (
     <Dialog open={abierto} onOpenChange={alCambiar}>
-      <DialogContent>
+      <DialogContent onCloseAutoFocus={alCerrarFoco}>
         <DialogHeader>
-          <DialogTitle>Permiso y bajas de {contacto?.nombre}</DialogTitle>
+          <DialogTitle>{contacto ? `Permiso y bajas de ${contacto.nombre}` : "Permiso y bajas"}</DialogTitle>
           <DialogDescription>Registrá lo que el cliente te dijo. La baja vale para toda tu empresa.</DialogDescription>
         </DialogHeader>
         {abierto && contacto ? <Formulario key={contacto.id} contactoId={contacto.id} /> : null}

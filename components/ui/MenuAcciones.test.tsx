@@ -17,7 +17,7 @@ describe("MenuAcciones", () => {
     await userEvent.click(screen.getByRole("button", { name: "Más acciones (ana@x.com)" }));
     expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Restablecer contraseña", "Quitar de la empresa"]);
     await userEvent.click(screen.getByRole("menuitem", { name: "Quitar de la empresa" }));
-    expect(alElegir).toHaveBeenCalledWith("quitar");
+    expect(alElegir).toHaveBeenCalledWith("quitar", expect.any(HTMLElement));
     expect(screen.queryByRole("menuitem")).toBeNull();
   });
   it("la acción destructiva se marca como tal", async () => {
