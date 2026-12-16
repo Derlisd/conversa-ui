@@ -11,8 +11,8 @@ function textoPlano(crudo: string): string | null {
   return linea || null;
 }
 
-function mensajeDelCuerpo(cuerpo: unknown): string | null {
-  if (typeof cuerpo === "string") return textoPlano(cuerpo);
+function mensajeDelCuerpo(cuerpo: unknown, estado: number): string | null {
+  if (typeof cuerpo === "string") return estado === 400 ? textoPlano(cuerpo) : null;
   if (typeof cuerpo !== "object" || cuerpo === null || !("message" in cuerpo)) return null;
   const m = (cuerpo as { message: unknown }).message;
   const texto = Array.isArray(m) ? m.find((x): x is string => typeof x === "string") : m;
@@ -28,7 +28,7 @@ function mensajeDelCuerpo(cuerpo: unknown): string | null {
  */
 export function errorDeCostos(error: unknown, fallo: string, ocultar: readonly string[] = []): EstadoAccion {
   if (!(error instanceof ErrorApi)) return { error: fallo };
-  let mensaje = mensajeDelCuerpo(error.cuerpo);
+  let mensaje = mensajeDelCuerpo(error.cuerpo, error.status);
   // Primero se busca el valor en el mensaje ENTERO y después se corta: una clave pasada el carácter 240 no se escapa.
   if (mensaje && ocultar.some((o) => o && mensaje!.includes(o))) mensaje = null;
   if (mensaje) mensaje = mensaje.slice(0, 240);
