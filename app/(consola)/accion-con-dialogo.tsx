@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useId, useState, type ReactNode } from "react";
-import { Button, CajaSecreto, Campo, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger, Input, Nota, useHidratado, useRemontarAlOcultarse } from "@/components/ui";
+import { BotonEnviar, Button, CajaSecreto, Campo, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger, Input, Nota, useHidratado, useRemontarAlOcultarse } from "@/components/ui";
 import { MOTIVO_MAX, MOTIVO_MIN } from "./empresas/[tenantId]/webhooks/motivo";
 import type { EstadoAccion } from "./accion";
 
@@ -121,9 +121,9 @@ function Cuerpo({ accion, boton, contexto, titulo, mensaje, confirmar, enCurso, 
           {estado.ok && estado.aviso ? <Nota tono="warn">{estado.aviso}</Nota> : null}
           <p className="text-xs text-muted-foreground">{mensaje}</p>
           {campos}
-          <Button type="submit" variant={destructivo ? "destructive" : "default"} className="w-fit">
+          <BotonEnviar variant={destructivo ? "destructive" : "default"} className="w-fit">
             {confirmar}
-          </Button>
+          </BotonEnviar>
         </form>
       </details>
     );
@@ -150,10 +150,10 @@ function Cuerpo({ accion, boton, contexto, titulo, mensaje, confirmar, enCurso, 
             <Button type="button" variant="outline" onClick={() => setAbierto(false)} disabled={pendiente}>
               Cancelar
             </Button>
-            <Button type="submit" variant={destructivo ? "destructive" : "default"} disabled={pendiente}>
+            <BotonEnviar variant={destructivo ? "destructive" : "default"} disabled={pendiente}>
               {pendiente ? enCurso : confirmar}
               {sufijo}
-            </Button>
+            </BotonEnviar>
           </DialogFooter>
         </form>
       </DialogContent>

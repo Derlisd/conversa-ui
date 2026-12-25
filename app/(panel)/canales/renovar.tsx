@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { Button, Campo, Input, Nota, useRemontarAlOcultarse } from "@/components/ui";
+import { BotonEnviar, Campo, Input, Nota, useRemontarAlOcultarse } from "@/components/ui";
 import { TextoDeError } from "@/componentes/aviso-de-accion";
 import { conservarLoEscrito } from "@/componentes/conservar-lo-escrito";
 import { esClaveSecreta, etiquetaDeClave } from "@/lib/credenciales";
@@ -67,9 +67,9 @@ function Renovar({ canalId, claves }: { canalId: string; claves: readonly string
             />
           </Campo>
         ))}
-        <Button type="submit" disabled={pendiente} className="w-fit">
+        <BotonEnviar disabled={pendiente} className="w-fit">
           {pendiente ? "Guardando…" : "Reemplazar todas las credenciales"}
-        </Button>
+        </BotonEnviar>
       </form>
     </details>
   );

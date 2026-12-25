@@ -1,12 +1,11 @@
 "use client";
 
-import { useActionState, useState, useSyncExternalStore, type FormEvent } from "react";
-import { Button, Campo, Card, CardContent, CardDescription, CardHeader, CardTitle, Input, Label, Nota, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Switch, Textarea } from "@/components/ui";
+import { useActionState, useState, type FormEvent } from "react";
+import { BotonEnviar, Campo, Card, CardContent, CardDescription, CardHeader, CardTitle, Input, Label, Nota, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Switch, Textarea } from "@/components/ui";
 import { TextoDeError } from "@/componentes/aviso-de-accion";
 import { conservarLoEscrito } from "@/componentes/conservar-lo-escrito";
 import { ETIQUETA_COPILOTO, ETIQUETA_USO_IA, LIMITES, TEXTO_ACTIVAR_EMPRESA, avisoCapacidades, avisosFaltantes, VALIDADORES, usd, validarRangos, type EstadoIntegracionCrm, type IntegracionCrm, type ValidadorModo } from "@/lib/integracion-crm";
 
-const sinSuscripcion = () => () => {};
 
 export type GuardarIntegracionCrm = (previo: EstadoIntegracionCrm, formData: FormData) => Promise<EstadoIntegracionCrm>;
 
@@ -20,7 +19,6 @@ const INTERRUPTORES = [
 /** Configuración de la integración con el CRM. Sirve al panel (ADMIN guarda, AGENTE sólo mira) y a la consola del operador. */
 export function FormularioIntegracionCrm({ datos, guardar, soloLectura = false }: { datos: IntegracionCrm; guardar: GuardarIntegracionCrm; soloLectura?: boolean }) {
   const [estado, accion, enviando] = useActionState<EstadoIntegracionCrm, FormData>(guardar, {});
-  const hidratado = useSyncExternalStore(sinSuscripcion, () => true, () => false);
   const [on, setOn] = useState({ resumenes: datos.resumenes, captura_leads: datos.captura_leads, copiloto: datos.copiloto, transcripcion: datos.transcripcion });
   const [validador, setValidador] = useState<ValidadorModo>(datos.validador);
   const [inactividad, setInactividad] = useState(String(datos.inactividad_horas));
@@ -156,9 +154,9 @@ export function FormularioIntegracionCrm({ datos, guardar, soloLectura = false }
 
       {soloLectura ? null : (
         <div>
-          <Button type="submit" disabled={enviando || !hidratado}>
+          <BotonEnviar disabled={enviando}>
             Guardar cambios
-          </Button>
+          </BotonEnviar>
         </div>
       )}
     </form>

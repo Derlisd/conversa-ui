@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { Button, CajaSecreto, Nota, useRemontarAlOcultarse } from "@/components/ui";
+import { BotonEnviar, CajaSecreto, Nota, useRemontarAlOcultarse } from "@/components/ui";
 import { generarEnlaceAction, type EstadoEnlace } from "./acciones";
 
 /**
@@ -23,10 +23,10 @@ function Generador({ tenantId, usuarioId, email }: { tenantId: string; usuarioId
   return (
     <div className="flex flex-col gap-2">
       <form action={accion}>
-        <Button type="submit" variant="outline" size="sm" disabled={pendiente}>
+        <BotonEnviar variant="outline" size="sm" disabled={pendiente}>
           {pendiente ? "Generando…" : "Generar enlace de ingreso"}
           <span className="sr-only"> ({email})</span>
-        </Button>
+        </BotonEnviar>
       </form>
       {estado.error ? <Nota tono="bad">{estado.error}</Nota> : null}
       {url ? <EnlaceUnaVez url={url} email={email} alOcultar={() => setOcultado(estado)} /> : null}

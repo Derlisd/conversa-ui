@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 import { ChevronRight } from "lucide-react";
-import { Button, Campo, Input, Nota, useRemontarAlOcultarse } from "@/components/ui";
+import { BotonEnviar, Campo, Input, Nota, useRemontarAlOcultarse } from "@/components/ui";
 import { renovarCredenciales, type EstadoRenovar } from "./acciones";
 import { CAMPOS, type Proveedor } from "./campos";
 
@@ -64,9 +64,9 @@ function Renovar({ tenantId, canalId, proveedor }: { tenantId: string; canalId: 
           ))}
         </div>
         <div>
-          <Button type="submit" disabled={pendiente}>
+          <BotonEnviar disabled={pendiente}>
             {pendiente ? "Guardando…" : "Guardar credenciales nuevas"}
-          </Button>
+          </BotonEnviar>
         </div>
       </form>
     </details>

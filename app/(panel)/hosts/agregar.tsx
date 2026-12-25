@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { Button, Campo, Card, CardContent, CardHeader, CardTitle, Input, Nota } from "@/components/ui";
+import { BotonEnviar, Campo, Card, CardContent, CardHeader, CardTitle, Input, Nota } from "@/components/ui";
 import { TextoDeError } from "@/componentes/aviso-de-accion";
 import { conservarLoEscrito } from "@/componentes/conservar-lo-escrito";
 import { useAccionDeLaPersona } from "../persona";
@@ -43,9 +43,9 @@ export function AgregarHost({ hosts }: { hosts: string[] }) {
           <Campo etiqueta="Host" id="host-nuevo">
             <Input name="host" value={host} onChange={(e) => setHost(e.target.value)} placeholder="cdn.ejemplo.com" autoComplete="off" spellCheck={false} className="font-mono" />
           </Campo>
-          <Button type="submit" disabled={pendiente} className="w-fit">
+          <BotonEnviar disabled={pendiente} className="w-fit">
             {pendiente ? "Agregando…" : "Agregar host"}
-          </Button>
+          </BotonEnviar>
         </form>
       </CardContent>
     </Card>

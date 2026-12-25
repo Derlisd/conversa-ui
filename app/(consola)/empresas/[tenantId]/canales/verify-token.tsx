@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { Button, CajaSecreto, Nota, useRemontarAlOcultarse } from "@/components/ui";
+import { BotonEnviar, CajaSecreto, Nota, useRemontarAlOcultarse } from "@/components/ui";
 import { leerVerifyToken, type EstadoVerifyToken } from "./acciones";
 
 /**
@@ -43,9 +43,9 @@ function Lector({ tenantId, canalId }: { tenantId: string; canalId: string }) {
         <form action={accion} className="flex flex-col items-start gap-1.5">
           <input type="hidden" name="tenant_id" value={tenantId} />
           <input type="hidden" name="canal_id" value={canalId} />
-          <Button type="submit" variant="outline" size="sm" disabled={pendiente}>
+          <BotonEnviar variant="outline" size="sm" disabled={pendiente}>
             {pendiente ? "Leyendo…" : "Mostrar verify token"}
-          </Button>
+          </BotonEnviar>
           <p className="text-xs text-muted-foreground">
             {estado.token === null
               ? "Este canal no tiene verify token."

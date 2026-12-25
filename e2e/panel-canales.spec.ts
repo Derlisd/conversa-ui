@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { psql } from "./semilla.ts";
+import { bloquearJs, noSeEnvia } from "./sin-hidratar.ts";
 
 /**
  * La pantalla de canales del panel contra la API y la base de verdad (Task 8). Sesión del ADMIN del global-setup:
@@ -199,22 +200,18 @@ test("el envío no pone las credenciales en la URL, ni siquiera con el valor a l
   }
 });
 
-test.describe("sin hidratar (lo que pasa si se envía antes de que cargue el JavaScript)", () => {
-  test("el formulario manda un POST y las credenciales no viajan por la URL", async ({ page }) => {
-    const pedidos: { metodo: string; url: string }[] = [];
-    page.on("request", (r) => pedidos.push({ metodo: r.method(), url: r.url() }));
-    // El HTML llega (y los scripts inline de streaming lo completan), pero ningún bundle: React no hidrata.
-    await page.route("**/_next/static/**/*.js", (r) => r.abort());
+test.describe("sin hidratar (lo que pasa si se intenta enviar antes de que cargue el JavaScript)", () => {
+  test("el formulario no se envía: sin POST, el canal intacto y las credenciales fuera de la URL", async ({ page }) => {
+    const antes = cifrado(id.sano);
+    const envios = await bloquearJs(page);
     try {
       await page.goto("/canales");
       const f = ficha(page, ident.sano);
       await f.getByText("Renovar credenciales").click(); // <details> abre sin hidratar
       await f.getByLabel("Access token").fill(TOKEN);
-      await f.getByRole("button", { name: "Reemplazar todas las credenciales" }).click();
-      await page.waitForLoadState("load");
-      await expect.poll(() => pedidos.some((p) => p.metodo === "POST")).toBe(true);
-      expect(pedidos.some((p) => p.url.includes(TOKEN))).toBe(false);
+      await noSeEnvia(page, envios, f.getByRole("button", { name: "Reemplazar todas las credenciales" }), f.getByLabel("Access token"));
       expect(page.url().includes(TOKEN)).toBe(false);
+      expect(cifrado(id.sano)).toBe(antes);
     } finally {
       await page.goto("about:blank");
     }

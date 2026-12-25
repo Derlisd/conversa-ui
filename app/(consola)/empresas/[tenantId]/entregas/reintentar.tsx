@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { Button } from "@/components/ui";
+import { BotonEnviar } from "@/components/ui";
 import { reintentarLote, reintentarUna, type EstadoReintento } from "./acciones";
 
 /** Reintentar UNA entrega rendida: un botón por fila. El éxito redirige (ver `acciones.ts`). */
@@ -15,9 +15,9 @@ export function ReintentarUna({ tenantId, entregaId, filtro, extra = {} }: { ten
       {Object.entries(extra).map(([k, v]) => (
         <input key={k} type="hidden" name={k} value={v} />
       ))}
-      <Button type="submit" variant="outline" size="sm" disabled={pendiente}>
+      <BotonEnviar variant="outline" size="sm" disabled={pendiente}>
         {pendiente ? "Reintentando…" : "Reintentar"}
-      </Button>
+      </BotonEnviar>
       {estado.error ? (
         <p role="alert" className="m-0 max-w-70 text-xs text-bad-ink">
           {estado.error}
@@ -63,9 +63,9 @@ export function ReintentarLote({
       {ids.map((id) => (
         <input key={id} type="hidden" name="entrega_ids" value={id} />
       ))}
-      <Button type="submit" disabled={pendiente}>
+      <BotonEnviar disabled={pendiente}>
         {pendiente ? "Reintentando…" : etiqueta}
-      </Button>
+      </BotonEnviar>
       {estado.error ? (
         <p role="alert" className="m-0 max-w-70 text-xs text-bad-ink">
           {estado.error}

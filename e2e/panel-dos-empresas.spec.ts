@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { cookieDeSesion, limpiar, limpiarPersonas, nuevaEmpresa, psql, sembrarEmpresa, sembrarPersona } from "./semilla.ts";
+import { bloquearJs, noSeEnvia } from "./sin-hidratar.ts";
 
 /**
  * Dos pestañas del mismo navegador: un formulario abierto con la empresa A y, en la otra, se entra a la B. Guardar en la primera no
@@ -63,17 +64,21 @@ test("guardar en una pestaña de otra empresa no escribe nada y conserva lo escr
   }
 });
 
-test("enviado antes de que la página termine de cargar tampoco escribe, y lo dice", async ({ browser, baseURL }) => {
+test("antes de cargar no se envía; forzado el botón, el servidor tampoco escribe, y lo dice", async ({ browser, baseURL }) => {
   const contexto = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
   try {
     await contexto.addCookies([cookieDeSesion({ usuarioId, email: admin, tenantId: A.id })]);
     const vieja = await contexto.newPage();
     // Sin los archivos de JavaScript la página se ve pero no hidrata: el envío es un POST común.
-    await vieja.route(/\/_next\/static\/.*\.js/, (r) => r.abort());
+    const envios = await bloquearJs(vieja);
     await vieja.goto("/equipo", { timeout: 90_000 });
     await vieja.getByLabel(/^Email/).fill(invitada);
     await contexto.addCookies([cookieDeSesion({ usuarioId, email: admin, tenantId: B.id })]);
-    await vieja.getByRole("button", { name: "Invitar persona" }).click();
+    const boton = vieja.getByRole("button", { name: "Invitar persona" });
+    await noSeEnvia(vieja, envios, boton, vieja.getByLabel(/^Email/));
+    // La defensa del servidor no depende del botón: habilitado a mano, el envío es un POST común.
+    await boton.evaluate((b) => b.removeAttribute("disabled"));
+    await boton.click();
     await expect(vieja).toHaveURL(/\/otra-empresa$/);
     await expect(vieja.getByRole("heading", { name: "No guardamos nada" })).toBeVisible();
     expect(psql(`SELECT count(*) FROM usuarios WHERE email = '${invitada}';`).trim()).toBe("0");

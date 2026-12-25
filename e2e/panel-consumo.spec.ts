@@ -30,8 +30,10 @@ test.afterAll(() => {
 test("el panel muestra el nombre de la empresa y su consumo contra el techo", async ({ page }) => {
   await page.goto("/mi-empresa");
   await expect(page.getByRole("heading", { name: nombre, level: 1 })).toBeVisible();
-  await expect(page.getByText("86", { exact: true })).toBeVisible();
-  await expect(page.getByText(/de 100 mensajes/)).toBeVisible();
+  // Dentro de la sección: mientras llega la página, Next tiene además una copia oculta del contenido y `getByText` la cuenta.
+  const consumo = page.getByRole("region", { name: "Consumo del mes" });
+  await expect(consumo.getByText("86", { exact: true })).toBeVisible();
+  await expect(consumo.getByText(/de 100 mensajes/)).toBeVisible();
   await expect(page.getByRole("meter")).toHaveAttribute("aria-valuetext", "86%");
 });
 
@@ -40,7 +42,7 @@ test("al 86 % la cifra y el dibujo coinciden, y la barra no se sale de su caja",
   await expect(page.getByRole("heading", { name: nombre, level: 1 })).toBeVisible();
   const meter = page.getByRole("meter");
   await expect(meter).toHaveAttribute("aria-valuetext", "86%");
-  await expect(page.getByText("86%", { exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Consumo del mes" }).getByText("86%", { exact: true })).toBeVisible();
   const caja = await meter.boundingBox();
   const relleno = await meter.locator("span").boundingBox();
   expect(caja && relleno).toBeTruthy();

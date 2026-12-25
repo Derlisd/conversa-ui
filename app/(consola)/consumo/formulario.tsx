@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { Button, Campo, Input, Nota } from "@/components/ui";
+import { BotonEnviar, Campo, Input, Nota } from "@/components/ui";
 import { AYUDA_TECHO } from "./config";
 import { cambiarTecho, type EstadoTecho } from "./acciones";
 
@@ -28,9 +28,9 @@ export function FormularioTecho({ tenantId, techo, periodo }: { tenantId: string
         />
       </Campo>
       <div>
-        <Button type="submit" disabled={pendiente}>
+        <BotonEnviar disabled={pendiente}>
           {pendiente ? "Guardando…" : "Guardar techo"}
-        </Button>
+        </BotonEnviar>
       </div>
     </form>
   );

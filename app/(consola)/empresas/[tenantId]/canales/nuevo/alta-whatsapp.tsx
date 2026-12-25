@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useActionState } from "react";
-import { Button, Campo, Input, Nota, SeccionFormulario } from "@/components/ui";
+import { BotonEnviar, Button, Campo, Input, Nota, SeccionFormulario } from "@/components/ui";
 import { altaWhatsapp, type EstadoAltaWhatsapp } from "../acciones";
 
 const ETIQUETA_RESULTADO = {
@@ -79,9 +79,9 @@ export function AltaWhatsapp({ tenantId, onCancelar }: { tenantId: string; onCan
             Cancelar
           </Button>
         ) : null}
-        <Button type="submit" disabled={pendiente}>
+        <BotonEnviar disabled={pendiente}>
           {pendiente ? "Comprobando con Meta…" : "Conectar el número"}
-        </Button>
+        </BotonEnviar>
       </div>
     </form>
   );

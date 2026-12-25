@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { Button, Nota } from "@/components/ui";
+import { BotonEnviar, Nota } from "@/components/ui";
 import type { PlantillaAviso } from "@/lib/operador";
 import { crearPlantillasAviso, type EstadoPlantillasAviso } from "./acciones";
 
@@ -56,9 +56,9 @@ export function PlantillasAviso({ tenantId, canalId, iniciales }: { tenantId: st
         <form action={accion} className="self-start">
           <input type="hidden" name="tenant_id" value={tenantId} />
           <input type="hidden" name="canal_id" value={canalId} />
-          <Button type="submit" variant="outline" size="sm" disabled={pendiente}>
+          <BotonEnviar variant="outline" size="sm" disabled={pendiente}>
             {pendiente ? "Creando…" : boton}
-          </Button>
+          </BotonEnviar>
         </form>
       ) : null}
     </div>
