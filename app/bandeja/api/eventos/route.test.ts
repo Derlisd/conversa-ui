@@ -52,13 +52,13 @@ describe("GET /bandeja/api/eventos", () => {
     expect(init.cache).toBe("no-store");
   });
 
-  it("pasa desde solo si cumple el formato del cursor", async () => {
-    await GET(pedido("?desde=ab12cd34.57"));
-    expect(fetchFalso.mock.calls[0][0]).toBe("http://api.local/api/v1/bandeja/eventos?desde=ab12cd34.57");
-    for (const malo of ["x", "AB12CD34.1", "ab12cd34.", "ab12cd34.1234567890123456", "ab12cd34.1%26a%3D1"]) {
+  it("pasa desde si cumple el formato del cursor; si no, pide recargar en vez de callarlo", async () => {
+    await GET(pedido("?desde=ab12cd34.57.0a1b2c3d"));
+    expect(fetchFalso.mock.calls[0][0]).toBe("http://api.local/api/v1/bandeja/eventos?desde=ab12cd34.57.0a1b2c3d");
+    for (const malo of ["", "x", "ab12cd34.57", "ab12cd34.57.0A1B2C3D", "AB12CD34.1", "ab12cd34.", "ab12cd34.1234567890123456", "ab12cd34.1%26a%3D1"]) {
       fetchFalso.mockClear();
       await GET(pedido(`?desde=${malo}`));
-      expect(fetchFalso.mock.calls[0][0]).toBe("http://api.local/api/v1/bandeja/eventos");
+      expect(fetchFalso.mock.calls[0][0]).toBe("http://api.local/api/v1/bandeja/eventos?desde=x");
     }
   });
 
