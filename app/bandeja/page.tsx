@@ -63,5 +63,5 @@ export default async function Bandeja() {
       </main>
     );
   }
-  return <AplicacionBandeja contexto={{ yo: sesion.usuarioId, ...acceso }} />;
+  return <AplicacionBandeja key={sesion.usuarioId} contexto={{ yo: sesion.usuarioId, ...acceso }} />;
 }

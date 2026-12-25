@@ -406,7 +406,7 @@ describe("avisos", () => {
   });
 
   it("un mensaje del cliente en una mía avisa, y se apaga por separado", async () => {
-    localStorage.setItem("bandeja:avisos", JSON.stringify({ activos: true, sonido: true }));
+    localStorage.setItem(`bandeja:avisos:${YO}`, JSON.stringify({ activos: true, sonido: true }));
     await abrir(`/bandeja?c=${C1}`);
     const entrante = () => emitir(evento("mensaje.nuevo", C2, { asignadoA: YO, datos: { mensajeId: "m5", direccion: "ENTRANTE" } }));
     await entrante();
@@ -421,7 +421,7 @@ describe("avisos", () => {
   });
 
   it("si ya se sabía mía por un evento anterior, un cambio de asignación no avisa aunque no esté en la lista", async () => {
-    localStorage.setItem("bandeja:avisos", JSON.stringify({ activos: true, sonido: true, mensajes: false }));
+    localStorage.setItem(`bandeja:avisos:${YO}`, JSON.stringify({ activos: true, sonido: true, mensajes: false }));
     await abrir();
     await emitir(evento("conversacion.cambio", C3, { datos: { cambio: "etiquetas" }, asignadoA: YO }));
     await emitir(asignada(C3));
@@ -433,7 +433,7 @@ describe("avisos", () => {
   });
 
   it("lo que tomo yo, o ya era mío, no avisa", async () => {
-    localStorage.setItem("bandeja:avisos", JSON.stringify({ activos: true, sonido: true }));
+    localStorage.setItem(`bandeja:avisos:${YO}`, JSON.stringify({ activos: true, sonido: true }));
     filas = [fila(C1, "Cliente uno", { asignado: mia }), fila(C3, "Cliente tres", { estado: "BOT" })];
     await abrir("/bandeja?p=bot");
     fireEvent.click(screen.getByRole("button", { name: "Tomar la conversación de Cliente tres" }));

@@ -70,7 +70,10 @@ async function leerConTope(req: Request): Promise<Buffer<ArrayBuffer> | null> {
 }
 
 async function manejar(req: Request): Promise<Response> {
-  if (!(await leerSesion())) return vacia(401);
+  const sesion = await leerSesion();
+  // La pantalla puede ser de quien estaba antes: con la sesión de otra persona no se lee ni se manda nada.
+  const persona = req.headers.get("x-bandeja-persona");
+  if (!sesion || (persona && persona !== sesion.usuarioId)) return vacia(401);
 
   // Se compara el `pathname` ya normalizado y sin decodificar: con `%` o segmentos de más no calza con nada.
   const { pathname, search } = new URL(req.url);

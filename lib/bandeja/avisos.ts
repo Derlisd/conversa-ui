@@ -1,6 +1,7 @@
 /** Qué hace la pantalla con cada evento en vivo, y los avisos (sonido y notificación) que la persona activa. */
 import { useSyncExternalStore } from "react";
 import type { EventoCliente } from "./eventos";
+import { personaActual } from "./persona";
 
 export type TipoAviso = "asignada" | "mencion" | "mensaje";
 export type PlanDeEvento = {
@@ -56,7 +57,8 @@ export type Preferencias = {
   /** Lo que escribe el cliente en las mías. */
   mensajes: boolean;
 };
-const CLAVE = "bandeja:avisos";
+/** De cada persona: en una computadora compartida, una no le activa los avisos a otra. */
+const clave = () => ["bandeja:avisos", personaActual()].filter(Boolean).join(":");
 const APAGADOS: Preferencias = { activos: false, sonido: true, asignaciones: true, mensajes: true };
 const oyentes = new Set<() => void>();
 let leido: { crudo: string | null; valor: Preferencias } = { crudo: null, valor: APAGADOS };
@@ -64,7 +66,7 @@ let leido: { crudo: string | null; valor: Preferencias } = { crudo: null, valor:
 export function leerPreferencias(): Preferencias {
   let crudo: string | null = null;
   try {
-    crudo = localStorage.getItem(CLAVE);
+    crudo = localStorage.getItem(clave());
   } catch {
     // Con el almacenamiento bloqueado quedan apagados.
   }
@@ -82,7 +84,7 @@ export function leerPreferencias(): Preferencias {
 
 export function cambiarPreferencia(p: Partial<Preferencias>): void {
   try {
-    localStorage.setItem(CLAVE, JSON.stringify({ ...leerPreferencias(), ...p }));
+    localStorage.setItem(clave(), JSON.stringify({ ...leerPreferencias(), ...p }));
   } catch {
     // No se puede guardar: no hay avisos.
   }

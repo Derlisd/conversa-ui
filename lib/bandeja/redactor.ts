@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useSyncExternalStore } from "react";
 import type { Tono } from "@/components/ui/tonos";
 import type { Aviso, Envio } from "./envio";
+import { olvidarConLaPersona, personaActual } from "./persona";
 import type { CapacidadesCanal, PersonaHilo, Ventana } from "./tipos";
 
 export const TOPES = { texto: 4096, pie: 1024, nota: 4000, menciones: 20 } as const;
@@ -54,6 +55,9 @@ const avisarCambio = () => {
 export const leerEntrada = (llave: string): Entrada => entradas.get(llave) ?? VACIA;
 
 export function cambiarEntrada(llave: string, cambio: Partial<Entrada>): void {
+  // Un envío de quien estaba antes puede terminar tarde: ya no es de esta pantalla.
+  const persona = personaActual();
+  if (persona && !llave.startsWith(`${persona}:`)) return;
   entradas.set(llave, { ...leerEntrada(llave), ...cambio });
   avisarCambio();
 }
@@ -88,6 +92,7 @@ export function vaciarEntradas(): void {
   entradas.clear();
   avisarCambio();
 }
+olvidarConLaPersona(vaciarEntradas);
 
 const suscribir = (f: () => void) => {
   oyentes.add(f);

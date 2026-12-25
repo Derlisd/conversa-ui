@@ -7,6 +7,7 @@ import { EmptyState } from "@/components/ui";
 import { useContadores, useListaBandeja } from "@/lib/bandeja/lista";
 import { crearNombres } from "@/lib/bandeja/nombres";
 import { usePanel } from "@/lib/bandeja/panel";
+import { usarPersona } from "@/lib/bandeja/persona";
 import { ContextoPresencia, crearPresencia } from "@/lib/bandeja/presencia";
 import { useAvisoAlSalir } from "@/lib/bandeja/redactor";
 import { useTiempoReal } from "@/lib/bandeja/tiempo-real";
@@ -90,6 +91,7 @@ function elegirVista(vista: Vista | null) {
 }
 
 export function AplicacionBandeja({ contexto }: { contexto: Contexto }) {
+  useState(() => usarPersona(contexto.yo));
   const parametros = useSearchParams();
   const url = leerUrl(new URLSearchParams(parametros.toString()));
   const router = useRouter();

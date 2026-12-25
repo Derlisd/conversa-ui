@@ -34,8 +34,12 @@ export function BotonSalir({ className }: { className?: string }) {
         enviando={saliendo}
         onConfirmar={() =>
           iniciar(async () => {
-            await salir();
-            vaciarEntradas();
+            try {
+              await salir();
+            } finally {
+              // Al salir la acción redirige, y eso acá llega como un rechazo.
+              vaciarEntradas();
+            }
           })
         }
         onCerrar={() => setPreguntar(false)}

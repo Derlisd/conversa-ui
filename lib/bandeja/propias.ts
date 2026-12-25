@@ -2,10 +2,13 @@
  * Las conversaciones que esta persona acaba de tocar, en esta pestaña o en otra: sus eventos vuelven por la conexión en vivo y no hay
  * que avisarle de lo que hizo ella. Se anotan al pedir, porque el evento puede llegar antes que la respuesta.
  */
+import { olvidarConLaPersona } from "./persona";
+
 const VALE_MS = 15_000;
 const CANAL = "bandeja-propias";
 const hasta = new Map<string, number>();
 let canal: BroadcastChannel | null = null;
+olvidarConLaPersona(() => hasta.clear());
 
 function anotar(ids: string[]) {
   const ahora = Date.now();

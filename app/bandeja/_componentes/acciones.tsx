@@ -5,6 +5,7 @@ import { useEffect, useImperativeHandle, useRef, useState, type MouseEvent, type
 import { Button, cn, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input, Label, MenuAcciones, Nota, Skeleton } from "@/components/ui";
 import { pedir, type OpcionesPedido } from "@/lib/bandeja/cliente";
 import { ErrorBandeja, mensajeDeError } from "@/lib/bandeja/errores";
+import { olvidarConLaPersona } from "@/lib/bandeja/persona";
 import type { DetalleConversacion, Paginado, ResultadoCierre } from "@/lib/bandeja/tipos";
 import { formatearFecha, formatearHora } from "@/lib/formato";
 import { AvisoSesion } from "./aviso-sesion";
@@ -68,6 +69,7 @@ async function cambiarEtiquetas(id: string, { quitar, agregar }: CambioEtiquetas
 
 /** El aviso de una conversación a la que se está yendo: el componente de la anterior ya no existe cuando se muestra. */
 const alLlegar = new Map<string, Aviso>();
+olvidarConLaPersona(() => alLlegar.clear());
 
 function avisoDe(error: unknown, yo: string): Aviso {
   const e = error instanceof ErrorBandeja ? error : null;

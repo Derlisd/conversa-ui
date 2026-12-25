@@ -53,6 +53,13 @@ describe("/bandeja/api/datos", () => {
     expect(fetchFalso).not.toHaveBeenCalled();
   });
 
+  it("si en otra pestaña entró otra persona, la pantalla de la anterior no lee ni escribe con esa sesión", async () => {
+    expect((await pedido("GET", "contadores", { headers: { "X-Bandeja-Persona": "otra" } })).status).toBe(401);
+    expect((await pedido("POST", `conversaciones/${ID}/mensajes`, { body: "{}", headers: { "X-Bandeja-Persona": "otra" } })).status).toBe(401);
+    expect(fetchFalso).not.toHaveBeenCalled();
+    expect((await pedido("GET", "contadores", { headers: { "X-Bandeja-Persona": "u" } })).status).toBe(200);
+  });
+
   it("un error deja pasar cuánto hay que esperar para insistir", async () => {
     fetchFalso.mockResolvedValueOnce(Response.json({ message: "x" }, { status: 429, headers: { "Retry-After": "12" } }));
     const r = await pedido("GET", "contadores");
