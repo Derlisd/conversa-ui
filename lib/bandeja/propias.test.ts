@@ -12,6 +12,7 @@ describe("accionesPropias", () => {
     anotarPropias("conversaciones/c1/tomar");
     anotarPropias("masivo", { ids: ["c2", "c3"] });
     anotarPropias("vistas", { nombre: "x" });
+    anotarPropias("conversaciones/c4/envios/k/comprobar");
     expect([...accionesPropias()].sort()).toEqual(["c1", "c2", "c3"]);
     vi.setSystemTime(Date.now() + 15_000);
     expect(accionesPropias().size).toBe(0);

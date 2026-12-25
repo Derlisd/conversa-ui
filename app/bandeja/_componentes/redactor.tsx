@@ -5,7 +5,7 @@ import { useCallback, useEffect, useEffectEvent, useId, useImperativeHandle, use
 import { flushSync } from "react-dom";
 import { Button, cn, DialogoConfirmar, Etiqueta, Tecla } from "@/components/ui";
 import { pedir } from "@/lib/bandeja/cliente";
-import { cancelarEnvio, confirmarEnvio, descartarEnvio, enviar, reintentarEnvio, sePuedeReintentar, textoDeEnvio, type Contenido } from "@/lib/bandeja/envio";
+import { cancelarEnvio, confirmarEnvio, descartarEnvio, enviar, reintentarEnvio, textoDeEnvio, type Contenido } from "@/lib/bandeja/envio";
 import { mensajeDeError } from "@/lib/bandeja/errores";
 import { completar, useAhora, type LecturaPlantillas } from "@/lib/bandeja/plantillas";
 import { buscarToken, cambiarBorrador, cambiarEntrada, cambiarPlantilla, hayQueConsultarVentana, leerEntrada, mencionesEn, normalizarArchivo, soltarArchivo, textoDeVentana, tiposAdmitidos, TOPES, useEntrada, validarArchivo, ventanaAbierta, type Borrador, type Token } from "@/lib/bandeja/redactor";
@@ -301,7 +301,7 @@ export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, 
   const aLaVista = !fallido || (!fallo && (clase === "nota" ? esNota : !esNota && (clase === "plantilla") === !libre));
   const permitido = clase === "nota" ? puedeAnotar : puedeResponder;
   const reintentar = () => reintentarEnvio(llave, { vistoHasta, ultimoEntrante: detalle.ultimo_entrante_id });
-  const ofrecer = envio ? sePuedeReintentar(envio) && (enRevision || permitido) : Boolean(aviso?.reintentar) && permitido;
+  const ofrecer = envio ? enRevision || (fallo && permitido) : Boolean(aviso?.reintentar) && permitido;
   let texto: string | null = null;
   if (enRevision) texto = textoDeEnvio(envio);
   else if (fallo) texto = `Antes de seguir: ${clase === "nota" ? "la nota anterior no se guardó" : "el mensaje anterior no salió"}${envio.motivo ? `. ${envio.motivo}` : "."}`;
@@ -327,15 +327,15 @@ export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, 
       {texto && !aviso?.bueno && (
         <div role="alert" className={cn("mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl px-3 py-2 text-sm", enRevision ? "bg-warn-soft text-warn-ink" : "bg-bad-soft text-bad-ink")}>
           <p className="min-w-0 flex-1 basis-52">{texto}</p>
-          {!aLaVista && (
-            <Button type="button" variant="ghost" size="sm" onClick={() => (fallo ? descartarEnvio(llave) : cambiarEntrada(llave, { aviso: null }))}>
+          {(!aLaVista || envio?.descartable) && (
+            <Button type="button" variant="ghost" size="sm" onClick={() => (envio ? descartarEnvio(llave) : cambiarEntrada(llave, { aviso: null }))}>
               Descartar
             </Button>
           )}
           {ofrecer && !aviso?.sesion && (
             <Button type="button" variant="outline" size="sm" onClick={reintentar}>
               <RotateCw aria-hidden />
-              Reintentar
+              {enRevision ? "Comprobar ahora" : "Reintentar"}
             </Button>
           )}
         </div>

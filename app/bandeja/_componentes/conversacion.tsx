@@ -83,7 +83,8 @@ export function Conversacion({ id, nombre, contexto, nombres, onCambio, onLeida,
   useSenalViendo(id, Boolean(detalle) && !contexto.soloLectura);
   useSenalEscribiendo(id, llave, Boolean(detalle?.permisos.puede_responder && detalle.permisos.puede_escribir) && !contexto.soloLectura);
   const pendiente = useMemo(() => {
-    if (!envio) return null;
+    // De uno anterior a recargar la página no queda el texto: lo cuenta el redactor.
+    if (!envio || envio.recuperado) return null;
     const estado = envio.fase === "fallo" ? "FALLIDO" : "ENCOLADO";
     return { clave: envio.clave, item: itemDeEnvio(envio, { id: envio.clave, estado, fecha: envio.fecha }), etiqueta: etiquetaDe(envio) };
   }, [envio]);
@@ -96,11 +97,13 @@ export function Conversacion({ id, nombre, contexto, nombres, onCambio, onLeida,
     // Sin acceso no hay hilo donde mostrarlo: que quede anotado, como cuando no se está mirando.
     if (noDisponible) return;
     return escucharEnvios(llave, (s) => {
+      // De los reintentos se ocupa el hilo.
+      if (s.tipo === "reintento") return;
       // Se dibuja ya: el que decía «Enviando» se saca en el mismo cuadro.
       if (s.tipo === "listo") flushSync(() => agregar(s.item));
       // Lo que rechazó la API suele decir que algo cambió (quién la atiende, si está abierta): se relee. Sin red o sin sesión, no.
       const { status } = s.tipo === "fallo" && s.error instanceof ErrorBandeja ? s.error : { status: null };
-      if (status !== 401 && (status !== 0 || (s.tipo === "fallo" && s.nota))) refrescar();
+      if (status !== 401 && status !== 0) refrescar();
     });
   }, [llave, noDisponible, agregar, refrescar]);
 

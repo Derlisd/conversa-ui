@@ -17,6 +17,7 @@ const PERMITIDAS: Record<string, RegExp> = {
     `${CONV}/(?:tomar|asignar|devolver-al-bot|reabrir|posponer|resolver|mensajes|adjuntos|plantilla|notas|leida)`,
     `${CONV}/respuestas/${ID}/aplicar`,
     `${CONV}/seguimientos/${ID}/cancelar`,
+    `${CONV}/envios/${ID}/comprobar`,
     `mensajes/${ID}/reintentar`,
     "masivo",
     "vistas",

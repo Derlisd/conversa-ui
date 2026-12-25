@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { EmptyState } from "@/components/ui";
 import { useAtajos, type Atajo } from "@/lib/bandeja/atajos";
+import { recuperarEnvios } from "@/lib/bandeja/envio";
 import { useContadores, useListaBandeja } from "@/lib/bandeja/lista";
 import { crearNombres } from "@/lib/bandeja/nombres";
 import { usePanel } from "@/lib/bandeja/panel";
@@ -200,6 +201,7 @@ export function AplicacionBandeja({ contexto }: { contexto: Contexto }) {
     actuales.current = { alCambiar, alLeer };
   });
   const trasCambio = useCallback(() => actuales.current.alCambiar(), []);
+  useEffect(() => recuperarEnvios(contexto.yo, trasCambio), [contexto.yo, trasCambio]);
   const trasLeer = useCallback((id: string) => actuales.current.alLeer(id), []);
 
   const conversacion = useRef<RefConversacion>(null);

@@ -3,7 +3,7 @@
 import { Check, Copy, FileText } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Button, cn } from "@/components/ui";
-import { descartarEnvio, textoDeEnvio } from "@/lib/bandeja/envio";
+import { aQuien, descartarEnvio, sePuedeDescartar, textoDeEnvio } from "@/lib/bandeja/envio";
 import { cambiarBorrador, cambiarEntrada, cambiarPlantilla, soltarArchivo, useEntrada } from "@/lib/bandeja/redactor";
 
 function Copiar({ texto }: { texto: string }) {
@@ -58,11 +58,12 @@ const Descartar = ({ onClick }: { onClick(): void }) => (
 
 /** Todo lo que quedó escrito o a medio mandar en una conversación donde ya no hay redactor. */
 export function SinEnviar({ llave, sinAcceso }: { llave: string; sinAcceso?: boolean }) {
-  const { borrador: b, plantilla, envio, aviso: ultimo, falloEnHilo } = useEntrada(llave);
+  const { borrador: b, plantilla, envio, aviso: ultimo, falloEnHilo, reintentos } = useEntrada(llave);
   const aviso = ultimo?.sesion ? null : ultimo;
   const fallida = !envio && aviso?.fallido?.contenido.clase === "plantilla" ? aviso.fallido : null;
   const datos = !fallida && envio?.contenido.clase !== "plantilla" && plantilla?.variables.some((v) => v.trim()) ? plantilla : null;
-  if (!envio && !b.texto.trim() && !b.archivo && !b.nota.trim() && !datos && !aviso && !(sinAcceso && falloEnHilo)) return null;
+  const reintentoEnDuda = sinAcceso && Object.values(reintentos ?? {}).some((r) => r.fase === "incierto");
+  if (!reintentoEnDuda && !envio && !b.texto.trim() && !b.archivo && !b.nota.trim() && !datos && !aviso && !(sinAcceso && falloEnHilo)) return null;
   return (
     <section aria-label="Lo que no se envió" className="mx-auto flex max-h-[50dvh] w-full max-w-xl shrink-0 flex-col gap-2 overflow-y-auto p-3">
       {aviso && (
@@ -72,11 +73,16 @@ export function SinEnviar({ llave, sinAcceso }: { llave: string; sinAcceso?: boo
       )}
       {sinAcceso && falloEnHilo && (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-2 text-sm text-bad-ink">
-          <p className="min-w-0 flex-1">Tu mensaje a {falloEnHilo.nombre ?? "el cliente"} no salió.</p>
+          <p className="min-w-0 flex-1">Tu mensaje {aQuien(falloEnHilo.nombre)} no salió.</p>
           <Button type="button" variant="ghost" size="sm" onClick={() => cambiarEntrada(llave, { falloEnHilo: null })}>
             Entendido
           </Button>
         </div>
+      )}
+      {reintentoEnDuda && (
+        <p role="status" className="text-sm text-warn-ink">
+          No sabemos si salió el mensaje que volviste a enviar. Lo estamos comprobando.
+        </p>
       )}
       {fallida && (
         <TextoSinEnviar titulo={textoDeEnvio(fallida)} texto={fallida.contenido.texto}>
@@ -85,7 +91,7 @@ export function SinEnviar({ llave, sinAcceso }: { llave: string; sinAcceso?: boo
       )}
       {envio && (
         <TextoSinEnviar titulo={textoDeEnvio(envio)} texto={envio.contenido.texto} archivo={envio.contenido.clase === "adjunto" ? envio.contenido.archivo : null}>
-          {envio.fase !== "enviando" && (envio.fase !== "incierto" || sinAcceso) && <Descartar onClick={() => descartarEnvio(llave, sinAcceso)} />}
+          {sePuedeDescartar(envio) && <Descartar onClick={() => descartarEnvio(llave)} />}
         </TextoSinEnviar>
       )}
       {(b.texto.trim() || b.archivo) && (

@@ -4,13 +4,16 @@ import { ArrowDown, MessagesSquare, RotateCw } from "lucide-react";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Button, cn, EmptyState, ErrorState, Skeleton } from "@/components/ui";
 import { pedir } from "@/lib/bandeja/cliente";
-import { ErrorBandeja, mensajeDeError } from "@/lib/bandeja/errores";
+import { escucharEnvios } from "@/lib/bandeja/envio";
 import { idsDeEventos } from "@/lib/bandeja/frases";
 import { claveDeItem, primerNoLeido, tieneFecha, type Conversacion } from "@/lib/bandeja/hilo";
 import type { Nombres } from "@/lib/bandeja/nombres";
-import type { EventoHilo, ItemHilo, MensajeEnviado, MensajeHilo, NotaHilo } from "@/lib/bandeja/tipos";
+import { useEntrada } from "@/lib/bandeja/redactor";
+import { reintentarMensaje, type Reintento } from "@/lib/bandeja/reintentos";
+import type { EventoHilo, ItemHilo, MensajeHilo, NotaHilo } from "@/lib/bandeja/tipos";
 import { formatearFecha } from "@/lib/formato";
 import { AvisoSesion } from "./aviso-sesion";
+import { nombreDeContacto } from "./fila";
 import { Mensaje } from "./mensaje";
 
 /** A esta distancia del final se considera que se está leyendo lo último. */
@@ -63,44 +66,36 @@ function Cargando() {
   );
 }
 
-/** «Reintentar» de los mensajes fallidos. Cada uno se reintenta una sola vez: después se sigue con el que lo reemplazó. */
-function useReintentos({ conversacion: { items, agregar, refrescar }, yo, alLlegar, onCambio }: { conversacion: Conversacion; yo: string; alLlegar(clave: string): void; onCambio(): void }) {
-  const [corriendo, setCorriendo] = useState<string | null>(null);
-  const [relevos, setRelevos] = useState<ReadonlySet<string>>(new Set());
-  const [cerrados, setCerrados] = useState<ReadonlySet<string>>(new Set());
-  const [aviso, setAviso] = useState<{ id: string; texto: string } | null>(null);
-  const enCurso = useRef(false);
-  const actual = useRef({ items, alLlegar, onCambio });
-  useEffect(() => {
-    actual.current = { items, alLlegar, onCambio };
-  });
+const SIN_REINTENTOS: Record<string, Reintento> = {};
 
-  const reintentar = useCallback(
-    async (m: MensajeHilo) => {
-      if (enCurso.current) return;
-      enCurso.current = true;
-      setCorriendo(m.id);
-      setAviso(null);
-      try {
-        const r = await pedir<MensajeEnviado>(`mensajes/${m.id}/reintentar`, { metodo: "POST" });
-        setRelevos((s) => new Set(s).add(m.id));
-        const yaEstaba = actual.current.items.some((i) => i.clase === "mensaje" && i.id === r.id);
-        if (!yaEstaba) agregar({ ...m, id: r.id, estado: r.estado, fecha: r.fecha, error_legible: null, autor: { tipo: "persona", usuario_id: r.autor_usuario_id ?? yo } });
-        actual.current.alLlegar(`mensaje:${r.id}`);
-        actual.current.onCambio();
-      } catch (error) {
-        setAviso({ id: m.id, texto: mensajeDeError(error) });
-        if (error instanceof ErrorBandeja && error.codigo === "MENSAJE_NO_REINTENTABLE") setCerrados((s) => new Set(s).add(m.id));
-      } finally {
-        enCurso.current = false;
-        setCorriendo(null);
-        // Salió o no, lo que hay en la API puede haber cambiado (también quién la atiende).
-        refrescar();
-      }
-    },
-    [agregar, refrescar, yo],
-  );
-  return { corriendo, relevos, cerrados, aviso, reintentar };
+/** «Reintentar» de los mensajes fallidos: el que lo reemplaza entra al hilo y, si se lo pidió recién, se va a él. */
+function useReintentos({ conversacion: { detalle, items, agregar, refrescar }, yo, alLlegar, onCambio }: { conversacion: Conversacion; yo: string; alLlegar(clave: string): void; onCambio(): void }) {
+  const id = detalle?.id;
+  const llave = `${yo}:${id ?? ""}`;
+  const { reintentos = SIN_REINTENTOS } = useEntrada(llave);
+  const nombre = detalle ? nombreDeContacto({ nombre: detalle.contacto.nombre, telefono: detalle.contacto.telefono_e164 }) : null;
+  const actual = useRef({ items, alLlegar });
+  useEffect(() => {
+    actual.current = { items, alLlegar };
+  });
+  useEffect(() => {
+    if (!id) return;
+    return escucharEnvios(llave, (s) => {
+      if (s.tipo !== "reintento") return;
+      // Lo que hay en la API puede haber cambiado (también quién la atiende).
+      refrescar();
+      if (!s.mensaje) return;
+      const { items: ahora, alLlegar: llegar } = actual.current;
+      const { id: nuevo, estado, fecha, autor_usuario_id } = s.mensaje;
+      const mensajes = ahora.filter((i) => i.clase === "mensaje");
+      const original = mensajes.find((i) => i.id === s.de);
+      if (original && !mensajes.some((i) => i.id === nuevo)) agregar({ ...original, id: nuevo, estado, fecha, error_legible: null, autor: { tipo: "persona", usuario_id: autor_usuario_id ?? yo } });
+      if (s.recien) llegar(`mensaje:${nuevo}`);
+    });
+  }, [id, llave, yo, agregar, refrescar]);
+
+  const reintentar = useCallback((m: MensajeHilo) => void (id && reintentarMensaje({ llave, conversacionId: id, nombre, yo, mensajeId: m.id, onEnviado: onCambio })), [id, llave, nombre, yo, onCambio]);
+  return { reintentos, reintentar };
 }
 
 /** El historial: de viejo a nuevo, sin mover nunca lo que se está leyendo. */
@@ -124,7 +119,7 @@ export function Hilo({ conversacion, yo, nombres, pendiente, onVisto, onLeida, o
     void nombres.asegurar(idsDeEventos(items.filter((i): i is EventoHilo => i.clase === "evento")));
   }, [items, nombres]);
 
-  const { corriendo, relevos, cerrados, aviso, reintentar } = useReintentos({
+  const { reintentos, reintentar } = useReintentos({
     conversacion,
     yo,
     onCambio,
@@ -251,11 +246,12 @@ export function Hilo({ conversacion, yo, nombres, pendiente, onVisto, onLeida, o
   const reintentoDe = (i: ItemHilo) => {
     if (i.clase !== "mensaje" || i.direccion !== "SALIENTE" || i.estado !== "FALLIDO") return undefined;
     const propio = i.conversacion_id === id && i.autor.tipo === "persona" && Boolean(i.autor.usuario_id);
-    const hecho = relevos.has(i.id);
+    const r = reintentos[i.id];
+    const hecho = r?.fase === "hecho";
     return {
-      ofrecer: propio && !hecho && !cerrados.has(i.id) && detalle!.permisos.puede_responder,
-      corriendo: corriendo === i.id,
-      aviso: aviso?.id === i.id ? aviso.texto : undefined,
+      ofrecer: propio && !hecho && !r?.cerrado && (r?.fase !== "incierto" || Boolean(r.repetible)) && detalle!.permisos.puede_responder,
+      corriendo: r?.fase === "enviando",
+      aviso: r?.texto,
       hecho,
     };
   };

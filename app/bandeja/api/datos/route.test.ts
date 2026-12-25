@@ -36,6 +36,7 @@ const PERMITIDAS: [Metodo, string][] = [
   ...["tomar", "asignar", "devolver-al-bot", "reabrir", "posponer", "resolver", "mensajes", "adjuntos", "plantilla", "notas", "leida", `respuestas/${ID}/aplicar`, `seguimientos/${ID}/cancelar`].map(
     (r): [Metodo, string] => ["POST", `conversaciones/${ID}/${r}`],
   ),
+  ["POST", `conversaciones/${ID}/envios/${ID}/comprobar`],
   ["POST", `mensajes/${ID}/reintentar`],
   ["POST", "masivo"],
   ["POST", "vistas"],

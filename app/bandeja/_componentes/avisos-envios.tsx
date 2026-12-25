@@ -2,13 +2,15 @@
 
 import { ArrowRight, CircleAlert } from "lucide-react";
 import { Button } from "@/components/ui";
-import { textoDeEnvio } from "@/lib/bandeja/envio";
+import { aQuien, textoDeEnvio } from "@/lib/bandeja/envio";
 import { entradasDe, useVersionEntradas, type Entrada } from "@/lib/bandeja/redactor";
 
-function pendienteDe({ envio, aviso, falloEnHilo }: Entrada): { nombre: string | null; texto: string } | null {
+function pendienteDe({ envio, aviso, falloEnHilo, reintentos }: Entrada): { nombre: string | null; texto: string } | null {
   if (envio && envio.fase !== "enviando") return { nombre: envio.nombre, texto: textoDeEnvio(envio, true) };
   if (aviso?.fallido) return { nombre: aviso.fallido.nombre, texto: textoDeEnvio(aviso.fallido, true) };
-  if (falloEnHilo) return { nombre: falloEnHilo.nombre, texto: `Tu mensaje a ${falloEnHilo.nombre ?? "el cliente"} no salió.` };
+  if (falloEnHilo) return { nombre: falloEnHilo.nombre, texto: `Tu mensaje ${aQuien(falloEnHilo.nombre)} no salió.` };
+  if (aviso?.perdido) return { nombre: null, texto: aviso.texto };
+  if (Object.values(reintentos ?? {}).some((r) => r.fase === "incierto")) return { nombre: null, texto: "No sabemos si salió el mensaje que volviste a enviar. Lo estamos comprobando." };
   return null;
 }
 

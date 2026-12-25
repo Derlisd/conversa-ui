@@ -4,8 +4,10 @@
  */
 import { useCallback, useEffect, useSyncExternalStore } from "react";
 import type { Tono } from "@/components/ui/tonos";
+import { olvidarDudas } from "./dudas";
 import type { Aviso, Envio } from "./envio";
 import { olvidarConLaPersona, personaActual } from "./persona";
+import type { Reintento } from "./reintentos";
 import type { CapacidadesCanal, PersonaHilo, Ventana } from "./tipos";
 
 export const TOPES = { texto: 4096, pie: 1024, nota: 4000, menciones: 20 } as const;
@@ -32,6 +34,8 @@ export type Entrada = {
   /** Lo que está saliendo: uno a la vez, así llegan en orden. */
   envio: Envio | null;
   aviso: Aviso | null;
+  /** Los «Reintentar» de mensajes que fallaron, por el id del que falló. */
+  reintentos?: Record<string, Reintento>;
   /** Lo que no pasó el control antes de salir (el largo, el tipo de archivo). */
   validacion?: string | null;
   /** Se registró pero falló sin que nadie tuviera la conversación a la vista: con quién era. Se ve en el hilo al abrirla. */
@@ -90,6 +94,7 @@ export const entradasDe = (yo: string): [conversacionId: string, Entrada][] =>
 export const hayAlgoSinEnviar = () => [...entradas.values()].some(hayAlgo);
 export function vaciarEntradas(): void {
   entradas.clear();
+  olvidarDudas();
   avisarCambio();
 }
 olvidarConLaPersona(vaciarEntradas);

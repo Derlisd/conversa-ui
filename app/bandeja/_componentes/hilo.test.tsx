@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ErrorBandeja } from "@/lib/bandeja/errores";
 import { useConversacion } from "@/lib/bandeja/hilo";
 import { crearNombres } from "@/lib/bandeja/nombres";
+import { vaciarEntradas } from "@/lib/bandeja/redactor";
 import type { DetalleConversacion, EventoHilo, ItemHilo, MensajeHilo, NotaHilo } from "@/lib/bandeja/tipos";
 import { Hilo } from "./hilo";
 
@@ -45,6 +46,7 @@ let permisosDe = permisos;
 const llamadas = (ruta: string) => mocks.pedir.mock.calls.filter(([r]) => r === ruta);
 
 beforeEach(() => {
+  vaciarEntradas();
   items = [];
   siguiente = null;
   leidoHasta = hace(0);
@@ -58,7 +60,7 @@ beforeEach(() => {
       if (v instanceof Error) throw v;
       return v;
     }
-    if (ruta === `conversaciones/${C}`) return { id: C, permisos: permisosDe, ultimo_entrante_id: null } as unknown as DetalleConversacion;
+    if (ruta === `conversaciones/${C}`) return { id: C, contacto: { id: "p", nombre: "Cliente uno", telefono_e164: null }, permisos: permisosDe, ultimo_entrante_id: null } as unknown as DetalleConversacion;
     if (ruta === `conversaciones/${C}/hilo`) return o.consulta?.get("cursor") ? { items: viejos, siguiente: null, leido_hasta: leidoHasta } : { items, siguiente, leido_hasta: leidoHasta };
     if (ruta.endsWith("/leida")) return undefined;
     if (ruta === "equipos") return [];
@@ -203,7 +205,7 @@ describe("Reintentar", () => {
     expect(boton("mensaje:1")).toBeNull();
   });
 
-  it("doble clic: un solo pedido, sin cuerpo; pasa al más nuevo de la cadena", async () => {
+  it("doble clic: un solo pedido, con su clave; pasa al más nuevo de la cadena", async () => {
     let resolver: (v: unknown) => void = () => undefined;
     respuestas["mensajes/1/reintentar"] = () => new Promise((ok) => (resolver = ok));
     await montar(fallido("1", 2));
@@ -211,7 +213,7 @@ describe("Reintentar", () => {
     fireEvent.click(b);
     fireEvent.click(b);
     expect(b).toBeDisabled();
-    expect(llamadas("mensajes/1/reintentar")).toEqual([["mensajes/1/reintentar", { metodo: "POST" }]]);
+    expect(llamadas("mensajes/1/reintentar")).toEqual([["mensajes/1/reintentar", expect.objectContaining({ metodo: "POST", cuerpo: { clave_cliente: expect.stringMatching(/^[0-9a-f-]{36}$/) } })]]);
     items = [fallido("2", 0), fallido("1", 2)];
     await act(async () => resolver({ id: "2", estado: "FALLIDO", fecha: hace(0), autor_usuario_id: "yo" }));
     await waitFor(() => expect(item("mensaje:2")).not.toBeNull());
@@ -245,6 +247,20 @@ describe("Reintentar", () => {
     fireEvent.click(boton("mensaje:1")!);
     expect(await within(item("mensaje:1")).findByRole("alert")).toHaveTextContent("El bot está respondiendo.");
     expect(boton("mensaje:1")).toBeEnabled();
+  });
+
+  it("sin respuesta dice que no se sabe y no ofrece repetirlo; al aclararse entra el nuevo", async () => {
+    respuestas["mensajes/1/reintentar"] = new ErrorBandeja(0, null, "");
+    await montar(fallido("1", 1));
+    const { cuerpo } = await act(async () => {
+      fireEvent.click(boton("mensaje:1")!);
+      return llamadas("mensajes/1/reintentar")[0][1];
+    });
+    expect(await within(item("mensaje:1")).findByRole("alert")).toHaveTextContent("No sabemos si salió");
+    expect(boton("mensaje:1")).toBeNull();
+    respuestas[`conversaciones/${C}/envios/${cuerpo.clave_cliente}/comprobar`] = { estado: "REGISTRADO", mensaje: { id: "2", estado: "ENVIADO", fecha: hace(0), autor_usuario_id: "yo" } };
+    await waitFor(() => expect(within(item("mensaje:1")).getByText("Se volvió a enviar")).toBeInTheDocument(), { timeout: 3_000 });
+    expect(document.querySelector('[data-item="mensaje:2"]')).toHaveTextContent("Texto 1");
   });
 });
 
