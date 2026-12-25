@@ -12,8 +12,9 @@ import { AvisoSesion } from "./aviso-sesion";
 import { useVolverFoco } from "./volver-foco";
 import { SelectorEquipo, SelectorEtiquetas, SelectorPersona, SelectorResultado, useLectura, type Opcion } from "./selectores";
 
-export type AccionAbrible = "asignar" | "posponer" | "resolver";
-export type RefAcciones = { abrir(accion: AccionAbrible): void };
+export type IdAccion = "tomar" | "asignar" | "posponer" | "devolver" | "etiquetar" | "resolver" | "reabrir";
+/** Lo mismo que tocar su botón; sin el permiso no hace nada. */
+export type RefAcciones = { elegir(accion: IdAccion): void };
 
 type Props = {
   detalle: DetalleConversacion;
@@ -31,7 +32,7 @@ type Props = {
 
 /** Lo que la persona tenía a la vista cuando decidió. */
 type Visto = { asignado: string | null; ultimo: string | null };
-type Dialogo = { tipo: AccionAbrible | "etiquetar"; visto: Visto };
+type Dialogo = { tipo: "asignar" | "posponer" | "resolver" | "etiquetar"; visto: Visto };
 type CambioEtiquetas = { quitar: Opcion[]; agregar: Opcion[] };
 type Peticion = { ruta: string; metodo?: OpcionesPedido["metodo"]; cuerpo?: unknown } | { etiquetas: CambioEtiquetas };
 type Aviso = { texto: string; sesion?: boolean; reintentar?: Peticion; tomar?: boolean; resultado?: boolean };
@@ -114,8 +115,32 @@ function Franja({ aviso, ocupado, onReintentar, onTomar, onCerrar }: { aviso: Av
   );
 }
 
-type IdAccion = "tomar" | "asignar" | "posponer" | "devolver" | "etiquetar" | "resolver" | "reabrir";
 type Boton = { id: IdAccion; texto: string; Icono: LucideIcon };
+
+const BOTONES: readonly Boton[] = [
+  { id: "tomar", texto: "Tomar", Icono: Hand },
+  { id: "asignar", texto: "Asignar", Icono: UserRoundPlus },
+  { id: "posponer", texto: "Posponer", Icono: Clock },
+  { id: "devolver", texto: "Devolver al bot", Icono: Bot },
+  { id: "etiquetar", texto: "Etiquetar", Icono: Tag },
+  { id: "resolver", texto: "Resolver", Icono: CircleCheck },
+  { id: "reabrir", texto: "Reabrir", Icono: RotateCcw },
+];
+
+/** Lo que esta persona puede hacer ahora con la conversación. */
+export function accionesDe(detalle: DetalleConversacion, yo: string): readonly Boton[] {
+  const { permisos, estado } = detalle;
+  const se: Record<IdAccion, boolean> = {
+    tomar: permisos.puede_tomar && !laAtendesVos(detalle, yo),
+    asignar: permisos.puede_reasignar,
+    posponer: permisos.puede_escribir && estado !== "BOT" && estado !== "CERRADA",
+    devolver: permisos.puede_devolver,
+    etiquetar: permisos.puede_escribir,
+    resolver: permisos.puede_resolver,
+    reabrir: permisos.puede_reabrir,
+  };
+  return BOTONES.filter((b) => se[b.id]);
+}
 
 function ConTexto({ boton: { texto, Icono }, principal, ocupado, onClick }: { boton: Boton; principal: boolean; ocupado: boolean; onClick(e: MouseEvent<HTMLButtonElement>): void }) {
   return (
@@ -145,25 +170,15 @@ export function AccionesConversacion({ detalle, yo, soloLectura, onCambio, onIr,
     };
   }, [detalle.id]);
 
-  const { permisos, estado } = detalle;
-  const se = {
-    tomar: permisos.puede_tomar && !laAtendesVos(detalle, yo),
-    asignar: permisos.puede_reasignar,
-    posponer: permisos.puede_escribir && estado !== "BOT" && estado !== "CERRADA",
-    devolver: permisos.puede_devolver,
-    etiquetar: permisos.puede_escribir,
-    resolver: permisos.puede_resolver,
-    reabrir: permisos.puede_reabrir,
-  };
+  const botones = soloLectura ? [] : accionesDe(detalle, yo);
 
-  function abrir(tipo: Dialogo["tipo"], desde: HTMLElement | null = document.activeElement as HTMLElement | null) {
-    if (soloLectura || !se[tipo] || enVuelo.current) return;
-    foco.anotar(desde);
+  function abrir(tipo: Dialogo["tipo"], desde: HTMLElement | null) {
+    if (enVuelo.current) return;
+    // Con un atajo puede no haber nada enfocado: al cerrar, el foco va al encabezado.
+    foco.anotar(desde === document.body ? null : desde);
     setAviso(null);
     setDialogo({ tipo, visto: vistoDe(detalle) });
   }
-  useImperativeHandle(ref, () => ({ abrir }));
-
   async function ejecutar(p: Peticion) {
     if (enVuelo.current) return;
     enVuelo.current = true;
@@ -211,24 +226,13 @@ export function AccionesConversacion({ detalle, yo, soloLectura, onCambio, onIr,
 
   const tomar = () => ejecutar({ ruta: "tomar", cuerpo: { asignado_visto: detalle.asignado?.usuario_id ?? null } });
 
-  const botones = (
-    [
-      { id: "tomar", texto: "Tomar", Icono: Hand },
-      { id: "asignar", texto: "Asignar", Icono: UserRoundPlus },
-      { id: "posponer", texto: "Posponer", Icono: Clock },
-      { id: "devolver", texto: "Devolver al bot", Icono: Bot },
-      { id: "etiquetar", texto: "Etiquetar", Icono: Tag },
-      { id: "resolver", texto: "Resolver", Icono: CircleCheck },
-      { id: "reabrir", texto: "Reabrir", Icono: RotateCcw },
-    ] satisfies Boton[]
-  ).filter((b) => !soloLectura && se[b.id]);
-
   function elegir(id: IdAccion, desde: HTMLElement | null) {
     if (id === "tomar") void tomar();
     else if (id === "devolver") void ejecutar({ ruta: "devolver-al-bot" });
     else if (id === "reabrir") void ejecutar({ ruta: "reabrir" });
     else abrir(id, desde);
   }
+  useImperativeHandle(ref, () => ({ elegir: (id) => botones.some((b) => b.id === id) && elegir(id, document.activeElement as HTMLElement | null) }));
 
   const principal = botones.find((b) => b.id === "resolver") ?? botones.find((b) => b.id === "reabrir");
   const enMenu = botones.filter((b) => b !== principal).map((b): { id: string; etiqueta: string } => ({ id: b.id, etiqueta: b.texto }));

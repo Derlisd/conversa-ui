@@ -4,6 +4,7 @@ import { MessagesSquare } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { EmptyState } from "@/components/ui";
+import { useAtajos, type Atajo } from "@/lib/bandeja/atajos";
 import { useContadores, useListaBandeja } from "@/lib/bandeja/lista";
 import { crearNombres } from "@/lib/bandeja/nombres";
 import { usePanel } from "@/lib/bandeja/panel";
@@ -14,6 +15,7 @@ import { useTiempoReal } from "@/lib/bandeja/tiempo-real";
 import type { DetalleConversacion, FiltrosBandeja, OrdenLista, Pestania, RolUsuario, Vista } from "@/lib/bandeja/tipos";
 import { escribirUrl, leerUrl, type EstadoUrl } from "@/lib/bandeja/url";
 import { AvisosEnvios } from "./avisos-envios";
+import { AyudaAtajos } from "./ayuda-atajos";
 import { Cabecera } from "./cabecera";
 import { AvisoConexion } from "./conexion";
 import { Conversacion, type RefConversacion } from "./conversacion";
@@ -22,6 +24,7 @@ import { FiltrosActivos, PanelFiltros, useNombres } from "./filtros";
 import { Lista } from "./lista";
 import { MarcoBandeja } from "./marco";
 import { NavegacionBandeja } from "./navegacion-bandeja";
+import { Paleta } from "./paleta";
 import { PanelCliente } from "./panel-cliente";
 import { filtrosDe, pestaniaDe, useVistas, VistasGuardadas } from "./vistas";
 
@@ -88,6 +91,24 @@ function elegirVista(vista: Vista | null) {
   const pestania = pestaniaDe(vista);
   const orden = pestania === "cerradas" && vista.orden_lista === "prioridad" ? "recientes" : vista.orden_lista;
   reemplazar({ ...e, pestania, orden, vista: vista.id, filtros: {} });
+}
+
+const seVe = (e: HTMLElement) => e.checkVisibility?.() ?? true;
+
+/** Lleva el foco por las filas a la vista. Sin foco en ninguna sigue desde la abierta o, si no, desde la última en la que se estuvo. */
+function useFocoEnLista() {
+  const ultima = useRef<string | null>(null);
+  return (paso: -1 | 0 | 1): HTMLElement | undefined => {
+    const filas = [...document.querySelectorAll<HTMLElement>("[data-fila]")].filter(seVe);
+    const enfocada = filas.findIndex((f) => f === document.activeElement);
+    const abierta = paso ? filas.findIndex((f) => f.hasAttribute("aria-current")) : -1;
+    const desde = [enfocada, abierta, filas.findIndex((f) => f.dataset.fila === ultima.current)].find((i) => i >= 0);
+    const destino = desde === undefined ? (paso ? filas[0] : undefined) : filas[Math.min(Math.max(desde + paso, 0), filas.length - 1)];
+    if (!destino) return undefined;
+    ultima.current = destino.dataset.fila!;
+    destino.focus();
+    return destino;
+  };
 }
 
 export function AplicacionBandeja({ contexto }: { contexto: Contexto }) {
@@ -210,12 +231,42 @@ export function AplicacionBandeja({ contexto }: { contexto: Contexto }) {
 
   const fila = estado.items.find((f) => f.id === url.conversacion);
 
+  const [paleta, setPaleta] = useState(false);
+  const [ayuda, setAyuda] = useState(false);
+  const moverFoco = useFocoEnLista();
+  const deLaAbierta = detalle?.id === url.conversacion ? detalle : null;
+  function alAtajo(atajo: Atajo) {
+    const { puede_responder = false, puede_escribir = false } = deLaAbierta?.permisos ?? {};
+    const c = conversacion.current;
+    switch (atajo) {
+      case "paleta":
+        return setPaleta(true);
+      case "ayuda":
+        return setAyuda(true);
+      case "siguiente":
+        return void moverFoco(1);
+      case "anterior":
+        return void moverFoco(-1);
+      case "abrir":
+        return moverFoco(0)?.click();
+      case "responder":
+        return puede_responder ? c?.enfocar("respuesta") : undefined;
+      case "rapida":
+        return puede_responder ? c?.rapidas() : undefined;
+      case "nota":
+        return puede_escribir ? c?.enfocar("nota") : undefined;
+      default:
+        return c?.accion(atajo);
+    }
+  }
+  useAtajos(alAtajo);
+
   return (
     <ContextoPresencia value={compartido}>
       <MarcoBandeja
         vistaElegida={url.vista}
         abierta={url.conversacion !== null}
-        cabecera={<Cabecera contexto={contexto} />}
+        cabecera={<Cabecera contexto={contexto} onBuscar={() => setPaleta(true)} />}
         aviso={
           <>
             <AvisoConexion estado={vivo.estado} sesionAvisada={Boolean(estado.sesionVencida)} onReconectar={vivo.reconectar} />
@@ -248,7 +299,7 @@ export function AplicacionBandeja({ contexto }: { contexto: Contexto }) {
         }
         panel={
           url.conversacion && !panel.noDisponible && sinAcceso !== url.conversacion ? (
-            <PanelCliente key={url.conversacion} detalle={detalle?.id === url.conversacion ? detalle : null} soloLectura={contexto.soloLectura} panel={panel} />
+            <PanelCliente key={url.conversacion} detalle={deLaAbierta} soloLectura={contexto.soloLectura} panel={panel} />
           ) : undefined
         }
         hilo={(verCliente) =>
@@ -277,6 +328,20 @@ export function AplicacionBandeja({ contexto }: { contexto: Contexto }) {
           )
         }
       />
+      <Paleta
+        abierta={paleta}
+        onCambio={setPaleta}
+        yo={contexto.yo}
+        soloLectura={contexto.soloLectura}
+        detalle={deLaAbierta}
+        vistas={vistas.vistas ?? []}
+        onAbrir={abrir}
+        onPestania={alElegirPestania}
+        onVista={alElegirVista}
+        onAccion={(accion) => conversacion.current?.accion(accion)}
+        onAtajo={alAtajo}
+      />
+      <AyudaAtajos abierta={ayuda} onCambio={setAyuda} />
     </ContextoPresencia>
   );
 }

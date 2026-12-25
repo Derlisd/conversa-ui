@@ -19,7 +19,7 @@ import { SinEnviar, TextoSinEnviar } from "./sin-enviar";
 import { idDeOpcion, Sugerencias, useSugerencias, type Sugerencia } from "./sugerencias";
 
 type Modo = Borrador["modo"];
-export type RefRedactor = { enfocar(modo?: Modo): void; insertar(texto: string): void };
+export type RefRedactor = { enfocar(modo?: Modo): void; insertar(texto: string): void; /** Al campo del cliente, con las respuestas rápidas abiertas. */ rapidas(): void };
 
 type Props = {
   /** La persona y la conversación: de quién es el borrador. */
@@ -77,6 +77,8 @@ export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, 
 
   const caja = useRef<HTMLDivElement>(null);
   const area = useRef<HTMLTextAreaElement>(null);
+  /** El campo en el que ya se estuvo: ahí el cursor queda donde se lo dejó. */
+  const usada = useRef<HTMLTextAreaElement>(null);
   const elegirArchivo = useRef<HTMLInputElement>(null);
   const idLista = useId();
   const [cursor, setCursor] = useState(0);
@@ -111,8 +113,15 @@ export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, 
     (nuevo?: Modo) => {
       // Se guarda también cuando la nota es lo único posible: si vuelve el permiso, no pasa sola a escribirle al cliente.
       if (nuevo) flushSync(() => cambiarBorrador(llave, { modo: nuevo }));
+      const a = area.current;
       // Con la ventana cerrada no hay dónde escribir: el foco va al primer campo de las plantillas.
-      (area.current ?? caja.current?.querySelector("input:not([type=file])"))?.focus();
+      if (!a) return caja.current?.querySelector<HTMLInputElement>("input:not([type=file])")?.focus();
+      const primeraVez = a !== usada.current;
+      a.focus();
+      if (!primeraVez) return;
+      // Un campo recién dibujado tiene el cursor al principio: se sigue por el final de lo escrito.
+      a.setSelectionRange(a.value.length, a.value.length);
+      setCursor(a.value.length);
     },
     [llave],
   );
@@ -127,7 +136,18 @@ export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, 
     },
     [campo, escribir],
   );
-  useImperativeHandle(ref, () => ({ enfocar, insertar }), [enfocar, insertar]);
+  function rapidas() {
+    enfocar("respuesta");
+    const a = area.current;
+    if (!a) return;
+    const [antes, despues] = [a.value.slice(0, a.selectionStart), a.value.slice(a.selectionStart)];
+    setCerrado(null);
+    // Si ya está el «/» delante del cursor, alcanza con volver a mostrarlas.
+    if (buscarToken(antes, antes.length, "respuesta")) return setCursor(antes.length);
+    const con = `${antes}${antes && !/\s$/.test(antes) ? " " : ""}/`;
+    escribir({ texto: con + despues }, con.length);
+  }
+  useImperativeHandle(ref, () => ({ enfocar, insertar, rapidas }));
 
   /** Abre las sugerencias sin teclado físico: escribe el «/» o el «@» donde está el cursor. */
   function abrirSugerencias(signo: "/" | "@") {
@@ -396,6 +416,9 @@ export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, 
                 setCursor(e.target.selectionStart);
                 setActiva(0);
                 cambiarBorrador(llave, { [campo]: e.target.value, modo });
+              }}
+              onFocus={(e) => {
+                usada.current = e.currentTarget;
               }}
               onSelect={(e) => setCursor(e.currentTarget.selectionStart)}
               onKeyDown={alTeclear}

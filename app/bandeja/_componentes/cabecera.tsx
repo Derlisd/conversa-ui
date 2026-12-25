@@ -1,9 +1,9 @@
 "use client";
 
-import { Bell, BellOff, BellRing, LayoutDashboard } from "lucide-react";
+import { Bell, BellOff, BellRing, LayoutDashboard, Search } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { Button, cn, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui";
+import { Button, cn, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, Tecla } from "@/components/ui";
 import { activarAvisos, cambiarPreferencia, prepararSonido, usePreferencias } from "@/lib/bandeja/avisos";
 import { pedir } from "@/lib/bandeja/cliente";
 import { mensajeDeError } from "@/lib/bandeja/errores";
@@ -107,10 +107,24 @@ function BotonAvisos() {
   );
 }
 
-export function Cabecera({ contexto: { rol, soloLectura } }: { contexto: Contexto }) {
+export function Cabecera({ contexto: { rol, soloLectura }, onBuscar }: { contexto: Contexto; onBuscar(): void }) {
   return (
     <>
-      <h1 className="font-display text-base font-bold">Bandeja</h1>
+      {/* En el teléfono no entra con todos los botones, y abajo ya está el nombre de la pestaña. */}
+      <h1 className="sr-only font-display text-base font-bold @3xl:not-sr-only">Bandeja</h1>
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        aria-label="Buscar o ejecutar un comando"
+        aria-keyshortcuts="Control+K Meta+K"
+        className={cn(COMPACTO, "font-normal text-muted-foreground @3xl:ml-4 @3xl:w-64 @3xl:justify-start @3xl:border @3xl:border-line")}
+        onClick={onBuscar}
+      >
+        <Search aria-hidden />
+        <span className="hidden @3xl:inline">Buscar o ir a…</span>
+        <Tecla className="ml-auto hidden @3xl:inline-flex pointer-coarse:hidden">Ctrl K</Tecla>
+      </Button>
       <div className="ml-auto flex items-center @3xl:gap-1.5">
         {!soloLectura && (
           <>

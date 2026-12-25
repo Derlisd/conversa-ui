@@ -96,11 +96,11 @@ describe("qué se ofrece", () => {
 
   it("por la referencia se abren asignar, posponer y resolver, solo si se puede", () => {
     const { ref, cambiar } = montar();
-    act(() => ref.current!.abrir("posponer"));
+    act(() => ref.current!.elegir("posponer"));
     expect(screen.getByRole("dialog", { name: "Posponer" })).toBeInTheDocument();
     enDialogo("Cancelar");
     cambiar(detalle({ estado: "BOT" }));
-    act(() => ref.current!.abrir("posponer"));
+    act(() => ref.current!.elegir("posponer"));
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 });

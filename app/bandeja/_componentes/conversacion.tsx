@@ -13,7 +13,7 @@ import { useSenalEscribiendo, useSenalViendo } from "@/lib/bandeja/presencia";
 import { cambiarEntrada, useEntrada, ventanaVigente } from "@/lib/bandeja/redactor";
 import type { ConversacionViva } from "@/lib/bandeja/tiempo-real";
 import type { DetalleConversacion } from "@/lib/bandeja/tipos";
-import { AccionesConversacion, laAtendesVos, type AccionAbrible, type RefAcciones } from "./acciones";
+import { AccionesConversacion, laAtendesVos, type IdAccion, type RefAcciones } from "./acciones";
 import type { Contexto } from "./aplicacion";
 import { Hilo } from "./hilo";
 import { PresenciaEnHilo } from "./presencia";
@@ -21,7 +21,7 @@ import { Redactor, type RefRedactor } from "./redactor";
 import { SinEnviar } from "./sin-enviar";
 
 /** Lo que piden los atajos y el tiempo real de la conversación abierta. */
-export type RefConversacion = RefRedactor & ConversacionViva & { abrirAccion(accion: AccionAbrible): void };
+export type RefConversacion = RefRedactor & ConversacionViva & { accion(accion: IdAccion): void };
 
 type Props = {
   id: string;
@@ -71,7 +71,7 @@ export function Conversacion({ id, nombre, contexto, nombres, onCambio, onLeida,
   const encabezado = useRef<HTMLHeadingElement>(null);
   useImperativeHandle(
     ref,
-    () => ({ ponerAlDia, ocultar, enfocar: (modo) => redactor.current?.enfocar(modo), insertar: (texto) => redactor.current?.insertar(texto), abrirAccion: (accion) => acciones.current?.abrir(accion) }),
+    () => ({ ponerAlDia, ocultar, enfocar: (modo) => redactor.current?.enfocar(modo), insertar: (texto) => redactor.current?.insertar(texto), rapidas: () => redactor.current?.rapidas(), accion: (accion) => acciones.current?.elegir(accion) }),
     [ponerAlDia, ocultar],
   );
 
