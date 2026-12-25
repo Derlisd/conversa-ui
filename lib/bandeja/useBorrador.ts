@@ -18,8 +18,8 @@ export type OpcionesBorrador = {
   /** La atiende quien mira y el cliente espera respuesta: se pide sola. */
   mia: boolean;
   ultimoEntrante: string | null;
-  /** Cambia con cualquier mensaje, también con los que salen. */
-  ultimoMensaje: string | null;
+  /** Cambia cuando contesta una persona. Lo que manda el bot no hace vieja una sugerencia. */
+  ultimaRespuesta: string | null;
 };
 
 /** Pasar de largo por una conversación no gasta. */
@@ -43,6 +43,8 @@ const MOTIVOS: Record<string, string> = {
   MENSAJES_NO_DISPONIBLES: "No hay mensajes recientes para preparar una respuesta.",
   FUERA_DE_VENTANA: "La ventana de 24 h está cerrada: solo se puede mandar una plantilla.",
   SIN_PERMISO: "No tenés permiso para responder en esta conversación.",
+  CONVERSACION_NO_ENCONTRADA: "Ya no tenés acceso a esta conversación.",
+  BANDEJA_EN_MODO_CHATWOOT: "Tu empresa ahora atiende desde otra herramienta: desde acá no se puede responder.",
 };
 const codigoDe = (e: unknown) => (e instanceof ErrorBandeja ? e.codigo : null);
 const explicar = (e: unknown) => MOTIVOS[codigoDe(e) ?? ""] ?? (e instanceof ErrorBandeja && [0, 401, 429].includes(e.status) ? mensajeDeError(e) : NO_SE_PUDO);
@@ -60,12 +62,30 @@ const saliendo = ({ envio, reintentos = {} }: Entrada): string[] => [
 ];
 const hayNueva = (claves: string, antes: string) => claves.split(" ").some((c) => c && !antes.split(" ").includes(c));
 
-export function useBorrador({ llave, conversacionId, vacio, activo, mia, ultimoEntrante, ultimoMensaje }: OpcionesBorrador) {
-  const de = `${conversacionId} ${ultimoEntrante} ${ultimoMensaje}`;
+/** Como `setTimeout`, pero en una pestaña de fondo espera a que se la mire: una sugerencia que nadie ve también se paga. */
+function programar(f: () => void, ms: number): () => void {
+  const alVer = () => {
+    if (document.visibilityState === "hidden") return;
+    cancelar();
+    f();
+  };
+  const reloj = setTimeout(() => {
+    if (document.visibilityState !== "hidden") return f();
+    document.addEventListener("visibilitychange", alVer);
+  }, ms);
+  const cancelar = () => {
+    clearTimeout(reloj);
+    document.removeEventListener("visibilitychange", alVer);
+  };
+  return cancelar;
+}
+
+export function useBorrador({ llave, conversacionId, vacio, activo, mia, ultimoEntrante, ultimaRespuesta }: OpcionesBorrador) {
+  const de = `${conversacionId} ${ultimoEntrante} ${ultimaRespuesta}`;
   const nuevo: Estado = { de, conversacionId, sugerencia: null, pidiendo: false, error: null };
   const [estado, setEstado] = useState(nuevo);
   const [apagada, setApagada] = useState(false);
-  // Lo de otra conversación, o de antes del último mensaje, no vale: se descarta sin esperar a ningún efecto.
+  // Lo de otra conversación, o de antes de otro mensaje del cliente o de una respuesta, no vale: se descarta sin esperar a ningún efecto.
   const interrumpida = estado.conversacionId === conversacionId && estado.pidiendo === "a mano";
   const vigente = estado.de === de ? estado : { ...nuevo, error: interrumpida ? CAMBIO : null };
 
@@ -82,11 +102,12 @@ export function useBorrador({ llave, conversacionId, vacio, activo, mia, ultimoE
     actual.current = { nuevo, vacio, activo, vigente };
   });
   const vuelo = useRef<Vuelo | null>(null);
-  const espera = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  /** Cancela la próxima vuelta de lo que prepara otra pestaña. */
+  const espera = useRef<(() => void) | undefined>(undefined);
   const enVuelo = () => (vuelo.current?.de === actual.current.nuevo.de ? vuelo.current : null);
   const soltar = useCallback(() => {
     vuelo.current = null;
-    clearTimeout(espera.current);
+    espera.current?.();
   }, []);
   useEffect(() => soltar, [soltar]);
 
@@ -121,7 +142,7 @@ export function useBorrador({ llave, conversacionId, vacio, activo, mia, ultimoE
         este.enCurso = true;
         vuelo.current = este;
         if (este.aMano) poner({ pidiendo: "a mano", error: EN_CURSO });
-        espera.current = setTimeout(() => {
+        espera.current = programar(() => {
           if (actual.current.nuevo.de === base.de) void lanzar(false, undefined, intento + 1, este.aMano);
         }, demora);
         return;
@@ -142,13 +163,13 @@ export function useBorrador({ llave, conversacionId, vacio, activo, mia, ultimoE
   const yaAbierta = useRef(false);
   /** Mientras sale algo no se pide: si el mensaje llegó después de ese envío, se espera a que termine. */
   const ocupada = salidas !== "";
-  const programada = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const programada = useRef<(() => void) | undefined>(undefined);
   useEffect(() => {
     const clave = `${conversacionId} ${para}`;
     // Al terminar un envío se espera más: el detalle nuevo dice si con eso quedó contestado.
     if (ocupada) yaAbierta.current = true;
     if (!para || ocupada || pedida.current === clave || leerEntrada(llave).sugerenciaVista === para) return;
-    programada.current = setTimeout(
+    programada.current = programar(
       () => {
         yaAbierta.current = true;
         // En la espera se pudo contestar o descartar.
@@ -161,13 +182,13 @@ export function useBorrador({ llave, conversacionId, vacio, activo, mia, ultimoE
       },
       yaAbierta.current || pedida.current ? TRAS_MENSAJE_MS : AL_ABRIR_MS,
     );
-    return () => clearTimeout(programada.current);
+    return programada.current;
   }, [conversacionId, llave, para, ocupada, lanzar]);
 
   /** Ni lo que está en camino ni lo programado: para este mensaje del cliente ya no se pide sola. */
   const cancelar = useCallback(() => {
     soltar();
-    clearTimeout(programada.current);
+    programada.current?.();
     pedida.current = `${conversacionId} ${ultimoEntrante}`;
   }, [conversacionId, ultimoEntrante, soltar]);
   const salidasPrevias = useRef(salidas);

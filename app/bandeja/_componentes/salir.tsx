@@ -8,7 +8,8 @@ import { salirDeTodas } from "@/lib/bandeja/persona";
 import { hayAlgoSinEnviar } from "@/lib/bandeja/redactor";
 
 /** Los borradores viven en la memoria de esta pestaña: salir los borra, y antes se avisa. */
-export function BotonSalir({ className }: { className?: string }) {
+/** `conTexto`: en una pantalla que no es la bandeja, donde no hay que ahorrar lugar. */
+export function BotonSalir({ className, conTexto = false }: { className?: string; conTexto?: boolean }) {
   const [preguntar, setPreguntar] = useState(false);
   const [saliendo, iniciar] = useTransition();
   return (
@@ -21,9 +22,9 @@ export function BotonSalir({ className }: { className?: string }) {
           setPreguntar(true);
         }}
       >
-        <Button type="submit" variant="ghost" size="sm" aria-label="Salir" className={className}>
+        <Button type="submit" variant={conTexto ? "outline" : "ghost"} size={conTexto ? "default" : "sm"} aria-label="Salir" className={className}>
           <LogOut aria-hidden />
-          <span className="hidden @3xl:inline">Salir</span>
+          <span className={conTexto ? undefined : "hidden @3xl:inline"}>Salir</span>
         </Button>
       </form>
       <DialogoConfirmar

@@ -43,11 +43,14 @@ export async function leerBandeja<T>(ruta: string): Promise<T> {
  */
 export const exigirAdmin = cache(() => leerBandeja<ConfigBandeja>("ajustes"));
 
-/** Es un aviso: si la API no lo tiene o falla, la pantalla sigue sin él. */
-export async function leerEstadoIa(): Promise<EstadoIa | null> {
+/** `sinTope`: nada frena el gasto de IA del mes. La API no dice cuánto es el tope. */
+export type IaDeLaEmpresa = { estado: EstadoIa | null; sinTope: boolean };
+
+/** Son avisos: si la API no los tiene o falla, la pantalla sigue sin ellos. */
+export async function leerEstadoIa(): Promise<IaDeLaEmpresa | null> {
   try {
-    const r = await apiFetch<{ estado?: string }>("/bandeja/ajustes/ia");
-    return ESTADOS_IA.find((e) => e === r?.estado) ?? null;
+    const r = await apiFetch<{ estado?: string; sin_tope?: boolean }>("/bandeja/ajustes/ia");
+    return { estado: ESTADOS_IA.find((e) => e === r?.estado) ?? null, sinTope: r?.sin_tope === true };
   } catch (error) {
     unstable_rethrow(error);
     return null;

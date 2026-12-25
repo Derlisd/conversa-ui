@@ -42,6 +42,10 @@ const vistoDe = (d: DetalleConversacion): Visto => ({ asignado: d.asignado?.usua
 /** Con esto se decide lo que dice el encabezado y también si se ofrece «Tomar»: no se pueden contradecir. */
 export const laAtendesVos = (d: DetalleConversacion, yo: string) => d.estado !== "BOT" && d.estado !== "CERRADA" && d.asignado?.usuario_id === yo;
 
+/** El cliente espera que le conteste una persona: lo del bot no cuenta. Es la regla de la API; una anterior no la manda, y se mira quién habló último. */
+export const esperaRespuesta = (d: DetalleConversacion): boolean =>
+  d.entrante_pendiente_id === undefined ? d.ultimo_mensaje?.direccion !== "SALIENTE" : d.entrante_pendiente_id !== null;
+
 const enLista = (etiquetas: { nombre: string }[]) => etiquetas.map((e) => e.nombre).join(", ");
 
 /**

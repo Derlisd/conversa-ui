@@ -7,6 +7,7 @@ import { EmptyState } from "@/components/ui";
 import { useAtajos, type Atajo } from "@/lib/bandeja/atajos";
 import { recuperarEnvios } from "@/lib/bandeja/envio";
 import { useContadores, useListaBandeja } from "@/lib/bandeja/lista";
+import { alCambiarModo, esCambioDeModo } from "@/lib/bandeja/modo";
 import { crearNombres } from "@/lib/bandeja/nombres";
 import { usePanel } from "@/lib/bandeja/panel";
 import { compartirPersona, usarPersona, usePantallaDejada } from "@/lib/bandeja/persona";
@@ -150,10 +151,16 @@ function Aplicacion({ contexto }: { contexto: Contexto }) {
   );
 
   // La bandeja dejó de estar habilitada (o cambió de modo): lo decide de nuevo el servidor.
-  const cambioDeModo = estado.codigo === "BANDEJA_SOLO_ADMIN" || estado.codigo === "BANDEJA_EN_MODO_CHATWOOT";
+  const cambioDeModo = esCambioDeModo(estado.codigo);
   useEffect(() => {
     if (cambioDeModo) router.refresh();
   }, [cambioDeModo, router]);
+  // También si lo rechazado fue un envío, una acción o la IA. Lo escrito vive fuera de los componentes: no se pierde.
+  useEffect(() => alCambiarModo(() => router.refresh()), [router]);
+  // Quien puede leer en los dos modos no recibe ningún error: se entera por los contadores, que se releen con cada «recargar».
+  useEffect(() => {
+    if (contadores?.modo && (contadores.modo === "CHATWOOT") !== contexto.soloLectura) router.refresh();
+  }, [contadores, contexto.soloLectura, router]);
 
   // Volver (el botón o el Atrás del teléfono) cierra la conversación, pero no deshace lo que se eligió con ella abierta: la
   // entrada anterior del historial tiene la lista de antes, y se le escribe la de ahora.
@@ -178,7 +185,8 @@ function Aplicacion({ contexto }: { contexto: Contexto }) {
     if (modoVisto.current === contexto.soloLectura) return;
     modoVisto.current = contexto.soloLectura;
     recargarLista();
-  }, [contexto.soloLectura, recargarLista]);
+    recargarContadores();
+  }, [contexto.soloLectura, recargarLista, recargarContadores]);
 
   const alElegirPestania = useCallback(
     (p: Pestania) => {
@@ -301,6 +309,7 @@ function Aplicacion({ contexto }: { contexto: Contexto }) {
             url={url}
             lista={lista}
             quietud={vivo.quietud}
+            permisos={contadores?.permisos}
             soloLectura={contexto.soloLectura}
             onBuscar={buscar}
             onOrdenar={ordenar}

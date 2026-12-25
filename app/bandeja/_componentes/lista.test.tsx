@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ErrorBandeja } from "@/lib/bandeja/errores";
-import type { FilaBandeja, PaginaBandeja } from "@/lib/bandeja/tipos";
+import type { ContadoresBandeja, FilaBandeja, PaginaBandeja } from "@/lib/bandeja/tipos";
 import { AplicacionBandeja, type Contexto } from "./aplicacion";
 
 const mocks = vi.hoisted(() => ({ pedir: vi.fn(), refresh: vi.fn() }));
@@ -61,6 +61,7 @@ const fila = (id: string, nombre: string | null, extra: Partial<FilaBandeja> = {
 const pagina = (items: FilaBandeja[], extra: Partial<PaginaBandeja> = {}): PaginaBandeja => ({ items, siguiente: null, parcial: false, ...extra });
 const CONTADORES = { mias: 2, sin_asignar: 1, equipo: 3, todas: 41, bot: 7, pospuestas: 0, no_leidas_mias: 1 };
 
+let permisos: ContadoresBandeja["permisos"];
 let lista: (consulta: URLSearchParams) => unknown;
 let escribir: (ruta: string, o: { cuerpo?: unknown }) => unknown;
 const responder = async (v: unknown) => {
@@ -69,6 +70,7 @@ const responder = async (v: unknown) => {
 };
 beforeEach(() => {
   window.history.replaceState(null, "", "/bandeja");
+  permisos = undefined;
   lista = () => pagina([fila(C1, "Cliente uno"), fila(C2, "Cliente dos")]);
   escribir = () => ({ id: C1 });
   mocks.refresh.mockReset();
@@ -76,7 +78,7 @@ beforeEach(() => {
     if (o.metodo && o.metodo !== "GET") return responder(escribir(ruta, o));
     if (ruta === "vistas") return responder([]);
     if (ruta === "presencia") return responder({ estado: "DISPONIBLE" });
-    return responder(ruta === "contadores" ? CONTADORES : lista(o.consulta!));
+    return responder(ruta === "contadores" ? { ...CONTADORES, permisos } : lista(o.consulta!));
   });
 });
 afterEach(() => vi.useRealTimers());
@@ -370,6 +372,14 @@ describe("paginación", () => {
 });
 
 describe("Tomar, en «Con el bot»", () => {
+  it("si la persona no puede tomar no se ofrece", async () => {
+    enBot();
+    permisos = { puede_tomar: false, puede_reasignar: false };
+    app({ rol: "AGENTE" });
+    await waitFor(() => expect(filas()).toHaveLength(1));
+    await waitFor(() => expect(screen.queryByRole("button", { name: /Tomar/ })).not.toBeInTheDocument());
+  });
+
   const enBot = () => {
     window.history.replaceState(null, "", "/bandeja?p=bot");
     lista = () => pagina([fila(C1, "Cliente uno", { estado: "BOT" })]);

@@ -18,7 +18,7 @@ import { pedir } from "@/lib/bandeja/cliente";
 import { ErrorBandeja, mensajeDeError } from "@/lib/bandeja/errores";
 import { tiempoRelativo, type useListaBandeja } from "@/lib/bandeja/lista";
 import type { TiempoReal } from "@/lib/bandeja/tiempo-real";
-import type { FilaBandeja, OrdenLista, Pestania } from "@/lib/bandeja/tipos";
+import type { ContadoresBandeja, FilaBandeja, OrdenLista, Pestania } from "@/lib/bandeja/tipos";
 import type { EstadoUrl } from "@/lib/bandeja/url";
 import { AvisoSesion } from "./aviso-sesion";
 import { Fila } from "./fila";
@@ -109,6 +109,8 @@ type Props = {
   url: EstadoUrl;
   lista: ReturnType<typeof useListaBandeja>;
   soloLectura: boolean;
+  /** Lo que la API le deja hacer a la persona; sin el dato se ofrece todo, y la API decide. */
+  permisos?: ContadoresBandeja["permisos"];
   /** Mientras el cursor está sobre las filas, lo que llega en vivo no las cambia de lugar. */
   quietud?: TiempoReal["quietud"];
   onBuscar(q: string): void;
@@ -127,7 +129,7 @@ type Props = {
   onHecho(): void;
 };
 
-export function Lista({ url, lista, quietud, soloLectura, onBuscar, onOrdenar, onLimpiar, onAbrir, onTomada, titulo, acciones, children, onHecho }: Props) {
+export function Lista({ url, lista, quietud, soloLectura, permisos, onBuscar, onOrdenar, onLimpiar, onAbrir, onTomada, titulo, acciones, children, onHecho }: Props) {
   const { estado, despachar, cargarMas, recargar } = lista;
   const { items, fase } = estado;
   const ahora = useAhora(items);
@@ -135,7 +137,7 @@ export function Lista({ url, lista, quietud, soloLectura, onBuscar, onOrdenar, o
   const [aviso, setAviso] = useState<{ texto: string; clave?: string } | null>(null);
   const [sinSesion, setSinSesion] = useState(false);
   const hayFiltros = Boolean(url.vista) || Object.keys(url.filtros).length > 0;
-  const puedeTomar = url.pestania === "bot" && !soloLectura;
+  const puedeTomar = url.pestania === "bot" && !soloLectura && permisos?.puede_tomar !== false;
 
   async function tomar(fila: FilaBandeja) {
     setTomando((t) => new Set(t).add(fila.id));
@@ -350,7 +352,7 @@ export function Lista({ url, lista, quietud, soloLectura, onBuscar, onOrdenar, o
           {cuerpo()}
         </div>
       </div>
-      {!soloLectura && <BarraMasiva lista={lista} onHecho={onHecho} onSoltar={() => setEligiendo(false)} />}
+      {!soloLectura && <BarraMasiva lista={lista} puedeAsignar={permisos?.puede_reasignar !== false} onHecho={onHecho} onSoltar={() => setEligiendo(false)} />}
     </>
   );
 }

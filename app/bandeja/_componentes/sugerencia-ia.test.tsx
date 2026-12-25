@@ -51,6 +51,29 @@ const conSugerencia = async (d?: DetalleConversacion) => {
   return r;
 };
 
+describe("cuándo se pide sola", () => {
+  const DEL_BOT = { ultimo_mensaje: { direccion: "SALIENTE", tipo: "TEXTO", texto: "Te paso con una persona", es_audio: false, fecha: "t2" }, ultimo_mensaje_en: "t2" };
+
+  it("si el bot habló último y nadie contestó, también; y que el bot escriba después no la borra ni pide otra", async () => {
+    const { rerender } = await conSugerencia(detalle({ ...DEL_BOT, entrante_pendiente_id: "e1", ultima_respuesta_humana_en: null }));
+    rerender(ui(detalle({ ...DEL_BOT, ultimo_mensaje_en: "t3", entrante_pendiente_id: "e1", ultima_respuesta_humana_en: null })));
+    expect(previa()).toBeInTheDocument();
+    // Contestó otra persona.
+    rerender(ui(detalle({ ...DEL_BOT, ultimo_mensaje_en: "t4", entrante_pendiente_id: null, ultima_respuesta_humana_en: "t4" })));
+    expect(previa()).toBeNull();
+    expect(pedidos()).toHaveLength(1);
+  });
+
+  it.each([
+    ["ya contestó una persona", { entrante_pendiente_id: null, ultima_respuesta_humana_en: "t0" }],
+    ["la API todavía no dice si está pendiente y lo último salió", DEL_BOT],
+  ])("no, si %s", async (_, x) => {
+    render(ui(detalle(x)));
+    await act(() => new Promise((r) => setTimeout(r, 600)));
+    expect(pedidos()).toHaveLength(0);
+  });
+});
+
 describe("la vista previa", () => {
   it("no es el valor del campo: ni se manda ni cuenta como algo sin enviar", async () => {
     await conSugerencia();

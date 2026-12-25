@@ -133,6 +133,10 @@ export interface DetalleConversacion extends Omit<FilaBandeja, "contacto" | "can
   derivada_motivo: MotivoDerivacion | null;
   derivada_en: string | null;
   resultado_cierre: { id: string; nombre: string } | null;
+  /** El último mensaje del cliente si ninguna persona lo contestó; lo del bot no cuenta. Una API anterior no manda ni este ni el que sigue. */
+  entrante_pendiente_id?: string | null;
+  /** Cambia con cada respuesta de una persona. */
+  ultima_respuesta_humana_en?: string | null;
   /** Hasta dónde leyó la persona que mira. */
   leido_hasta: string | null;
   permisos: PermisosDetalle;
@@ -147,7 +151,12 @@ export interface PaginaBandeja {
   parcial: boolean;
 }
 
-export type ContadoresBandeja = Record<Exclude<Pestania, "cerradas">, number> & { no_leidas_mias: number };
+export type ContadoresBandeja = Record<Exclude<Pestania, "cerradas">, number> & {
+  no_leidas_mias: number;
+  /** Los dos, también sin mirar ninguna conversación. Una API anterior no los manda: la pantalla queda como si se pudiera. */
+  modo?: "CHATWOOT" | "CONECTA";
+  permisos?: Pick<PermisosDetalle, "puede_tomar" | "puede_reasignar">;
+};
 
 export type AutorMensaje = { tipo: "cliente" | "persona" | "bot" | "automatizacion"; usuario_id?: string; nombre?: string; habilidad?: string | null };
 

@@ -15,6 +15,7 @@ const E1 = "1d9c7a10-5b2e-4a77-9a54-6f0b2f2c9a11";
 const R1 = "8e0d9f87-2c9f-4eee-8bcb-3a7c9a9d6b88";
 
 let items: FilaBandeja[];
+let permisos: object | null;
 let siguiente: string | null;
 let responderMasivo: (cuerpo: { ids: string[] }) => unknown;
 let enviados: unknown[];
@@ -22,6 +23,7 @@ beforeEach(() => {
   window.history.replaceState(null, "", "/bandeja");
   items = [fila(C1, "Cliente uno", { asignado: { usuario_id: U1, nombre: "Persona uno" } }), fila(C2, "Cliente dos", { ultimo_entrante_id: null }), fila(C3, "Cliente tres")];
   siguiente = null;
+  permisos = null;
   enviados = [];
   responderMasivo = ({ ids }) => ({ resultados: ids.map((id) => ({ id, ok: true })) });
   mocks.pedir.mockReset().mockImplementation(async (ruta: string, o: { cuerpo?: { ids: string[] }; consulta?: URLSearchParams } = {}) => {
@@ -32,7 +34,7 @@ beforeEach(() => {
       return r;
     }
     if (ruta === "conversaciones") return o.consulta!.has("cursor") ? { items: [fila(U1, "Cliente de la página dos")], siguiente: null, parcial: false } : { items, siguiente, parcial: false };
-    if (ruta === "contadores") return { mias: 3 };
+    if (ruta === "contadores") return { mias: 3, ...(permisos && { permisos }) };
     if (ruta === "vistas" || ruta === "canales") return [];
     if (ruta === "equipos") return [];
     if (ruta === "personas") return paginado([{ usuario_id: U1, nombre: "Persona uno", rol: "AGENTE", estado: "DISPONIBLE", conectado: true, equipos: [] }]);
@@ -65,6 +67,15 @@ describe("selección", () => {
     for (const n of ["Asignar", "Etiquetar", "Resolver"]) expect(barra().getByRole("button", { name: n })).toBeInTheDocument();
     fireEvent.click(barra().getByRole("button", { name: "Quitar la selección" }));
     expect(casilla("Cliente uno")).not.toBeChecked();
+  });
+
+  it("si la persona no puede reasignar no se ofrece Asignar; lo demás sí", async () => {
+    permisos = { puede_tomar: true, puede_reasignar: false };
+    app();
+    await cargada();
+    marcar("Cliente uno");
+    await waitFor(() => expect(barra().queryByRole("button", { name: "Asignar" })).not.toBeInTheDocument());
+    for (const n of ["Etiquetar", "Resolver"]) expect(barra().getByRole("button", { name: n })).toBeInTheDocument();
   });
 
   it("en solo lectura no hay casillas", async () => {

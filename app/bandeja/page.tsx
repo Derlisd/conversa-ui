@@ -1,12 +1,13 @@
-import { LogOut, MessagesSquare } from "lucide-react";
+import { MessagesSquare } from "lucide-react";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
-import { FormularioSalir } from "@/app/entrar/salir";
-import { Button, PantallaMensaje } from "@/components/ui";
+import { PantallaMensaje } from "@/components/ui";
 import { apiFetch, ErrorApi } from "@/lib/api";
 import { personaDe } from "@/lib/bandeja/persona-servidor";
 import { leerSesion } from "@/lib/sesion";
 import { AplicacionBandeja, type Contexto } from "./_componentes/aplicacion";
+import { BotonSalir } from "./_componentes/salir";
+import { SinEnviarDeTodas } from "./_componentes/sin-enviar-de-todas";
 
 type Acceso = Pick<Contexto, "rol" | "soloLectura"> | "sin_habilitar" | "suspendida";
 
@@ -54,12 +55,8 @@ export default async function Bandeja() {
           titulo="La bandeja todavía no está habilitada"
           descripcion="Pedile a quien administra tu empresa que la habilite. Cuando lo haga, recargá esta página."
         >
-          <FormularioSalir>
-            <Button type="submit" variant="outline">
-              <LogOut aria-hidden />
-              Salir
-            </Button>
-          </FormularioSalir>
+          <SinEnviarDeTodas yo={sesion.usuarioId} />
+          <BotonSalir conTexto />
         </PantallaMensaje>
       </main>
     );

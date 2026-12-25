@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { Button, Card, CardContent, CardHeader, CardTitle, DialogoConfirmar, Etiqueta, Label, Nota, Switch } from "@/components/ui";
-import type { ConfigBandeja, EstadoIa } from "@/lib/bandeja/ajustes";
+import type { ConfigBandeja, EstadoIa, IaDeLaEmpresa } from "@/lib/bandeja/ajustes";
 import type { EstadoAccion } from "@/lib/formulario";
 import { Seleccion } from "../ruteo/campos";
 import { cambiarModoAction, guardarAjustesAction } from "./acciones";
@@ -26,6 +26,8 @@ const CAMBIO = {
 } as const;
 
 const EN_LINEA = "En el ruteo está activado «Sólo a personas en línea»: si nadie tiene la bandeja abierta, ninguna conversación se asigna.";
+
+const SIN_TOPE = "Tu empresa no tiene un límite mensual de IA: el gasto no se frena solo. Pedile a quien te da el servicio que ponga uno.";
 
 const VISIBILIDAD: Record<ConfigBandeja["visibilidad_agente"], string> = {
   PROPIAS: "Solo las suyas y las sin asignar de sus equipos",
@@ -73,7 +75,7 @@ function Interruptor({ etiqueta, ayuda, valor, onCambio, disabled }: { etiqueta:
 }
 
 /** Dónde se atiende. Cambiarlo afecta a toda la empresa: siempre con confirmación. */
-function Modo({ modo, exigirEnLinea }: { modo: ConfigBandeja["modo"]; exigirEnLinea: boolean }) {
+function Modo({ modo, exigirEnLinea, sinTope }: { modo: ConfigBandeja["modo"]; exigirEnLinea: boolean; sinTope: boolean }) {
   const persona = usePersona();
   const destino = modo === "CONECTA" ? "CHATWOOT" : "CONECTA";
   const cambio = CAMBIO[destino];
@@ -81,6 +83,7 @@ function Modo({ modo, exigirEnLinea }: { modo: ConfigBandeja["modo"]; exigirEnLi
   const [aviso, setAviso] = useState<EstadoAccion>({});
   const [enviando, iniciar] = useTransition();
   const enLinea = exigirEnLinea ? EN_LINEA : null;
+  const advertencias = destino === "CONECTA" ? [enLinea, sinTope && SIN_TOPE].filter(Boolean) : [];
   return (
     <Tarjeta titulo="Dónde se atiende">
       <p className="flex flex-wrap items-center gap-2 text-sm text-ink">
@@ -98,9 +101,9 @@ function Modo({ modo, exigirEnLinea }: { modo: ConfigBandeja["modo"]; exigirEnLi
           abierto
           titulo={cambio.titulo}
           mensaje={
-            destino === "CONECTA" && enLinea ? (
+            advertencias.length ? (
               <>
-                {cambio.mensaje} <strong className="text-warn-ink">{enLinea}</strong>
+                {cambio.mensaje} <strong className="text-warn-ink">{advertencias.join(" ")}</strong>
               </>
             ) : (
               cambio.mensaje
@@ -172,7 +175,7 @@ function Agentes({ config }: { config: ConfigBandeja }) {
   );
 }
 
-function Ia({ activa, estado }: { activa: boolean; estado: EstadoIa | null }) {
+function Ia({ activa, ia }: { activa: boolean; ia: IaDeLaEmpresa | null }) {
   const persona = usePersona();
   const [valor, setValor] = useState(activa);
   const [aviso, setAviso] = useState<EstadoAccion>({});
@@ -182,7 +185,7 @@ function Ia({ activa, estado }: { activa: boolean; estado: EstadoIa | null }) {
     setLeida(activa);
     setValor(activa);
   }
-  const nota = estado && AVISO_IA[estado];
+  const nota = ia?.estado && AVISO_IA[ia.estado];
   return (
     <Tarjeta titulo="IA en la bandeja">
       <Interruptor
@@ -200,17 +203,18 @@ function Ia({ activa, estado }: { activa: boolean; estado: EstadoIa | null }) {
         }}
       />
       {nota && <Nota tono="warn">{nota}</Nota>}
+      {ia?.sinTope && <Nota tono="warn">{SIN_TOPE}</Nota>}
       <Aviso estado={aviso} />
     </Tarjeta>
   );
 }
 
-export function General({ config, estadoIa, exigirEnLinea = false }: { config: ConfigBandeja; estadoIa: EstadoIa | null; exigirEnLinea?: boolean }) {
+export function General({ config, estadoIa, exigirEnLinea = false }: { config: ConfigBandeja; estadoIa: IaDeLaEmpresa | null; exigirEnLinea?: boolean }) {
   return (
     <div className="flex max-w-3xl flex-col gap-4">
-      <Modo modo={config.modo} exigirEnLinea={exigirEnLinea} />
+      <Modo modo={config.modo} exigirEnLinea={exigirEnLinea} sinTope={estadoIa?.sinTope === true} />
       <Agentes config={config} />
-      <Ia activa={config.ia_activa} estado={estadoIa} />
+      <Ia activa={config.ia_activa} ia={estadoIa} />
     </div>
   );
 }

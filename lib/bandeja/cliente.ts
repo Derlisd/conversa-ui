@@ -1,5 +1,6 @@
 /** El único camino del navegador a los datos de la bandeja: las rutas de `app/bandeja/api` (casi todo, por el reenvío de `datos`). */
 import { CAMPOS_DE_ERROR, ErrorBandeja, type ExtraDeError } from "./errores";
+import { avisarModo } from "./modo";
 import { fetchDeLaPersona } from "./persona";
 import { anotarPropias } from "./propias";
 import { sincronizarReloj } from "./reloj";
@@ -29,7 +30,9 @@ function esperaDe(r: Response): number {
 async function errorDe(r: Response): Promise<ErrorBandeja> {
   const cuerpo = ((await r.json().catch(() => null)) ?? {}) as Record<string, unknown>;
   const extra = Object.fromEntries(CAMPOS_DE_ERROR.filter((c) => c in cuerpo).map((c) => [c, cuerpo[c]])) as ExtraDeError;
-  return new ErrorBandeja(r.status, typeof cuerpo.codigo === "string" ? cuerpo.codigo : null, typeof cuerpo.message === "string" ? cuerpo.message : "", extra, esperaDe(r));
+  const codigo = typeof cuerpo.codigo === "string" ? cuerpo.codigo : null;
+  avisarModo(codigo);
+  return new ErrorBandeja(r.status, codigo, typeof cuerpo.message === "string" ? cuerpo.message : "", extra, esperaDe(r));
 }
 
 export async function pedir<T>(ruta: string, o: OpcionesPedido = {}): Promise<T> {

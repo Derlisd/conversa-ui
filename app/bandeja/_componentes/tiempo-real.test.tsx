@@ -30,7 +30,7 @@ let otraSesion: boolean;
 /** De quién dijo ser la pantalla en cada pedido. */
 let personas: (string | null)[];
 let filas: FilaBandeja[];
-let contadores: Record<string, number>;
+let contadores: Record<string, unknown>;
 let mensajes: Record<string, unknown>[];
 let ocultas: Set<string>;
 let fallaPresencia: boolean;
@@ -159,6 +159,48 @@ describe("eventos", () => {
     await emitir("event: recargar\ndata: {}\n\n");
     await pasar(1000);
     expect([cuantos("conversaciones"), cuantos("contadores"), cuantos(`conversaciones/${C1}/hilo`)]).toEqual([1, 1, 1]);
+  });
+});
+
+describe("cambia el modo con la pantalla abierta", () => {
+  const campo = () => screen.getByRole("textbox", { name: "Mensaje para el cliente" });
+
+  it("en «recargar» los contadores traen el modo nuevo: lo decide el servidor, y lo escrito sigue", async () => {
+    const { rerender } = await abrir(`/bandeja?c=${C1}`);
+    fireEvent.change(campo(), { target: { value: "A medio escribir" } });
+    await emitir("event: recargar\ndata: {}\n\n");
+    await pasar(1000);
+    expect(mocks.refresh).not.toHaveBeenCalled();
+    contadores = { ...contadores, modo: "CHATWOOT", permisos: { puede_tomar: false, puede_reasignar: false } };
+    await emitir("event: recargar\ndata: {}\n\n");
+    await pasar(5000);
+    expect(mocks.refresh).toHaveBeenCalled();
+    const con = (soloLectura: boolean) => <AplicacionBandeja persona={PERSONA} contexto={{ yo: YO, rol: "ADMIN", soloLectura }} />;
+    rerender(con(true));
+    await pasar(5000);
+    expect(screen.getByText("A medio escribir")).toBeInTheDocument();
+    mocks.refresh.mockReset();
+    // Ya coinciden: no se vuelve a preguntar.
+    await emitir("event: recargar\ndata: {}\n\n");
+    await pasar(5000);
+    expect(mocks.refresh).not.toHaveBeenCalled();
+    contadores = { ...contadores, modo: "CONECTA" };
+    rerender(con(false));
+    await pasar(5000);
+    expect(campo()).toHaveValue("A medio escribir");
+  });
+
+  it.each([
+    [409, "BANDEJA_EN_MODO_CHATWOOT"],
+    [403, "BANDEJA_SOLO_ADMIN"],
+  ])("un envío rechazado con %i %s también lo pregunta, sin perder el texto", async (status, codigo) => {
+    await abrir(`/bandeja?c=${C1}`);
+    alEnviar = () => json({ codigo, message: "La empresa atiende desde otra herramienta." }, status);
+    fireEvent.change(campo(), { target: { value: "No se pierde" } });
+    fireEvent.keyDown(campo(), { key: "Enter" });
+    await pasar(1000);
+    expect(mocks.refresh).toHaveBeenCalled();
+    expect(campo()).toHaveValue("No se pierde");
   });
 });
 

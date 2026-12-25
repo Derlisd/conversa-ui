@@ -12,7 +12,7 @@ import { buscarToken, cambiarBorrador, cambiarEntrada, cambiarPlantilla, cerrada
 import type { DetalleConversacion, MensajeEnviado, Plantilla, Ventana } from "@/lib/bandeja/tipos";
 import { IA_APAGADA, useBorrador } from "@/lib/bandeja/useBorrador";
 import { formatearNumero } from "@/lib/formato";
-import { laAtendesVos } from "./acciones";
+import { esperaRespuesta, laAtendesVos } from "./acciones";
 import { AvisoSesion } from "./aviso-sesion";
 import { useSoltarArchivos, VistaArchivo } from "./archivos";
 import { nombreDeContacto } from "./fila";
@@ -83,9 +83,9 @@ export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, 
     conversacionId: detalle.id,
     vacio: !borrador.texto && !borrador.archivo,
     activo: conIa && modo === "respuesta",
-    mia: laAtendesVos(detalle, yo) && detalle.ultimo_mensaje?.direccion !== "SALIENTE",
+    mia: laAtendesVos(detalle, yo) && esperaRespuesta(detalle),
     ultimoEntrante: detalle.ultimo_entrante_id,
-    ultimoMensaje: detalle.ultimo_mensaje_en,
+    ultimaRespuesta: detalle.ultima_respuesta_humana_en === undefined ? detalle.ultimo_mensaje_en : detalle.ultima_respuesta_humana_en,
   });
   const { sugerencia } = ia;
 

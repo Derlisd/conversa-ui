@@ -12,7 +12,7 @@ vi.mock("./cliente", () => ({ pedir: mocks.pedir }));
 const b = (texto: string, no_verificados: string[] = []) => ({ borrador: { uso_id: `uso-${texto}`, texto, no_verificados }, motivo: null });
 const sin = (motivo: string) => ({ borrador: null, motivo });
 let responder: (cuerpo: { automatico?: boolean; indicacion?: string }, ruta: string) => unknown;
-const base: OpcionesBorrador = { llave: "yo:a", conversacionId: "a", vacio: true, activo: true, mia: true, ultimoEntrante: "e1", ultimoMensaje: "t1" };
+const base: OpcionesBorrador = { llave: "yo:a", conversacionId: "a", vacio: true, activo: true, mia: true, ultimoEntrante: "e1", ultimaRespuesta: "t1" };
 const montar = (o: Partial<OpcionesBorrador> = {}) => {
   let props = { ...base, ...o };
   const h = renderHook((p: OpcionesBorrador) => useBorrador(p), { initialProps: props });
@@ -75,10 +75,10 @@ describe("el automático", () => {
     const { ia, cambiar } = montar();
     await pasar();
     responder = () => b("Nueva");
-    cambiar({ ultimoEntrante: "e2", ultimoMensaje: "t2" });
+    cambiar({ ultimoEntrante: "e2" });
     expect(ia().sugerencia).toBeNull();
     await pasar(500);
-    cambiar({ ultimoEntrante: "e3", ultimoMensaje: "t3" });
+    cambiar({ ultimoEntrante: "e3" });
     await pasar();
     expect(ia().sugerencia?.texto).toBe("Nueva");
     expect(pedidos()).toHaveLength(2);
@@ -87,10 +87,72 @@ describe("el automático", () => {
   it("si alguien ya contestó, la sugerencia deja de valer y no se pide otra", async () => {
     const { ia, cambiar } = montar();
     await pasar();
-    cambiar({ ultimoMensaje: "t2", mia: false });
+    cambiar({ ultimaRespuesta: "t2", mia: false });
     await pasar();
     expect(ia().sugerencia).toBeNull();
     expect(pedidos()).toHaveLength(1);
+  });
+
+  it.each([
+    ["CONVERSACION_NO_ENCONTRADA", "Ya no tenés acceso a esta conversación."],
+    ["BANDEJA_EN_MODO_CHATWOOT", "Tu empresa ahora atiende desde otra herramienta: desde acá no se puede responder."],
+  ])("a mano, %s dice lo que pasó", async (codigo, texto) => {
+    responder = () => new ErrorBandeja(409, codigo, "");
+    const { ia } = montar({ mia: false });
+    act(() => ia().pedir());
+    await pasar();
+    expect(ia().error).toBe(texto);
+  });
+
+  describe("en una pestaña de fondo", () => {
+    let vista: DocumentVisibilityState;
+    beforeEach(() => {
+      vista = "hidden";
+      vi.spyOn(document, "visibilityState", "get").mockImplementation(() => vista);
+    });
+    afterEach(() => void vi.restoreAllMocks());
+    const volver = async () => {
+      vista = "visible";
+      act(() => void document.dispatchEvent(new Event("visibilitychange")));
+      await pasar(0);
+    };
+
+    it("no se pide; al volver sí, una sola vez", async () => {
+      const { ia } = montar();
+      await pasar(60_000);
+      expect(pedidos()).toEqual([]);
+      await volver();
+      expect(ia().sugerencia?.texto).toBe("Hola");
+      await volver();
+      await pasar();
+      expect(pedidos()).toEqual([{ automatico: true }]);
+    });
+
+    it.each<[string, (h: ReturnType<typeof montar>) => void]>([
+      ["ya se contestó", (h) => h.cambiar({ mia: false, ultimaRespuesta: "t2" })],
+      ["se le está contestando", () => cambiarEntrada("yo:a", { envio: { clave: "k", fase: "enviando", contenido: { clase: "texto", texto: "Va" } } as Envio })],
+      ["se cerró la conversación", (h) => h.unmount()],
+    ])("al volver no se pide si %s", async (_, hacer) => {
+      const h = montar();
+      await pasar();
+      act(() => hacer(h));
+      await volver();
+      await pasar();
+      expect(pedidos()).toEqual([]);
+    });
+
+    it("tampoco vuelve a preguntar por la que prepara otra pestaña hasta que se la mire", async () => {
+      vista = "visible";
+      let veces = 0;
+      responder = () => (++veces < 2 ? sin("EN_CURSO") : b("Listo"));
+      const { ia } = montar();
+      await pasar(1000);
+      vista = "hidden";
+      await pasar(60_000);
+      expect(veces).toBe(1);
+      await volver();
+      expect(ia().sugerencia?.texto).toBe("Listo");
+    });
   });
 
   it("si otra pestaña lo está preparando, vuelve a preguntar hasta que esté", async () => {
@@ -119,7 +181,7 @@ describe("lo que ya se contestó o se descartó", () => {
     const h = montar();
     await pasar();
     mocks.pedir.mockClear();
-    h.cambiar({ ultimoEntrante: "e2", ultimoMensaje: "t2" });
+    h.cambiar({ ultimoEntrante: "e2" });
     await pasar(1000);
     return h;
   };
@@ -159,7 +221,7 @@ describe("lo que ya se contestó o se descartó", () => {
     await pasar();
     mocks.pedir.mockClear();
     poner(envio("enviando"));
-    h.cambiar({ ultimoEntrante: "e2", ultimoMensaje: "t2" });
+    h.cambiar({ ultimoEntrante: "e2" });
     await pasar();
     expect(pedidos()).toEqual([]);
     return h;
@@ -181,7 +243,7 @@ describe("lo que ya se contestó o se descartó", () => {
   });
 
   it.each<[string, (h: ReturnType<typeof montar>) => void]>([
-    ["quedó contestado", (h) => h.cambiar({ ultimoMensaje: "t3", mia: false })],
+    ["quedó contestado", (h) => h.cambiar({ ultimaRespuesta: "t3", mia: false })],
     ["se le contesta con otro envío", () => (poner(envio("enviando", "texto", "k2")), poner(null))],
     ["ya hay algo escrito", (h) => h.cambiar({ vacio: false })],
   ])("al terminar ese envío no se pide si %s", async (_, hacer) => {
@@ -291,7 +353,7 @@ describe("lo que llega tarde", () => {
     responder = () => new Promise((ok) => (listo = ok));
     const { ia, cambiar } = montar({ mia: false });
     act(() => ia().pedir());
-    cambiar({ ultimoEntrante: "e2", ultimoMensaje: "t2" });
+    cambiar({ ultimoEntrante: "e2" });
     await act(async () => listo(b("Vieja")));
     expect(ia().sugerencia).toBeNull();
     expect(ia().error).toMatch(/mensaje nuevo/);

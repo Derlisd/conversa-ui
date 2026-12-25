@@ -27,6 +27,7 @@ function titular({ hechas, fallidas }: Resumen) {
 
 type Props = {
   lista: ReturnType<typeof useListaBandeja>;
+  puedeAsignar: boolean;
   /** Después de cada pedido que llegó a la API. */
   onHecho(): void;
   /** Se soltó la selección a mano. */
@@ -34,7 +35,7 @@ type Props = {
 };
 
 /** Al pie de la lista, para que aparecer no mueva las filas. */
-export function BarraMasiva({ lista, onHecho, onSoltar }: Props) {
+export function BarraMasiva({ lista, puedeAsignar, onHecho, onSoltar }: Props) {
   const { estado, despachar, recargar } = lista;
   const marcadas = [...estado.vistos.values()];
   const [accion, setAccion] = useState<Accion | null>(null);
@@ -106,10 +107,12 @@ export function BarraMasiva({ lista, onHecho, onSoltar }: Props) {
           </div>
           {marcadas.length >= TOPE_SELECCION && <p className="text-xs text-warn-ink">El máximo son {TOPE_SELECCION} por vez</p>}
           <div className="flex gap-1">
-            <Button type="button" variant="outline" size="sm" className="min-w-0 flex-1 px-1.5" onClick={() => setAccion("asignar")}>
-              <UserRoundPlus aria-hidden />
-              Asignar
-            </Button>
+            {puedeAsignar && (
+              <Button type="button" variant="outline" size="sm" className="min-w-0 flex-1 px-1.5" onClick={() => setAccion("asignar")}>
+                <UserRoundPlus aria-hidden />
+                Asignar
+              </Button>
+            )}
             <Button type="button" variant="outline" size="sm" className="min-w-0 flex-1 px-1.5" onClick={() => setAccion("etiquetar")}>
               <Tag aria-hidden />
               Etiquetar

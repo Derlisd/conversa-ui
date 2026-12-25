@@ -20,6 +20,8 @@ const config: ConfigBandeja = {
   tarjetas: [],
 };
 
+const SIN_TOPE = /no tiene un límite mensual de IA/;
+
 beforeEach(() => {
   vi.clearAllMocks();
   acciones.guardarAjustesAction.mockResolvedValue({ hecho: "Guardamos los cambios." });
@@ -63,7 +65,7 @@ describe("ajustes generales", () => {
   });
 
   it("guardar permisos no manda modo", async () => {
-    render(<General config={config} estadoIa="DISPONIBLE" />);
+    render(<General config={config} estadoIa={{ estado: "DISPONIBLE", sinTope: false }} />);
     await userEvent.click(screen.getByRole("switch", { name: "Reasignar conversaciones" }));
     await userEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
     await waitFor(() => expect(acciones.guardarAjustesAction).toHaveBeenCalled());
@@ -71,12 +73,30 @@ describe("ajustes generales", () => {
   });
 
   it("SIN_TECHO avisa y deja el interruptor usable", async () => {
-    render(<General config={config} estadoIa="SIN_TECHO" />);
+    render(<General config={config} estadoIa={{ estado: "SIN_TECHO", sinTope: false }} />);
     expect(screen.getByText(/tope de IA de este mes/)).toBeTruthy();
     const interruptor = screen.getByRole("switch", { name: "Preparar resumen y borrador de respuesta" }) as HTMLButtonElement;
     expect(interruptor.disabled).toBe(false);
     await userEvent.click(interruptor);
     await waitFor(() => expect(acciones.guardarAjustesAction).toHaveBeenCalledWith("", { ia_activa: false }));
+  });
+
+  it("sin tope mensual avisa junto al interruptor y al pasar a Conecta, sin bloquear", async () => {
+    render(<General config={config} estadoIa={{ estado: "DISPONIBLE", sinTope: true }} />);
+    expect(screen.getByText(SIN_TOPE)).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Atender desde Novasis Conecta" }));
+    expect(screen.getByRole("dialog").textContent).toMatch(SIN_TOPE);
+    await userEvent.type(screen.getByRole("textbox"), "CONECTA");
+    expect((screen.getByRole("button", { name: "Pasar a Conecta" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("con tope no avisa, y al volver a Chatwoot tampoco", async () => {
+    const { unmount } = render(<General config={config} estadoIa={{ estado: "DISPONIBLE", sinTope: false }} />);
+    expect(screen.queryByText(SIN_TOPE)).toBeNull();
+    unmount();
+    render(<General config={{ ...config, modo: "CONECTA" }} estadoIa={{ estado: "DISPONIBLE", sinTope: true }} />);
+    await userEvent.click(screen.getByRole("button", { name: "Volver a atender en Chatwoot" }));
+    expect(screen.getByRole("dialog").textContent).not.toMatch(SIN_TOPE);
   });
 
   it("sin el estado de la IA la pantalla funciona sin aviso", () => {

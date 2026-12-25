@@ -71,10 +71,10 @@ describe("acciones de los ajustes", () => {
   it("si el estado de la IA no existe (404) o falla, no hay aviso", async () => {
     mocks.apiFetch.mockRejectedValue(new ErrorApi(404, null, "/bandeja/ajustes/ia"));
     expect(await leerEstadoIa()).toBeNull();
-    mocks.apiFetch.mockResolvedValue({ estado: "ALGO_NUEVO" });
-    expect(await leerEstadoIa()).toBeNull();
+    mocks.apiFetch.mockResolvedValue({ estado: "ALGO_NUEVO", sin_tope: true });
+    expect(await leerEstadoIa()).toEqual({ estado: null, sinTope: true });
     mocks.apiFetch.mockResolvedValue({ estado: "SIN_TECHO" });
-    expect(await leerEstadoIa()).toBe("SIN_TECHO");
+    expect(await leerEstadoIa()).toEqual({ estado: "SIN_TECHO", sinTope: false });
   });
 });
 

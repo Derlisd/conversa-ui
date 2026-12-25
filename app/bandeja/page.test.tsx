@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ apiFetch: vi.fn(), leerSesion: vi.fn() }));
@@ -15,6 +15,8 @@ vi.mock("@/app/entrar/acciones", () => ({ salir: vi.fn() }));
 vi.mock("./_componentes/aplicacion", () => ({ AplicacionBandeja: ({ contexto }: { contexto: unknown }) => <pre data-testid="contexto">{JSON.stringify(contexto)}</pre> }));
 
 import { ErrorApi } from "@/lib/api";
+import { cambiarBorrador, vaciarEntradas } from "@/lib/bandeja/redactor";
+import ErrorDeBandeja from "./error";
 import Bandeja from "./page";
 
 const contexto = async () => {
@@ -76,6 +78,18 @@ describe("la página de /bandeja", () => {
     expect(screen.getByRole("button", { name: "Salir" })).toBeInTheDocument();
   });
 
+  it("si dejó de estar habilitada con algo escrito, se ve para copiarlo, y salir avisa antes", async () => {
+    cambiarBorrador("u1:c1", { texto: "A medio escribir" });
+    cambiarBorrador("otra:c1", { texto: "De otra persona" });
+    api(falla(403), falla(409, "BANDEJA_EN_MODO_CHATWOOT"));
+    render(await Bandeja());
+    expect(screen.getByText("A medio escribir")).toBeInTheDocument();
+    expect(screen.queryByText("De otra persona")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Salir" }));
+    expect(await screen.findByRole("dialog", { name: "Tenés mensajes sin enviar" })).toBeInTheDocument();
+    vaciarEntradas();
+  });
+
   it.each([
     ["ajustes", falla(401), {}],
     ["contadores", falla(403), falla(401)],
@@ -90,4 +104,13 @@ describe("la página de /bandeja", () => {
     api(falla(403), falla(403));
     await expect(Bandeja()).rejects.toBeInstanceOf(ErrorApi);
   });
+});
+
+it("la pantalla de error deja reintentar y salir, a la vista", () => {
+  const retry = vi.fn();
+  render(<ErrorDeBandeja error={null} retry={retry} />);
+  fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+  expect(retry).toHaveBeenCalled();
+  expect(screen.getByRole("button", { name: "Salir" })).toBeInTheDocument();
+  expect(screen.getByText("Salir")).not.toHaveClass("hidden");
 });
