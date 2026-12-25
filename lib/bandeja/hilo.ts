@@ -149,7 +149,12 @@ export function useConversacion(id: string | null) {
     const correr = async () => {
       while (propia.otra && !signal.aborted) {
         propia.otra = false;
-        await tarea(sesion.id, signal);
+        try {
+          await tarea(sesion.id, signal);
+        } catch (error) {
+          // Lo que se pidió mientras tanto se atiende igual.
+          if (!propia.otra) throw error;
+        }
       }
     };
     correr()

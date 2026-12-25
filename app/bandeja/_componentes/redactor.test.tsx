@@ -99,23 +99,21 @@ describe("enviar un texto", () => {
     expect(mensaje()).toHaveValue("Y otra cosa");
   });
 
-  it("tras un corte de red el texto vuelve y el reintento usa la misma clave; al cambiarlo, otra", async () => {
-    rutas["conversaciones/a/mensajes"] = () => new ErrorBandeja(0, null, "");
+  it("tras un rechazo el texto vuelve y el reintento usa la misma clave; al cambiarlo, otra", async () => {
+    rutas["conversaciones/a/mensajes"] = () => error("BOT_RESPONDIENDO");
     montar();
     escribir(mensaje(), "Hola");
     enter(mensaje());
-    expect(await screen.findByRole("alert")).toHaveTextContent("Sin conexión");
+    await screen.findByRole("alert");
     expect(mensaje()).toHaveValue("Hola");
     fireEvent.click(boton("Reintentar"));
-    await waitFor(() => expect(mensaje()).toHaveValue("Hola"));
-    enter(mensaje());
     await waitFor(() => expect(mensaje()).toHaveValue("Hola"));
     escribir(mensaje(), "Hola!");
     enter(mensaje());
     const claves = envios().map((c) => c.clave_cliente);
-    expect(claves).toHaveLength(4);
-    expect(new Set(claves.slice(0, 3)).size).toBe(1);
-    expect(claves[3]).not.toBe(claves[0]);
+    expect(claves).toHaveLength(3);
+    expect(claves[1]).toBe(claves[0]);
+    expect(claves[2]).not.toBe(claves[0]);
     await waitFor(() => expect(mensaje()).toHaveValue("Hola!"));
   });
 
@@ -126,7 +124,7 @@ describe("enviar un texto", () => {
     escribir(mensaje(), "Primera");
     enter(mensaje());
     escribir(mensaje(), "Segunda");
-    await act(async () => fallar(new ErrorBandeja(0, null, "")));
+    await act(async () => fallar(error("BOT_RESPONDIENDO")));
     expect(mensaje()).toHaveValue("Segunda");
     enter(mensaje());
     expect(envios()).toHaveLength(1);
@@ -158,12 +156,12 @@ describe("cambiar de conversación", () => {
     rerender(ui(detalle({ id: "b" }), otra));
     expect(mensaje()).toHaveValue("");
     escribir(mensaje(), "Para b");
-    await act(async () => fallar(new ErrorBandeja(0, null, "")));
+    await act(async () => fallar(error("BOT_RESPONDIENDO")));
     expect(mensaje()).toHaveValue("Para b");
     expect(screen.queryByRole("alert")).toBeNull();
     rerender(ui(detalle(), llave));
     expect(mensaje()).toHaveValue("Para a");
-    expect(screen.getByRole("alert")).toHaveTextContent("Sin conexión");
+    expect(screen.getByRole("alert")).toHaveTextContent("El bot está terminando");
     rerender(ui(detalle({ id: "b" }), otra));
     expect(mensaje()).toHaveValue("Para b");
     expect(envios("conversaciones/b/mensajes")).toHaveLength(0);
@@ -197,7 +195,7 @@ describe("respuestas de la API", () => {
     expect(envios()).toHaveLength(1);
   });
 
-  it("Reintentar una nota nunca manda lo que se está escribiendo para el cliente: vuelve a la nota", async () => {
+  it("Reintentar una nota manda esa nota, y no toca lo que se está escribiendo para el cliente", async () => {
     rutas["conversaciones/a/notas"] = () => new ErrorBandeja(401, null, "");
     montar();
     escribir(mensaje(), "Sin terminar");
@@ -206,9 +204,39 @@ describe("respuestas de la API", () => {
     enter(nota());
     await screen.findByText("Tu sesión venció");
     fireEvent.click(boton("Responder"));
+    rutas["conversaciones/a/notas"] = () => ({ clase: "nota", id: "n1" });
     fireEvent.click(boton("Reintentar"));
+    await waitFor(() => expect(onEnviado).toHaveBeenCalledWith(null));
+    expect(envios("conversaciones/a/notas").map((c) => c.texto)).toEqual(["Ojo con el precio", "Ojo con el precio"]);
     expect(envios()).toHaveLength(0);
-    expect(nota()).toHaveValue("Ojo con el precio");
+    expect(mensaje()).toHaveValue("Sin terminar");
+    fireEvent.click(boton("Nota interna"));
+    expect(nota()).toHaveValue("");
+  });
+
+  it("Reintentar una plantilla manda esa plantilla aunque la ventana se haya reabierto", async () => {
+    const conPlantillas = detalle();
+    conPlantillas.canal.capacidades = { ...conPlantillas.canal.capacidades, plantillas: true, ventana_24h: true };
+    const lectura = { ...SIN_PLANTILLAS, plantillas: [{ nombre: "retomar", idioma: "es", categoria: "UTILITY", cuerpo: "Hola {{1}}", variables: 1, solo_cuerpo: true, costo_estimado: null }] };
+    const con = (abierta: boolean) => <Redactor key={llave} llave={llave} yo="yo" detalle={conPlantillas} ventana={{ aplica: true, abierta, vence_en: null }} plantillas={lectura} vistoHasta={VISTO} onEnviado={onEnviado} />;
+    const { rerender } = render(con(true));
+    escribir(mensaje(), "BORRADOR a medio");
+    rerender(con(false));
+    fireEvent.click(boton(/retomar/));
+    fireEvent.change(screen.getByRole("textbox", { name: /Dato 1/ }), { target: { value: "Uno" } });
+    rutas["conversaciones/a/plantilla"] = () => error("BOT_RESPONDIENDO");
+    fireEvent.click(boton("Enviar plantilla"));
+    await screen.findByRole("alert");
+    rerender(con(true));
+    // Seguir escribiendo no hace olvidar lo que falló.
+    escribir(mensaje(), "BORRADOR a medio.");
+    rutas["conversaciones/a/plantilla"] = () => OK;
+    fireEvent.click(boton("Reintentar"));
+    await waitFor(() => expect(onEnviado).toHaveBeenCalled());
+    const [uno, dos] = envios("conversaciones/a/plantilla");
+    expect(dos).toEqual(uno);
+    expect(envios()).toHaveLength(0);
+    expect(mensaje()).toHaveValue("BORRADOR a medio.");
   });
 
   it("CLAVE_REPETIDA: otra clave, y se reenvía solo a mano", async () => {
@@ -360,6 +388,19 @@ describe("respuestas rápidas", () => {
     expect(envios()).toHaveLength(0);
   });
 
+  it("«/algo» que no existe no sale con el primer Enter; con el segundo, sí", async () => {
+    rutas.respuestas = () => ({ items: [], total: 0, pagina: 1, tamanio: 8 });
+    rutas["conversaciones/a/mensajes"] = () => OK;
+    montar();
+    escribir(mensaje(), "10 /unidad");
+    await screen.findByText("Ninguna respuesta rápida coincide");
+    enter(mensaje());
+    expect(envios()).toHaveLength(0);
+    enter(mensaje());
+    expect(envios()[0].texto).toBe("10 /unidad");
+    await waitFor(() => expect(onEnviado).toHaveBeenCalled());
+  });
+
   it("la que llega cuando ya se está en otra conversación entra en la suya", async () => {
     let listo!: (v: unknown) => void;
     rutas["conversaciones/a/respuestas/r1/aplicar"] = () => new Promise((ok) => (listo = ok));
@@ -418,9 +459,11 @@ describe("nota interna", () => {
     abrirNota();
     escribir(nota(), "Ojo");
     enter(nota());
-    expect(await screen.findByRole("alert")).toHaveTextContent("fijate en el hilo");
+    expect(await screen.findByRole("alert")).toHaveTextContent("No sabemos si se guardó");
     expect(screen.queryByRole("button", { name: "Reintentar" })).toBeNull();
-    expect(nota()).toHaveValue("Ojo");
+    escribir(nota(), "Ojo.");
+    enter(nota());
+    expect(envios("conversaciones/a/notas")).toHaveLength(1);
   });
 
   it("disponible con la conversación cerrada, y dice por qué no se puede responder", () => {
@@ -454,6 +497,70 @@ describe("nota interna", () => {
     montar(detalle({ permisos: { ...TODO, puede_responder: false, puede_escribir: false } }));
     expect(screen.queryByRole("textbox")).toBeNull();
     expect(screen.getByText(/Solo podés leer/)).toBeInTheDocument();
+  });
+});
+
+describe("no se sabe si salió", () => {
+  const hilo = (...items: object[]) => () => ({ items, siguiente: null, leido_hasta: null });
+  const mio = (texto: string, extra = {}) => ({ clase: "mensaje", id: `s${n}`, conversacion_id: "a", fecha: new Date().toISOString(), direccion: "SALIENTE", tipo: "TEXTO", texto, transcripcion: null, adjunto: null, ubicacion: null, estado: "ENVIADO", error_legible: null, plantilla: false, autor: { tipo: "persona", usuario_id: "yo" }, ...extra });
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    return () => void vi.useRealTimers();
+  });
+  const cortar = async () => {
+    rutas["conversaciones/a/mensajes"] = () => new ErrorBandeja(0, null, "");
+    montar();
+    escribir(mensaje(), "Hola");
+    enter(mensaje());
+    await act(() => vi.advanceTimersByTimeAsync(10));
+  };
+
+  it("lo dice, no deja mandar otra cosa y Reintentar repite la misma clave", async () => {
+    rutas["conversaciones/a/hilo"] = () => new ErrorBandeja(0, null, "");
+    await cortar();
+    expect(screen.getByRole("alert")).toHaveTextContent("No sabemos si salió");
+    expect(screen.getByRole("alert")).not.toHaveTextContent(/no salió/i);
+    escribir(mensaje(), "Hola ");
+    enter(mensaje());
+    expect(envios()).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Descartar" })).toBeNull();
+    // Sin sesión tampoco se sabe.
+    rutas["conversaciones/a/mensajes"] = () => new ErrorBandeja(401, null, "");
+    fireEvent.click(boton("Reintentar"));
+    await screen.findByText("Tu sesión venció");
+    escribir(mensaje(), "Otra");
+    enter(mensaje());
+    expect(envios()).toHaveLength(2);
+    rutas["conversaciones/a/mensajes"] = () => OK;
+    fireEvent.click(boton("Reintentar"));
+    await waitFor(() => expect(onEnviado).toHaveBeenCalled());
+    expect(envios().map((c) => [c.texto, c.clave_cliente])).toEqual(Array(3).fill(["Hola", envios()[0].clave_cliente]));
+    expect(mensaje()).toHaveValue("Otra");
+  });
+
+  it("si está en el hilo, salió: se dice y no se repite", async () => {
+    rutas["conversaciones/a/hilo"] = hilo(mio("Hola"));
+    await cortar();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByText(/el mensaje salió/)).toBeInTheDocument();
+    expect(mensaje()).toHaveValue("");
+    expect(onEnviado).toHaveBeenCalled();
+    expect(envios()).toHaveLength(1);
+  });
+
+  it("si pasado un rato no está, no salió: vuelve el texto y uno distinto lleva otra clave", async () => {
+    // Ni uno viejo igual ni el de otra persona cuentan.
+    rutas["conversaciones/a/hilo"] = hilo(mio("Hola", { fecha: "2020-01-01T00:00:00.000Z" }), mio("Hola", { id: "x", autor: { tipo: "persona", usuario_id: "p2" } }));
+    await cortar();
+    expect(screen.getByRole("alert")).toHaveTextContent("No sabemos si salió");
+    await act(() => vi.advanceTimersByTimeAsync(25_000));
+    expect(screen.getByRole("alert")).toHaveTextContent("el mensaje no salió");
+    expect(mensaje()).toHaveValue("Hola");
+    escribir(mensaje(), "Hola de nuevo");
+    enter(mensaje());
+    expect(envios()).toHaveLength(2);
+    expect(envios()[1].clave_cliente).not.toBe(envios()[0].clave_cliente);
+    await act(() => vi.advanceTimersByTimeAsync(10));
   });
 });
 

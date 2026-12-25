@@ -5,6 +5,7 @@ import { memo, useEffect, useRef, useState, type ReactNode } from "react";
 import { Button, cn } from "@/components/ui";
 import { autorVisible, fraseDeEvento } from "@/lib/bandeja/frases";
 import type { Nombres } from "@/lib/bandeja/nombres";
+import { ahoraDelServidor } from "@/lib/bandeja/reloj";
 import type { EstadoMensaje, ItemHilo, MensajeHilo, NotaHilo } from "@/lib/bandeja/tipos";
 import { formatearHora } from "@/lib/formato";
 
@@ -55,7 +56,7 @@ const DOCUMENTOS: Record<string, string> = {
 /** Los enlaces firmados dicen cuándo vencen (`exp`, en segundos). */
 function yaVencio(url: string) {
   const exp = Number(new URL(url).searchParams.get("exp") || NaN);
-  return exp * 1000 < Date.now();
+  return exp * 1000 < ahoraDelServidor();
 }
 
 /**
@@ -135,7 +136,7 @@ const ENTREGA: Record<EstadoMensaje, { texto: string; Icono: typeof Check; clase
 
 const Hora = ({ fecha }: { fecha: string }) => <time dateTime={fecha}>{formatearHora(new Date(fecha))}</time>;
 
-function Burbuja({ m, yo, onVencido }: { m: MensajeHilo; yo: string; onVencido(): void }) {
+function Burbuja({ m, yo, local, onVencido }: { m: MensajeHilo; yo: string; local?: string; onVencido(): void }) {
   const sale = m.direccion === "SALIENTE";
   const { texto: entrega, Icono, clase } = ENTREGA[m.estado];
   const nada = !m.texto && !m.adjunto && !m.ubicacion && !m.transcripcion;
@@ -182,7 +183,7 @@ function Burbuja({ m, yo, onVencido }: { m: MensajeHilo; yo: string; onVencido()
           <>
             <Icono aria-hidden className="size-3 shrink-0" />
             <span>
-              {entrega}
+              {local ?? entrega}
               {m.estado === "FALLIDO" && m.error_legible && `: ${m.error_legible}`}
             </span>
           </>
@@ -199,7 +200,7 @@ function conMenciones(texto: string, nombres: string[]): ReactNode[] {
   return texto.split(`@${nombre}`).flatMap((parte, i) => [...(i ? [<strong key={`${nombre}-${i}`} className="font-semibold text-warn-ink">{`@${nombre}`}</strong>] : []), ...conMenciones(parte, resto)]);
 }
 
-function Nota({ n, yo, guardando }: { n: NotaHilo; yo: string; guardando?: boolean }) {
+function Nota({ n, yo, local }: { n: NotaHilo; yo: string; local?: string }) {
   const autor = n.autor.tipo === "sistema" ? "Sistema" : autorVisible({ ...n.autor, tipo: "persona" }, yo);
   return (
     <div className="flex max-w-[min(85%,36rem)] flex-col gap-1 self-end rounded-2xl rounded-br-md border border-dashed border-warn/50 bg-warn-soft px-3 py-2 text-sm leading-relaxed">
@@ -215,7 +216,7 @@ function Nota({ n, yo, guardando }: { n: NotaHilo; yo: string; guardando?: boole
       </p>
       <p className="self-end text-[11px] text-muted-foreground">
         <Hora fecha={n.fecha} />
-        {guardando && " · Guardando"}
+        {local && ` · ${local}`}
       </p>
     </div>
   );
@@ -234,8 +235,8 @@ type Props = {
   /** La versión de `nombres`: al llegar los que faltaban se vuelve a dibujar. */
   version: number;
   reintento?: Reintento;
-  /** Todavía no lo registró la API. */
-  local?: boolean;
+  /** Todavía no lo registró la API: cómo va. */
+  local?: string;
   onReintentar(m: MensajeHilo): void;
   onVencido(mensajeId: string): void;
 };
@@ -263,10 +264,10 @@ export const Mensaje = memo(function Mensaje({ item, yo, nombres, reintento, loc
       </Centrado>
     );
   }
-  if (item.clase === "nota") return <Nota n={item} yo={yo} guardando={local} />;
+  if (item.clase === "nota") return <Nota n={item} yo={yo} local={local} />;
   return (
     <>
-      <Burbuja m={item} yo={yo} onVencido={() => onVencido(item.id)} />
+      <Burbuja m={item} yo={yo} local={local} onVencido={() => onVencido(item.id)} />
       {reintento?.hecho && <p className="self-end text-[11px] text-muted-foreground">Se volvió a enviar</p>}
       {reintento?.aviso && (
         <p role="alert" className="max-w-[min(85%,36rem)] self-end text-right text-xs text-bad-ink">

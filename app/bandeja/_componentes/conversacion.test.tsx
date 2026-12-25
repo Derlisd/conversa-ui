@@ -126,6 +126,66 @@ describe("Conversacion", () => {
     expect(screen.getByRole("textbox", { name: "Nota interna" })).toHaveValue("");
   });
 
+  describe("lo escrito cuando ya no se puede escribir", () => {
+    const perder = async (id: string, despues: () => unknown) => {
+      let perdida = false;
+      responder = (r) => {
+        if (r.endsWith("/mensajes")) {
+          perdida = true;
+          throw new ErrorBandeja(403, "ASIGNADA_A_OTRA", "La conversación la atiende otra persona.");
+        }
+        if (perdida) return r.endsWith("/hilo") ? vacio : despues();
+        return r.endsWith("/hilo") ? vacio : detalle(id);
+      };
+      render(<Conversacion key={id} id={id} {...props} />);
+      await screen.findByRole("textbox");
+      redactar("Texto que no hay que perder");
+    };
+    const copiar = vi.fn(async () => undefined);
+    beforeEach(() => {
+      copiar.mockClear();
+      Object.defineProperty(navigator, "clipboard", { value: { writeText: copiar }, configurable: true });
+    });
+
+    it("sin acceso: se ve, se copia y se descarta", async () => {
+      await perder("p1", () => {
+        throw new ErrorBandeja(404, "CONVERSACION_NO_ENCONTRADA", "");
+      });
+      expect(await screen.findByText("Ya no tenés acceso a esta conversación")).toBeInTheDocument();
+      expect(screen.getByText("Texto que no hay que perder")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Copiar" }));
+      expect(copiar).toHaveBeenCalledWith("Texto que no hay que perder");
+      expect(await screen.findByText("Copiado")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Descartar" }));
+      expect(screen.queryByText("Texto que no hay que perder")).toBeNull();
+    });
+
+    it("solo lectura para esa persona: sigue a la vista", async () => {
+      await perder("p2", () => detalle("p2", { permisos: { ...permisos, puede_responder: false, puede_escribir: false } }));
+      expect(await screen.findByText(/Solo podés leer/)).toBeInTheDocument();
+      expect(screen.getByText("Texto que no hay que perder")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Copiar" })).toBeInTheDocument();
+    });
+
+    it("un envío sin resolver no se esconde", async () => {
+      let sinAcceso = false;
+      responder = (r) => {
+        if (r.endsWith("/mensajes")) {
+          sinAcceso = true;
+          throw new ErrorBandeja(502, null, "");
+        }
+        if (sinAcceso) throw new ErrorBandeja(404, "CONVERSACION_NO_ENCONTRADA", "");
+        return r.endsWith("/hilo") ? vacio : detalle("p3");
+      };
+      render(<Conversacion key="p3" id="p3" {...props} />);
+      await screen.findByRole("textbox");
+      redactar("Pudo haber salido");
+      expect(await screen.findByText("Ya no tenés acceso a esta conversación")).toBeInTheDocument();
+      expect(screen.getByText(/No sabemos si salió/)).toBeInTheDocument();
+      expect(screen.getByText("Pudo haber salido")).toBeInTheDocument();
+    });
+  });
+
   it("en solo lectura no hay redactor", async () => {
     responder = (r) => (r.endsWith("/hilo") ? vacio : detalle("a5"));
     render(<Conversacion key="a5" id="a5" {...props} contexto={{ ...props.contexto, soloLectura: true }} />);

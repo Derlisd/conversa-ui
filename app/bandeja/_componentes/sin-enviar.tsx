@@ -1,0 +1,94 @@
+"use client";
+
+import { Check, Copy, FileText } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { Button } from "@/components/ui";
+import { descartarEnvio, textoDeEnvio } from "@/lib/bandeja/envio";
+import { cambiarBorrador, cambiarPlantilla, soltarArchivo, useEntrada } from "@/lib/bandeja/redactor";
+
+function Copiar({ texto }: { texto: string }) {
+  const [estado, setEstado] = useState<"copiado" | "fallo" | null>(null);
+  const copiar = async () => {
+    try {
+      await navigator.clipboard.writeText(texto);
+      setEstado("copiado");
+    } catch {
+      setEstado("fallo");
+    }
+  };
+  return (
+    <>
+      <span role="status" className="text-xs text-muted-foreground">
+        {estado === "copiado" && "Copiado"}
+        {estado === "fallo" && "No se pudo copiar: seleccioná el texto"}
+      </span>
+      <Button type="button" variant="outline" size="sm" onClick={copiar}>
+        {estado === "copiado" ? <Check aria-hidden /> : <Copy aria-hidden />}
+        Copiar
+      </Button>
+    </>
+  );
+}
+
+/** Algo escrito que ahora no se puede mandar: no se pierde ni se esconde. */
+export function TextoSinEnviar({ titulo, texto, archivo, children }: { titulo: string; texto: string; archivo?: File | null; children?: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1.5 rounded-lg border border-line bg-surface px-3 py-2 text-left text-sm">
+      <span className="text-xs font-medium text-muted-foreground">{titulo}</span>
+      {texto.trim() && <p className="max-h-32 overflow-y-auto break-words whitespace-pre-wrap select-text">{texto}</p>}
+      {archivo && (
+        <p className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
+          <FileText aria-hidden className="size-4 shrink-0" />
+          <span className="truncate">{archivo.name}</span>
+        </p>
+      )}
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        {texto.trim() && <Copiar texto={texto} />}
+        {children}
+      </div>
+    </div>
+  );
+}
+
+const Descartar = ({ onClick }: { onClick(): void }) => (
+  <Button type="button" variant="ghost" size="sm" onClick={onClick}>
+    Descartar
+  </Button>
+);
+
+/** Todo lo que quedó escrito o a medio mandar en una conversación donde ya no hay redactor. */
+export function SinEnviar({ llave, sinAcceso }: { llave: string; sinAcceso?: boolean }) {
+  const { borrador: b, plantilla, envio, aviso } = useEntrada(llave);
+  const datos = envio?.contenido.clase !== "plantilla" && plantilla?.variables.some((v) => v.trim()) ? plantilla : null;
+  if (!envio && !b.texto.trim() && !b.archivo && !b.nota.trim() && !datos) return null;
+  return (
+    <section aria-label="Lo que no se envió" className="mx-auto flex max-h-[50dvh] w-full max-w-xl shrink-0 flex-col gap-2 overflow-y-auto p-3">
+      {aviso && !aviso.sesion && <p className="text-sm text-bad-ink">{aviso.texto}</p>}
+      {envio && (
+        <TextoSinEnviar titulo={textoDeEnvio(envio)} texto={envio.contenido.texto} archivo={envio.contenido.clase === "adjunto" ? envio.contenido.archivo : null}>
+          {envio.fase !== "enviando" && (envio.fase !== "incierto" || sinAcceso) && <Descartar onClick={() => descartarEnvio(llave, sinAcceso)} />}
+        </TextoSinEnviar>
+      )}
+      {(b.texto.trim() || b.archivo) && (
+        <TextoSinEnviar titulo="Tu mensaje sin enviar" texto={b.texto} archivo={b.archivo}>
+          <Descartar
+            onClick={() => {
+              if (b.archivo) soltarArchivo(b.archivo);
+              cambiarBorrador(llave, { texto: "", archivo: null });
+            }}
+          />
+        </TextoSinEnviar>
+      )}
+      {b.nota.trim() && (
+        <TextoSinEnviar titulo="Tu nota sin guardar" texto={b.nota}>
+          <Descartar onClick={() => cambiarBorrador(llave, { nota: "", menciones: [] })} />
+        </TextoSinEnviar>
+      )}
+      {datos && (
+        <TextoSinEnviar titulo={`Los datos de la plantilla «${datos.nombre}»`} texto={datos.variables.filter((v) => v.trim()).join("\n")}>
+          <Descartar onClick={() => cambiarPlantilla(llave, null)} />
+        </TextoSinEnviar>
+      )}
+    </section>
+  );
+}

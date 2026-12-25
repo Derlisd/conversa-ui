@@ -1,10 +1,9 @@
 "use client";
 
-import { LayoutDashboard, LogOut, MessagesSquare } from "lucide-react";
+import { LayoutDashboard, MessagesSquare } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { salir } from "@/app/entrar/acciones";
 import { Button, EmptyState } from "@/components/ui";
 import { useContadores, useListaBandeja } from "@/lib/bandeja/lista";
 import { crearNombres } from "@/lib/bandeja/nombres";
@@ -12,6 +11,7 @@ import { usePanel } from "@/lib/bandeja/panel";
 import { useAvisoAlSalir } from "@/lib/bandeja/redactor";
 import type { DetalleConversacion, FiltrosBandeja, OrdenLista, Pestania, RolUsuario, Vista } from "@/lib/bandeja/tipos";
 import { escribirUrl, leerUrl, type EstadoUrl } from "@/lib/bandeja/url";
+import { AvisosEnvios } from "./avisos-envios";
 import { Conversacion } from "./conversacion";
 import { nombreDeContacto } from "./fila";
 import { FiltrosActivos, PanelFiltros, useNombres } from "./filtros";
@@ -19,6 +19,7 @@ import { Lista } from "./lista";
 import { MarcoBandeja } from "./marco";
 import { NavegacionBandeja } from "./navegacion-bandeja";
 import { PanelCliente } from "./panel-cliente";
+import { BotonSalir } from "./salir";
 import { filtrosDe, pestaniaDe, useVistas, VistasGuardadas } from "./vistas";
 
 export type Contexto = { yo: string; rol: RolUsuario; soloLectura: boolean };
@@ -195,16 +196,16 @@ export function AplicacionBandeja({ contexto }: { contexto: Contexto }) {
                 </Link>
               </Button>
             )}
-            <form action={salir}>
-              <Button type="submit" variant="ghost" size="sm">
-                <LogOut aria-hidden />
-                Salir
-              </Button>
-            </form>
+            <BotonSalir />
           </div>
         </>
       }
-      aviso={contexto.soloLectura && <p className="shrink-0 bg-info-soft px-4 py-2 text-sm font-medium text-info-ink">Solo lectura: las conversaciones se atienden en otra herramienta</p>}
+      aviso={
+        <>
+          {contexto.soloLectura && <p className="shrink-0 bg-info-soft px-4 py-2 text-sm font-medium text-info-ink">Solo lectura: las conversaciones se atienden en otra herramienta</p>}
+          <AvisosEnvios yo={contexto.yo} abierta={url.conversacion} onIr={abrir} />
+        </>
+      }
       navegacion={
         <NavegacionBandeja pestania={url.pestania} contadores={contadores} onElegir={alElegirPestania}>
           <VistasGuardadas url={url} filtros={filtros} nombres={nombres} rol={contexto.rol} estado={vistas} onElegir={alElegirVista} />
