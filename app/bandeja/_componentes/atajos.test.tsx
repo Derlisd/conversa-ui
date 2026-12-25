@@ -113,9 +113,7 @@ describe("atajos", () => {
     expect(leerEntrada(`${YO}:${C1}`).borrador.nota).toBe("");
     expect(await screen.findByRole("option", { name: /Costo de envío/ })).toBeInTheDocument();
     await tecla("Escape");
-    await tecla("Escape");
-    await tecla("/");
-    expect(area()).toHaveValue("Hola /");
+    expect(area()).toHaveValue("Hola");
   });
 
   it("con la ventana cerrada / no escribe nada", async () => {

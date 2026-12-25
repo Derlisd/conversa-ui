@@ -380,6 +380,28 @@ describe("respuestas rápidas", () => {
     expect(mensaje()).toHaveValue("/env");
   });
 
+  it("cancelada sin escribir nada más, la barra que puso el atajo o el botón no queda en el borrador", async () => {
+    montar();
+    for (const abrir of [() => ref.current!.rapidas(), () => fireEvent.click(boton("Respuestas rápidas"))]) {
+      escribir(mensaje(), "Hola");
+      mensaje().setSelectionRange(4, 4);
+      act(abrir);
+      expect(mensaje()).toHaveValue("Hola /");
+      fireEvent.keyDown(mensaje(), { key: "Escape" });
+      expect(mensaje()).toHaveValue("Hola");
+      expect(screen.queryByRole("listbox")).toBeNull();
+    }
+    // La que escribió la persona, o a la que le agregó algo, es suya.
+    escribir(mensaje(), "10 /");
+    fireEvent.keyDown(mensaje(), { key: "Escape" });
+    expect(mensaje()).toHaveValue("10 /");
+    escribir(mensaje(), "");
+    act(() => ref.current!.rapidas());
+    escribir(mensaje(), "/env");
+    fireEvent.keyDown(mensaje(), { key: "Escape" });
+    expect(mensaje()).toHaveValue("/env");
+  });
+
   it("Enter antes de que lleguen no le manda «/env» al cliente", () => {
     rutas.respuestas = () => new Promise(() => undefined);
     montar();

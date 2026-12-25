@@ -85,6 +85,8 @@ export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, 
   const [activa, setActiva] = useState(0);
   /** El «/» o «@» que se descartó con Escape. */
   const [cerrado, setCerrado] = useState<number | null>(null);
+  /** El «/» o «@» que puso un atajo o un botón, y lo que había antes: si se cancela sin escribir más, se saca. */
+  const puesto = useRef<{ antes: string; con: string; cursor: number } | null>(null);
   const aplicando = useRef(false);
 
   const buscado = buscarToken(valor, Math.min(cursor, valor.length), modo);
@@ -145,6 +147,7 @@ export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, 
     // Si ya está el «/» delante del cursor, alcanza con volver a mostrarlas.
     if (buscarToken(antes, antes.length, "respuesta")) return setCursor(antes.length);
     const con = `${antes}${antes && !/\s$/.test(antes) ? " " : ""}/`;
+    puesto.current = { antes: a.value, con: con + despues, cursor: antes.length };
     escribir({ texto: con + despues }, con.length);
   }
   useImperativeHandle(ref, () => ({ enfocar, insertar, rapidas }));
@@ -153,8 +156,10 @@ export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, 
   function abrirSugerencias(signo: "/" | "@") {
     const a = area.current;
     if (!a) return;
-    const antes = a.value.slice(0, a.selectionStart);
+    const [previo, antes] = [a.value, a.value.slice(0, a.selectionStart)];
+    const conSeleccion = a.selectionStart !== a.selectionEnd;
     insertar(antes && !/\s$/.test(antes) ? ` ${signo}` : signo);
+    puesto.current = conSeleccion ? null : { antes: previo, con: a.value, cursor: antes.length };
   }
 
   function agregarArchivos(archivos: FileList | File[]) {
@@ -246,6 +251,9 @@ export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, 
     if (!token) return false;
     if (e.key === "Escape") {
       setCerrado(token.inicio);
+      const p = puesto.current;
+      puesto.current = null;
+      if (p?.con === valor) escribir({ [campo]: p.antes }, p.cursor);
       return true;
     }
     if (items.length && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
