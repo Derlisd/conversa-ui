@@ -6,6 +6,7 @@ import { leerConsulta } from "@/lib/listado";
 import { CONFIG_SEGUIMIENTOS, MES } from "@/lib/seguimiento";
 import { hrefDeListado } from "@/lib/listado";
 import { esAdministrador, leerConfigSeguimiento, leerResumenSeguimiento, leerSeguimientos } from "@/lib/seguimiento-servidor";
+import { PantallaDeLaPersona } from "../pantalla-de-la-persona";
 import { ConfigSeguimientoForm } from "./config";
 import { CanalesYPlantillas, FranjaDelMes, SelectorDeMesSeguimiento } from "./resumen";
 import { TablaSeguimientos } from "./tabla";
@@ -35,25 +36,27 @@ export default async function Seguimientos({ searchParams }: { searchParams: Pro
   const ultima = Math.max(1, Math.ceil(lista.total / consulta.tamanio));
   if (lista.total > 0 && consulta.pagina > ultima) redirect(hrefDeListado("/seguimientos", consulta, { pagina: ultima }, CONFIG_SEGUIMIENTOS));
   return (
-    <div className="flex flex-col gap-6">
-      <PageHeader
-        eyebrow="Ventas"
-        titulo="Recordatorios"
-        descripcion="Le recordamos al cliente lo que dejó pendiente, con el precio de hoy, sin molestarlo: dentro de tu horario y con tope por cliente."
-        acciones={admin ? <SelectorDeMesSeguimiento mes={mes} actual={actual} /> : undefined}
-      />
-      {resumen ? <FranjaDelMes r={resumen} mes={mes} /> : null}
-      {config ? <ConfigSeguimientoForm config={config} /> : null}
-      {config ? <CanalesYPlantillas config={config} /> : null}
-      <section aria-labelledby="recordatorios-t" id="recordatorios" className="flex scroll-mt-4 flex-col gap-3">
-        <div>
-          <h2 id="recordatorios-t" className="font-display text-base font-semibold text-ink">
-            Recordatorios
-          </h2>
-          <p className="mt-0.5 text-sm text-muted-foreground">Los programados y los que ya terminaron. Buscá por nombre, por el número completo (con código de país) o por los últimos 4 dígitos: un pedazo del número no alcanza.</p>
-        </div>
-        <TablaSeguimientos filas={lista.items} total={lista.total} consulta={consulta} soloLectura={!admin} />
-      </section>
-    </div>
+    <PantallaDeLaPersona>
+      <div className="flex flex-col gap-6">
+        <PageHeader
+          eyebrow="Ventas"
+          titulo="Recordatorios"
+          descripcion="Le recordamos al cliente lo que dejó pendiente, con el precio de hoy, sin molestarlo: dentro de tu horario y con tope por cliente."
+          acciones={admin ? <SelectorDeMesSeguimiento mes={mes} actual={actual} /> : undefined}
+        />
+        {resumen ? <FranjaDelMes r={resumen} mes={mes} /> : null}
+        {config ? <ConfigSeguimientoForm config={config} /> : null}
+        {config ? <CanalesYPlantillas config={config} /> : null}
+        <section aria-labelledby="recordatorios-t" id="recordatorios" className="flex scroll-mt-4 flex-col gap-3">
+          <div>
+            <h2 id="recordatorios-t" className="font-display text-base font-semibold text-ink">
+              Recordatorios
+            </h2>
+            <p className="mt-0.5 text-sm text-muted-foreground">Los programados y los que ya terminaron. Buscá por nombre, por el número completo (con código de país) o por los últimos 4 dígitos: un pedazo del número no alcanza.</p>
+          </div>
+          <TablaSeguimientos filas={lista.items} total={lista.total} consulta={consulta} soloLectura={!admin} />
+        </section>
+      </div>
+    </PantallaDeLaPersona>
   );
 }

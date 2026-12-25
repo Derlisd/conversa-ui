@@ -5,6 +5,7 @@ import { ErrorApi } from "@/lib/api";
 import { consultaParaApi, hrefDeListado, totalDePaginas } from "@/lib/listado";
 import { leerPersonasParaSelector, leerRol, leerRuteo } from "@/lib/ruteo";
 import type { Ausencia, Pagina, PersonaOpcion } from "@/lib/ruteo-tipos";
+import { PantallaDeLaPersona } from "../../pantalla-de-la-persona";
 import { CONFIG_AUSENCIAS, RUTA_AUSENCIAS, consultaAusenciasParaApi, leerConsultaAusencias } from "./consulta";
 import { TablaAusencias } from "./tabla";
 
@@ -32,9 +33,9 @@ export default async function Ausencias({ searchParams }: { searchParams: Promis
     }
   }
   return (
-    <>
+    <PantallaDeLaPersona>
       <PageHeader eyebrow="Atención" titulo="Ausencias" descripcion="Vacaciones, licencias o días que alguien no atiende. Mientras tanto, sus clientes van a quien lo cubre." />
       <TablaAusencias lectura={lectura} consulta={consulta} personas={personas} totalPersonas={totalPersonas} />
-    </>
+    </PantallaDeLaPersona>
   );
 }

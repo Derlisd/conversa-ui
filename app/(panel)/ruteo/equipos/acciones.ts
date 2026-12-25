@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { texto, UUID, type EstadoAccion } from "@/lib/formulario";
+import { exigirPersona } from "@/lib/persona-del-panel";
 import { llamar } from "../llamar";
 
 /** Equipos de atención (ADMIN). Cada cambio se lleva a Chatwoot sin bloquear; si falla, la barrida horaria lo repara. */
@@ -20,7 +21,9 @@ function leerCampos(formData: FormData): { error: string } | { nombre: string; d
   return { nombre, descripcion, ignora: formData.get("ignora_duenio") === "on", activo: formData.get("activo") === "on", miembros: miembrosDe(formData) };
 }
 
-export async function crearEquipoAction(_previo: EstadoAccion, formData: FormData): Promise<EstadoAccion> {
+export async function crearEquipoAction(persona: string, _previo: EstadoAccion, formData: FormData): Promise<EstadoAccion> {
+  const rechazo = await exigirPersona(persona);
+  if (rechazo) return rechazo;
   const clave = texto(formData, "clave").trim();
   if (!CLAVE.test(clave)) return { error: "La clave son 2 a 24 caracteres: minúsculas, números o guión bajo, y empieza con una letra (por ejemplo, cobranzas)." };
   const c = leerCampos(formData);
@@ -31,7 +34,9 @@ export async function crearEquipoAction(_previo: EstadoAccion, formData: FormDat
   return { hecho: `Creamos el equipo ${c.nombre}.` };
 }
 
-export async function editarEquipoAction(id: string, _previo: EstadoAccion, formData: FormData): Promise<EstadoAccion> {
+export async function editarEquipoAction(persona: string, id: string, _previo: EstadoAccion, formData: FormData): Promise<EstadoAccion> {
+  const rechazo = await exigirPersona(persona);
+  if (rechazo) return rechazo;
   if (!UUID.test(id)) return { error: "Ese equipo no es válido." };
   const c = leerCampos(formData);
   if ("error" in c) return { error: c.error };
@@ -41,7 +46,9 @@ export async function editarEquipoAction(id: string, _previo: EstadoAccion, form
   return { hecho: "Guardamos el equipo." };
 }
 
-export async function eliminarEquipoAction(id: string): Promise<EstadoAccion> {
+export async function eliminarEquipoAction(persona: string, id: string): Promise<EstadoAccion> {
+  const rechazo = await exigirPersona(persona);
+  if (rechazo) return rechazo;
   if (!UUID.test(id)) return { error: "Ese equipo no es válido." };
   const r = await llamar<{ eliminado?: boolean }>("DELETE", `equipos/${id}`, undefined, "No pudimos eliminar el equipo ahora. Probá de nuevo en un momento.");
   if (!r.ok) return { error: r.error };
@@ -49,7 +56,9 @@ export async function eliminarEquipoAction(id: string): Promise<EstadoAccion> {
   return { hecho: r.datos?.eliminado === false ? "El equipo quedó inactivo y se borra de Chatwoot en la próxima limpieza." : "Eliminamos el equipo." };
 }
 
-export async function crearDesdePlantillaAction(): Promise<EstadoAccion> {
+export async function crearDesdePlantillaAction(persona: string): Promise<EstadoAccion> {
+  const rechazo = await exigirPersona(persona);
+  if (rechazo) return rechazo;
   const r = await llamar<{ rubro: string; creados: string[]; existentes: string[] }>("POST", "equipos/desde-plantilla", undefined, "No pudimos crear los equipos ahora. Probá de nuevo en un momento.");
   if (!r.ok) return { error: r.error };
   revalidatePath("/ruteo/equipos");

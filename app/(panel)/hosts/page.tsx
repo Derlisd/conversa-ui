@@ -2,6 +2,7 @@ import { connection } from "next/server";
 import { PageHeader } from "@/components/ui";
 import { formatearFecha } from "@/lib/formato";
 import { leerMisHosts } from "@/lib/panel";
+import { PantallaDeLaPersona } from "../pantalla-de-la-persona";
 import { AgregarHost } from "./agregar";
 import { ListaHosts } from "./lista";
 
@@ -16,10 +17,12 @@ export default async function Hosts() {
   await connection();
   const hosts = await leerMisHosts();
   return (
-    <div className="flex flex-col gap-5">
-      <PageHeader titulo="Hosts permitidos" descripcion="A qué destinos puede mandar Novasis Conecta en nombre de tu empresa." />
-      <ListaHosts hosts={hosts.map((h) => ({ id: h.id, host: h.host, creado: formatearFecha(h.creado_en) }))} />
-      <AgregarHost hosts={hosts.map((h) => h.host)} />
-    </div>
+    <PantallaDeLaPersona>
+      <div className="flex flex-col gap-5">
+        <PageHeader titulo="Hosts permitidos" descripcion="A qué destinos puede mandar Novasis Conecta en nombre de tu empresa." />
+        <ListaHosts hosts={hosts.map((h) => ({ id: h.id, host: h.host, creado: formatearFecha(h.creado_en) }))} />
+        <AgregarHost hosts={hosts.map((h) => h.host)} />
+      </div>
+    </PantallaDeLaPersona>
   );
 }

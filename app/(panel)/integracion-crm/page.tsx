@@ -4,6 +4,8 @@ import { PageHeader } from "@/components/ui";
 import { FormularioIntegracionCrm } from "@/componentes/formulario-integracion-crm";
 import { ErrorApi, apiFetch } from "@/lib/api";
 import { leerMiIntegracionCrm } from "@/lib/panel";
+import { leerPersona } from "@/lib/persona-del-panel";
+import { PantallaDeLaPersona } from "../pantalla-de-la-persona";
 import { guardarIntegracionCrmAction } from "./acciones";
 
 export const metadata = { title: "Integración con el CRM — Novasis Conecta" };
@@ -26,11 +28,12 @@ async function esAdministrador(): Promise<boolean> {
 
 export default async function IntegracionCrm() {
   await connection();
+  const persona = await leerPersona();
   const [datos, admin] = await Promise.all([leerMiIntegracionCrm(), esAdministrador()]);
   return (
-    <>
+    <PantallaDeLaPersona>
       <PageHeader eyebrow="Configuración" titulo="Integración con el CRM" descripcion="Qué hace Novasis Conecta con los datos de tus conversaciones: resúmenes, leads, copiloto, transcripción y validador de números." />
-      <FormularioIntegracionCrm datos={datos} guardar={guardarIntegracionCrmAction} soloLectura={!admin} />
-    </>
+      <FormularioIntegracionCrm datos={datos} guardar={guardarIntegracionCrmAction.bind(null, persona)} soloLectura={!admin} />
+    </PantallaDeLaPersona>
   );
 }

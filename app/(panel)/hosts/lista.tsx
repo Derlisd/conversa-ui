@@ -3,6 +3,7 @@
 import { Globe } from "lucide-react";
 import { Button, Card, CardContent, CLASES_TONO, DialogoConfirmar, EmptyState, Nota, cn } from "@/components/ui";
 import { ConfirmarSinJs, useHidratado } from "../confirmar-sin-js";
+import { usePersona } from "../persona";
 import { useConfirmarFila } from "../useConfirmarFila";
 import { quitarHostAction } from "./acciones";
 
@@ -20,9 +21,10 @@ const consecuenciaDe = (host: string, total: number) =>
  * del resultado de quitar (la fila desaparece, y con ella cualquier mensaje que llevara adentro) y recibe el foco.
  */
 export function ListaHosts({ hosts }: { hosts: FilaHost[] }) {
+  const persona = usePersona();
   const { region, ...c } = useConfirmarFila<FilaHost>(
     // `true` sólo donde la consecuencia dice "CUALQUIER destino": la confirmación viaja con lo que se mostró, en el render actual.
-    (id) => quitarHostAction(id, hosts.length === 1),
+    (persona, id) => quitarHostAction(persona, id, hosts.length === 1),
     "Quitaste el host de la lista.",
   );
   const hidratado = useHidratado();
@@ -60,7 +62,7 @@ export function ListaHosts({ hosts }: { hosts: FilaHost[] }) {
                       consecuencia={consecuenciaDe(h.host, hosts.length)}
                       confirmar="Sí, quitar"
                       enCurso="Quitando…"
-                      accion={quitarHostAction.bind(null, h.id, hosts.length === 1)}
+                      accion={quitarHostAction.bind(null, persona, h.id, hosts.length === 1)}
                     />
                   )}
                 </CardContent>
@@ -86,6 +88,7 @@ export function ListaHosts({ hosts }: { hosts: FilaHost[] }) {
           textoEnviando="Quitando…"
           enviando={c.enviando}
           error={c.error}
+          confirmarBloqueado={c.bloqueado}
           onConfirmar={c.confirmar}
           onCerrar={c.cerrar}
           alCerrarFoco={c.alCerrarFoco}

@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import { PageHeader } from "@/components/ui";
 import { exigirAdmin } from "@/lib/bandeja/ajustes";
-import { PantallaDeLaPersona } from "../pantalla-de-la-persona";
+import { PantallaDeLaPersona } from "../../pantalla-de-la-persona";
 import { Tarjetas } from "./tarjetas";
 
 export const metadata = { title: "Panel del cliente — Novasis Conecta" };

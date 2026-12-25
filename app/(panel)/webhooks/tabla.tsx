@@ -3,6 +3,7 @@
 import { Webhook } from "lucide-react";
 import { Button, CLASES_TONO, DataTable, DialogoConfirmar, EmptyState, Etiqueta, cn, type Columna } from "@/components/ui";
 import { ConfirmarSinJs, useHidratado } from "../confirmar-sin-js";
+import { usePersona } from "../persona";
 import { useConfirmarFila } from "../useConfirmarFila";
 import { quitarWebhookAction } from "./acciones";
 
@@ -29,6 +30,7 @@ export type FilaWebhook = {
  * (`role="status"`) que NO se va, junto con el recuento, y recibe el foco (que si no caería a `<body>`).
  */
 export function TablaWebhooks({ filas }: { filas: FilaWebhook[] }) {
+  const persona = usePersona();
   const { region, ...c } = useConfirmarFila<FilaWebhook>(quitarWebhookAction, "Quitaste el endpoint.");
   const hidratado = useHidratado();
 
@@ -61,7 +63,7 @@ export function TablaWebhooks({ filas }: { filas: FilaWebhook[] }) {
             Quitar
           </Button>
         ) : (
-          <ConfirmarSinJs etiqueta="Quitar" consecuencia={CONSECUENCIA} confirmar="Sí, quitar" enCurso="Quitando…" accion={quitarWebhookAction.bind(null, f.id)} />
+          <ConfirmarSinJs etiqueta="Quitar" consecuencia={CONSECUENCIA} confirmar="Sí, quitar" enCurso="Quitando…" accion={quitarWebhookAction.bind(null, persona, f.id)} />
         ),
     },
   ];
@@ -112,6 +114,7 @@ export function TablaWebhooks({ filas }: { filas: FilaWebhook[] }) {
           textoEnviando="Quitando…"
           enviando={c.enviando}
           error={c.error}
+          confirmarBloqueado={c.bloqueado}
           onConfirmar={c.confirmar}
           onCerrar={c.cerrar}
           alCerrarFoco={c.alCerrarFoco}

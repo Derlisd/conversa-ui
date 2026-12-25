@@ -28,9 +28,11 @@ import {
   useHidratado,
   type Columna,
 } from "@/components/ui";
+import { TextoDeError } from "@/componentes/aviso-de-accion";
 import type { ConsultaDePersonas } from "@/lib/panel";
 import type { EstadoAccion } from "@/lib/formulario";
 import { ConfirmarSinJs } from "../confirmar-sin-js";
+import { usePersona } from "../persona";
 import { useConfirmarFila } from "../useConfirmarFila";
 import { cambiarRolAction, quitarPersonaAction, restablecerContrasenaAction } from "./acciones";
 import { ROLES, TAMANIOS, etiquetaDeRol, urlDeEquipo } from "./consulta";
@@ -69,12 +71,12 @@ function Resultado({ region, resultado }: { region: (el: HTMLDivElement | null) 
 /** Cambiar el rol ANTES de hidratar: un POST real a la Server Action, con el rol de destino ya escrito en un campo oculto. */
 function CambiarRolSinJs({ fila }: { fila: FilaPersona }) {
   const destino = rolOpuesto(fila.rol);
-  const [estado, enviar] = useActionState<EstadoAccion, FormData>(cambiarRolAction.bind(null, fila.id), {});
+  const [estado, enviar] = useActionState<EstadoAccion, FormData>(cambiarRolAction.bind(null, usePersona(), fila.id), {});
   return (
     <details className="text-left whitespace-normal">
       <summary className="cursor-pointer text-sm font-medium text-ink">Cambiar rol</summary>
       <form action={enviar} className="mt-2 flex flex-col items-start gap-2">
-        {estado.error ? <Nota tono="bad">{estado.error}</Nota> : null}
+        {estado.error ? <Nota tono="bad"><TextoDeError estado={estado} /></Nota> : null}
         <input type="hidden" name="rol" value={destino} />
         <p className="text-xs text-muted-foreground">Pasa a ser {etiquetaDeRol(destino)}.</p>
         <BotonEnviar enCurso="Cambiando…">Sí, cambiar el rol</BotonEnviar>
@@ -136,6 +138,7 @@ function PaginadoSinJs({ consulta, totalPaginas }: { consulta: ConsultaDePersona
  */
 export function TablaEquipo({ filas, total, consulta }: { filas: FilaPersona[]; total: number; consulta: ConsultaDePersonas }) {
   const router = useRouter();
+  const persona = usePersona();
   const hidratado = useHidratado();
   const [navegando, navegar] = useTransition();
   const [texto, setTexto] = useState(consulta.q);
@@ -158,16 +161,16 @@ export function TablaEquipo({ filas, total, consulta }: { filas: FilaPersona[]; 
 
   const porId = (id: string) => filas.find((f) => f.id === id);
   const quitar = useConfirmarFila<FilaPersona>(quitarPersonaAction, "Quitaste a la persona.");
-  const rol = useConfirmarFila<FilaPersona>((id) => {
+  const rol = useConfirmarFila<FilaPersona>((persona, id) => {
     const f = porId(id);
     const datos = new FormData();
     datos.set("rol", f ? rolOpuesto(f.rol) : "");
-    return cambiarRolAction(id, {}, datos);
+    return cambiarRolAction(persona, id, {}, datos);
   }, "Cambiaste el rol.");
-  const clave = useConfirmarFila<FilaPersona>(async (id) => {
-    const r = await restablecerContrasenaAction(id);
+  const clave = useConfirmarFila<FilaPersona>(async (persona, id) => {
+    const r = await restablecerContrasenaAction(persona, id);
     if (r.password) setSecreto({ email: porId(id)?.email ?? "la persona", password: r.password });
-    return r.error ? { error: r.error } : { hecho: r.hecho };
+    return r.error ? { error: r.error, recargar: r.recargar } : { hecho: r.hecho };
   }, "Restablecimos la contraseña.");
 
   const totalPaginas = Math.max(1, Math.ceil(total / consulta.tamanio));
@@ -212,7 +215,7 @@ export function TablaEquipo({ filas, total, consulta }: { filas: FilaPersona[]; 
         ) : (
           <div className="flex flex-col items-start gap-2">
             <CambiarRolSinJs fila={f} />
-            <ConfirmarSinJs etiqueta="Quitar" consecuencia={CONSECUENCIA_QUITAR} confirmar="Sí, quitar" enCurso="Quitando…" accion={quitarPersonaAction.bind(null, f.id)} />
+            <ConfirmarSinJs etiqueta="Quitar" consecuencia={CONSECUENCIA_QUITAR} confirmar="Sí, quitar" enCurso="Quitando…" accion={quitarPersonaAction.bind(null, persona, f.id)} />
           </div>
         ),
     },
@@ -303,6 +306,7 @@ export function TablaEquipo({ filas, total, consulta }: { filas: FilaPersona[]; 
           textoEnviando="Quitando…"
           enviando={quitar.enviando}
           error={quitar.error}
+          confirmarBloqueado={quitar.bloqueado}
           onConfirmar={quitar.confirmar}
           onCerrar={quitar.cerrar}
           alCerrarFoco={quitar.alCerrarFoco}
@@ -318,6 +322,7 @@ export function TablaEquipo({ filas, total, consulta }: { filas: FilaPersona[]; 
           textoEnviando="Cambiando…"
           enviando={rol.enviando}
           error={rol.error}
+          confirmarBloqueado={rol.bloqueado}
           onConfirmar={rol.confirmar}
           onCerrar={rol.cerrar}
           alCerrarFoco={rol.alCerrarFoco}
@@ -334,6 +339,7 @@ export function TablaEquipo({ filas, total, consulta }: { filas: FilaPersona[]; 
           textoEnviando="Restableciendo…"
           enviando={clave.enviando}
           error={clave.error}
+          confirmarBloqueado={clave.bloqueado}
           onConfirmar={clave.confirmar}
           onCerrar={clave.cerrar}
           alCerrarFoco={clave.alCerrarFoco}

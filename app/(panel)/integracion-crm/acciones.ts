@@ -1,16 +1,16 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { ErrorApi, apiFetch } from "@/lib/api";
 import { mensajeDe400 } from "@/lib/bot-cuerpo";
 import { MENSAJE_GENERICO, armarCuerpoIntegracionCrm, type EstadoIntegracionCrm } from "@/lib/integracion-crm";
 import { irASinAccesoSi403 } from "@/lib/panel";
-import { leerSesion } from "@/lib/sesion";
+import { exigirPersona } from "@/lib/persona-del-panel";
 
 /** Guardar la integración con el CRM de MI empresa (`PUT /panel/integracion-crm`, sólo ADMIN: el AGENTE recibe 403). La empresa la pone la sesión. */
-export async function guardarIntegracionCrmAction(_previo: EstadoIntegracionCrm, formData: FormData): Promise<EstadoIntegracionCrm> {
-  if (!(await leerSesion())) redirect("/entrar");
+export async function guardarIntegracionCrmAction(persona: string, _previo: EstadoIntegracionCrm, formData: FormData): Promise<EstadoIntegracionCrm> {
+  const rechazo = await exigirPersona(persona);
+  if (rechazo) return rechazo;
   const armado = armarCuerpoIntegracionCrm(formData);
   if ("error" in armado) return { error: armado.error };
   try {

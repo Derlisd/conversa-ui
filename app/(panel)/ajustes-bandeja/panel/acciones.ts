@@ -1,8 +1,9 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { exigirAdmin, exigirPersona, type ConfigBandeja } from "@/lib/bandeja/ajustes";
+import { exigirAdmin, type ConfigBandeja } from "@/lib/bandeja/ajustes";
 import type { EstadoAccion } from "@/lib/formulario";
+import { exigirPersona } from "@/lib/persona-del-panel";
 import { escribir } from "../escribir";
 
 const PANTALLA = "/ajustes-bandeja/panel";

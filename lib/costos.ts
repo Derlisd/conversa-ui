@@ -64,6 +64,7 @@ export type AlAgotar = "DERIVAR" | "EXTRA";
 /** Qué campo de los topes falló y lo que la persona había escrito (para no devolverlo a «Sin tope»). */
 export type EstadoTopes = {
   error?: string;
+  recargar?: boolean;
   hecho?: string;
   campo?: "al_agotar" | "extra" | "clave";
   valores?: { al_agotar?: string; tope_extra_empresa?: string; tope_clave_propia_usd?: string };

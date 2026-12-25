@@ -16,7 +16,7 @@ import { leerConsultaEtiquetas } from "./etiquetas/consulta";
 import { TablaEtiquetas } from "./etiquetas/tabla";
 import { General } from "./general";
 import { Tarjetas } from "./panel/tarjetas";
-import { ProveedorPersona } from "./persona";
+import { ProveedorPersona } from "../persona";
 
 const config: ConfigBandeja = { modo: "CONECTA", visibilidad_agente: "EQUIPO", agente_puede_tomar: true, agente_puede_reasignar: false, agente_puede_devolver: true, resultado_obligatorio: false, ia_activa: true, tarjetas: [] };
 const etiquetas = <TablaEtiquetas lectura={{ items: [{ id: "e1", nombre: "Mayorista", color: "#2563eb", usos: 0 }], total: 1, pagina: 1, tamanio: 20 }} consulta={leerConsultaEtiquetas({})} />;

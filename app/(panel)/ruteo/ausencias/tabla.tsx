@@ -4,10 +4,13 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { CalendarOff } from "lucide-react";
 import { BarraListado, Button, DataTable, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogoConfirmar, EmptyState, Etiqueta, Input, Nota, type Columna } from "@/components/ui";
+import { TextoDeError } from "@/componentes/aviso-de-accion";
 import { useListado } from "@/componentes/usar-listado";
 import { formatearFecha } from "@/lib/formato";
+import type { EstadoAccion } from "@/lib/formulario";
 import { hayBusqueda, type Consulta } from "@/lib/listado";
 import type { Ausencia, Pagina, PersonaOpcion } from "@/lib/ruteo-tipos";
+import { usePersona } from "../../persona";
 import { Seleccion } from "../campos";
 import { crearAusenciaAction, editarAusenciaAction, eliminarAusenciaAction } from "./acciones";
 import { CONFIG_AUSENCIAS, RUTA_AUSENCIAS } from "./consulta";
@@ -16,10 +19,11 @@ import { FormularioAusencia } from "./formulario";
 /** `personas === null` = quien mira es un AGENTE: sólo ve lo suyo, y no tiene el filtro ni el selector de otras personas. */
 export function TablaAusencias({ lectura, consulta, personas, totalPersonas = personas?.length ?? 0 }: { lectura: Pagina<Ausencia>; consulta: Consulta; personas: PersonaOpcion[] | null; totalPersonas?: number }) {
   const router = useRouter();
+  const persona = usePersona();
   const lista = useListado({ ruta: RUTA_AUSENCIAS, consulta, total: lectura.total, config: CONFIG_AUSENCIAS });
   const [editando, setEditando] = useState<Ausencia | "nueva" | null>(null);
   const [borrando, setBorrando] = useState<Ausencia | null>(null);
-  const [errorBorrar, setErrorBorrar] = useState<string | undefined>();
+  const [errorBorrar, setErrorBorrar] = useState<EstadoAccion>({});
   const [enviando, iniciar] = useTransition();
   const activos = ["vigentes", "usuario_id", "desde", "hasta"].filter((k) => consulta.filtros[k]).length;
 
@@ -50,7 +54,7 @@ export function TablaAusencias({ lectura, consulta, personas, totalPersonas = pe
           <Button type="button" variant="outline" size="sm" aria-label={`Editar la ausencia de ${a.usuario_email}`} onClick={() => setEditando(a)}>
             Editar
           </Button>
-          <Button type="button" variant="outline" size="sm" aria-label={`Borrar la ausencia de ${a.usuario_email}`} onClick={() => { setErrorBorrar(undefined); setBorrando(a); }}>
+          <Button type="button" variant="outline" size="sm" aria-label={`Borrar la ausencia de ${a.usuario_email}`} onClick={() => { setErrorBorrar({}); setBorrando(a); }}>
             Borrar
           </Button>
         </div>
@@ -138,7 +142,7 @@ export function TablaAusencias({ lectura, consulta, personas, totalPersonas = pe
               ausencia={editando === "nueva" ? undefined : editando}
               personas={personas}
               totalPersonas={totalPersonas}
-              accion={editando === "nueva" ? crearAusenciaAction : editarAusenciaAction.bind(null, editando.id)}
+              accion={editando === "nueva" ? crearAusenciaAction.bind(null, persona) : editarAusenciaAction.bind(null, persona, editando.id)}
               alTerminar={() => setEditando(null)}
             />
           ) : null}
@@ -152,14 +156,15 @@ export function TablaAusencias({ lectura, consulta, personas, totalPersonas = pe
         textoEnviando="Borrando…"
         destructivo
         enviando={enviando}
-        error={errorBorrar}
+        error={errorBorrar.error && <TextoDeError estado={errorBorrar} />}
+        confirmarBloqueado={errorBorrar.recargar}
         onCerrar={() => setBorrando(null)}
         onConfirmar={() => {
           if (!borrando) return;
           const id = borrando.id;
           iniciar(async () => {
-            const r = await eliminarAusenciaAction(id);
-            if (r.error) setErrorBorrar(r.error);
+            const r = await eliminarAusenciaAction(persona, id);
+            if (r.error) setErrorBorrar(r);
             else setBorrando(null);
           });
         }}

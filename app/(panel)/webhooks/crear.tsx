@@ -2,7 +2,10 @@
 
 import { useActionState, useState } from "react";
 import { useAlOcultarse, BotonEnviar, Campo, CajaSecreto, Input, Nota, SeccionFormulario } from "@/components/ui";
+import { TextoDeError } from "@/componentes/aviso-de-accion";
+import { conservarLoEscrito } from "@/componentes/conservar-lo-escrito";
 import { GrupoCasillas } from "../casillas";
+import { usePersona } from "../persona";
 import { crearWebhookAction, type EstadoWebhook } from "./acciones";
 import { EVENTOS } from "./catalogo";
 
@@ -18,7 +21,7 @@ export function CrearWebhook() {
 function FormularioWebhook({ alCerrar }: { alCerrar: () => void }) {
   const [url, setUrl] = useState("");
   const [eventos, setEventos] = useState<string[]>([]);
-  const [estado, accion] = useActionState<EstadoWebhook, FormData>(crearWebhookAction, {});
+  const [estado, accion] = useActionState<EstadoWebhook, FormData>(crearWebhookAction.bind(null, usePersona()), {});
   const [visto, setVisto] = useState(estado);
   if (estado !== visto) {
     setVisto(estado);
@@ -37,11 +40,11 @@ function FormularioWebhook({ alCerrar }: { alCerrar: () => void }) {
           alCerrar={alCerrar}
         />
       ) : null}
-      <form action={accion} className="flex flex-col gap-4">
+      <form action={accion} {...conservarLoEscrito(estado.recargar)} className="flex flex-col gap-4">
         <SeccionFormulario titulo="Registrar un endpoint" descripcion="Firmamos cada envío con un secreto que se muestra una sola vez.">
           {estado.error ? (
             <div className="col-span-full">
-              <Nota tono="bad">{estado.error}</Nota>
+              <Nota tono="bad"><TextoDeError estado={estado} /></Nota>
             </div>
           ) : null}
           <Campo etiqueta="URL" id="webhook-url" ancho>

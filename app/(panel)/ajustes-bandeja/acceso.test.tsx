@@ -19,7 +19,7 @@ import { ErrorApi } from "@/lib/api";
 import Etiquetas from "./etiquetas/page";
 import General from "./page";
 import Panel from "./panel/page";
-import { PantallaDeLaPersona } from "./pantalla-de-la-persona";
+import { PantallaDeLaPersona } from "../pantalla-de-la-persona";
 import Respuestas from "./respuestas/page";
 import Resultados from "./resultados/page";
 import { SoloAdmin } from "./solo-admin";

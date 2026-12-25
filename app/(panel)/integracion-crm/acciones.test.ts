@@ -14,6 +14,9 @@ vi.mock("next/navigation", () => ({
 import { ErrorApi } from "@/lib/api";
 import { guardarIntegracionCrmAction } from "./acciones";
 
+/** Para quién se dibujó la pantalla: la persona de la sesión. */
+const YO = "e:u";
+
 const form = (campos: [string, string][]) => {
   const f = new FormData();
   for (const [k, v] of campos) f.append(k, v);
@@ -23,13 +26,13 @@ const BASE: [string, string][] = [["validador", "APLICAR"], ["inactividad_horas"
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.leerSesion.mockResolvedValue({ exp: 1 });
+  mocks.leerSesion.mockResolvedValue({ tenantId: "e", usuarioId: "u" });
 });
 
 describe("guardarIntegracionCrmAction", () => {
   it("arma el PUT completo y revalida", async () => {
     mocks.apiFetch.mockResolvedValue({});
-    const r = await guardarIntegracionCrmAction({}, form([...BASE, ["resumenes", "on"]]));
+    const r = await guardarIntegracionCrmAction(YO, {}, form([...BASE, ["resumenes", "on"]]));
     expect(r).toEqual({ guardado: true });
     const [ruta, init] = mocks.apiFetch.mock.calls[0];
     expect(ruta).toBe("/panel/integracion-crm");
@@ -39,17 +42,17 @@ describe("guardarIntegracionCrmAction", () => {
   });
   it("sin sesión vuelve a entrar", async () => {
     mocks.leerSesion.mockResolvedValue(null);
-    await expect(guardarIntegracionCrmAction({}, form(BASE))).rejects.toThrow("REDIRECT /entrar");
+    await expect(guardarIntegracionCrmAction(YO, {}, form(BASE))).rejects.toThrow("REDIRECT /entrar");
   });
   it("un rango inválido no llama a la API", async () => {
-    const r = await guardarIntegracionCrmAction({}, form([...BASE.filter(([k]) => k !== "inactividad_horas"), ["inactividad_horas", "99"]]));
+    const r = await guardarIntegracionCrmAction(YO, {}, form([...BASE.filter(([k]) => k !== "inactividad_horas"), ["inactividad_horas", "99"]]));
     expect(r.error).toContain("2 y 72");
     expect(mocks.apiFetch).not.toHaveBeenCalled();
   });
   it("403 va a /sin-acceso; 400 muestra el mensaje de la API", async () => {
     mocks.apiFetch.mockRejectedValueOnce(new ErrorApi(403, null, "/panel/integracion-crm"));
-    await expect(guardarIntegracionCrmAction({}, form(BASE))).rejects.toThrow("REDIRECT /sin-acceso");
+    await expect(guardarIntegracionCrmAction(YO, {}, form(BASE))).rejects.toThrow("REDIRECT /sin-acceso");
     mocks.apiFetch.mockRejectedValueOnce(new ErrorApi(400, { message: ["validador inválido"] }, "/panel/integracion-crm"));
-    expect((await guardarIntegracionCrmAction({}, form(BASE))).error).toBe("validador inválido");
+    expect((await guardarIntegracionCrmAction(YO, {}, form(BASE))).error).toBe("validador inválido");
   });
 });

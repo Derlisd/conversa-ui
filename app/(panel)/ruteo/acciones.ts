@@ -1,10 +1,9 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { ErrorApi, apiFetch } from "@/lib/api";
 import { texto, UUID, type EstadoAccion } from "@/lib/formulario";
-import { leerSesion } from "@/lib/sesion";
+import { exigirPersona } from "@/lib/persona-del-panel";
 import { esDia, finDelDia } from "@/lib/ruteo-fechas";
 import { textoRequisito } from "@/lib/ruteo-tipos";
 import { errorDeEquipo } from "../equipo/errores";
@@ -17,7 +16,9 @@ const ACCIONES_SLA = ["AVISAR", "AVISAR_Y_REASIGNAR", "REASIGNAR"];
 
 const marcada = (f: FormData, nombre: string) => f.get(nombre) === "on";
 
-export async function guardarConfigAction(_previo: EstadoAccion, formData: FormData): Promise<EstadoAccion> {
+export async function guardarConfigAction(persona: string, _previo: EstadoAccion, formData: FormData): Promise<EstadoAccion> {
+  const rechazo = await exigirPersona(persona);
+  if (rechazo) return rechazo;
   const memoria = numeroOpcional(formData.get("memoria_dias"));
   const sla = numeroOpcional(formData.get("sla_minutos"));
   const tope = numeroOpcional(formData.get("tope_abiertas_por_persona"));
@@ -53,8 +54,9 @@ export async function guardarConfigAction(_previo: EstadoAccion, formData: FormD
 }
 
 /** Prende el ruteo. Si falta algo, la API responde 400 con la lista `faltan`: se dice cada requisito en texto. */
-export async function activarAction(): Promise<EstadoAccion> {
-  if (!(await leerSesion())) redirect("/entrar");
+export async function activarAction(persona: string): Promise<EstadoAccion> {
+  const rechazo = await exigirPersona(persona);
+  if (rechazo) return rechazo;
   try {
     await apiFetch("/mi-empresa/ruteo/activar", { method: "POST" });
   } catch (error) {
@@ -71,21 +73,27 @@ export async function activarAction(): Promise<EstadoAccion> {
   return { hecho: "Activamos el ruteo." };
 }
 
-export async function desactivarAction(): Promise<EstadoAccion> {
+export async function desactivarAction(persona: string): Promise<EstadoAccion> {
+  const rechazo = await exigirPersona(persona);
+  if (rechazo) return rechazo;
   const r = await llamar("POST", "desactivar", undefined, "No pudimos desactivar el ruteo ahora. Probá de nuevo en un momento.");
   if (!r.ok) return { error: r.error };
   revalidatePath("/ruteo");
   return { hecho: "Desactivamos el ruteo. Las conversaciones vuelven a llegar como antes." };
 }
 
+/** `error`: la sesión ya es de otra empresa, y sus personas no son las de esta pantalla. */
+export type PersonasEncontradas = { personas: { usuario_id: string; email: string }[]; error?: string; recargar?: boolean };
+
 /** Busca personas por email en el servidor para los selectores cuando la empresa tiene más de las que caben en la lista. Sólo ADMIN. */
-export async function buscarPersonasAction(q: string): Promise<{ usuario_id: string; email: string }[]> {
-  if (!(await leerSesion())) redirect("/entrar");
+export async function buscarPersonasAction(persona: string, q: string): Promise<PersonasEncontradas> {
+  const rechazo = await exigirPersona(persona);
+  if (rechazo) return { personas: [], ...rechazo };
   const consulta = q.trim().slice(0, 100);
   try {
     const r = await apiFetch<{ items: { usuario_id: string; email: string }[] }>(`/mi-empresa/personas?pagina=1&tamanio=20&q=${encodeURIComponent(consulta)}`);
-    return r.items.map((p) => ({ usuario_id: p.usuario_id, email: p.email }));
+    return { personas: r.items.map((p) => ({ usuario_id: p.usuario_id, email: p.email })) };
   } catch {
-    return [];
+    return { personas: [] };
   }
 }

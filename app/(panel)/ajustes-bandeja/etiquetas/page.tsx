@@ -3,7 +3,7 @@ import { PageHeader } from "@/components/ui";
 import { exigirAdmin } from "@/lib/bandeja/ajustes";
 import type { Etiqueta } from "@/lib/bandeja/tipos";
 import { leerPagina } from "../consulta";
-import { PantallaDeLaPersona } from "../pantalla-de-la-persona";
+import { PantallaDeLaPersona } from "../../pantalla-de-la-persona";
 import { CONFIG_ETIQUETAS, RUTA_ETIQUETAS, leerConsultaEtiquetas } from "./consulta";
 import { TablaEtiquetas } from "./tabla";
 

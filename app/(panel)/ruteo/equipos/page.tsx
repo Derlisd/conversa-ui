@@ -4,6 +4,7 @@ import { PageHeader } from "@/components/ui";
 import { consultaParaApi, hrefDeListado, totalDePaginas } from "@/lib/listado";
 import { leerPersonasParaSelector, leerRuteo } from "@/lib/ruteo";
 import type { Equipo, Pagina } from "@/lib/ruteo-tipos";
+import { PantallaDeLaPersona } from "../../pantalla-de-la-persona";
 import { CONFIG_EQUIPOS, RUTA_EQUIPOS, leerConsultaEquipos } from "./consulta";
 import { TablaEquipos } from "./tabla";
 
@@ -18,9 +19,9 @@ export default async function Equipos({ searchParams }: { searchParams: Promise<
   if (consulta.pagina > ultima) redirect(hrefDeListado(RUTA_EQUIPOS, consulta, { pagina: ultima }, CONFIG_EQUIPOS));
   const { items: personas, total: totalPersonas } = await leerPersonasParaSelector();
   return (
-    <>
+    <PantallaDeLaPersona>
       <PageHeader eyebrow="Atención" titulo="Equipos" descripcion="Cada equipo es un área con sus personas. El bot deriva al equipo que corresponde y Chatwoot lo reparte entre sus miembros." />
       <TablaEquipos lectura={lectura} consulta={consulta} personas={personas} totalPersonas={totalPersonas} />
-    </>
+    </PantallaDeLaPersona>
   );
 }
