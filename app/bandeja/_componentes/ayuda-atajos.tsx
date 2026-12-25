@@ -12,7 +12,7 @@ export function AyudaAtajos({ abierta, onCambio }: { abierta: boolean; onCambio(
       <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-md" onCloseAutoFocus={devolverFoco}>
         <DialogHeader>
           <DialogTitle>Atajos de teclado</DialogTitle>
-          <DialogDescription>Mientras escribís no hacen nada: con Esc salís del campo. En una Mac, ⌘ K en lugar de Ctrl K.</DialogDescription>
+          <DialogDescription>Mientras escribís solo valen los que llevan Ctrl: con Esc salís del campo. En una Mac, ⌘ en lugar de Ctrl.</DialogDescription>
         </DialogHeader>
         {GRUPOS.map((grupo) => (
           <section key={grupo} aria-label={grupo}>

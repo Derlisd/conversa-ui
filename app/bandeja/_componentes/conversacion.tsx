@@ -10,11 +10,13 @@ import { useConversacion } from "@/lib/bandeja/hilo";
 import type { Nombres } from "@/lib/bandeja/nombres";
 import { usePlantillas } from "@/lib/bandeja/plantillas";
 import { useSenalEscribiendo, useSenalViendo } from "@/lib/bandeja/presencia";
-import { cambiarEntrada, useEntrada, ventanaVigente } from "@/lib/bandeja/redactor";
+import { cambiarEntrada, cerradaPorLaApi, sePuedeSugerir, useEntrada, ventanaVigente } from "@/lib/bandeja/redactor";
 import type { ConversacionViva } from "@/lib/bandeja/tiempo-real";
 import type { DetalleConversacion } from "@/lib/bandeja/tipos";
+import { useBrief } from "@/lib/bandeja/useBrief";
 import { AccionesConversacion, laAtendesVos, type IdAccion, type RefAcciones } from "./acciones";
 import type { Contexto } from "./aplicacion";
+import { FranjaBrief } from "./franja-brief";
 import { Hilo } from "./hilo";
 import { PresenciaEnHilo } from "./presencia";
 import { Redactor, type RefRedactor } from "./redactor";
@@ -60,6 +62,9 @@ function etiquetaDe({ fase, contenido }: Envio): string {
   return nota ? "Guardando" : "Enviando";
 }
 
+/** Lo que admite la API como indicación para una sugerencia. */
+const INDICACION_MAXIMA = 300;
+
 /** Una conversación abierta. Se monta con `key={id}`: nada de una (posición, avisos, pedidos en vuelo) pasa a otra. */
 export function Conversacion({ id, nombre, contexto, nombres, onCambio, onLeida, onNoDisponible, onModo, onVolver, onCliente, onIr, onDetalle, ref }: Props) {
   const { yo } = contexto;
@@ -71,7 +76,7 @@ export function Conversacion({ id, nombre, contexto, nombres, onCambio, onLeida,
   const encabezado = useRef<HTMLHeadingElement>(null);
   useImperativeHandle(
     ref,
-    () => ({ ponerAlDia, ocultar, enfocar: (modo) => redactor.current?.enfocar(modo), insertar: (texto) => redactor.current?.insertar(texto), rapidas: () => redactor.current?.rapidas(), accion: (accion) => acciones.current?.elegir(accion) }),
+    () => ({ ponerAlDia, ocultar, enfocar: (modo) => redactor.current?.enfocar(modo), insertar: (texto) => redactor.current?.insertar(texto), rapidas: () => redactor.current?.rapidas(), sugerir: (indicacion) => redactor.current?.sugerir(indicacion), accion: (accion) => acciones.current?.elegir(accion) }),
     [ponerAlDia, ocultar],
   );
 
@@ -79,7 +84,12 @@ export function Conversacion({ id, nombre, contexto, nombres, onCambio, onLeida,
   const plantillas = usePlantillas(id, !contexto.soloLectura && Boolean(capacidades?.ventana_24h || capacidades?.plantillas), detalle?.ultimo_entrante_id ?? null);
 
   const llave = `${yo}:${id}`;
-  const { envio, falloEnHilo } = useEntrada(llave);
+  const entrada = useEntrada(llave);
+  const { envio, falloEnHilo } = entrada;
+  const ventana = detalle && ventanaVigente(plantillas.ventana, detalle.ventana);
+  const puedeEscribir = Boolean(detalle?.permisos.puede_escribir) && !contexto.soloLectura;
+  const { brief, preparando, actualizar } = useBrief({ detalle, activo: puedeEscribir, refrescar });
+  const puedeUsar = puedeEscribir && sePuedeSugerir({ ...detalle!, brief }, ventana!) && !cerradaPorLaApi(entrada, detalle!.ultimo_entrante_id);
   useSenalViendo(id, Boolean(detalle) && !contexto.soloLectura);
   useSenalEscribiendo(id, llave, Boolean(detalle?.permisos.puede_responder && detalle.permisos.puede_escribir) && !contexto.soloLectura);
   const pendiente = useMemo(() => {
@@ -167,9 +177,10 @@ export function Conversacion({ id, nombre, contexto, nombres, onCambio, onLeida,
           />
         )}
       </div>
+      <FranjaBrief brief={brief} preparando={preparando} onActualizar={puedeEscribir ? actualizar : undefined} onUsar={puedeUsar ? (accion) => redactor.current?.sugerir(accion.slice(0, INDICACION_MAXIMA).trim()) : undefined} />
       <Hilo conversacion={conversacion} yo={yo} nombres={nombres} pendiente={pendiente} onVisto={(f) => setVistoHasta((v) => (v && Date.parse(v) >= Date.parse(f) ? v : f))} onLeida={() => onLeida(id)} onCambio={onCambio} />
       {!contexto.soloLectura && <PresenciaEnHilo id={id} />}
-      {detalle && !contexto.soloLectura && <Redactor key={llave} llave={llave} yo={yo} detalle={detalle} ventana={ventanaVigente(plantillas.ventana, detalle.ventana)} plantillas={plantillas} vistoHasta={vistoHasta} onEnviado={onCambio} ref={redactor} />}
+      {detalle && !contexto.soloLectura && <Redactor key={llave} llave={llave} yo={yo} detalle={detalle} ventana={ventana!} plantillas={plantillas} vistoHasta={vistoHasta} onEnviado={onCambio} ref={redactor} />}
       {(contexto.soloLectura || (!detalle && conversacion.fase === "error")) && <SinEnviar llave={llave} />}
     </div>
   );

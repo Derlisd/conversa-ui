@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** Atajos, ayuda y paleta sobre la aplicación entera: solo es falso el cliente de la API. */
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ATAJOS } from "@/lib/bandeja/atajos";
 import { leerEntrada, vaciarEntradas } from "@/lib/bandeja/redactor";
@@ -135,6 +135,18 @@ describe("atajos", () => {
     expect(leerEntrada(`${YO}:${C1}`).borrador.texto).toBe("");
   });
 
+  it("Ctrl+J pide una sugerencia desde cualquier lado, y la paleta la ofrece solo si se puede escribir", async () => {
+    await abrir();
+    await tecla("j", { ctrlKey: true });
+    expect(area()).toHaveFocus();
+    expect(escritos(`conversaciones/${C1}/borrador`)).toEqual([{}]);
+    ventanaAbierta = false;
+    cleanup();
+    await abrir(C2);
+    await tecla("k", { ctrlKey: true });
+    expect(screen.queryByRole("option", { name: /Sugerir/ })).toBeNull();
+  });
+
   it.each([
     ["e", "Resolver la conversación"],
     ["a", "Asignar la conversación"],
@@ -220,7 +232,7 @@ describe("paleta", () => {
     await tecla("k", { ctrlKey: true });
     const nombres = within(screen.getByRole("group", { name: "Esta conversación" })).getAllByRole("option").map((o) => o.firstChild!.textContent);
     // Es mía: no se ofrece tomarla.
-    expect(nombres).toEqual(["Responder", "Nota interna", "Respuestas rápidas", "Posponer", "Devolver al bot", "Etiquetar", "Resolver"]);
+    expect(nombres).toEqual(["Responder", "Nota interna", "Respuestas rápidas", "Sugerir una respuesta con IA", "Posponer", "Devolver al bot", "Etiquetar", "Resolver"]);
     await elegir(/^Resolver/);
     expect(screen.getByRole("dialog", { name: "Resolver la conversación" })).toBeInTheDocument();
   });

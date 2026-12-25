@@ -108,7 +108,7 @@ export function Hilo({ conversacion, yo, nombres, pendiente, onVisto, onLeida, o
   const pegado = useRef(true);
   const colocado = useRef(false);
   /** El primer ítem a la vista y a qué altura: si algo cambia más arriba, se lo deja donde estaba. */
-  const ancla = useRef<{ clave: string; alto: number } | null>(null);
+  const ancla = useRef<{ clave: string; alto: number; /** Dónde empezaba el hilo en la pantalla. */ borde: number } | null>(null);
   const destino = useRef<string | null>(null);
   const [lejos, setLejos] = useState(false);
   const [hayNuevos, setHayNuevos] = useState(false);
@@ -157,7 +157,7 @@ export function Hilo({ conversacion, yo, nombres, pendiente, onVisto, onLeida, o
     const nodos = [...c.querySelectorAll<HTMLElement>("[data-item]")];
     pegado.current = c.scrollHeight - c.scrollTop - c.clientHeight <= CERCA_DEL_FINAL;
     const primero = nodos.find((n) => n.offsetTop + n.offsetHeight > c.scrollTop);
-    ancla.current = primero ? { clave: primero.dataset.item!, alto: primero.offsetTop - c.scrollTop } : null;
+    ancla.current = primero ? { clave: primero.dataset.item!, alto: primero.offsetTop - c.scrollTop, borde: c.getBoundingClientRect().top } : null;
     setLejos(!pegado.current);
     if (pegado.current) setHayNuevos(false);
 
@@ -186,7 +186,8 @@ export function Hilo({ conversacion, yo, nombres, pendiente, onVisto, onLeida, o
     if (!c || !colocado.current) return;
     const nodo = ancla.current && nodoDe(c, ancla.current.clave);
     if (pegado.current) c.scrollTop = c.scrollHeight;
-    else if (nodo) c.scrollTop = nodo.offsetTop - ancla.current!.alto;
+    // Si lo que hay encima del hilo creció (la franja), tapa un poco más: lo que se leía no baja.
+    else if (nodo) c.scrollTop = nodo.offsetTop - ancla.current!.alto + c.getBoundingClientRect().top - ancla.current!.borde;
     revisar();
   }, [revisar]);
 

@@ -195,6 +195,42 @@ describe("Conversacion", () => {
     });
   });
 
+  describe("lo que preparó la IA", () => {
+    const brief = { estado: "LISTO", motivo: "Pidió una persona", nota: "", resumen: "Quiere precio.", proxima_accion: "Confirmar el precio. ".repeat(30), generado_en: "g1", desactualizado: false };
+    const pedidos = (r: string) => mocks.pedir.mock.calls.filter(([ruta]) => ruta === r);
+
+    it("el brief se pide una vez al abrir, y «Usar en la respuesta» pide un borrador con esa indicación sin escribir nada", async () => {
+      responder = (r) => {
+        if (r.endsWith("/brief")) return { brief };
+        if (r.endsWith("/borrador")) return { borrador: { uso_id: "u", texto: "Te confirmo el precio", no_verificados: [] }, motivo: null };
+        return r.endsWith("/hilo") ? vacio : detalle("i1", { brief, asignado: null });
+      };
+      render(<Conversacion key="i1" id="i1" {...props} />);
+      fireEvent.click(await screen.findByRole("button", { name: "Usar en la respuesta" }));
+      expect(await screen.findByText("Te confirmo el precio")).toBeInTheDocument();
+      expect(screen.getByRole("textbox", { name: "Mensaje para el cliente" })).toHaveValue("");
+      expect(pedidos("conversaciones/i1/brief")).toHaveLength(1);
+      expect(pedidos("conversaciones/i1/borrador")[0][1].cuerpo.indicacion).toBe(brief.proxima_accion.slice(0, 300).trim());
+    });
+
+    it("quien solo la lee, con la ventana cerrada o en solo lectura no puede usarla", async () => {
+      const casos = [
+        ["i2", { permisos: { ...permisos, puede_escribir: false, puede_responder: false } }, false],
+        ["i3", { ventana: { aplica: true, abierta: false, vence_en: null } }, false],
+        ["i4", {}, true],
+      ] as const;
+      for (const [id, extra, soloLectura] of casos) {
+        responder = (r) => (r.endsWith("/brief") ? { brief } : r.endsWith("/hilo") ? vacio : detalle(id, { brief, ...extra }));
+        const { unmount } = render(<Conversacion key={id} id={id} {...props} contexto={{ ...props.contexto, soloLectura }} />);
+        expect(await screen.findByText("Quiere precio.")).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Usar en la respuesta" })).toBeNull();
+        unmount();
+      }
+      expect(pedidos("conversaciones/i2/brief")).toHaveLength(0);
+      expect(pedidos("conversaciones/i4/brief")).toHaveLength(0);
+    });
+  });
+
   it("en solo lectura no hay redactor", async () => {
     responder = (r) => (r.endsWith("/hilo") ? vacio : detalle("a5"));
     render(<Conversacion key="a5" id="a5" {...props} contexto={{ ...props.contexto, soloLectura: true }} />);

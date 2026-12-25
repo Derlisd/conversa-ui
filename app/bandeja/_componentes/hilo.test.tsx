@@ -309,6 +309,18 @@ describe("posición", () => {
     expect(screen.queryByRole("button", { name: "Mensajes nuevos" })).toBeNull();
   });
 
+  it("si crece lo que hay encima del hilo, lo que leía queda en el mismo lugar de la pantalla", async () => {
+    let borde = 60;
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(() => new DOMRect(0, borde));
+    await montar(...diez());
+    irA(300);
+    borde = 200;
+    items = [msj("11", 0), ...items];
+    act(() => conversacion.refrescar());
+    await waitFor(() => expect(item("mensaje:11")).not.toBeNull());
+    expect(caja().scrollTop).toBe(440);
+  });
+
   it("si estoy al final, lo nuevo se ve", async () => {
     await montar(...diez());
     irA(800);

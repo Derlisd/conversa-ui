@@ -3,6 +3,7 @@
 import { PaletaComandos, type Comando } from "@/components/ui";
 import { ATAJOS, type Atajo } from "@/lib/bandeja/atajos";
 import { pedir } from "@/lib/bandeja/cliente";
+import { sePuedeSugerir } from "@/lib/bandeja/redactor";
 import type { DetalleConversacion, FilaBandeja, PaginaBandeja, Pestania, Vista } from "@/lib/bandeja/tipos";
 import { accionesDe, type IdAccion } from "./acciones";
 import { nombreDeContacto } from "./fila";
@@ -44,6 +45,7 @@ export function Paleta({ abierta, onCambio, yo, soloLectura, detalle, vistas, on
       ...(puede_responder ? [conAtajo("responder", "Responder", grupo)] : []),
       ...(puede_escribir ? [conAtajo("nota", "Nota interna", grupo)] : []),
       ...(puede_responder ? [conAtajo("rapida", "Respuestas rápidas", grupo)] : []),
+      ...(sePuedeSugerir(detalle, detalle.ventana) ? [conAtajo("sugerir", "Sugerir una respuesta con IA", grupo)] : []),
       ...accionesDe(detalle, yo).map(({ id, texto }) => ({ id: `accion-${id}`, titulo: texto, grupo, atajo: teclaDe(id), ejecutar: () => onAccion(id) })),
     ];
   };

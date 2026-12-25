@@ -268,6 +268,8 @@ function Aplicacion({ contexto }: { contexto: Contexto }) {
         return puede_responder ? c?.enfocar("respuesta") : undefined;
       case "rapida":
         return puede_responder ? c?.rapidas() : undefined;
+      case "sugerir":
+        return c?.sugerir();
       case "nota":
         return puede_escribir ? c?.enfocar("nota") : undefined;
       default:

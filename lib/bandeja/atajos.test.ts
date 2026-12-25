@@ -51,6 +51,15 @@ describe("atajoDe", () => {
     expect(tecla("t", { ctrlKey: true, code: "KeyK" })).toBeNull();
   });
 
+  it("Ctrl+J o ⌘+J pide una sugerencia también mientras se escribe, pero no con algo abierto encima ni repetida", () => {
+    expect(tecla("j", { ctrlKey: true }, "<textarea data-foco></textarea>")).toBe("sugerir");
+    expect(tecla("J", { metaKey: true })).toBe("sugerir");
+    expect(tecla("о", { ctrlKey: true, code: "KeyJ" })).toBe("sugerir");
+    expect(tecla("j", { ctrlKey: true }, '<div role="dialog"><input data-foco></div>')).toBeNull();
+    expect(tecla("j", { ctrlKey: true, repeat: true })).toBeNull();
+    expect(tecla("j", { ctrlKey: true, shiftKey: true })).toBeNull();
+  });
+
   it.each([
     "<input data-foco>",
     "<textarea data-foco></textarea>",

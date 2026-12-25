@@ -1,6 +1,6 @@
 "use client";
 
-import { Clock, Lock, Paperclip, RotateCw, SendHorizontal, Zap } from "lucide-react";
+import { Clock, Lock, Paperclip, RotateCw, SendHorizontal, Sparkles, TriangleAlert, X, Zap } from "lucide-react";
 import { useCallback, useEffect, useEffectEvent, useId, useImperativeHandle, useRef, useState, type ClipboardEvent, type KeyboardEvent, type Ref } from "react";
 import { flushSync } from "react-dom";
 import { Button, cn, DialogoConfirmar, Etiqueta, Tecla } from "@/components/ui";
@@ -8,9 +8,11 @@ import { pedir } from "@/lib/bandeja/cliente";
 import { cancelarEnvio, confirmarEnvio, descartarEnvio, enviar, reintentarEnvio, textoDeEnvio, type Contenido } from "@/lib/bandeja/envio";
 import { mensajeDeError } from "@/lib/bandeja/errores";
 import { completar, useAhora, type LecturaPlantillas } from "@/lib/bandeja/plantillas";
-import { buscarToken, cambiarBorrador, cambiarEntrada, cambiarPlantilla, hayQueConsultarVentana, leerEntrada, mencionesEn, normalizarArchivo, soltarArchivo, textoDeVentana, tiposAdmitidos, TOPES, useEntrada, validarArchivo, ventanaAbierta, type Borrador, type Token } from "@/lib/bandeja/redactor";
+import { buscarToken, cambiarBorrador, cambiarEntrada, cambiarPlantilla, cerradaPorLaApi, hayQueConsultarVentana, leerEntrada, mencionesEn, normalizarArchivo, sePuedeSugerir, soltarArchivo, textoDeVentana, tiposAdmitidos, TOPES, useEntrada, validarArchivo, ventanaAbierta, type Borrador, type Token } from "@/lib/bandeja/redactor";
 import type { DetalleConversacion, MensajeEnviado, Plantilla, Ventana } from "@/lib/bandeja/tipos";
+import { IA_APAGADA, useBorrador } from "@/lib/bandeja/useBorrador";
 import { formatearNumero } from "@/lib/formato";
+import { laAtendesVos } from "./acciones";
 import { AvisoSesion } from "./aviso-sesion";
 import { useSoltarArchivos, VistaArchivo } from "./archivos";
 import { nombreDeContacto } from "./fila";
@@ -19,7 +21,7 @@ import { SinEnviar, TextoSinEnviar } from "./sin-enviar";
 import { idDeOpcion, Sugerencias, useSugerencias, type Sugerencia } from "./sugerencias";
 
 type Modo = Borrador["modo"];
-export type RefRedactor = { enfocar(modo?: Modo): void; insertar(texto: string): void; /** Al campo del cliente, con las respuestas rápidas abiertas. */ rapidas(): void };
+export type RefRedactor = { enfocar(modo?: Modo): void; insertar(texto: string): void; /** Al campo del cliente, con las respuestas rápidas abiertas. */ rapidas(): void; /** Pide una respuesta a la IA. No escribe ni manda nada. */ sugerir(indicacion?: string): void };
 
 type Props = {
   /** La persona y la conversación: de quién es el borrador. */
@@ -54,7 +56,8 @@ function motivoSinRespuesta({ estado, permisos, asignado }: DetalleConversacion,
 
 /** Donde se escribe: al cliente o, con otro color y en otro campo, una nota para el equipo. Se monta con `key={llave}`. */
 export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, onEnviado, ref }: Props) {
-  const { borrador, plantilla, envio, aviso, validacion, cerradaCon } = useEntrada(llave);
+  const entrada = useEntrada(llave);
+  const { borrador, plantilla, envio, aviso, validacion, porRevisar } = entrada;
   const { capacidades } = detalle.canal;
   const { puede_responder: puedeResponder, puede_escribir: puedeAnotar } = detalle.permisos;
   const modo: Modo = borrador.modo === "nota" || !puedeResponder ? "nota" : "respuesta";
@@ -62,7 +65,7 @@ export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, 
 
   // La API manda: si dijo que está cerrada, lo está hasta que el cliente vuelva a escribir.
   const ahora = useAhora(ventana.vence_en);
-  const cerradaPorApi = cerradaCon !== undefined && cerradaCon === detalle.ultimo_entrante_id;
+  const cerradaPorApi = cerradaPorLaApi(entrada, detalle.ultimo_entrante_id);
   const cerrada = cerradaPorApi || !ventanaAbierta(ventana);
   // La cuenta llegó a cero: se le pregunta a la API antes de bloquear nada (y de nuevo cada minuto, mientras diga que sigue abierta).
   const consultar = !cerrada && hayQueConsultarVentana(ventana, ahora);
@@ -74,6 +77,17 @@ export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, 
   /** Texto libre: siempre en una nota; al cliente, con la ventana abierta. */
   const libre = modo === "nota" || !cerrada;
   const valor = borrador[campo];
+  const conIa = sePuedeSugerir(detalle, ventana) && !cerrada;
+  const ia = useBorrador({
+    llave,
+    conversacionId: detalle.id,
+    vacio: !borrador.texto && !borrador.archivo,
+    activo: conIa && modo === "respuesta",
+    mia: laAtendesVos(detalle, yo) && detalle.ultimo_mensaje?.direccion !== "SALIENTE",
+    ultimoEntrante: detalle.ultimo_entrante_id,
+    ultimoMensaje: detalle.ultimo_mensaje_en,
+  });
+  const { sugerencia } = ia;
 
   const caja = useRef<HTMLDivElement>(null);
   const area = useRef<HTMLTextAreaElement>(null);
@@ -81,6 +95,7 @@ export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, 
   const usada = useRef<HTMLTextAreaElement>(null);
   const elegirArchivo = useRef<HTMLInputElement>(null);
   const idLista = useId();
+  const idPrevia = useId();
   const [cursor, setCursor] = useState(0);
   const [activa, setActiva] = useState(0);
   /** El «/» o «@» que se descartó con Escape. */
@@ -150,7 +165,29 @@ export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, 
     puesto.current = { antes: a.value, con: con + despues, cursor: antes.length };
     escribir({ texto: con + despues }, con.length);
   }
-  useImperativeHandle(ref, () => ({ enfocar, insertar, rapidas }));
+
+  function sugerir(indicacion?: string) {
+    if (!puedeResponder || !puedeAnotar) return;
+    if (cerrada) return avisar("Pasaron más de 24 horas desde el último mensaje del cliente: la IA no puede sugerir una respuesta, solo se puede mandar una plantilla.");
+    if (!conIa || ia.apagada) return avisar(IA_APAGADA);
+    // En un teléfono, enfocar levanta el teclado y taparía la sugerencia.
+    if (esTactil()) cambiarBorrador(llave, { modo: "respuesta" });
+    else enfocar("respuesta");
+    if (borrador.texto || borrador.archivo) return avisar("Ya hay un mensaje escrito: envialo o borralo para pedir una sugerencia.");
+    ia.pedir(indicacion);
+  }
+  function aceptarSugerencia() {
+    const texto = ia.aceptar();
+    if (!texto) return;
+    if (!esTactil()) return escribir({ texto }, texto.length);
+    cambiarBorrador(llave, { texto });
+    setCursor(texto.length);
+  }
+  function descartarSugerencia() {
+    ia.descartar();
+    if (!esTactil()) area.current?.focus();
+  }
+  useImperativeHandle(ref, () => ({ enfocar, insertar, rapidas, sugerir }));
 
   /** Abre las sugerencias sin teclado físico: escribe el «/» o el «@» donde está el cursor. */
   function abrirSugerencias(signo: "/" | "@") {
@@ -210,6 +247,8 @@ export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, 
       contenido = b.archivo ? { clase: "adjunto", archivo: b.archivo, texto: b.texto } : { clase: "texto", texto: b.texto };
     }
     enviar({ ...comun, contenido, clave: modo === "nota" ? null : b.clave });
+    // Ya se le contestó: la sugerencia no reaparece en el campo que quedó vacío.
+    if (modo === "respuesta") ia.descartar();
     setCursor(0);
     area.current?.focus();
   }
@@ -279,6 +318,12 @@ export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, 
     // Enter que elige una letra o un ideograma en un teclado de composición no es «enviar».
     if (e.nativeEvent.isComposing || e.keyCode === 229) return;
     if (teclaDeLista(e)) return e.preventDefault();
+    // Escribiendo una nota no se salta a escribirle al cliente.
+    if (modo === "nota" && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "j") return e.preventDefault();
+    if (sugerencia && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey && (e.key === "Tab" || e.key === "Escape")) {
+      e.preventDefault();
+      return e.key === "Tab" ? aceptarSugerencia() : descartarSugerencia();
+    }
     if (e.key === "Escape") return e.currentTarget.blur();
     if (e.key !== "Enter" || e.shiftKey || e.altKey) return;
     if (esTactil() && !e.ctrlKey && !e.metaKey) return;
@@ -302,6 +347,7 @@ export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, 
   const fallo = envio?.fase === "fallo";
   const enviando = envio?.fase === "enviando";
   const sinNada = esNota ? !largo : !largo && !borrador.archivo;
+  const datosPorRevisar = esNota ? [] : (sugerencia?.no_verificados ?? (porRevisar && porRevisar.texto === borrador.texto ? porRevisar.datos : []));
   const enRevision = envio?.fase === "incierto";
   // Lo que falló puede no estar a la vista (otro campo, o la ventana cambió): se dice qué es.
   const fallido = envio ? (fallo ? envio : undefined) : aviso?.fallido;
@@ -347,6 +393,11 @@ export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, 
             </Button>
           )}
         </div>
+      )}
+      {conIa && !esNota && ia.error && (
+        <p role="alert" className="mb-2 rounded-xl bg-warn-soft px-3 py-2 text-sm text-warn-ink">
+          {ia.error}
+        </p>
       )}
       <div
         className={cn(
@@ -409,31 +460,49 @@ export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, 
         )}
         {libre && (
           <>
-            <textarea
-              // Un campo por destinatario: ni «deshacer» ni una tecla de más pasan de la nota al cliente.
-              key={modo}
-              ref={area}
-              rows={2}
-              value={valor}
-              aria-label={esNota ? "Nota interna" : "Mensaje para el cliente"}
-              aria-autocomplete="list"
-              aria-controls={token ? idLista : undefined}
-              aria-activedescendant={token && items.length ? idDeOpcion(idLista, items[elegida]) : undefined}
-              placeholder={esNota ? "Escribí una nota para tu equipo" : borrador.archivo ? "Agregá un texto, si querés" : "Escribí un mensaje"}
-              onChange={(e) => {
-                setCursor(e.target.selectionStart);
-                setActiva(0);
-                cambiarBorrador(llave, { [campo]: e.target.value, modo });
-              }}
-              onFocus={(e) => {
-                usada.current = e.currentTarget;
-              }}
-              onSelect={(e) => setCursor(e.currentTarget.selectionStart)}
-              onKeyDown={alTeclear}
-              onPaste={alPegar}
-              className="field-sizing-content max-h-[min(14rem,35dvh)] min-h-16 pointer-coarse:min-h-11 w-full resize-none bg-transparent px-3 py-2 text-sm leading-relaxed outline-none placeholder:text-muted-foreground pointer-coarse:text-base"
-            />
-            <div className="flex items-center gap-1 px-2 pb-2">
+            <div className="grid">
+              <textarea
+                // Un campo por destinatario: ni «deshacer» ni una tecla de más pasan de la nota al cliente.
+                key={modo}
+                ref={area}
+                rows={2}
+                value={valor}
+                aria-label={esNota ? "Nota interna" : "Mensaje para el cliente"}
+                aria-autocomplete="list"
+                aria-describedby={sugerencia ? idPrevia : undefined}
+                aria-controls={token ? idLista : undefined}
+                aria-activedescendant={token && items.length ? idDeOpcion(idLista, items[elegida]) : undefined}
+                placeholder={sugerencia ? undefined : esNota ? "Escribí una nota para tu equipo" : borrador.archivo ? "Agregá un texto, si querés" : "Escribí un mensaje"}
+                onChange={(e) => {
+                  setCursor(e.target.selectionStart);
+                  setActiva(0);
+                  cambiarBorrador(llave, { [campo]: e.target.value, modo });
+                }}
+                onFocus={(e) => {
+                  usada.current = e.currentTarget;
+                }}
+                onSelect={(e) => setCursor(e.currentTarget.selectionStart)}
+                onKeyDown={alTeclear}
+                onPaste={alPegar}
+                className="col-start-1 row-start-1 field-sizing-content max-h-[min(14rem,35dvh)] min-h-16 pointer-coarse:min-h-11 w-full resize-none bg-transparent px-3 py-2 text-sm leading-relaxed outline-none placeholder:text-muted-foreground pointer-coarse:text-base"
+              />
+              {sugerencia && (
+                // Encima del campo, no adentro: hasta aceptarla no hay nada escrito.
+                <div id={idPrevia} onClick={() => area.current?.focus()} className="col-start-1 row-start-1 max-h-[min(14rem,35dvh)] cursor-text overflow-y-auto overscroll-contain px-3 py-2 text-sm leading-relaxed wrap-anywhere whitespace-pre-wrap text-muted-foreground pointer-coarse:text-base">
+                  {sugerencia.texto}
+                </div>
+              )}
+            </div>
+            {datosPorRevisar.length > 0 && (
+              <p className="flex items-start gap-1.5 px-3 pb-2 text-xs font-medium text-warn-ink">
+                <TriangleAlert aria-hidden className="mt-px size-3.5 shrink-0" />
+                <span className="min-w-0 wrap-anywhere">Revisá antes de enviar: {datosPorRevisar.join(", ")}</span>
+              </p>
+            )}
+            <p role="status" className="sr-only">
+              {sugerencia ? "Hay una respuesta sugerida por la IA. Tab la usa, Escape la descarta." : ia.pidiendo ? "Preparando una sugerencia" : ""}
+            </p>
+            <div className="flex flex-wrap items-center gap-1 px-2 pb-2 @lg:flex-nowrap">
               {!esNota && capacidades.adjuntos && (
                 <>
                   <input
@@ -455,13 +524,39 @@ export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, 
               <Button type="button" variant="ghost" size="icon-sm" aria-label={esNota ? "Mencionar a una persona" : "Respuestas rápidas"} onMouseDown={(e) => e.preventDefault()} onClick={() => abrirSugerencias(esNota ? "@" : "/")}>
                 {esNota ? <span aria-hidden>@</span> : <Zap aria-hidden />}
               </Button>
-              <p className="min-w-0 flex-1 truncate px-1 text-xs text-muted-foreground">
+              {!esNota && conIa && !ia.apagada && (
+                <Button type="button" variant="ghost" size="icon-sm" aria-label={sugerencia ? "Sugerir otra respuesta" : "Sugerir respuesta"} aria-busy={ia.pidiendo} onMouseDown={(e) => e.preventDefault()} onClick={() => sugerir()} className="text-primary hover:text-primary">
+                  <Sparkles aria-hidden className={cn(ia.pidiendo && "motion-safe:animate-pulse")} />
+                </Button>
+              )}
+              {sugerencia && (
+                // Donde no entra al lado de los botones, va en su propia línea, arriba.
+                <div className="order-first flex basis-full items-center gap-1 pl-1 @lg:order-none @lg:basis-0 @lg:grow">
+                  <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">Sugerencia de IA</span>
+                  <Button type="button" variant="ghost" size="sm" onMouseDown={(e) => e.preventDefault()} onClick={descartarSugerencia} aria-label="Descartar la sugerencia" className="text-muted-foreground">
+                    <X aria-hidden />
+                    <span className="@lg:hidden @2xl:inline">Descartar</span>
+                  </Button>
+                  <Button type="button" variant="outline" size="sm" onMouseDown={(e) => e.preventDefault()} onClick={aceptarSugerencia} aria-label="Usar la sugerencia">
+                    Usar
+                    <Tecla className="pointer-coarse:hidden">Tab</Tecla>
+                  </Button>
+                </div>
+              )}
+              <p className={cn("min-w-0 flex-1 truncate px-1 text-xs text-muted-foreground", sugerencia && "@lg:hidden")}>
                 {largo > tope * 0.9 ? (
                   <span className={cn(largo > tope && "font-semibold text-bad-ink")}>
                     {formatearNumero(largo)} de {formatearNumero(tope)}
                   </span>
                 ) : esNota ? (
                   "Solo la ve tu equipo"
+                ) : ia.pidiendo ? (
+                  !sugerencia && (
+                    <>
+                      {/* Sin puntos suspensivos donde es angosto: ahí Chrome deja una marca al borrar el texto. */}
+                      Preparando<span className="hidden @md:inline"> una sugerencia…</span>
+                    </>
+                  )
                 ) : (
                   <span className="pointer-coarse:hidden">
                     <span className="hidden @lg:inline">

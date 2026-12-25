@@ -1,0 +1,144 @@
+"use client";
+
+import { ChevronDown, RotateCw, Sparkles } from "lucide-react";
+import { useId, useSyncExternalStore } from "react";
+import { Button, cn, Etiqueta, Skeleton } from "@/components/ui";
+import { personaActual } from "@/lib/bandeja/persona";
+import type { BriefPublico } from "@/lib/bandeja/tipos";
+
+/** Cómo la dejó cada persona. Solo la preferencia: nada de la conversación se guarda en el navegador. */
+const clave = () => ["bandeja:franja", personaActual()].filter(Boolean).join(":");
+const oyentes = new Set<() => void>();
+/** Con el almacenamiento bloqueado vale hasta recargar. */
+let sinGuardar: boolean | null = null;
+
+function leerPlegada(): boolean {
+  try {
+    const v = localStorage.getItem(clave());
+    if (v) return v === "plegada";
+  } catch {
+    if (sinGuardar !== null) return sinGuardar;
+  }
+  // En el celular taparía media conversación.
+  return window.matchMedia?.("(max-width: 47.99rem)").matches ?? false;
+}
+function plegar(plegada: boolean) {
+  sinGuardar = plegada;
+  try {
+    localStorage.setItem(clave(), plegada ? "plegada" : "abierta");
+  } catch {
+    // Queda en `sinGuardar`.
+  }
+  oyentes.forEach((f) => f());
+}
+function suscribir(f: () => void) {
+  oyentes.add(f);
+  return () => {
+    oyentes.delete(f);
+  };
+}
+
+type Props = {
+  brief: BriefPublico | null;
+  /** Hay uno en camino. */
+  preparando: boolean;
+  onActualizar?(): void;
+  /** Pedir una respuesta con esta indicación. Sin esto no se ofrece. */
+  onUsar?(accion: string): void;
+};
+
+/** «Lo que tenés que saber»: qué quiere el cliente y qué hacer ahora. Plegada, en una línea. */
+export function FranjaBrief({ brief, preparando, onActualizar, onUsar }: Props) {
+  const plegada = useSyncExternalStore(suscribir, leerPlegada, () => true);
+  const id = useId();
+  if (!brief) return null;
+
+  const { motivo, nota, resumen, proxima_accion: accion, desactualizado } = brief;
+  const deIa = Boolean(resumen || accion);
+  const enUnaLinea = accion ?? resumen ?? motivo;
+  const usar = accion && onUsar && (
+    <Button type="button" size="sm" variant={plegada ? "ghost" : "default"} className={cn("h-7", plegada && "hidden text-primary hover:text-primary @2xl:inline-flex")} onClick={() => onUsar(accion)}>
+      Usar en la respuesta
+    </Button>
+  );
+
+  return (
+    <section aria-label="Lo que tenés que saber" className="shrink-0 border-b border-primary/20 bg-primary/5 text-sm">
+      <div className="flex items-center @3xl/marco:pr-3">
+        <button
+          type="button"
+          aria-expanded={!plegada}
+          aria-controls={id}
+          onClick={() => plegar(!plegada)}
+          className="flex min-h-9 min-w-0 flex-1 items-center gap-2 px-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-inset @3xl/marco:px-4 pointer-coarse:min-h-11"
+        >
+          {deIa && <Sparkles aria-hidden className="size-4 shrink-0 text-primary" />}
+          {plegada ? (
+            <>
+              <span className="sr-only">Lo que tenés que saber{deIa && ", escrito por IA"}. </span>
+              {/* En lo angosto, dos renglones en el mismo alto: la próxima acción se tiene que poder leer sin abrir. */}
+              <span className="line-clamp-2 min-w-0 flex-1 leading-snug wrap-anywhere @md:line-clamp-1">
+                <span className="text-muted-foreground">{accion ? "Próxima acción: " : resumen ? "" : "Motivo: "}</span>
+                <span className="font-medium">{enUnaLinea}</span>
+                {preparando && !desactualizado && <span className="block text-xs text-muted-foreground @md:hidden">Preparando el resumen…</span>}
+              </span>
+              {preparando && <span className="hidden shrink-0 text-xs text-muted-foreground @md:inline">{desactualizado ? "Actualizando…" : "Preparando el resumen…"}</span>}
+              {desactualizado && <RotateCw aria-hidden className={cn("size-3.5 shrink-0 @md:hidden", preparando ? "text-muted-foreground" : "text-warn-ink")} />}
+              {desactualizado && !preparando && (
+                <Etiqueta tono="warn" className="sr-only shrink-0 @md:not-sr-only @md:px-2 @md:py-0.5">
+                  Hay mensajes nuevos
+                </Etiqueta>
+              )}
+            </>
+          ) : (
+            <span className="flex min-w-0 flex-1 items-center gap-2">
+              <span className="truncate text-xs font-semibold text-primary">Lo que tenés que saber</span>
+              {deIa && <Etiqueta tono="marca">Escrito por IA</Etiqueta>}
+            </span>
+          )}
+          <ChevronDown aria-hidden className={cn("size-4 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none", !plegada && "rotate-180")} />
+        </button>
+        {plegada && usar}
+      </div>
+      {!plegada && (
+        <div id={id} className="flex max-h-[min(15rem,38dvh)] flex-col gap-2 overflow-y-auto overscroll-contain px-3 pb-2.5 @3xl/marco:px-4">
+          {resumen && <p className="leading-relaxed wrap-anywhere">{resumen}</p>}
+          {brief.estado === "PENDIENTE" && preparando && (
+            <div role="status" className="flex flex-col gap-2 py-1">
+              <p className="text-xs text-muted-foreground">Preparando el resumen…</p>
+              <Skeleton className="h-3 w-4/5 motion-reduce:animate-none" />
+              <Skeleton className="h-3 w-3/5 motion-reduce:animate-none" />
+            </div>
+          )}
+          {accion && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+              <p className="min-w-0 flex-1 basis-56 leading-relaxed wrap-anywhere">
+                <span className="text-muted-foreground">Próxima acción: </span>
+                <span className="font-semibold">{accion}</span>
+              </p>
+              {usar}
+            </div>
+          )}
+          {desactualizado && (
+            <p role="status" className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+              {preparando ? "Hay mensajes nuevos: actualizando…" : "Hay mensajes nuevos que este resumen no leyó."}
+              {!preparando && onActualizar && (
+                <Button type="button" variant="ghost" size="xs" className="text-primary hover:text-primary pointer-coarse:h-9" onClick={onActualizar}>
+                  <RotateCw aria-hidden />
+                  Actualizar
+                </Button>
+              )}
+            </p>
+          )}
+          <div className={cn("flex flex-col gap-0.5 leading-relaxed wrap-anywhere", deIa && "border-t border-primary/15 pt-2 text-xs text-muted-foreground")}>
+            <p>
+              <span className={cn(!deIa && "text-muted-foreground")}>Motivo: </span>
+              {motivo}
+            </p>
+            {nota?.trim() && <p className="whitespace-pre-line">{nota}</p>}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
