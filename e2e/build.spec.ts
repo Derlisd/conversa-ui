@@ -58,6 +58,7 @@ const PANTALLAS: { ruta: string; identidad: string[] }[] = [
   { ruta: "/empresas/:id/editar", identidad: ["Editar empresa — Novasis Conecta"] },
   { ruta: "/empresas/:id/canales", identidad: ["Canales", "Dar de alta un canal"] },
   { ruta: "/empresas/:id/canales/nuevo", identidad: ["Dar de alta un canal — Novasis Conecta"] },
+  { ruta: "/empresas/:id/canales/redes", identidad: ["Conectar Instagram y Facebook — Novasis Conecta"] },
   { ruta: "/empresas/:id/entregas", identidad: ["cada hilo tiene su propia escala"] },
   { ruta: "/empresas/:id/webhooks", identidad: ["Ver entregas", "desactiva el endpoint y cancela sus entregas pendientes y rendidas"] },
   { ruta: "/empresas/:id/personas", identidad: ["Dar de alta una persona"] },
