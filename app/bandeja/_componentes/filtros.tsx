@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronDown, ListFilter, X } from "lucide-react";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type KeyboardEvent, type ReactNode, type WheelEvent } from "react";
 import { Button, Hoja, Input, Label, Switch } from "@/components/ui";
 import { pedir } from "@/lib/bandeja/cliente";
 import type { CanalBandeja, Equipo, EstadoConversacion, FiltrosBandeja, Paginado, Persona } from "@/lib/bandeja/tipos";
@@ -92,6 +92,34 @@ export function describir(f: FiltrosBandeja, nombres: Nombres): FiltroActivo[] {
   return lista;
 }
 
+/** Izquierda y derecha entre los botones de la línea (con Tab también se llega: el navegador desliza hasta el enfocado). */
+function conFlechas(e: KeyboardEvent<HTMLDivElement>) {
+  if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+  const botones = [...e.currentTarget.querySelectorAll("button")];
+  const siguiente = botones[botones.indexOf(e.target as HTMLButtonElement) + (e.key === "ArrowRight" ? 1 : -1)];
+  if (!siguiente) return;
+  e.preventDefault();
+  siguiente.focus();
+}
+
+/** Una sola línea que se desliza, para que entren más conversaciones. La rueda del ratón también la mueve. */
+function Linea({ nombre, children }: { nombre: string; children: ReactNode }) {
+  return (
+    <div
+      role="group"
+      aria-label={nombre}
+      onKeyDown={conFlechas}
+      // Con Tab o flechas el enfocado queda entero a la vista (uno que apenas asoma no se desliza solo).
+      onFocus={(e) => e.target.scrollIntoView?.({ block: "nearest", inline: "nearest" })}
+      onWheel={(e: WheelEvent<HTMLDivElement>) => (e.currentTarget.scrollLeft += e.deltaY)}
+      // El margen interior deja ver el contorno del foco, que el desplazamiento recortaría.
+      className="flex scroll-px-3 items-center gap-1 overflow-x-auto px-3 py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+    >
+      {children}
+    </div>
+  );
+}
+
 type ActivosProps = {
   filtros: FiltrosBandeja;
   nombres: Nombres;
@@ -106,25 +134,25 @@ type ActivosProps = {
 export function FiltrosActivos({ filtros, nombres, onCambio, vista, onSoltarVista, onLimpiar }: ActivosProps) {
   const pastillas = describir(filtros, nombres).filter((a) => !a.rapido);
   return (
-    <div className="flex shrink-0 flex-col gap-1.5 border-b border-line px-3 py-2">
-      <div role="group" aria-label="Filtros rápidos" className="flex flex-wrap gap-1">
+    <div className="flex shrink-0 flex-col gap-0.5 border-b border-line py-1.5">
+      <Linea nombre="Filtros rápidos">
         {RAPIDOS.map(({ nombre, campo, valor }) => (
           <Pulsador key={campo} apretado={filtros[campo] === valor} onClick={() => onCambio(alternar(filtros, campo, valor))} className="gap-0.5 px-2 text-[11px]">
             {nombre}
             {filtros[campo] === valor && <X aria-hidden className="size-3" />}
           </Pulsador>
         ))}
-      </div>
+      </Linea>
       {(pastillas.length > 0 || vista) && (
-        <div role="group" aria-label="Filtros activos" className="flex flex-wrap items-center gap-1">
+        <Linea nombre="Filtros activos">
           {vista && <Pastilla texto={`Vista: ${vista}`} onQuitar={onSoltarVista} />}
           {pastillas.map((p) => (
             <Pastilla key={p.texto} texto={p.texto} onQuitar={() => onCambio(p.sin)} />
           ))}
-          <button type="button" onClick={onLimpiar} className="rounded px-1 text-[11px] font-semibold text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-primary/40">
+          <button type="button" onClick={onLimpiar} className="shrink-0 rounded px-1 text-[11px] whitespace-nowrap font-semibold text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-primary/40">
             Limpiar todo
           </button>
-        </div>
+        </Linea>
       )}
     </div>
   );
@@ -132,7 +160,7 @@ export function FiltrosActivos({ filtros, nombres, onCambio, vista, onSoltarVist
 
 function Pastilla({ texto, onQuitar }: { texto: string; onQuitar(): void }) {
   return (
-    <span className="inline-flex max-w-full items-center gap-0.5 rounded-full bg-muted py-0.5 pr-0.5 pl-2 text-[11px] font-medium">
+    <span className="inline-flex max-w-56 shrink-0 items-center gap-0.5 rounded-full bg-muted py-0.5 pr-0.5 pl-2 text-[11px] font-medium">
       <span className="truncate">{texto}</span>
       <button
         type="button"

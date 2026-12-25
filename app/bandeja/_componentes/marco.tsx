@@ -13,6 +13,8 @@ type Props = {
   hilo: ReactNode;
   /** El panel del cliente; sin él no hay columna ni botón «Cliente». */
   panel?: ReactNode;
+  /** Al cambiar (también tras guardar una nueva), el cajón de las vistas se cierra. */
+  vistaElegida?: string | null;
   /** Hay una conversación abierta. */
   abierta: boolean;
   onVolver(): void;
@@ -23,8 +25,13 @@ type Props = {
  * desde 64rem, además la navegación; desde 80rem, además el panel fijo (antes va en un cajón con «Cliente»).
  * Cada columna desliza por dentro: la página nunca.
  */
-export function MarcoBandeja({ cabecera, aviso, navegacion, lista, hilo, panel, abierta, onVolver }: Props) {
+export function MarcoBandeja({ cabecera, aviso, navegacion, lista, hilo, panel, vistaElegida, abierta, onVolver }: Props) {
   const [vistas, setVistas] = useState(false);
+  const [vistaVista, setVistaVista] = useState(vistaElegida);
+  if (vistaElegida !== vistaVista) {
+    setVistaVista(vistaElegida);
+    if (vistaElegida) setVistas(false);
+  }
   const [cliente, setCliente] = useState(false);
   const hayPanel = abierta && Boolean(panel);
   const raiz = useRef<HTMLDivElement>(null);

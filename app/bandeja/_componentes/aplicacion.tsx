@@ -14,7 +14,7 @@ import { FiltrosActivos, PanelFiltros, useNombres } from "./filtros";
 import { Lista } from "./lista";
 import { MarcoBandeja } from "./marco";
 import { NavegacionBandeja } from "./navegacion-bandeja";
-import { useVistas, VistasGuardadas } from "./vistas";
+import { filtrosDe, pestaniaDe, useVistas, VistasGuardadas } from "./vistas";
 
 export type Contexto = { yo: string; rol: RolUsuario; soloLectura: boolean };
 
@@ -68,16 +68,17 @@ function limpiar() {
 /** Los filtros puestos a mano. La vista sigue aplicada mientras no se le cambie ni quite ninguno de los suyos. */
 function filtrar(filtros: FiltrosBandeja, vista: Vista | undefined) {
   const e = urlActual();
-  const respetada = Object.entries(vista?.filtros ?? {}).every(([campo, v]) => JSON.stringify(filtros[campo as keyof FiltrosBandeja]) === JSON.stringify(v));
+  const respetada = Object.entries(filtrosDe(vista)).every(([campo, v]) => JSON.stringify(filtros[campo as keyof FiltrosBandeja]) === JSON.stringify(v));
   reemplazar({ ...e, vista: respetada ? e.vista : null, filtros });
 }
 
-/** Una vista vale para todas las conversaciones: se abre en «Todas», o en «Cerradas» si solo mira esas. */
+/** Abre la vista en su pestaña, con sus filtros. */
 function elegirVista(vista: Vista | null) {
   const e = urlActual();
   if (!vista) return reemplazar({ ...e, vista: null });
-  const pestania: Pestania = vista.filtros.estado?.join() === "CERRADA" ? "cerradas" : "todas";
-  reemplazar({ ...e, pestania, vista: vista.id, orden: vista.orden_lista, filtros: {} });
+  const pestania = pestaniaDe(vista);
+  const orden = pestania === "cerradas" && vista.orden_lista === "prioridad" ? "recientes" : vista.orden_lista;
+  reemplazar({ ...e, pestania, orden, vista: vista.id, filtros: {} });
 }
 
 export function AplicacionBandeja({ contexto }: { contexto: Contexto }) {
@@ -138,7 +139,7 @@ export function AplicacionBandeja({ contexto }: { contexto: Contexto }) {
   const vistas = useVistas();
   const vista = vistas.vistas?.find((v) => v.id === url.vista);
   // Lo mismo que aplica la API: los filtros de la vista más los de la URL, que ganan.
-  const filtros = { ...vista?.filtros, ...url.filtros };
+  const filtros = { ...filtrosDe(vista), ...url.filtros };
   const nombres = useNombres(filtros);
   const alFiltrar = (f: FiltrosBandeja) => filtrar(f, vista);
   const alElegirVista = (v: Vista | null) => {
@@ -151,6 +152,7 @@ export function AplicacionBandeja({ contexto }: { contexto: Contexto }) {
 
   return (
     <MarcoBandeja
+      vistaElegida={url.vista}
       abierta={url.conversacion !== null}
       onVolver={volver}
       cabecera={

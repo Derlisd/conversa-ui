@@ -238,6 +238,8 @@ describe("acciones", () => {
     expect(enviados).toHaveLength(1);
     await act(async () => contestar(new ErrorBandeja(0, null, "")));
     expect(dialogo.getByText("Sin conexión. Probá de nuevo.")).toBeInTheDocument();
+    // El cambio pudo haberse aplicado igual: la lista se relee.
+    await waitFor(() => expect(lecturas()).toBeGreaterThan(1));
     fireEvent.click(dialogo.getByRole("button", { name: "Cancelar" }));
     expect(casilla("Cliente uno")).toBeChecked();
   });

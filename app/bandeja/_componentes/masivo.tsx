@@ -121,7 +121,7 @@ export function BarraMasiva({ lista, onHecho, onSoltar }: Props) {
           </div>
         </section>
       )}
-      {accion && marcadas.length > 0 && <DialogoAccion accion={accion} marcadas={marcadas} onCerrar={() => setAccion(null)} onTerminado={alTerminar} />}
+      {accion && marcadas.length > 0 && <DialogoAccion accion={accion} marcadas={marcadas} onCerrar={() => setAccion(null)} onTerminado={alTerminar} onSinRespuesta={recargar} />}
     </>
   );
 }
@@ -131,9 +131,11 @@ type DialogoProps = {
   marcadas: FilaBandeja[];
   onCerrar(): void;
   onTerminado(enviadas: FilaBandeja[], resultados: ResultadoFila[]): void;
+  /** Se cortó la red: el cambio pudo aplicarse igual. */
+  onSinRespuesta(): void;
 };
 
-function DialogoAccion({ accion, marcadas, onCerrar, onTerminado }: DialogoProps) {
+function DialogoAccion({ accion, marcadas, onCerrar, onTerminado, onSinRespuesta }: DialogoProps) {
   const [persona, setPersona] = useState<Opcion | null>(null);
   const [equipo, setEquipo] = useState<Opcion | null>(null);
   const [etiquetas, setEtiquetas] = useState<Opcion[]>([]);
@@ -161,6 +163,7 @@ function DialogoAccion({ accion, marcadas, onCerrar, onTerminado }: DialogoProps
       const r = await pedir<{ resultados: ResultadoFila[] }>("masivo", { metodo: "POST", cuerpo: { ids: marcadas.map((f) => f.id), accion, ...propio, vistos } });
       onTerminado(marcadas, r.resultados);
     } catch (fallo) {
+      if (fallo instanceof ErrorBandeja && (fallo.status === 0 || fallo.status >= 500)) onSinRespuesta();
       setError(fallo);
       setEnviando(false);
       enVuelo.current = false;

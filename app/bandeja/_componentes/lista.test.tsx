@@ -332,7 +332,10 @@ describe("paginación", () => {
       return fallar ? new ErrorBandeja(0, null, "") : pagina([fila(C1, "Cliente uno"), fila(C2, "Cliente dos")]);
     };
     app();
-    fireEvent.click(await screen.findByRole("button", { name: "Cargar más" }));
+    const mas = await screen.findByRole("button", { name: "Cargar más" });
+    // El botón se ve un instante antes de que el primer pedido termine de cerrarse: un clic ahí no hace nada.
+    await act(async () => undefined);
+    fireEvent.click(mas);
     expect(await screen.findByText("Sin conexión. Probá de nuevo.")).toBeInTheDocument();
     expect(filas()).toHaveLength(1);
     fallar = false;

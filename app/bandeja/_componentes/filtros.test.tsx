@@ -158,3 +158,25 @@ describe("pastillas de filtros activos", () => {
     expect(params().get("q")).toBe("pedido");
   });
 });
+
+describe("una sola línea", () => {
+  it.each(["Filtros rápidos", "Filtros activos"])("«%s» no baja de renglón: se desliza, sin barra", (nombre) => {
+    window.history.replaceState(null, "", "/bandeja?con_descuento_pendiente=true");
+    app();
+    const linea = screen.getByRole("group", { name: nombre });
+    expect(linea).toHaveClass("overflow-x-auto", "[scrollbar-width:none]");
+    expect(linea).not.toHaveClass("flex-wrap");
+  });
+
+  it("con las flechas se recorre la línea", () => {
+    const vista = vi.spyOn(Element.prototype, "scrollIntoView");
+    app();
+    boton("Sin responder").focus();
+    fireEvent.keyDown(boton("Sin responder"), { key: "ArrowRight" });
+    expect(boton("Vence pronto")).toHaveFocus();
+    // El enfocado queda entero a la vista: el navegador no desliza solo uno que ya asoma.
+    expect(vista.mock.contexts).toContain(boton("Vence pronto"));
+    fireEvent.keyDown(boton("Vence pronto"), { key: "ArrowLeft" });
+    expect(boton("Sin responder")).toHaveFocus();
+  });
+});

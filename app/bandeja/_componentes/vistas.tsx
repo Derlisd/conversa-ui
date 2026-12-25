@@ -25,9 +25,10 @@ import {
 } from "@/components/ui";
 import { pedir } from "@/lib/bandeja/cliente";
 import { mensajeDeError } from "@/lib/bandeja/errores";
-import type { FiltrosBandeja, OrdenLista, Pestania, RolUsuario, Vista } from "@/lib/bandeja/tipos";
+import type { FiltrosBandeja, FiltrosVista, OrdenLista, Pestania, RolUsuario, Vista } from "@/lib/bandeja/tipos";
 import type { EstadoUrl } from "@/lib/bandeja/url";
 import { describir, type Nombres } from "./filtros";
+import { PESTANIAS } from "./navegacion-bandeja";
 import { SelectorEquipo, useLectura, type Opcion } from "./selectores";
 
 export function useVistas() {
@@ -37,13 +38,19 @@ export function useVistas() {
 
 const ORDENES: Record<OrdenLista, string> = { prioridad: "Prioridad", antiguas: "Más antiguas esperando", recientes: "Más recientes" };
 
-/** Lo que la pestaña mostraba y una vista puede expresar como filtro: así guardarla muestra lo mismo al elegirla. */
-const DE_PESTANIA: Partial<Record<Pestania, FiltrosBandeja>> = {
-  mias: { asignado: "yo" },
-  sin_asignar: { asignado: "nadie" },
-  bot: { estado: ["BOT"] },
-  cerradas: { estado: ["CERRADA"] },
-};
+/** Los filtros que la vista aplica (sin la pestaña, que no es un filtro). */
+export function filtrosDe(vista: Vista | undefined): FiltrosBandeja {
+  const filtros: FiltrosVista = { ...vista?.filtros };
+  delete filtros.pestania;
+  return filtros;
+}
+
+/** La pestaña donde se abre. Las vistas viejas no la traen: «Todas», o «Cerradas» si solo miran esas. */
+export function pestaniaDe(vista: Vista): Pestania {
+  const { pestania, estado } = vista.filtros;
+  if (pestania && Object.hasOwn(PESTANIAS, pestania)) return pestania;
+  return estado?.join() === "CERRADA" ? "cerradas" : "todas";
+}
 
 type Edicion = { tipo: "nueva" } | { tipo: "renombrar" | "borrar"; vista: Vista };
 
@@ -128,8 +135,8 @@ export function VistasGuardadas({ url, filtros, nombres, rol, estado, onElegir }
       {(edicion?.tipo === "nueva" || edicion?.tipo === "renombrar") && (
         <DialogoVista
           vista={edicion.tipo === "renombrar" ? edicion.vista : null}
-          // Solo lo que se agrega sin pisar lo que la persona ya filtró.
-          filtros={{ ...DE_PESTANIA[url.pestania], ...filtros }}
+          filtros={filtros}
+          pestania={url.pestania}
           orden={url.orden}
           nombres={nombres}
           rol={rol}
@@ -160,6 +167,7 @@ type DialogoProps = {
   /** `null`: una nueva. */
   vista: Vista | null;
   filtros: FiltrosBandeja;
+  pestania: Pestania;
   orden: OrdenLista;
   nombres: Nombres;
   rol: RolUsuario;
@@ -167,13 +175,13 @@ type DialogoProps = {
   onGuardada(creada: Vista | null): void;
 };
 
-function DialogoVista({ vista, filtros, orden, nombres, rol, onCerrar, onGuardada }: DialogoProps) {
+function DialogoVista({ vista, filtros, pestania, orden, nombres, rol, onCerrar, onGuardada }: DialogoProps) {
   const [nombre, setNombre] = useState(vista?.nombre ?? "");
   const [deEmpresa, setDeEmpresa] = useState(false);
   const [equipo, setEquipo] = useState<Opcion | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const resumen = [...describir(filtros, nombres).map((a) => a.texto), ...(filtros.q ? [`Búsqueda: ${filtros.q}`] : [])];
+  const resumen = [PESTANIAS[pestania].nombre, ...describir(filtros, nombres).map((a) => a.texto), ...(filtros.q ? [`Búsqueda: ${filtros.q}`] : [])];
 
   async function guardar(e: FormEvent) {
     e.preventDefault();
@@ -187,7 +195,7 @@ function DialogoVista({ vista, filtros, orden, nombres, rol, onCerrar, onGuardad
         onGuardada(null);
       } else {
         const deTodos = deEmpresa ? { de_empresa: true, ...(equipo && { equipo_id: equipo.id }) } : {};
-        onGuardada(await pedir<Vista>("vistas", { metodo: "POST", cuerpo: { nombre: limpio, filtros, orden_lista: orden, ...deTodos } }));
+        onGuardada(await pedir<Vista>("vistas", { metodo: "POST", cuerpo: { nombre: limpio, filtros: { ...filtros, pestania }, orden_lista: orden, ...deTodos } }));
       }
     } catch (fallo) {
       setError(mensajeDeError(fallo));
@@ -202,7 +210,7 @@ function DialogoVista({ vista, filtros, orden, nombres, rol, onCerrar, onGuardad
           <DialogHeader>
             <DialogTitle>{vista ? "Cambiar nombre" : "Nueva vista"}</DialogTitle>
             <DialogDescription>
-              {vista ? "Los filtros de la vista no cambian." : `Se guarda: ${resumen.join(" · ") || "sin filtros"}. Orden: ${ORDENES[orden]}.`}
+              {vista ? "Los filtros de la vista no cambian." : `Se guarda: ${resumen.join(" · ")}. Orden: ${ORDENES[orden]}.`}
             </DialogDescription>
           </DialogHeader>
           <Campo etiqueta="Nombre" requerido>
