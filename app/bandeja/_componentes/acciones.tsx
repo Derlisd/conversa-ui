@@ -1,8 +1,9 @@
 "use client";
 
 import { Bot, CircleCheck, Clock, Hand, RotateCcw, Tag, UserRound, UserRoundPlus, X, type LucideIcon } from "lucide-react";
-import { useEffect, useImperativeHandle, useRef, useState, type MouseEvent, type ReactNode, type Ref } from "react";
-import { Button, cn, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input, Label, MenuAcciones, Nota, Skeleton } from "@/components/ui";
+import { useEffect, useId, useImperativeHandle, useRef, useState, type MouseEvent, type ReactNode, type Ref } from "react";
+import { Button, Checkbox, cn, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input, Label, MenuAcciones, Nota, Skeleton } from "@/components/ui";
+import { cambiarPreferencia, usePreferencias } from "@/lib/bandeja/avisos";
 import { pedir, type OpcionesPedido } from "@/lib/bandeja/cliente";
 import { ErrorBandeja, mensajeDeError } from "@/lib/bandeja/errores";
 import { olvidarConLaPersona } from "@/lib/bandeja/persona";
@@ -27,12 +28,14 @@ type Props = {
   alPerderFoco(): void;
   /** Abre los datos del cliente. Con el panel fijo al costado (80rem) no se ofrece en ancho. */
   onCliente?(): void;
+  /** Se resolvió con éxito. */
+  onResuelta?(): void;
   ref?: Ref<RefAcciones>;
 };
 
 /** Lo que la persona tenía a la vista cuando decidió. */
 type Visto = { asignado: string | null; ultimo: string | null };
-type Dialogo = { tipo: "asignar" | "posponer" | "resolver" | "etiquetar"; visto: Visto };
+type Dialogo = { tipo: "asignar" | "posponer" | "devolver" | "resolver" | "etiquetar"; visto: Visto };
 type CambioEtiquetas = { quitar: Opcion[]; agregar: Opcion[] };
 type Peticion = { ruta: string; metodo?: OpcionesPedido["metodo"]; cuerpo?: unknown } | { etiquetas: CambioEtiquetas };
 type Aviso = { texto: string; sesion?: boolean; reintentar?: Peticion; tomar?: boolean; resultado?: boolean };
@@ -76,6 +79,7 @@ async function cambiarEtiquetas(id: string, { quitar, agregar }: CambioEtiquetas
 
 /** El aviso de una conversación a la que se está yendo: el componente de la anterior ya no existe cuando se muestra. */
 const alLlegar = new Map<string, Aviso>();
+export const contarOtraAbierta = (id: string) => void alLlegar.set(id, { texto: "Ya había otra conversación abierta con este cliente: te llevamos ahí." });
 olvidarConLaPersona(() => alLlegar.clear());
 
 function avisoDe(error: unknown, yo: string): Aviso {
@@ -156,7 +160,7 @@ function ConTexto({ boton: { texto, Icono }, principal, ocupado, onClick }: { bo
 }
 
 /** Los botones de la conversación abierta. Se monta con ella: nada de acá pasa a otra. */
-export function AccionesConversacion({ detalle, yo, soloLectura, onCambio, onIr, alPerderFoco, onCliente, ref }: Props) {
+export function AccionesConversacion({ detalle, yo, soloLectura, onCambio, onIr, alPerderFoco, onCliente, onResuelta, ref }: Props) {
   const foco = useVolverFoco(alPerderFoco);
   const [dialogo, setDialogo] = useState<Dialogo | null>(null);
   const [aviso, setAviso] = useState<Aviso | null>(() => alLlegar.get(detalle.id) ?? null);
@@ -193,6 +197,7 @@ export function AccionesConversacion({ detalle, yo, soloLectura, onCambio, onIr,
       else await pedir(`conversaciones/${detalle.id}/${p.ruta}`, { metodo: p.metodo ?? "POST", cuerpo: p.cuerpo });
       onCambio();
       setDialogo(null);
+      if (vivo.current && "ruta" in p && p.ruta === "resolver") onResuelta?.();
     } catch (error) {
       // Ya se está mirando otra: lo que respondió esta no mueve nada allá, y se cuenta al volver.
       if (vivo.current) tratar(error, p);
@@ -206,7 +211,7 @@ export function AccionesConversacion({ detalle, yo, soloLectura, onCambio, onIr,
   function tratar(error: unknown, p: Peticion) {
     const e = error instanceof ErrorBandeja ? error : null;
     if (e?.codigo === "HAY_OTRA_ABIERTA" && e.extra.conversacion_id) {
-      alLlegar.set(e.extra.conversacion_id, { texto: "Ya había otra conversación abierta con este cliente: te llevamos ahí." });
+      contarOtraAbierta(e.extra.conversacion_id);
       setDialogo(null);
       return onIr(e.extra.conversacion_id);
     }
@@ -232,7 +237,6 @@ export function AccionesConversacion({ detalle, yo, soloLectura, onCambio, onIr,
 
   function elegir(id: IdAccion, desde: HTMLElement | null) {
     if (id === "tomar") void tomar();
-    else if (id === "devolver") void ejecutar({ ruta: "devolver-al-bot" });
     else if (id === "reabrir") void ejecutar({ ruta: "reabrir" });
     else abrir(id, desde);
   }
@@ -281,6 +285,7 @@ export function AccionesConversacion({ detalle, yo, soloLectura, onCambio, onIr,
           aviso={franja}
           faltaResultado={Boolean(aviso?.resultado)}
           vezResultados={vezResultados}
+          conSiguiente={Boolean(onResuelta)}
           onEjecutar={(p) => void ejecutar(p)}
           onCerrar={() => {
             setDialogo(null);
@@ -300,6 +305,8 @@ type DialogoProps = {
   aviso: ReactNode;
   faltaResultado: boolean;
   vezResultados: number;
+  /** Se puede pasar a la siguiente al terminar. */
+  conSiguiente: boolean;
   onEjecutar(p: Peticion): void;
   onCerrar(): void;
 };
@@ -307,13 +314,14 @@ type DialogoProps = {
 const TITULOS: Record<Dialogo["tipo"], [string, string]> = {
   asignar: ["Asignar la conversación", "Elegí una persona, un equipo o las dos cosas."],
   posponer: ["Posponer", "Sale de tu lista y vuelve cuando corresponda."],
+  devolver: ["Devolver al bot", "El bot vuelve a contestarle al cliente y la conversación sale de tu lista."],
   etiquetar: ["Etiquetar", "Marcá las que van y desmarcá las que no."],
   resolver: ["Resolver la conversación", "Se cierra y deja de estar pendiente."],
 };
 
 function DialogoAccion(props: DialogoProps) {
   const [titulo, detalle] = TITULOS[props.dialogo.tipo];
-  const Cuerpo = { asignar: Asignar, posponer: Posponer, etiquetar: Etiquetar, resolver: Resolver }[props.dialogo.tipo];
+  const Cuerpo = { asignar: Asignar, posponer: Posponer, devolver: Devolver, etiquetar: Etiquetar, resolver: Resolver }[props.dialogo.tipo];
   return (
     <Dialog open onOpenChange={(abierto) => !abierto && !props.ocupado && props.onCerrar()}>
       <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-md" onCloseAutoFocus={props.alCerrarFoco}>
@@ -352,6 +360,19 @@ function Asignar({ dialogo, ocupado, aviso, onEjecutar, onCerrar }: DialogoProps
       <Pie ocupado={ocupado} onCerrar={onCerrar}>
         <Button type="button" disabled={ocupado || (!persona && !equipo)} onClick={() => onEjecutar({ ruta: "asignar", cuerpo })}>
           {ocupado ? "Asignando…" : "Asignar"}
+        </Button>
+      </Pie>
+    </>
+  );
+}
+
+function Devolver({ ocupado, aviso, onEjecutar, onCerrar }: DialogoProps) {
+  return (
+    <>
+      {aviso}
+      <Pie ocupado={ocupado} onCerrar={onCerrar}>
+        <Button type="button" disabled={ocupado} onClick={() => onEjecutar({ ruta: "devolver-al-bot" })}>
+          {ocupado ? "Devolviendo…" : "Devolver al bot"}
         </Button>
       </Pie>
     </>
@@ -444,27 +465,43 @@ function Etiquetar({ detalle, ocupado, aviso, onEjecutar, onCerrar }: DialogoPro
   );
 }
 
-function Resolver({ dialogo, ocupado, aviso, faltaResultado, vezResultados, onEjecutar, onCerrar }: DialogoProps) {
+function Resolver({ dialogo, ocupado, aviso, faltaResultado, vezResultados, conSiguiente, onEjecutar, onCerrar }: DialogoProps) {
   // Sin ningún resultado configurado no hay nada que elegir: se confirma y listo.
   const hay = useLectura<Paginado<ResultadoCierre>>(`resultados-hay-${vezResultados}`, (signal) => pedir("resultados", { consulta: new URLSearchParams({ activos: "true", pagina: "1", tamanio: "1" }), signal }));
   const sinResultados = hay.datos?.total === 0;
   return (
     <>
       {!hay.datos && !hay.error && <Skeleton aria-label="Cargando resultados" className="h-20 w-full" />}
-      {(Boolean(hay.error) || (hay.datos && !sinResultados)) && <CampoResultado key={vezResultados} marcado={faltaResultado} ocupado={ocupado} aviso={aviso} dialogo={dialogo} onEjecutar={onEjecutar} onCerrar={onCerrar} />}
-      {sinResultados && <ConfirmarResolver ocupado={ocupado} aviso={aviso} dialogo={dialogo} onEjecutar={onEjecutar} onCerrar={onCerrar} />}
+      {(Boolean(hay.error) || (hay.datos && !sinResultados)) && <CampoResultado key={vezResultados} marcado={faltaResultado} ocupado={ocupado} aviso={aviso} dialogo={dialogo} conSiguiente={conSiguiente} onEjecutar={onEjecutar} onCerrar={onCerrar} />}
+      {sinResultados && <ConfirmarResolver ocupado={ocupado} aviso={aviso} dialogo={dialogo} conSiguiente={conSiguiente} onEjecutar={onEjecutar} onCerrar={onCerrar} />}
       {!hay.datos && !hay.error && <Pie ocupado={ocupado} onCerrar={onCerrar} />}
     </>
   );
 }
 
-type ConfirmarProps = Pick<DialogoProps, "dialogo" | "ocupado" | "aviso" | "onEjecutar" | "onCerrar">;
+type ConfirmarProps = Pick<DialogoProps, "dialogo" | "ocupado" | "aviso" | "conSiguiente" | "onEjecutar" | "onCerrar">;
 
-function ConfirmarResolver({ dialogo, ocupado, aviso, onEjecutar, onCerrar, resultado }: ConfirmarProps & { resultado?: string }) {
+/** De cada persona, como las de los avisos: vale desde la próxima vez que resuelva. */
+function PasarALaSiguiente() {
+  const { siguiente } = usePreferencias();
+  const id = useId();
+  return (
+    <div className="flex items-center gap-2">
+      <Checkbox id={id} checked={siguiente} onClick={() => cambiarPreferencia({ siguiente: !siguiente })} />
+      <Label htmlFor={id} className="font-normal">
+        <span className="max-[48rem]:hidden">Al resolver, pasar a la siguiente</span>
+        <span className="min-[48rem]:hidden">Al resolver, volver a la lista</span>
+      </Label>
+    </div>
+  );
+}
+
+function ConfirmarResolver({ dialogo, ocupado, aviso, conSiguiente, onEjecutar, onCerrar, resultado }: ConfirmarProps & { resultado?: string }) {
   const cuerpo = { ...(resultado && { resultado_id: resultado }), ultimo_entrante_visto: dialogo.visto.ultimo, asignado_visto: dialogo.visto.asignado };
   return (
     <>
       {aviso}
+      {conSiguiente && <PasarALaSiguiente />}
       <Pie ocupado={ocupado} onCerrar={onCerrar}>
         <Button type="button" disabled={ocupado} onClick={() => onEjecutar({ ruta: "resolver", cuerpo })}>
           {ocupado ? "Resolviendo…" : "Resolver"}

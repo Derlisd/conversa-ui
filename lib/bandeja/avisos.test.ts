@@ -127,7 +127,7 @@ describe("avisos", () => {
   it("activarlos pide permiso y queda guardado; solo se guarda la preferencia", async () => {
     await activarAvisos();
     expect(pedirPermiso).toHaveBeenCalledTimes(1);
-    expect(leerPreferencias()).toEqual({ activos: true, sonido: true, asignaciones: true, mensajes: true });
+    expect(leerPreferencias()).toEqual({ activos: true, sonido: true, asignaciones: true, mensajes: true, siguiente: true });
     expect(Object.keys(localStorage)).toHaveLength(1);
   });
 

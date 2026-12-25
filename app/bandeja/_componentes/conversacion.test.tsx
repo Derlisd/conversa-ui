@@ -36,7 +36,7 @@ describe("Conversacion", () => {
     responder = (r) => (r.endsWith("/hilo") ? { items: [], siguiente: null, leido_hasta: null } : detalle("a"));
     render(<Conversacion key="a" id="a" {...props} />);
     expect(await screen.findByRole("heading", { level: 2, name: "Cliente a" })).toBeInTheDocument();
-    expect(screen.getByText("Canal uno · La atendés vos")).toBeInTheDocument();
+    expect(screen.getByText("La atendés vos · por Canal uno")).toBeInTheDocument();
   });
 
   it("la respuesta de la anterior que llega tarde nunca se pinta en la nueva", async () => {

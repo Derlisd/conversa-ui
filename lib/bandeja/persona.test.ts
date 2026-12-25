@@ -71,7 +71,7 @@ it("volver a activar los avisos no prende lo que la persona había apagado", asy
   cambiarPreferencia({ activos: true, sonido: false, mensajes: false });
   cambiarPreferencia({ activos: false });
   await activarAvisos();
-  expect(leerPreferencias()).toEqual({ activos: true, sonido: false, asignaciones: true, mensajes: false });
+  expect(leerPreferencias()).toEqual({ activos: true, sonido: false, asignaciones: true, mensajes: false, siguiente: true });
 });
 
 it("el rechazo a un pedido de la identidad anterior no vacía la pantalla de la nueva; el de la nueva, sí", async () => {

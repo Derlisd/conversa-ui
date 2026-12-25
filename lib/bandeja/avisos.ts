@@ -56,10 +56,12 @@ export type Preferencias = {
   asignaciones: boolean;
   /** Lo que escribe el cliente en las mías. */
   mensajes: boolean;
+  /** Al resolver una, abrir la que sigue. No depende de que los avisos estén activados. */
+  siguiente: boolean;
 };
 /** De cada persona, con cualquiera de sus empresas: en una computadora compartida, una no le activa los avisos a otra. */
 const clave = () => ["bandeja:avisos", usuarioActual()].filter(Boolean).join(":");
-const APAGADOS: Preferencias = { activos: false, sonido: true, asignaciones: true, mensajes: true };
+const APAGADOS: Preferencias = { activos: false, sonido: true, asignaciones: true, mensajes: true, siguiente: true };
 const oyentes = new Set<() => void>();
 let leido: { crudo: string | null; valor: Preferencias } = { crudo: null, valor: APAGADOS };
 
@@ -74,7 +76,7 @@ export function leerPreferencias(): Preferencias {
   let valor = APAGADOS;
   try {
     const p = JSON.parse(crudo ?? "null") as Partial<Preferencias> | null;
-    valor = { activos: p?.activos === true, sonido: p?.sonido !== false, asignaciones: p?.asignaciones !== false, mensajes: p?.mensajes !== false };
+    valor = { activos: p?.activos === true, sonido: p?.sonido !== false, asignaciones: p?.asignaciones !== false, mensajes: p?.mensajes !== false, siguiente: p?.siguiente !== false };
   } catch {
     // Lo que no se entiende vale como apagado.
   }

@@ -225,9 +225,19 @@ describe("lo que se manda es lo que se vio", () => {
     expect(onCambio).toHaveBeenCalled();
   });
 
+  it("devolver al bot se confirma: cancelar no manda nada", async () => {
+    montar();
+    tocar("Devolver al bot");
+    expect(screen.getByRole("dialog")).toHaveTextContent(/El bot vuelve a contestarle/);
+    enDialogo("Cancelar");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(escritos()).toEqual([]);
+  });
+
   it("devolver y reabrir van sin cuerpo", async () => {
     montar(detalle({ permisos: { ...permisos, puede_reabrir: true } }));
     tocar("Devolver al bot");
+    enDialogo("Devolver al bot");
     await waitFor(() => expect(ancho().getByRole("button", { name: "Reabrir" })).toBeEnabled());
     tocar("Reabrir");
     await waitFor(() => expect(escritos().map((e) => e[0])).toEqual(["conversaciones/c1/devolver-al-bot", "conversaciones/c1/reabrir"]));
@@ -421,6 +431,7 @@ describe("conflictos y errores", () => {
     responder = () => fallo(codigo, {}, mensaje);
     montar();
     tocar("Devolver al bot");
+    enDialogo("Devolver al bot");
     expect(await screen.findByRole("alert")).toHaveTextContent(mensaje);
     expect(onCambio).toHaveBeenCalled();
   });

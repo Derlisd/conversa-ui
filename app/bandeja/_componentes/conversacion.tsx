@@ -17,13 +17,14 @@ import { useBrief } from "@/lib/bandeja/useBrief";
 import { AccionesConversacion, laAtendesVos, type IdAccion, type RefAcciones } from "./acciones";
 import type { Contexto } from "./aplicacion";
 import { FranjaBrief } from "./franja-brief";
+import { estadoDe, type ParteDeLaPantalla } from "./caida";
 import { Hilo } from "./hilo";
 import { PresenciaEnHilo } from "./presencia";
 import { Redactor, type RefRedactor } from "./redactor";
 import { SinEnviar } from "./sin-enviar";
 
 /** Lo que piden los atajos y el tiempo real de la conversación abierta. */
-export type RefConversacion = RefRedactor & ConversacionViva & { accion(accion: IdAccion): void };
+export type RefConversacion = RefRedactor & ConversacionViva & { accion(accion: IdAccion): void; refrescar(): void };
 
 type Props = {
   id: string;
@@ -44,6 +45,10 @@ type Props = {
   onIr(id: string): void;
   /** Lo que se sabe de la abierta, para lo que se dibuja al costado. */
   onDetalle?(detalle: DetalleConversacion | null): void;
+  /** Cómo va la lectura del hilo. */
+  onEstado?(id: string, estado: ParteDeLaPantalla["estado"]): void;
+  /** Se resolvió con éxito y esta sigue siendo la abierta. */
+  onResuelta?(id: string, nombre: string): void;
   ref?: Ref<RefConversacion>;
 };
 
@@ -68,7 +73,7 @@ const INDICACION_MAXIMA = 300;
 const comoIndicacion = (accion: string) => accion.slice(0, INDICACION_MAXIMA).replace(/[\uD800-\uDBFF]$/, "").trim();
 
 /** Una conversación abierta. Se monta con `key={id}`: nada de una (posición, avisos, pedidos en vuelo) pasa a otra. */
-export function Conversacion({ id, nombre, contexto, nombres, onCambio, onLeida, onNoDisponible, onModo, onVolver, onCliente, onIr, onDetalle, ref }: Props) {
+export function Conversacion({ id, nombre, contexto, nombres, onCambio, onLeida, onNoDisponible, onModo, onVolver, onCliente, onIr, onDetalle, onEstado, onResuelta, ref }: Props) {
   const { yo } = contexto;
   const conversacion = useConversacion(id);
   const { detalle, noDisponible, codigo, agregar, refrescar, ponerAlDia, ocultar } = conversacion;
@@ -78,8 +83,8 @@ export function Conversacion({ id, nombre, contexto, nombres, onCambio, onLeida,
   const encabezado = useRef<HTMLHeadingElement>(null);
   useImperativeHandle(
     ref,
-    () => ({ ponerAlDia, ocultar, enfocar: (modo) => redactor.current?.enfocar(modo), insertar: (texto) => redactor.current?.insertar(texto), rapidas: () => redactor.current?.rapidas(), sugerir: (indicacion) => redactor.current?.sugerir(indicacion), accion: (accion) => acciones.current?.elegir(accion) }),
-    [ponerAlDia, ocultar],
+    () => ({ ponerAlDia, ocultar, refrescar, enfocar: (modo) => redactor.current?.enfocar(modo), insertar: (texto) => redactor.current?.insertar(texto), rapidas: () => redactor.current?.rapidas(), sugerir: (indicacion) => redactor.current?.sugerir(indicacion), accion: (accion) => acciones.current?.elegir(accion) }),
+    [ponerAlDia, ocultar, refrescar],
   );
 
   const capacidades = detalle?.canal.capacidades;
@@ -124,6 +129,8 @@ export function Conversacion({ id, nombre, contexto, nombres, onCambio, onLeida,
     avisos.current = { onNoDisponible, onModo };
   });
   useEffect(() => onDetalle?.(detalle), [detalle, onDetalle]);
+  const lectura = estadoDe(conversacion.caida, conversacion.fase === "cargando");
+  useEffect(() => onEstado?.(id, lectura), [id, lectura, onEstado]);
   useEffect(() => {
     if (noDisponible) avisos.current.onNoDisponible(id);
   }, [noDisponible, id]);
@@ -161,7 +168,7 @@ export function Conversacion({ id, nombre, contexto, nombres, onCambio, onLeida,
           <h2 ref={encabezado} tabIndex={-1} className="truncate text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
             {titulo}
           </h2>
-          <p className="truncate text-xs text-muted-foreground">{detalle ? `${detalle.canal.nombre} · ${quienAtiende(detalle, yo)}` : "Cargando…"}</p>
+          <p className="truncate text-xs text-muted-foreground">{detalle ? `${quienAtiende(detalle, yo)} · por ${detalle.canal.nombre}` : "Cargando…"}</p>
         </div>
         {detalle && (
           <AccionesConversacion
@@ -175,6 +182,7 @@ export function Conversacion({ id, nombre, contexto, nombres, onCambio, onLeida,
             }}
             onIr={onIr}
             onCliente={onCliente}
+            onResuelta={onResuelta && (() => onResuelta(id, titulo))}
             alPerderFoco={() => encabezado.current?.focus()}
           />
         )}

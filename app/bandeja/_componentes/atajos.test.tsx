@@ -59,7 +59,7 @@ async function abrir(conversacion: string | null = C1, extra: Partial<Contexto> 
   window.history.replaceState(null, "", conversacion ? `/bandeja?c=${conversacion}` : "/bandeja");
   render(<AplicacionBandeja persona={`empresa:${YO}`} contexto={{ yo: YO, rol: "ADMIN", soloLectura: false, ...extra }} />);
   await screen.findByRole("list", { name: "Conversaciones" });
-  if (conversacion) await waitFor(() => expect(screen.getAllByText(/Canal ·/).length).toBeGreaterThan(0));
+  if (conversacion) await waitFor(() => expect(screen.getAllByText(/· por Canal/).length).toBeGreaterThan(0));
   await act(async () => undefined);
 }
 const tecla = (key: string, extra: object = {}) => act(async () => void fireEvent.keyDown(document.activeElement ?? document.body, { key, ...extra }));
