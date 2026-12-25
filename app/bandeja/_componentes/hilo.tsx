@@ -21,7 +21,7 @@ const AIRE = 64;
 const ESPERA_LEIDA_MS = 15_000;
 
 /** Lo que se está mandando y todavía no está en el hilo. */
-export type Pendiente = { clave: string; item: MensajeHilo | NotaHilo; pie?: ReactNode };
+export type Pendiente = { clave: string; item: MensajeHilo | NotaHilo };
 
 type Props = {
   conversacion: Conversacion;
@@ -292,7 +292,6 @@ export function Hilo({ conversacion, yo, nombres, pendiente, onVisto, onLeida, o
         {pendiente && (
           <div className="flex flex-col gap-1">
             <Mensaje item={pendiente.item} yo={yo} nombres={nombres} version={version} local onReintentar={reintentar} onVencido={releer} />
-            {pendiente.pie}
           </div>
         )}
       </>

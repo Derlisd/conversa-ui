@@ -3,11 +3,12 @@
 import { LayoutDashboard, LogOut, MessagesSquare } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { salir } from "@/app/entrar/acciones";
 import { Button, EmptyState } from "@/components/ui";
 import { useContadores, useListaBandeja } from "@/lib/bandeja/lista";
 import { crearNombres } from "@/lib/bandeja/nombres";
+import { useAvisoAlSalir } from "@/lib/bandeja/redactor";
 import type { OrdenLista, Pestania, RolUsuario } from "@/lib/bandeja/tipos";
 import { escribirUrl, leerUrl, type EstadoUrl } from "@/lib/bandeja/url";
 import { Conversacion } from "./conversacion";
@@ -70,6 +71,7 @@ export function AplicacionBandeja({ contexto }: { contexto: Contexto }) {
   const { contadores, recargar: recargarContadores } = useContadores();
   const { recargar: recargarLista, estado, despachar } = lista;
   const [nombres] = useState(crearNombres);
+  useAvisoAlSalir();
 
   // La bandeja dejó de estar habilitada (o cambió de modo): lo decide de nuevo el servidor.
   const cambioDeModo = estado.codigo === "BANDEJA_SOLO_ADMIN" || estado.codigo === "BANDEJA_EN_MODO_CHATWOOT";
@@ -101,6 +103,14 @@ export function AplicacionBandeja({ contexto }: { contexto: Contexto }) {
     if (leida) despachar({ tipo: "fila", fila: { ...leida, no_leidos: 0, menciones_sin_leer: 0 } });
     recargarContadores();
   }
+
+  // Un envío puede terminar cuando ya se cambió de conversación o de pestaña: actúa sobre la lista de ese momento.
+  const actuales = useRef({ alCambiar, alLeer });
+  useEffect(() => {
+    actuales.current = { alCambiar, alLeer };
+  });
+  const trasCambio = useCallback(() => actuales.current.alCambiar(), []);
+  const trasLeer = useCallback((id: string) => actuales.current.alLeer(id), []);
 
   const fila = estado.items.find((f) => f.id === url.conversacion);
 
@@ -142,8 +152,8 @@ export function AplicacionBandeja({ contexto }: { contexto: Contexto }) {
             nombre={fila && nombreDeContacto(fila.contacto)}
             contexto={contexto}
             nombres={nombres}
-            onCambio={alCambiar}
-            onLeida={alLeer}
+            onCambio={trasCambio}
+            onLeida={trasLeer}
             onNoDisponible={(id) => despachar({ tipo: "quitar", id })}
             onModo={() => router.refresh()}
             onVolver={volver}

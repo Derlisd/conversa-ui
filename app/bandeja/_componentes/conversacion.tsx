@@ -1,13 +1,21 @@
 "use client";
 
 import { MessageSquareOff } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
+import { flushSync } from "react-dom";
 import { Avatar, EmptyState } from "@/components/ui";
+import { escucharEnvios, itemDeEnvio } from "@/lib/bandeja/envio";
+import { ErrorBandeja } from "@/lib/bandeja/errores";
 import { useConversacion } from "@/lib/bandeja/hilo";
 import type { Nombres } from "@/lib/bandeja/nombres";
+import { useEntrada } from "@/lib/bandeja/redactor";
 import type { DetalleConversacion } from "@/lib/bandeja/tipos";
 import type { Contexto } from "./aplicacion";
 import { Hilo } from "./hilo";
+import { Redactor, type RefRedactor } from "./redactor";
+
+/** Lo que piden los atajos y el tiempo real de la conversación abierta. */
+export type RefConversacion = RefRedactor & { refrescar(): void; releer(mensajeId: string): void };
 
 type Props = {
   id: string;
@@ -22,6 +30,7 @@ type Props = {
   /** La bandeja dejó de estar habilitada o cambió de modo. */
   onModo(): void;
   onVolver(): void;
+  ref?: Ref<RefConversacion>;
 };
 
 function quienAtiende(d: DetalleConversacion, yo: string) {
@@ -32,10 +41,36 @@ function quienAtiende(d: DetalleConversacion, yo: string) {
 }
 
 /** Una conversación abierta. Se monta con `key={id}`: nada de una (posición, avisos, pedidos en vuelo) pasa a otra. */
-export function Conversacion({ id, nombre, contexto, nombres, onCambio, onLeida, onNoDisponible, onModo, onVolver }: Props) {
+export function Conversacion({ id, nombre, contexto, nombres, onCambio, onLeida, onNoDisponible, onModo, onVolver, ref }: Props) {
   const { yo } = contexto;
   const conversacion = useConversacion(id);
-  const { detalle, noDisponible, codigo } = conversacion;
+  const { detalle, noDisponible, codigo, agregar, refrescar, releer } = conversacion;
+  const [vistoHasta, setVistoHasta] = useState<string | null>(null);
+  const redactor = useRef<RefRedactor>(null);
+  useImperativeHandle(
+    ref,
+    () => ({ refrescar, releer, enfocar: (modo) => redactor.current?.enfocar(modo), insertar: (texto) => redactor.current?.insertar(texto) }),
+    [refrescar, releer],
+  );
+
+  const llave = `${yo}:${id}`;
+  const { envio } = useEntrada(llave);
+  const pendiente = useMemo(() => {
+    if (!envio) return null;
+    const estado = envio.fase === "fallo" ? "FALLIDO" : "ENCOLADO";
+    return { clave: envio.clave, item: itemDeEnvio(envio, { id: envio.clave, estado, fecha: envio.fecha }) };
+  }, [envio]);
+  useEffect(
+    () =>
+      escucharEnvios(llave, (s) => {
+        // Se dibuja ya: el que decía «Enviando» se saca en el mismo cuadro.
+        if (s.tipo === "listo") flushSync(() => agregar(s.item));
+        // Lo que rechazó la API suele decir que algo cambió (quién la atiende, si está abierta): se relee. Sin red o sin sesión, no.
+        const { status } = s.tipo === "fallo" && s.error instanceof ErrorBandeja ? s.error : { status: null };
+        if (status !== 401 && (status !== 0 || (s.tipo === "fallo" && s.nota))) refrescar();
+      }),
+    [llave, agregar, refrescar],
+  );
 
   const avisos = useRef({ onNoDisponible, onModo });
   useEffect(() => {
@@ -70,7 +105,8 @@ export function Conversacion({ id, nombre, contexto, nombres, onCambio, onLeida,
           <p className="truncate text-xs text-muted-foreground">{detalle ? `${detalle.canal.nombre} · ${quienAtiende(detalle, yo)}` : "Cargando…"}</p>
         </div>
       </div>
-      <Hilo conversacion={conversacion} yo={yo} nombres={nombres} onVisto={() => undefined} onLeida={() => onLeida(id)} onCambio={onCambio} />
+      <Hilo conversacion={conversacion} yo={yo} nombres={nombres} pendiente={pendiente} onVisto={(f) => setVistoHasta((v) => (v && Date.parse(v) >= Date.parse(f) ? v : f))} onLeida={() => onLeida(id)} onCambio={onCambio} />
+      {detalle && !contexto.soloLectura && <Redactor key={llave} llave={llave} yo={yo} detalle={detalle} ventana={detalle.ventana} vistoHasta={vistoHasta} onEnviado={onCambio} ref={redactor} />}
     </div>
   );
 }
