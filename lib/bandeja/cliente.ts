@@ -37,7 +37,7 @@ export async function pedir<T>(ruta: string, o: OpcionesPedido = {}): Promise<T>
     if (!r.headers.get("content-type")?.includes("application/json")) throw new ErrorBandeja(401, null, "");
     return (await r.json()) as T;
   } catch (error) {
-    if (error instanceof ErrorBandeja || esAborto(error)) throw error;
+    if (error instanceof ErrorBandeja || esAborto(error) || signal?.aborted) throw error;
     throw new ErrorBandeja(0, null, "");
   }
 }

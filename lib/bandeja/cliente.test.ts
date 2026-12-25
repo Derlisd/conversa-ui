@@ -51,6 +51,12 @@ describe("pedir", () => {
     await expect(pedir("x", { signal: AbortSignal.abort() })).rejects.toMatchObject({ name: "AbortError" });
   });
 
+  it("un aborto con motivo propio tampoco es «Sin conexión»", async () => {
+    const motivo = new Error("cambió de conversación");
+    fetchFalso.mockRejectedValue(motivo);
+    await expect(pedir("x", { signal: AbortSignal.abort(motivo) })).rejects.toBe(motivo);
+  });
+
   it("una respuesta redirigida o que no es JSON es status 401", async () => {
     const redirigida = Response.json({});
     Object.defineProperty(redirigida, "redirected", { value: true });

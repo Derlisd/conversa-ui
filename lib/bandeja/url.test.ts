@@ -69,3 +69,13 @@ describe("el estado de la bandeja en la URL", () => {
     expect(consultaDeLista(DEFECTO).toString()).toBe("pestania=mias&orden=prioridad&tamanio=30");
   });
 });
+
+describe("leerUrl: fechas que la API rechazaría", () => {
+  it.each(["2026-02-29", "0001-01-01", "1969-12-31", "9001-01-01"])("%s se ignora", (f) => {
+    expect(leerUrl(new URLSearchParams({ desde: f })).filtros.desde).toBeUndefined();
+  });
+
+  it.each(["2028-02-29", "1970-01-01", "9000-12-31"])("%s vale", (f) => {
+    expect(leerUrl(new URLSearchParams({ desde: f })).filtros.desde).toBe(f);
+  });
+});

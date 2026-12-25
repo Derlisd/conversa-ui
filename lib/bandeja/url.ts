@@ -8,7 +8,7 @@ const ORDENES: readonly OrdenLista[] = ["prioridad", "antiguas", "recientes"];
 const ESTADOS = ["ABIERTA", "BOT", "HUMANO", "CERRADA"] as const;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Fecha sola, o fecha y hora con zona (lo mismo que acepta la API). */
-const FECHA_ISO = /^\d{4}-(\d{2})-(\d{2})(T\d{2}:\d{2}(:\d{2}(\.\d{1,6})?)?(Z|[+-]\d{2}:\d{2}))?$/;
+const FECHA_ISO = /^(\d{4})-(\d{2})-(\d{2})(T\d{2}:\d{2}(:\d{2}(\.\d{1,6})?)?(Z|[+-]\d{2}:\d{2}))?$/;
 const TAMANIO = 30;
 
 type Lector = (v: string) => unknown;
@@ -21,8 +21,9 @@ const booleano: Lector = (v) => (v === "true" ? true : v === "false" ? false : u
 const fecha: Lector = (v) => {
   const m = FECHA_ISO.exec(v);
   if (!m || Number.isNaN(Date.parse(v))) return undefined;
-  // `Date` corre el 30 de febrero a marzo en vez de rechazarlo.
-  return new Date(Date.UTC(2000, Number(m[1]) - 1, Number(m[2]))).getUTCDate() === Number(m[2]) ? v : undefined;
+  const [anio, mes, dia] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  // El mismo rango que la API, y sin fechas que no existen: `Date` corre el 30 de febrero a marzo en vez de rechazarlo.
+  return anio >= 1970 && anio <= 9000 && new Date(Date.UTC(anio, mes - 1, dia)).getUTCDate() === dia ? v : undefined;
 };
 const texto: Lector = (v) => {
   const t = v.trim();

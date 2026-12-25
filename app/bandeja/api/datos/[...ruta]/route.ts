@@ -50,6 +50,23 @@ function respuestaDeError(error: ErrorApi): Response {
   return json(status, cuerpo);
 }
 
+/** El cuerpo entero, o `null` si pasa del tope: se mide mientras se lee, porque `Content-Length` puede no venir. */
+async function leerConTope(req: Request): Promise<Buffer<ArrayBuffer> | null> {
+  if (Number(req.headers.get("content-length")) > CUERPO_MAXIMO) return null;
+  const partes: Uint8Array[] = [];
+  let total = 0;
+  const lector = req.body?.getReader();
+  for (let leido = await lector?.read(); leido && !leido.done; leido = await lector?.read()) {
+    total += leido.value.byteLength;
+    if (total > CUERPO_MAXIMO) {
+      await lector?.cancel();
+      return null;
+    }
+    partes.push(leido.value);
+  }
+  return Buffer.concat(partes);
+}
+
 async function manejar(req: Request): Promise<Response> {
   if (!(await leerSesion())) return vacia(401);
 
@@ -61,19 +78,27 @@ async function manejar(req: Request): Promise<Response> {
   let body: string | FormData | undefined;
   if (req.method !== "GET") {
     if (req.headers.get("x-bandeja") !== "1") return vacia(403);
-    if (Number(req.headers.get("content-length")) > CUERPO_MAXIMO) return json(413, { codigo: null, message: ARCHIVO_DEMASIADO_GRANDE });
     try {
-      body = req.headers.get("content-type")?.startsWith("multipart/form-data") ? await req.formData() : (await req.text()) || undefined;
+      const bytes = await leerConTope(req);
+      if (!bytes) return json(413, { codigo: null, message: ARCHIVO_DEMASIADO_GRANDE });
+      const tipo = req.headers.get("content-type");
+      body = tipo?.startsWith("multipart/form-data") ? await new Response(bytes, { headers: { "content-type": tipo } }).formData() : bytes.toString() || undefined;
     } catch {
       return vacia(400);
     }
   }
 
   try {
-    const r = await apiFetch<unknown>(`/bandeja/${ruta}${search}`, { method: req.method, body });
-    return r === undefined ? vacia(204) : json(200, r);
+    // Solo las lecturas se cortan si el navegador las abandona: una escritura a medias es peor que una de más.
+    const signal = req.method === "GET" ? req.signal : undefined;
+    const r = await apiFetch<unknown>(`/bandeja/${ruta}${search}`, { method: req.method, body, signal });
+    return r === undefined || r === "" ? vacia(204) : json(200, r);
   } catch (error) {
-    return error instanceof ErrorApi ? respuestaDeError(error) : json(502, { codigo: null });
+    if (error instanceof ErrorApi) return respuestaDeError(error);
+    // `apiFetch` lanza un `Error` común si la sesión venció entre la comprobación y el pedido.
+    if (!(await leerSesion())) return vacia(401);
+    if (!req.signal.aborted) console.error("bandeja: no se pudo llamar a la API:", error instanceof Error ? error.message : "error desconocido");
+    return json(502, { codigo: null });
   }
 }
 

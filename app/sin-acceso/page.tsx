@@ -2,6 +2,7 @@ import Link from "next/link";
 import { salir } from "../entrar/acciones";
 import { Inbox, LogOut, ShieldOff } from "lucide-react";
 import { Button, PantallaMensaje } from "@/components/ui";
+import { RUTA_DE_LA_BANDEJA } from "@/lib/panel";
 
 export const metadata = { title: "Sin acceso — Novasis Conecta" };
 
@@ -9,7 +10,7 @@ export const metadata = { title: "Sin acceso — Novasis Conecta" };
  * La pantalla del `AGENTE` que llega al panel: la API le responde 403 (`RolGuard`). Su lugar es la bandeja.
  * Una pantalla en blanco se leería como un sistema roto; ésta dice qué le falta. El texto es cierto para él: no
  * le falta acceso a la consola del operador, le falta acceso al panel de su empresa.
- * Queda fuera de los grupos `(consola)` y `(panel)`: sin riel, porque no hay nada a dónde ir.
+ * Queda fuera de los grupos `(consola)` y `(panel)`: sin riel: desde acá solo se va a la bandeja o se sale.
  */
 export default function SinAcceso() {
   return (
@@ -23,7 +24,7 @@ export default function SinAcceso() {
       >
         <div className="flex flex-wrap justify-center gap-2">
           <Button asChild>
-            <Link href="/bandeja">
+            <Link href={RUTA_DE_LA_BANDEJA}>
               <Inbox aria-hidden />
               Abrir la bandeja
             </Link>

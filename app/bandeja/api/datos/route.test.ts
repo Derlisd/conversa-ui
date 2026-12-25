@@ -128,6 +128,42 @@ describe("/bandeja/api/datos", () => {
     expect(fetchFalso).not.toHaveBeenCalled();
   });
 
+  it("sin Content-Length el tope se aplica igual mientras se lee: 413 sin llamar", async () => {
+    const mega = new Uint8Array(1024 * 1024);
+    let enviados = 0;
+    const flujo = new ReadableStream<Uint8Array>({
+      pull(c) {
+        if (enviados++ < 40) c.enqueue(mega);
+        else c.close();
+      },
+    });
+    const init = { body: flujo, duplex: "half", headers: { "Content-Type": "multipart/form-data; boundary=zz" } } as RequestInit;
+    expect((await pedido("POST", `conversaciones/${ID}/adjuntos`, init)).status).toBe(413);
+    expect(enviados).toBeLessThan(25);
+    expect(fetchFalso).not.toHaveBeenCalled();
+  });
+
+  it("un GET que el navegador abandona se corta también en la API", async () => {
+    const control = new AbortController();
+    await pedido("GET", "conversaciones", { signal: control.signal });
+    const { signal } = fetchFalso.mock.calls[0][1];
+    control.abort();
+    expect(signal.aborted).toBe(true);
+  });
+
+  it("si la sesión vence en medio del pedido es 401, no 502", async () => {
+    fetchFalso.mockImplementation(async () => {
+      sesion.viva = false;
+      throw new TypeError("fetch failed");
+    });
+    expect((await pedido("GET", "contadores")).status).toBe(401);
+  });
+
+  it("un 200 sin cuerpo de la API sale como 204", async () => {
+    fetchFalso.mockResolvedValue(new Response("", { status: 200 }));
+    expect((await pedido("POST", `conversaciones/${ID}/leida`)).status).toBe(204);
+  });
+
   it("de un error conserva el status y solo los campos del contrato", async () => {
     const contrato = {
       codigo: "OTRO_RESPONDIO",
