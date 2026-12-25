@@ -36,4 +36,11 @@ describe("useEventosBandeja", () => {
     unmount();
     expect(mocks.desconectar).toHaveBeenCalledTimes(1);
   });
+
+  it("«reconectar» abre una conexión nueva y cierra la anterior", () => {
+    const { result } = renderHook(() => useEventosBandeja({ onEvento: vi.fn(), onRecargar: vi.fn() }));
+    act(() => result.current.reconectar());
+    expect(mocks.desconectar).toHaveBeenCalledTimes(1);
+    expect(mocks.conectar).toHaveBeenCalledTimes(2);
+  });
 });

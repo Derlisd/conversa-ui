@@ -2,9 +2,9 @@
 
 import { Check, Copy, FileText } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { Button } from "@/components/ui";
+import { Button, cn } from "@/components/ui";
 import { descartarEnvio, textoDeEnvio } from "@/lib/bandeja/envio";
-import { cambiarBorrador, cambiarPlantilla, soltarArchivo, useEntrada } from "@/lib/bandeja/redactor";
+import { cambiarBorrador, cambiarEntrada, cambiarPlantilla, soltarArchivo, useEntrada } from "@/lib/bandeja/redactor";
 
 function Copiar({ texto }: { texto: string }) {
   const [estado, setEstado] = useState<"copiado" | "fallo" | null>(null);
@@ -58,12 +58,31 @@ const Descartar = ({ onClick }: { onClick(): void }) => (
 
 /** Todo lo que quedó escrito o a medio mandar en una conversación donde ya no hay redactor. */
 export function SinEnviar({ llave, sinAcceso }: { llave: string; sinAcceso?: boolean }) {
-  const { borrador: b, plantilla, envio, aviso } = useEntrada(llave);
-  const datos = envio?.contenido.clase !== "plantilla" && plantilla?.variables.some((v) => v.trim()) ? plantilla : null;
-  if (!envio && !b.texto.trim() && !b.archivo && !b.nota.trim() && !datos) return null;
+  const { borrador: b, plantilla, envio, aviso: ultimo, falloEnHilo } = useEntrada(llave);
+  const aviso = ultimo?.sesion ? null : ultimo;
+  const fallida = !envio && aviso?.fallido?.contenido.clase === "plantilla" ? aviso.fallido : null;
+  const datos = !fallida && envio?.contenido.clase !== "plantilla" && plantilla?.variables.some((v) => v.trim()) ? plantilla : null;
+  if (!envio && !b.texto.trim() && !b.archivo && !b.nota.trim() && !datos && !aviso && !(sinAcceso && falloEnHilo)) return null;
   return (
     <section aria-label="Lo que no se envió" className="mx-auto flex max-h-[50dvh] w-full max-w-xl shrink-0 flex-col gap-2 overflow-y-auto p-3">
-      {aviso && !aviso.sesion && <p className="text-sm text-bad-ink">{aviso.texto}</p>}
+      {aviso && (
+        <p role={aviso.bueno ? "status" : "alert"} className={cn("text-sm", aviso.bueno ? "text-ok-ink" : "text-bad-ink")}>
+          {aviso.texto}
+        </p>
+      )}
+      {sinAcceso && falloEnHilo && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-2 text-sm text-bad-ink">
+          <p className="min-w-0 flex-1">Tu mensaje a {falloEnHilo.nombre ?? "el cliente"} no salió.</p>
+          <Button type="button" variant="ghost" size="sm" onClick={() => cambiarEntrada(llave, { falloEnHilo: null })}>
+            Entendido
+          </Button>
+        </div>
+      )}
+      {fallida && (
+        <TextoSinEnviar titulo={textoDeEnvio(fallida)} texto={fallida.contenido.texto}>
+          <Descartar onClick={() => cambiarEntrada(llave, { plantilla: null, aviso: null })} />
+        </TextoSinEnviar>
+      )}
       {envio && (
         <TextoSinEnviar titulo={textoDeEnvio(envio)} texto={envio.contenido.texto} archivo={envio.contenido.clase === "adjunto" ? envio.contenido.archivo : null}>
           {envio.fase !== "enviando" && (envio.fase !== "incierto" || sinAcceso) && <Descartar onClick={() => descartarEnvio(llave, sinAcceso)} />}

@@ -190,8 +190,9 @@ export function useConversacion(id: string | null) {
     reemplazarTodo.current = false;
     inicio();
     return () => {
-      sesion.control.abort();
-      if (abierta.current === sesion) abierta.current = null;
+      // Puede no ser la misma: `ocultar` empieza otra.
+      abierta.current?.control.abort();
+      abierta.current = null;
     };
   }, [id, inicio]);
 
@@ -255,6 +256,15 @@ export function useConversacion(id: string | null) {
     [lanzar, refrescar, siCursorVencido],
   );
 
+  /** Dejó de verse: se cierra sin preguntar, y lo que venía en camino ya no la muestra. */
+  const ocultar = useCallback(() => {
+    const sesion = abierta.current;
+    if (!sesion) return;
+    sesion.control.abort();
+    abierta.current = { id: sesion.id, control: new AbortController(), enCurso: new Map() };
+    despachar({ tipo: "fallo", error: new ErrorBandeja(404, "CONVERSACION_NO_ENCONTRADA", "") });
+  }, []);
+
   /** Algo que acaba de responder la API (un envío, una nota): se ve sin esperar la relectura. */
   const agregar = useCallback((item: ItemConFecha) => {
     if (item.conversacion_id !== actual.current.id) return;
@@ -263,7 +273,7 @@ export function useConversacion(id: string | null) {
 
   // Entre que cambia el `id` y corre el efecto, lo cargado es de otra conversación: no se muestra.
   const { detalle, items, fase, error, codigo, sesionVencida, siguiente, leidoHasta, noDisponible } = estado.id === id ? estado : vacio(id);
-  return { detalle, items, fase, error, codigo, sesionVencida, siguiente, leidoHasta, noDisponible, cargarAnteriores, refrescar, releer, agregar };
+  return { detalle, items, fase, error, codigo, sesionVencida, siguiente, leidoHasta, noDisponible, cargarAnteriores, refrescar, releer, agregar, ocultar };
 }
 
 export type Conversacion = ReturnType<typeof useConversacion>;

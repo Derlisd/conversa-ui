@@ -37,6 +37,8 @@ export function MarcoBandeja({ cabecera, aviso, navegacion, lista, hilo, panel, 
   }
   const [cliente, setCliente] = useState(false);
   const hayPanel = abierta && Boolean(panel);
+  // Se fue con el cajón abierto: con la próxima conversación no se abre solo.
+  if (cliente && !hayPanel) setCliente(false);
   const raiz = useRef<HTMLDivElement>(null);
   // Al cerrar la conversación el foco vuelve a su fila: si no, el teclado queda en el aire.
   const ultima = useRef<string | null>(null);

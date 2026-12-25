@@ -1,0 +1,425 @@
+// @vitest-environment jsdom
+/** La aplicación entera con el cliente de verdad: solo es falso `fetch` (los datos, las señales y el flujo de eventos). */
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { leerEntrada, vaciarEntradas } from "@/lib/bandeja/redactor";
+import type { FilaBandeja } from "@/lib/bandeja/tipos";
+import { AplicacionBandeja, type Contexto } from "./aplicacion";
+import { C1, C2, C3, fila, U1 } from "./pruebas-comunes";
+
+const mocks = vi.hoisted(() => ({ refresh: vi.fn() }));
+vi.mock("@/app/entrar/acciones", () => ({ salir: vi.fn() }));
+vi.mock("next/navigation", async () => {
+  const falsa = await (await import("./pruebas-comunes")).navegacionFalsa();
+  return { ...falsa, useRouter: () => ({ refresh: mocks.refresh }) };
+});
+
+const YO = "9a1b2c3d-0000-4000-8000-000000000001";
+const enc = new TextEncoder();
+const permisos = { puede_tomar: true, puede_reasignar: true, puede_devolver: true, puede_responder: true, puede_resolver: true, puede_reabrir: false, puede_escribir: true };
+const mia = { usuario_id: YO, nombre: "Persona dos" };
+
+type Pedido = { metodo: string; ruta: string; cuerpo?: unknown };
+let pedidos: Pedido[];
+let flujos: { emitir(t: string): void; cortar(): void; signal: AbortSignal; url: string }[];
+let estadoFlujo: number;
+let filas: FilaBandeja[];
+let contadores: Record<string, number>;
+let mensajes: Record<string, unknown>[];
+let ocultas: Set<string>;
+let fallaPresencia: boolean;
+/** Lo que contesta la API al mandar un mensaje. */
+let alEnviar: () => Response | Promise<Response>;
+
+const mensaje = (id: string, texto: string, extra: object = {}) => ({ clase: "mensaje", id, conversacion_id: C1, fecha: "2026-12-01T10:00:00.000Z", direccion: "ENTRANTE", tipo: "TEXTO", texto, transcripcion: null, adjunto: null, ubicacion: null, estado: "ENTREGADO", error_legible: null, plantilla: false, autor: { tipo: "cliente" }, ...extra });
+const json = (c: unknown, status = 200) => Response.json(c, { status });
+
+async function fetchFalso(entrada: string, init: RequestInit = {}): Promise<Response> {
+  const url = new URL(entrada, "http://localhost");
+  const metodo = init.method ?? "GET";
+  if (url.pathname === "/bandeja/api/eventos") {
+    if (estadoFlujo !== 200) return new Response(null, { status: estadoFlujo });
+    let control!: ReadableStreamDefaultController<Uint8Array>;
+    const cuerpo = new ReadableStream<Uint8Array>({ start: (c) => void (control = c) });
+    const signal = init.signal!;
+    signal.addEventListener("abort", () => control.error(new DOMException("abort", "AbortError")));
+    flujos.push({ url: entrada, signal, emitir: (t) => control.enqueue(enc.encode(t)), cortar: () => control.error(new TypeError("network error")) });
+    return new Response(cuerpo);
+  }
+  const ruta = url.pathname.replace("/bandeja/api/", "").replace("datos/", "");
+  pedidos.push({ metodo, ruta, cuerpo: typeof init.body === "string" ? JSON.parse(init.body) : undefined });
+  if (ruta === "senales") return json({});
+  if (/\/(viendo|escribiendo|leida)$/.test(ruta)) return new Response(null, { status: 204 });
+  if (ruta === "presencia") return metodo === "PUT" && fallaPresencia ? json({ message: "x" }, 500) : json({ estado: "DISPONIBLE" });
+  if (ruta === "conversaciones") return json({ items: filas, siguiente: null, parcial: false });
+  if (ruta === "contadores") return json(contadores);
+  if (ruta === "personas") return json({ items: [{ usuario_id: U1, nombre: "Persona uno" }], total: 1, pagina: 1, tamanio: 100 });
+  const [, id, sub] = /^conversaciones\/([^/]+)(?:\/(.*))?$/.exec(ruta) ?? [];
+  if (sub === "mensajes") return alEnviar();
+  if (sub === "panel") return json({ tarjetas: [] });
+  if (id && ocultas.has(id)) return json({ codigo: "CONVERSACION_NO_ENCONTRADA" }, 404);
+  if (id && !sub) {
+    const f = filas.find((x) => x.id === id) ?? fila(id, "Cliente uno");
+    return json({ ...f, canal: { ...f.canal, capacidades: { plantillas: false, adjuntos: false, imagenes_salientes: [], ventana_24h: false } }, contacto: { id: "p", nombre: f.contacto.nombre, telefono_e164: null }, permisos });
+  }
+  if (sub === "hilo") return json({ items: [...mensajes].reverse(), siguiente: null, leido_hasta: "2027-01-01T00:00:00.000Z" });
+  return json([]);
+}
+
+const cuantos = (ruta: string) => pedidos.filter((p) => p.metodo === "GET" && p.ruta === ruta).length;
+const evento = (tipo: string, conversacionId: string, extra: object = {}) => `event: bandeja\ndata: ${JSON.stringify({ tipo, conversacionId, ...extra })}\n\n`;
+const pasar = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+const emitir = async (t: string) => {
+  act(() => flujos.at(-1)!.emitir(t));
+  await pasar(0);
+};
+const nombresEnLista = () => within(screen.getByRole("list", { name: "Conversaciones" })).getAllByRole("listitem").map((li) => /Cliente (?:uno|dos|tres)/.exec(li.textContent!)![0]);
+
+/** Todo cargado y la primera recarga (la de la conexión) ya hecha. */
+async function abrir(ruta = "/bandeja", extra: Partial<Contexto> = {}) {
+  window.history.replaceState(null, "", ruta);
+  const r = render(<AplicacionBandeja contexto={{ yo: YO, rol: "ADMIN", soloLectura: false, ...extra }} />);
+  await pasar(0);
+  if (flujos.length) await emitir("event: listo\nid: ep000000.1.aaaaaaaa\ndata: {}\n\n");
+  await pasar(5000);
+  pedidos = [];
+  return r;
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  localStorage.clear();
+  vaciarEntradas();
+  mocks.refresh.mockReset();
+  pedidos = [];
+  flujos = [];
+  estadoFlujo = 200;
+  filas = [fila(C1, "Cliente uno"), fila(C2, "Cliente dos")];
+  contadores = { mias: 2, sin_asignar: 1, equipo: 3, todas: 4, bot: 0, pospuestas: 0, no_leidas_mias: 0 };
+  mensajes = [mensaje("m1", "Hola")];
+  ocultas = new Set();
+  fallaPresencia = false;
+  alEnviar = () => json({ message: "No se pudo." }, 409);
+  vi.stubGlobal("fetch", vi.fn(fetchFalso));
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe("eventos", () => {
+  it("un mensaje nuevo en la abierta se ve ya, y la lista y los contadores en menos de 2 s; el panel no se pide", async () => {
+    await abrir(`/bandeja?c=${C1}`);
+    mensajes.push(mensaje("m2", "¿Siguen ahí?", { fecha: "2026-12-01T10:05:00.000Z" }));
+    filas = [fila(C1, "Cliente uno", { no_leidos: 1 }), filas[1]];
+    contadores = { ...contadores, no_leidas_mias: 3 };
+    await emitir(evento("mensaje.nuevo", C1, { datos: { mensajeId: "m2", direccion: "ENTRANTE" } }));
+    expect(screen.getByText("¿Siguen ahí?")).toBeInTheDocument();
+    await pasar(1000);
+    expect([cuantos("conversaciones"), cuantos("contadores"), cuantos(`conversaciones/${C1}/panel`)]).toEqual([1, 1, 0]);
+    expect(screen.getByLabelText("1 sin leer")).toBeInTheDocument();
+    expect(document.title).toBe("(3) Bandeja — Novasis Conecta");
+  });
+
+  it("el estado de un mensaje relee el hilo y nada más", async () => {
+    await abrir(`/bandeja?c=${C1}`);
+    await emitir(evento("mensaje.estado", C1, { datos: { mensajeId: "m1", estado: "LEIDO" } }));
+    await pasar(5000);
+    expect(pedidos.filter((p) => p.metodo === "GET").map((p) => p.ruta)).toEqual([`conversaciones/${C1}/hilo`]);
+  });
+
+  it("varios eventos y varios «recargar» en 500 ms son una sola recarga", async () => {
+    await abrir();
+    for (let i = 0; i < 5; i++) {
+      await emitir(evento("mensaje.nuevo", C2) + "event: recargar\ndata: {}\n\n");
+      await pasar(80);
+    }
+    await pasar(5000);
+    expect([cuantos("conversaciones"), cuantos("contadores")]).toEqual([1, 1]);
+  });
+
+  it("recargar relee lista, contadores e hilo", async () => {
+    await abrir(`/bandeja?c=${C1}`);
+    await emitir("event: recargar\ndata: {}\n\n");
+    await pasar(1000);
+    expect([cuantos("conversaciones"), cuantos("contadores"), cuantos(`conversaciones/${C1}/hilo`)]).toEqual([1, 1, 1]);
+  });
+});
+
+describe("la lista no se mueve sola", () => {
+  const nuevoOrden = () => void (filas = [fila(C3, "Cliente tres"), fila(C2, "Cliente dos", { no_leidos: 4 }), fila(C1, "Cliente uno")]);
+
+  it("sin nadie encima entra el orden nuevo", async () => {
+    await abrir();
+    nuevoOrden();
+    await emitir(evento("mensaje.nuevo", C3));
+    await pasar(1000);
+    expect(nombresEnLista()).toEqual(["Cliente tres", "Cliente dos", "Cliente uno"]);
+  });
+
+  it("con el cursor encima se actualiza en su lugar, ofrece el cambio y lo aplica al salir", async () => {
+    await abrir();
+    const lista = screen.getByRole("list", { name: "Conversaciones" });
+    fireEvent.pointerEnter(lista.parentElement!.parentElement!, { pointerType: "mouse" });
+    nuevoOrden();
+    await emitir(evento("mensaje.nuevo", C3));
+    await pasar(1000);
+    expect(nombresEnLista()).toEqual(["Cliente uno", "Cliente dos"]);
+    expect(screen.getByLabelText("4 sin leer")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Hay cambios: actualizar" })).toBeInTheDocument();
+    fireEvent.pointerLeave(lista.parentElement!.parentElement!, { pointerType: "mouse" });
+    expect(nombresEnLista()).toEqual(["Cliente tres", "Cliente dos", "Cliente uno"]);
+    expect(screen.queryByRole("button", { name: "Hay cambios: actualizar" })).toBeNull();
+  });
+
+  it("con filas marcadas no reordena ni pierde la selección; al soltarla se acomoda", async () => {
+    await abrir();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Seleccionar la conversación de Cliente dos" }));
+    nuevoOrden();
+    await emitir(evento("mensaje.nuevo", C3));
+    await pasar(1000);
+    expect(nombresEnLista()).toEqual(["Cliente uno", "Cliente dos"]);
+    const casilla = screen.getByRole("checkbox", { name: "Seleccionar la conversación de Cliente dos" });
+    expect(casilla).toBeChecked();
+    fireEvent.click(casilla);
+    expect(nombresEnLista()).toEqual(["Cliente tres", "Cliente dos", "Cliente uno"]);
+  });
+});
+
+describe("deja de verse", () => {
+  it("la fila se va y la abierta lo dice, sin perder lo que se escribía", async () => {
+    await abrir(`/bandeja?c=${C1}`);
+    fireEvent.change(screen.getByRole("textbox", { name: "Mensaje para el cliente" }), { target: { value: "Ya te lo preparo" } });
+    ocultas.add(C1);
+    filas = [filas[1]];
+    await emitir(evento("conversacion.oculta", C1));
+    expect(nombresEnLista()).toEqual(["Cliente dos"]);
+    expect(screen.getByText("Ya no tenés acceso a esta conversación")).toBeInTheDocument();
+    expect(screen.queryByRole("log")).toBeNull();
+    expect(within(screen.getByRole("region", { name: "Lo que no se envió" })).getByText("Ya te lo preparo")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Copiar" })).toBeInTheDocument();
+    expect(leerEntrada(`${YO}:${C1}`).borrador.texto).toBe("Ya te lo preparo");
+    fireEvent.click(screen.getByRole("button", { name: "Descartar" }));
+    expect(screen.queryByRole("region", { name: "Lo que no se envió" })).toBeNull();
+  });
+
+  const mandar = async (texto: string) => {
+    fireEvent.change(screen.getByRole("textbox", { name: "Mensaje para el cliente" }), { target: { value: texto } });
+    fireEvent.click(screen.getByRole("button", { name: "Enviar" }));
+    await pasar(0);
+  };
+
+  it("lo que estaba saliendo sigue a la vista, y si falla lo dice ahí", async () => {
+    let responder!: (r: Response) => void;
+    alEnviar = () => new Promise((ok) => (responder = ok));
+    await abrir(`/bandeja?c=${C1}`);
+    await mandar("Va en camino");
+    ocultas.add(C1);
+    await emitir(evento("conversacion.oculta", C1));
+    const zona = () => within(screen.getByRole("region", { name: "Lo que no se envió" }));
+    expect(zona().getByText("Va en camino")).toBeInTheDocument();
+    responder(json({ codigo: "SIN_PERMISO", message: "Ya no podés responderla." }, 403));
+    await pasar(0);
+    expect(zona().getByRole("alert")).toHaveTextContent("Ya no podés responderla.");
+    expect(zona().getByText("Va en camino")).toBeInTheDocument();
+  });
+
+  it("si se registró pero falló cuando ya no se veía, también lo dice", async () => {
+    let responder!: (r: Response) => void;
+    alEnviar = () => new Promise((ok) => (responder = ok));
+    await abrir(`/bandeja?c=${C1}`);
+    await mandar("Va en camino");
+    ocultas.add(C1);
+    await emitir(evento("conversacion.oculta", C1));
+    responder(json({ id: "m9", estado: "FALLIDO", fecha: "2026-12-01T10:06:00.000Z", autor_usuario_id: YO }));
+    await pasar(0);
+    expect(screen.getByText("Tu mensaje a Cliente uno no salió.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Entendido" }));
+    expect(screen.queryByText("Tu mensaje a Cliente uno no salió.")).toBeNull();
+  });
+
+  it("un envío dudoso sigue dudoso cuando llega otro mensaje", async () => {
+    alEnviar = () => Promise.reject(new TypeError("red"));
+    await abrir(`/bandeja?c=${C1}`);
+    await mandar("Dudoso");
+    expect(screen.getAllByText(/No sabemos si salió/).length).toBeGreaterThan(0);
+    mensajes.push(mensaje("m2", "Dudoso", { fecha: new Date().toISOString() }));
+    await emitir(evento("mensaje.nuevo", C1, { datos: { mensajeId: "m2", direccion: "ENTRANTE" } }));
+    await pasar(4000);
+    expect(screen.getAllByText("Dudoso")).toHaveLength(2);
+    expect(leerEntrada(`${YO}:${C1}`).envio?.fase).toBe("incierto");
+    expect(pedidos.filter((p) => p.ruta.endsWith("/mensajes"))).toHaveLength(1);
+  });
+
+  it("si vuelve a verse, se abre sola, y el panel del cliente se cierra y vuelve con ella", async () => {
+    await abrir(`/bandeja?c=${C1}`);
+    expect(screen.getByRole("complementary", { name: "Cliente" })).toBeInTheDocument();
+    ocultas.add(C1);
+    await emitir(evento("conversacion.oculta", C1));
+    expect(screen.queryByRole("complementary", { name: "Cliente" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Cliente" })).toBeNull();
+    ocultas.clear();
+    await emitir(evento("conversacion.cambio", C1, { datos: { cambio: "asignacion" }, asignadoA: YO }));
+    expect(screen.getByRole("log")).toHaveTextContent("Hola");
+    expect(screen.getByRole("complementary", { name: "Cliente" })).toBeInTheDocument();
+  });
+});
+
+describe("la conexión", () => {
+  it("una sola por pestaña, que se cierra al salir", async () => {
+    const { unmount } = await abrir(`/bandeja?c=${C1}`);
+    expect(flujos).toHaveLength(1);
+    unmount();
+    expect(flujos[0].signal.aborted).toBe(true);
+    await pasar(60_000);
+    expect(flujos).toHaveLength(1);
+  });
+
+  it("un corte dice «Reconectando…» y al volver relee", async () => {
+    await abrir();
+    act(() => flujos[0].cortar());
+    await pasar(0);
+    expect(screen.getByText("Reconectando…")).toBeInTheDocument();
+    await pasar(1500);
+    await emitir("event: listo\nid: ep000000.1.aaaaaaaa\ndata: {}\n\n");
+    expect(screen.queryByText("Reconectando…")).toBeNull();
+    await pasar(1000);
+    expect(cuantos("conversaciones")).toBe(1);
+  });
+
+  it("abierta en otra pestaña: «Usar acá» la trae sin recargar la página", async () => {
+    await abrir();
+    await emitir("event: reemplazada\ndata: {}\n\n");
+    expect(screen.getByRole("alert")).toHaveTextContent("La bandeja está abierta en otra pestaña");
+    fireEvent.click(screen.getByRole("button", { name: "Usar acá" }));
+    await pasar(0);
+    expect(flujos).toHaveLength(2);
+    expect(screen.queryByText("La bandeja está abierta en otra pestaña")).toBeNull();
+  });
+
+  it("sin sesión lo dice, y al volver a la pestaña después de entrar se reconecta", async () => {
+    estadoFlujo = 401;
+    await abrir();
+    expect(screen.getByText("Tu sesión venció")).toBeInTheDocument();
+    estadoFlujo = 200;
+    act(() => void window.dispatchEvent(new Event("focus")));
+    await pasar(0);
+    expect(flujos).toHaveLength(1);
+    expect(screen.queryByText("Tu sesión venció")).toBeNull();
+  });
+
+  it("sin acceso, lo decide de nuevo el servidor", async () => {
+    estadoFlujo = 403;
+    await abrir();
+    expect(mocks.refresh).toHaveBeenCalled();
+  });
+});
+
+describe("presencia", () => {
+  const senal = (tipo: string, usuarioId: string, ttlSegundos: number) => evento(`presencia.${tipo}`, C1, { datos: { usuarioId, activo: true, ttlSegundos } });
+
+  it("dice quién más mira o escribe, en el hilo y en la fila, y vence", async () => {
+    await abrir(`/bandeja?c=${C1}`);
+    await emitir(senal("viendo", U1, 30) + senal("viendo", YO, 30));
+    await pasar(0);
+    expect(screen.getByText("Persona uno está viendo")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Persona uno está viendo" })).toBeInTheDocument();
+    await emitir(senal("escribiendo", U1, 6));
+    expect(screen.getByText("Persona uno está escribiendo…")).toBeInTheDocument();
+    await pasar(6000);
+    expect(screen.getByText("Persona uno está viendo")).toBeInTheDocument();
+    await pasar(24_000);
+    expect(screen.queryByText("Persona uno está viendo")).toBeNull();
+  });
+
+  it("mando «viendo» y «escribiendo»; en una nota, no", async () => {
+    await abrir(`/bandeja?c=${C2}`);
+    await pasar(20_000);
+    expect(pedidos).toContainEqual({ metodo: "POST", ruta: `conversaciones/${C2}/viendo`, cuerpo: { activo: true } });
+    fireEvent.click(screen.getByRole("button", { name: "Nota interna" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Nota interna" }), { target: { value: "interna" } });
+    expect(pedidos.some((p) => p.ruta.endsWith("/escribiendo"))).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Responder" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Mensaje para el cliente" }), { target: { value: "h" } });
+    expect(pedidos.filter((p) => p.ruta.endsWith("/escribiendo"))).toHaveLength(1);
+  });
+
+  it("en solo lectura no se manda ninguna señal ni se ofrecen presencia y avisos", async () => {
+    await abrir(`/bandeja?c=${C1}`, { soloLectura: true });
+    await pasar(60_000);
+    expect(pedidos.filter((p) => p.metodo !== "GET")).toEqual([]);
+    expect(screen.queryByRole("switch", { name: "Disponible" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Activar avisos" })).toBeNull();
+  });
+
+  it("Disponible/Ausente se guarda; si falla vuelve al valor anterior y lo dice", async () => {
+    await abrir();
+    const boton = screen.getByRole("switch", { name: "Disponible" });
+    expect(boton).toBeChecked();
+    fireEvent.click(boton);
+    expect(boton).not.toBeChecked();
+    await pasar(0);
+    expect(pedidos).toContainEqual({ metodo: "PUT", ruta: "presencia", cuerpo: { estado: "AUSENTE" } });
+    fallaPresencia = true;
+    fireEvent.click(boton);
+    await pasar(0);
+    expect(boton).not.toBeChecked();
+    expect(screen.getByRole("alert")).toHaveTextContent("No se guardó");
+  });
+});
+
+describe("avisos", () => {
+  const creadas: { titulo: string; onclick: (() => void) | null }[] = [];
+  const asignada = (id: string) => evento("conversacion.cambio", id, { datos: { cambio: "asignacion" }, asignadoA: YO });
+  beforeEach(() => {
+    creadas.length = 0;
+    class Falsa {
+      static permission = "granted";
+      static requestPermission = vi.fn();
+      onclick: (() => void) | null = null;
+      close() {}
+      constructor(readonly titulo: string) {
+        creadas.push(this);
+      }
+    }
+    vi.stubGlobal("Notification", Falsa);
+    vi.spyOn(document, "hasFocus").mockReturnValue(false);
+    vi.spyOn(window, "focus").mockImplementation(() => undefined);
+  });
+
+  it("nada hasta «Activar avisos»; después avisa lo que me asigna otra persona y el clic la abre", async () => {
+    await abrir();
+    await emitir(asignada(C2));
+    await pasar(1000);
+    expect(creadas).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "Activar avisos" }));
+    await emitir(asignada(C2));
+    await pasar(1000);
+    expect(creadas.map((n) => n.titulo)).toEqual(["Te asignaron una conversación"]);
+    act(() => creadas[0].onclick!());
+    expect(window.location.search).toContain(C2);
+  });
+
+  it("lo que tomo yo, o ya era mío, no avisa", async () => {
+    localStorage.setItem("bandeja:avisos", JSON.stringify({ activos: true, sonido: true }));
+    filas = [fila(C1, "Cliente uno", { asignado: mia }), fila(C3, "Cliente tres", { estado: "BOT" })];
+    await abrir("/bandeja?p=bot");
+    fireEvent.click(screen.getByRole("button", { name: "Tomar la conversación de Cliente tres" }));
+    await emitir(asignada(C3) + asignada(C1));
+    await pasar(1000);
+    expect(creadas).toHaveLength(0);
+  });
+});
+
+it("los contadores siguen al día aunque falle una vuelta", async () => {
+  await abrir();
+  vi.stubGlobal("fetch", vi.fn(async (u: string, i?: RequestInit) => (u.includes("contadores") ? json({}, 500) : fetchFalso(u, i))));
+  await emitir(evento("mensaje.nuevo", C2));
+  await pasar(1000);
+  vi.stubGlobal("fetch", vi.fn(fetchFalso));
+  contadores = { ...contadores, mias: 9 };
+  await emitir(evento("mensaje.nuevo", C2));
+  await pasar(3000);
+  expect(screen.getAllByRole("button", { name: /Mías/ })[0]).toHaveTextContent("9");
+});

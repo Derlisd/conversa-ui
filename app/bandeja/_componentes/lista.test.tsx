@@ -75,6 +75,7 @@ beforeEach(() => {
   mocks.pedir.mockReset().mockImplementation((ruta: string, o: { metodo?: string; consulta?: URLSearchParams; cuerpo?: unknown } = {}) => {
     if (o.metodo && o.metodo !== "GET") return responder(escribir(ruta, o));
     if (ruta === "vistas") return responder([]);
+    if (ruta === "presencia") return responder({ estado: "DISPONIBLE" });
     return responder(ruta === "contadores" ? CONTADORES : lista(o.consulta!));
   });
 });

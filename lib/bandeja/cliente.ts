@@ -1,5 +1,6 @@
 /** El único camino del navegador a los datos de la bandeja: el reenvío de `app/bandeja/api/datos`. */
 import { CAMPOS_DE_ERROR, ErrorBandeja, type ExtraDeError } from "./errores";
+import { anotarPropias } from "./propias";
 import { sincronizarReloj } from "./reloj";
 
 export type OpcionesPedido = {
@@ -19,6 +20,7 @@ async function errorDe(r: Response): Promise<ErrorBandeja> {
 
 export async function pedir<T>(ruta: string, o: OpcionesPedido = {}): Promise<T> {
   const { metodo = "GET", cuerpo, consulta, signal } = o;
+  if (metodo !== "GET") anotarPropias(ruta, cuerpo);
   const headers = new Headers();
   // La marca que exige el reenvío: otro sitio no puede ponerla sin un permiso CORS que no existe.
   if (metodo !== "GET") headers.set("X-Bandeja", "1");
@@ -43,10 +45,4 @@ export async function pedir<T>(ruta: string, o: OpcionesPedido = {}): Promise<T>
     if (error instanceof ErrorBandeja || esAborto(error) || signal?.aborted) throw error;
     throw new ErrorBandeja(0, null, "");
   }
-}
-
-/** «Estoy viendo» / «estoy escribiendo». Si se pierde no pasa nada: vence sola y se vuelve a mandar. */
-export async function avisarSenal(conversacionId: string, senal: "viendo" | "escribiendo", activo?: boolean): Promise<void> {
-  const headers = { "Content-Type": "application/json", "X-Bandeja": "1" };
-  await fetch(`/bandeja/api/conversaciones/${conversacionId}/${senal}`, { method: "POST", headers, body: JSON.stringify({ activo }), keepalive: true }).catch(() => undefined);
 }

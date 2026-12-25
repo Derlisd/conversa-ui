@@ -185,6 +185,21 @@ describe("useConversacion", () => {
     expect(result.current).toMatchObject({ noDisponible: true, detalle: null, items: [] });
   });
 
+  it("ocultar la cierra ya, aunque llegue una lectura que estaba en camino; si vuelve a verse, refrescar la trae", async () => {
+    const { result } = renderHook(() => useConversacion(A));
+    await abrir(A, hilo([msj("1", 1)]));
+    act(() => result.current.refrescar());
+    act(() => result.current.ocultar());
+    expect(result.current).toMatchObject({ noDisponible: true, detalle: null, items: [] });
+    pedidos.splice(0).forEach((p) => p.ok(p.ruta.endsWith("/hilo") ? hilo([msj("1", 1)]) : detalle(A)));
+    await act(async () => undefined);
+    expect(result.current.noDisponible).toBe(true);
+    act(() => result.current.refrescar());
+    await abrir(A, hilo([msj("2", 2)]));
+    expect(result.current.noDisponible).toBe(false);
+    expect(claves(result.current.items)).toEqual(["mensaje:2"]);
+  });
+
   it("si falla la carga hay error, y refrescar vuelve a empezar", async () => {
     const { result } = renderHook(() => useConversacion(A));
     await responder(`conversaciones/${A}`, new ErrorBandeja(500, null, "x"));

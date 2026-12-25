@@ -6,7 +6,7 @@ const listo = (id: string) => `event: listo\nid: ${id}\ndata: {}\n\n`;
 const bandeja = (id: string | null, conversacionId: string) =>
   `event: bandeja\n${id ? `id: ${id}\n` : ""}data: ${JSON.stringify({ tipo: "mensaje.nuevo", conversacionId })}\n\n`;
 
-type Flujo = { url: string; signal: AbortSignal; emitir(t: string | Uint8Array): Promise<void>; cerrar(): Promise<void> };
+type Flujo = { url: string; signal: AbortSignal; emitir(t: string | Uint8Array): Promise<void>; cerrar(): Promise<void>; cortar(): Promise<void> };
 let flujos: Flujo[] = [];
 let estadosHttp: (number | "red" | { retryAfter: string })[] = [];
 let parar: (() => void) | undefined;
@@ -27,6 +27,7 @@ const fetchFalso = vi.fn(async (url: string, init: RequestInit) => {
     signal,
     emitir: async (t) => (control.enqueue(typeof t === "string" ? enc.encode(t) : t), void (await tic())),
     cerrar: async () => (control.close(), void (await tic())),
+    cortar: async () => (control.error(new TypeError("network error")), void (await tic())),
   });
   const headers: HeadersInit = typeof siguiente === "object" ? { "Retry-After": siguiente.retryAfter } : {};
   return new Response(status === 200 ? cuerpo : null, { status: status as number, headers });
@@ -149,6 +150,95 @@ describe("conectarEventos", () => {
     const o = await conectar();
     await flujos[0].cerrar();
     expect(o.onEstado.mock.calls.flat()).toEqual(["conectando", "conectado", "reconectando"]);
+  });
+
+  it("una trama solo con id mueve el cursor", async () => {
+    const o = await conectar();
+    await flujos[0].emitir(listo("ep000000.1.aaaaaaaa") + "id: ep000000.7.aaaaaaaa\n\n");
+    await flujos[0].cerrar();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(flujos[1].url).toBe("/bandeja/api/eventos?desde=ep000000.7.aaaaaaaa");
+    expect(o.onEvento).not.toHaveBeenCalled();
+  });
+
+  describe("reiniciar", () => {
+    it("olvida el cursor, reconecta sin él y recarga recién al quedar conectado", async () => {
+      const o = await conectar();
+      await flujos[0].emitir(listo("ep000000.5"));
+      await flujos[0].emitir("event: reiniciar\ndata: {}\n\n" + bandeja("ep000000.6", "c1"));
+      expect(flujos[0].signal.aborted).toBe(true);
+      expect(o.onEvento).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(flujos[1].url).toBe("/bandeja/api/eventos");
+      expect(o.onRecargar).toHaveBeenCalledTimes(1);
+      await flujos[1].emitir(listo("ep111111.0"));
+      expect(o.onRecargar).toHaveBeenCalledTimes(2);
+      expect(o.onEstado.mock.calls.flat()).toEqual(["conectando", "conectado"]);
+    });
+
+    it("reparte la vuelta al azar: le llega a todos a la vez", async () => {
+      await conectar({ azar: () => 1 });
+      await flujos[0].emitir(listo("ep000000.5") + "event: reiniciar\ndata: {}\n\n");
+      await vi.advanceTimersByTimeAsync(2999);
+      expect(flujos).toHaveLength(1);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(flujos).toHaveLength(2);
+    });
+  });
+
+  describe("cierre previsto y corte", () => {
+    it("el cierre previsto no avisa ni recarga", async () => {
+      const o = await conectar();
+      await flujos[0].emitir(listo("ep000000.1"));
+      await flujos[0].cerrar();
+      await vi.advanceTimersByTimeAsync(1000);
+      await flujos[1].emitir(listo("ep000000.1"));
+      expect(o.onEstado.mock.calls.flat()).toEqual(["conectando", "conectado"]);
+      expect(o.onRecargar).toHaveBeenCalledTimes(1);
+    });
+
+    it("si después del cierre previsto no se puede volver, se avisa", async () => {
+      const o = await conectar();
+      await flujos[0].emitir(listo("ep000000.1"));
+      estadosHttp = [503];
+      await flujos[0].cerrar();
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(o.onEstado).toHaveBeenLastCalledWith("reconectando");
+    });
+
+    it("tampoco se calla si el pedido queda colgado", async () => {
+      const o = await conectar();
+      await flujos[0].emitir(listo("ep000000.1"));
+      fetchFalso.mockImplementationOnce(() => new Promise(() => undefined));
+      await flujos[0].cerrar();
+      await vi.advanceTimersByTimeAsync(4999);
+      expect(o.onEstado).toHaveBeenLastCalledWith("conectado");
+      await vi.advanceTimersByTimeAsync(1);
+      expect(o.onEstado).toHaveBeenLastCalledWith("reconectando");
+    });
+
+    it("un corte de verdad avisa y, al volver, recarga: pudo llevarse lecturas en curso", async () => {
+      const o = await conectar();
+      await flujos[0].emitir(listo("ep000000.1"));
+      await flujos[0].cortar();
+      expect(o.onEstado).toHaveBeenLastCalledWith("reconectando");
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(flujos[1].url).toBe("/bandeja/api/eventos?desde=ep000000.1");
+      await flujos[1].emitir(listo("ep000000.1"));
+      expect(o.onRecargar).toHaveBeenCalledTimes(2);
+      expect(o.onEstado).toHaveBeenLastCalledWith("conectado");
+    });
+
+    it("si la API ya pide recargar al volver, no se pide dos veces, y la espera vuelve a empezar", async () => {
+      estadosHttp = [502, 502];
+      const o = await conectar();
+      await vi.advanceTimersByTimeAsync(3000);
+      await flujos.at(-1)!.emitir("event: recargar\nid: ep000000.9\ndata: {}\n\n" + listo("ep000000.9"));
+      expect(o.onRecargar).toHaveBeenCalledTimes(1);
+      await flujos.at(-1)!.cerrar();
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(fetchFalso).toHaveBeenCalledTimes(4);
+    });
   });
 
   it("la trama reemplazada queda en reemplazada y no reintenta", async () => {

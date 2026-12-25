@@ -249,3 +249,80 @@ describe("selección", () => {
     expect(reducirLista(e, { tipo: "reiniciar", clave: "p=todas" }).seleccion.size).toBe(0);
   });
 });
+
+describe("recarga con la lista quieta", () => {
+  const recarga = (e: EstadoLista, idsNuevos: string[], quieta = true) => reducirLista(e, { tipo: "pagina", pagina: pagina(idsNuevos), reemplazar: true, quieta });
+
+  it("actualiza las filas en su lugar y deja en espera el orden nuevo", () => {
+    const e = reducirLista(con(["a", "b", "c"]), { tipo: "pagina", pagina: { ...pagina(["n", "c", "a"]), items: [fila("n"), fila("c", { no_leidos: 2 }), fila("a")] }, reemplazar: true, quieta: true });
+    expect(ids(e)).toEqual(["a", "b", "c"]);
+    expect(e.items[2].no_leidos).toBe(2);
+    expect(e.enEspera?.map((f) => f.id)).toEqual(["n", "c", "a"]);
+    const listo = reducirLista(e, { tipo: "acomodar" });
+    expect(ids(listo)).toEqual(["n", "c", "a"]);
+    expect(listo.enEspera).toBeUndefined();
+  });
+
+  it("con el mismo orden no queda nada en espera; una lista vacía se llena igual", () => {
+    expect(recarga(con(["a", "b"]), ["a", "b"]).enEspera).toBeUndefined();
+    expect(ids(recarga(con([]), ["a"]))).toEqual(["a"]);
+  });
+
+  it("lo oculto se va también de lo que espera, y «cargar más» suma en los dos", () => {
+    let e = recarga(con(["a", "b"]), ["n", "a", "b"]);
+    e = reducirLista(e, { tipo: "quitar", id: "n" });
+    expect(e.enEspera).toBeUndefined();
+    e = recarga(con(["a", "b"]), ["n", "a", "b"]);
+    e = reducirLista(e, { tipo: "pagina", pagina: pagina(["z"]) });
+    expect(ids(e)).toEqual(["a", "b", "z"]);
+    expect(e.enEspera?.map((f) => f.id)).toEqual(["n", "a", "b", "z"]);
+  });
+
+  it("la fila que no cambió es el mismo objeto: no se vuelve a dibujar", () => {
+    const antes = con(["a", "b"]);
+    const e = reducirLista(antes, { tipo: "pagina", pagina: { ...pagina([]), items: [fila("b", { no_leidos: 1 }), fila("a")] }, reemplazar: true });
+    expect(e.items[1]).toBe(antes.items[0]);
+    expect(e.items[0]).not.toBe(antes.items[1]);
+  });
+});
+
+describe("ponerAlDia", () => {
+  it("espera a «cargar más» en vez de cortarlo, y trae tanto como quedó", async () => {
+    const mas = diferido();
+    mocks.pedir.mockResolvedValueOnce(pagina(["a"], "c1")).mockReturnValueOnce(mas.promesa).mockResolvedValueOnce(pagina(["b"], "c1")).mockResolvedValueOnce(pagina(["a"]));
+    const { result } = renderHook(() => useListaBandeja(url()));
+    await waitFor(() => expect(result.current.estado.fase).toBe("listo"));
+    act(() => result.current.cargarMas());
+    let fin = false;
+    act(() => void result.current.ponerAlDia().then(() => (fin = true)));
+    expect(mocks.pedir).toHaveBeenCalledTimes(2);
+    await act(async () => mas.resolver(pagina(["b"])));
+    await waitFor(() => expect(fin).toBe(true));
+    expect(ids(result.current.estado)).toEqual(["b", "a"]);
+  });
+
+  it("«cargar más» durante una recarga silenciosa no se pierde", async () => {
+    const recarga = diferido();
+    mocks.pedir.mockResolvedValueOnce(pagina(["a"], "c1")).mockReturnValueOnce(recarga.promesa).mockResolvedValueOnce(pagina(["b"]));
+    const { result } = renderHook(() => useListaBandeja(url()));
+    await waitFor(() => expect(result.current.estado.fase).toBe("listo"));
+    act(() => void result.current.ponerAlDia());
+    await act(async () => {
+      result.current.cargarMas();
+      result.current.cargarMas();
+    });
+    expect(mocks.pedir).toHaveBeenCalledTimes(2);
+    await act(async () => recarga.resolver(pagina(["a"], "c2")));
+    await waitFor(() => expect(ids(result.current.estado)).toEqual(["a", "b"]));
+    expect(consultaDe(2).get("cursor")).toBe("c2");
+    expect(mocks.pedir).toHaveBeenCalledTimes(3);
+  });
+
+  it("si la primera carga había fallado, la arregla sin pasar por el esqueleto", async () => {
+    mocks.pedir.mockRejectedValueOnce(new ErrorBandeja(0, null, "")).mockResolvedValueOnce(pagina(["a"]));
+    const { result } = renderHook(() => useListaBandeja(url()));
+    await waitFor(() => expect(result.current.estado.fase).toBe("error"));
+    await act(() => result.current.ponerAlDia());
+    expect([result.current.estado.fase, ids(result.current.estado)]).toEqual(["listo", ["a"]]);
+  });
+});

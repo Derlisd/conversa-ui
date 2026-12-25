@@ -9,16 +9,19 @@ import { ErrorBandeja } from "@/lib/bandeja/errores";
 import { useConversacion } from "@/lib/bandeja/hilo";
 import type { Nombres } from "@/lib/bandeja/nombres";
 import { usePlantillas } from "@/lib/bandeja/plantillas";
+import { useSenalEscribiendo, useSenalViendo } from "@/lib/bandeja/presencia";
 import { cambiarEntrada, useEntrada, ventanaVigente } from "@/lib/bandeja/redactor";
+import type { ConversacionViva } from "@/lib/bandeja/tiempo-real";
 import type { DetalleConversacion } from "@/lib/bandeja/tipos";
 import { AccionesConversacion, laAtendesVos, type AccionAbrible, type RefAcciones } from "./acciones";
 import type { Contexto } from "./aplicacion";
 import { Hilo } from "./hilo";
+import { PresenciaEnHilo } from "./presencia";
 import { Redactor, type RefRedactor } from "./redactor";
 import { SinEnviar } from "./sin-enviar";
 
 /** Lo que piden los atajos y el tiempo real de la conversación abierta. */
-export type RefConversacion = RefRedactor & { refrescar(): void; releer(mensajeId: string): void; abrirAccion(accion: AccionAbrible): void };
+export type RefConversacion = RefRedactor & ConversacionViva & { abrirAccion(accion: AccionAbrible): void };
 
 type Props = {
   id: string;
@@ -59,15 +62,15 @@ function etiquetaDe({ fase, contenido }: Envio): string {
 export function Conversacion({ id, nombre, contexto, nombres, onCambio, onLeida, onNoDisponible, onModo, onVolver, onIr, onDetalle, ref }: Props) {
   const { yo } = contexto;
   const conversacion = useConversacion(id);
-  const { detalle, noDisponible, codigo, agregar, refrescar, releer } = conversacion;
+  const { detalle, noDisponible, codigo, agregar, refrescar, releer, ocultar } = conversacion;
   const [vistoHasta, setVistoHasta] = useState<string | null>(null);
   const redactor = useRef<RefRedactor>(null);
   const acciones = useRef<RefAcciones>(null);
   const encabezado = useRef<HTMLHeadingElement>(null);
   useImperativeHandle(
     ref,
-    () => ({ refrescar, releer, enfocar: (modo) => redactor.current?.enfocar(modo), insertar: (texto) => redactor.current?.insertar(texto), abrirAccion: (accion) => acciones.current?.abrir(accion) }),
-    [refrescar, releer],
+    () => ({ refrescar, releer, ocultar, enfocar: (modo) => redactor.current?.enfocar(modo), insertar: (texto) => redactor.current?.insertar(texto), abrirAccion: (accion) => acciones.current?.abrir(accion) }),
+    [refrescar, releer, ocultar],
   );
 
   const capacidades = detalle?.canal.capacidades;
@@ -75,6 +78,8 @@ export function Conversacion({ id, nombre, contexto, nombres, onCambio, onLeida,
 
   const llave = `${yo}:${id}`;
   const { envio, falloEnHilo } = useEntrada(llave);
+  useSenalViendo(id, Boolean(detalle) && !contexto.soloLectura);
+  useSenalEscribiendo(id, llave, Boolean(detalle?.permisos.puede_responder && detalle.permisos.puede_escribir) && !contexto.soloLectura);
   const pendiente = useMemo(() => {
     if (!envio) return null;
     const estado = envio.fase === "fallo" ? "FALLIDO" : "ENCOLADO";
@@ -85,17 +90,17 @@ export function Conversacion({ id, nombre, contexto, nombres, onCambio, onLeida,
   useEffect(() => {
     if (visto) cambiarEntrada(llave, { falloEnHilo: null });
   }, [visto, llave]);
-  useEffect(
-    () =>
-      escucharEnvios(llave, (s) => {
-        // Se dibuja ya: el que decía «Enviando» se saca en el mismo cuadro.
-        if (s.tipo === "listo") flushSync(() => agregar(s.item));
-        // Lo que rechazó la API suele decir que algo cambió (quién la atiende, si está abierta): se relee. Sin red o sin sesión, no.
-        const { status } = s.tipo === "fallo" && s.error instanceof ErrorBandeja ? s.error : { status: null };
-        if (status !== 401 && (status !== 0 || (s.tipo === "fallo" && s.nota))) refrescar();
-      }),
-    [llave, agregar, refrescar],
-  );
+  useEffect(() => {
+    // Sin acceso no hay hilo donde mostrarlo: que quede anotado, como cuando no se está mirando.
+    if (noDisponible) return;
+    return escucharEnvios(llave, (s) => {
+      // Se dibuja ya: el que decía «Enviando» se saca en el mismo cuadro.
+      if (s.tipo === "listo") flushSync(() => agregar(s.item));
+      // Lo que rechazó la API suele decir que algo cambió (quién la atiende, si está abierta): se relee. Sin red o sin sesión, no.
+      const { status } = s.tipo === "fallo" && s.error instanceof ErrorBandeja ? s.error : { status: null };
+      if (status !== 401 && (status !== 0 || (s.tipo === "fallo" && s.nota))) refrescar();
+    });
+  }, [llave, noDisponible, agregar, refrescar]);
 
   const avisos = useRef({ onNoDisponible, onModo });
   useEffect(() => {
@@ -112,13 +117,14 @@ export function Conversacion({ id, nombre, contexto, nombres, onCambio, onLeida,
   if (noDisponible) {
     return (
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-        <EmptyState
-          icono={<MessageSquareOff aria-hidden className="size-5" />}
-          titulo="Ya no tenés acceso a esta conversación"
-          descripcion="Puede que la hayan asignado a otra persona."
-          accion={{ etiqueta: "Volver a la lista", onClick: onVolver }}
-          className="my-auto"
-        />
+        <div role="alert" className="my-auto">
+          <EmptyState
+            icono={<MessageSquareOff aria-hidden className="size-5" />}
+            titulo="Ya no tenés acceso a esta conversación"
+            descripcion="Puede que la hayan asignado a otra persona."
+            accion={{ etiqueta: "Volver a la lista", onClick: onVolver }}
+          />
+        </div>
         <SinEnviar llave={llave} sinAcceso />
       </div>
     );
@@ -151,6 +157,7 @@ export function Conversacion({ id, nombre, contexto, nombres, onCambio, onLeida,
         )}
       </div>
       <Hilo conversacion={conversacion} yo={yo} nombres={nombres} pendiente={pendiente} onVisto={(f) => setVistoHasta((v) => (v && Date.parse(v) >= Date.parse(f) ? v : f))} onLeida={() => onLeida(id)} onCambio={onCambio} />
+      {!contexto.soloLectura && <PresenciaEnHilo id={id} />}
       {detalle && !contexto.soloLectura && <Redactor key={llave} llave={llave} yo={yo} detalle={detalle} ventana={ventanaVigente(plantillas.ventana, detalle.ventana)} plantillas={plantillas} vistoHasta={vistoHasta} onEnviado={onCambio} ref={redactor} />}
       {(contexto.soloLectura || (!detalle && conversacion.fase === "error")) && <SinEnviar llave={llave} />}
     </div>

@@ -7,7 +7,7 @@ import { Button, DialogoConfirmar } from "@/components/ui";
 import { hayAlgoSinEnviar, vaciarEntradas } from "@/lib/bandeja/redactor";
 
 /** Los borradores viven en la memoria de esta pestaña: salir los borra, y antes se avisa. */
-export function BotonSalir() {
+export function BotonSalir({ className }: { className?: string }) {
   const [preguntar, setPreguntar] = useState(false);
   const [saliendo, iniciar] = useTransition();
   return (
@@ -20,9 +20,9 @@ export function BotonSalir() {
           setPreguntar(true);
         }}
       >
-        <Button type="submit" variant="ghost" size="sm">
+        <Button type="submit" variant="ghost" size="sm" aria-label="Salir" className={className}>
           <LogOut aria-hidden />
-          Salir
+          <span className="hidden @3xl:inline">Salir</span>
         </Button>
       </form>
       <DialogoConfirmar
