@@ -341,7 +341,7 @@ export function Lista({ url, lista, quietud, soloLectura, onBuscar, onOrdenar, o
       <div className="relative flex min-h-0 flex-1 flex-col" {...quietud}>
         {/* Por encima y sin ocupar lugar: aparecer no mueve las filas. */}
         {estado.enEspera && (
-          <Button type="button" size="sm" className="absolute top-2 left-1/2 z-10 -translate-x-1/2 rounded-full shadow-md" onClick={() => despachar({ tipo: "acomodar" })}>
+          <Button type="button" size="sm" className="absolute bottom-3 left-1/2 z-10 -translate-x-1/2 rounded-full shadow-md" onClick={() => despachar({ tipo: "acomodar" })}>
             <ArrowUpDown aria-hidden />
             Hay cambios: actualizar
           </Button>

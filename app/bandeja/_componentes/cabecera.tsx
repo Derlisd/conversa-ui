@@ -11,6 +11,9 @@ import { mensajeDeError } from "@/lib/bandeja/errores";
 import type { EstadoPresencia } from "@/lib/bandeja/tipos";
 import type { Contexto } from "./aplicacion";
 
+/** En el teléfono quedan solo los íconos, y tienen que entrar todos. */
+const COMPACTO = "px-2 @3xl:px-3";
+
 const esEstado = (v: unknown): v is EstadoPresencia => v === "DISPONIBLE" || v === "AUSENTE";
 
 /** Mi «Disponible» o «Ausente»: decide si me llegan conversaciones nuevas. Cambia al tocarlo y vuelve atrás si la API no lo guardó. */
@@ -66,7 +69,7 @@ function BotonAvisos() {
   const { activos, sonido } = usePreferencias();
   if (!activos) {
     return (
-      <Button type="button" variant="ghost" size="sm" aria-label="Activar avisos" onClick={() => void activarAvisos()}>
+      <Button type="button" variant="ghost" size="sm" aria-label="Activar avisos" className={COMPACTO} onClick={() => void activarAvisos()}>
         <Bell aria-hidden />
         <span className="hidden @5xl:inline">Activar avisos</span>
       </Button>
@@ -103,7 +106,7 @@ export function Cabecera({ contexto: { rol, soloLectura } }: { contexto: Context
   return (
     <>
       <h1 className="font-display text-base font-bold">Bandeja</h1>
-      <div className="ml-auto flex items-center gap-1.5">
+      <div className="ml-auto flex items-center @3xl:gap-1.5">
         {!soloLectura && (
           <>
             <MiPresencia />
@@ -111,7 +114,7 @@ export function Cabecera({ contexto: { rol, soloLectura } }: { contexto: Context
           </>
         )}
         {rol === "ADMIN" && (
-          <Button asChild variant="ghost" size="sm">
+          <Button asChild variant="ghost" size="sm" className={COMPACTO}>
             <Link href="/mi-empresa" aria-label="Panel">
               <LayoutDashboard aria-hidden />
               <span className="hidden @3xl:inline">Panel</span>
@@ -119,7 +122,7 @@ export function Cabecera({ contexto: { rol, soloLectura } }: { contexto: Context
           </Button>
         )}
         <form action={salir}>
-          <Button type="submit" variant="ghost" size="sm" aria-label="Salir">
+          <Button type="submit" variant="ghost" size="sm" aria-label="Salir" className={COMPACTO}>
             <LogOut aria-hidden />
             <span className="hidden @3xl:inline">Salir</span>
           </Button>
