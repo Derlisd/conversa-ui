@@ -1,18 +1,21 @@
 "use client";
 
-import { FileText, Lock, Paperclip, RotateCw, SendHorizontal, X, Zap } from "lucide-react";
-import { useCallback, useEffect, useId, useImperativeHandle, useRef, useState, type ClipboardEvent, type KeyboardEvent, type Ref, type RefObject } from "react";
+import { Lock, Paperclip, RotateCw, SendHorizontal, Zap } from "lucide-react";
+import { useCallback, useEffect, useEffectEvent, useId, useImperativeHandle, useRef, useState, type ClipboardEvent, type KeyboardEvent, type Ref } from "react";
 import { flushSync } from "react-dom";
 import { Button, cn, DialogoConfirmar, Etiqueta, Tecla } from "@/components/ui";
 import { pedir } from "@/lib/bandeja/cliente";
-import { cancelarEnvio, confirmarEnvio, descartarEnvio, enviar, reintentarEnvio, type Contenido } from "@/lib/bandeja/envio";
+import { cancelarEnvio, confirmarEnvio, descartarEnvio, enviar, reintentarEnvio, sePuedeReintentar, textoDeEnvio, type Contenido } from "@/lib/bandeja/envio";
 import { mensajeDeError } from "@/lib/bandeja/errores";
 import { completar, useAhora, type LecturaPlantillas } from "@/lib/bandeja/plantillas";
-import { buscarToken, cambiarBorrador, cambiarEntrada, leerEntrada, mencionesEn, normalizarArchivo, soltarArchivo, textoDeVentana, tiposAdmitidos, TOPES, urlLocal, useEntrada, validarArchivo, ventanaAbierta, type Borrador, type Token } from "@/lib/bandeja/redactor";
+import { buscarToken, cambiarBorrador, cambiarEntrada, cambiarPlantilla, hayQueConsultarVentana, leerEntrada, mencionesEn, normalizarArchivo, soltarArchivo, textoDeVentana, tiposAdmitidos, TOPES, useEntrada, validarArchivo, ventanaAbierta, type Borrador, type Token } from "@/lib/bandeja/redactor";
 import type { DetalleConversacion, MensajeEnviado, Plantilla, Ventana } from "@/lib/bandeja/tipos";
 import { formatearNumero } from "@/lib/formato";
 import { AvisoSesion } from "./aviso-sesion";
+import { useSoltarArchivos, VistaArchivo } from "./archivos";
+import { nombreDeContacto } from "./fila";
 import { SelectorPlantilla } from "./plantillas";
+import { SinEnviar, TextoSinEnviar } from "./sin-enviar";
 import { idDeOpcion, Sugerencias, useSugerencias, type Sugerencia } from "./sugerencias";
 
 type Modo = Borrador["modo"];
@@ -40,8 +43,6 @@ function hace(s: number) {
   return s < 3600 ? `${Math.floor(s / 60)} min` : `${Math.floor(s / 3600)} h`;
 }
 
-const tamanioDe = (bytes: number) => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1).replace(".", ",")} MB`);
-
 /** Por qué no se le puede escribir al cliente. */
 function motivoSinRespuesta({ estado, permisos, asignado }: DetalleConversacion, yo: string): string | null {
   if (permisos.puede_responder) return null;
@@ -51,83 +52,9 @@ function motivoSinRespuesta({ estado, permisos, asignado }: DetalleConversacion,
   return "No tenés permiso para tomar esta conversación: podés dejar una nota.";
 }
 
-/** Los archivos soltados en cualquier parte de la conversación se adjuntan; en el resto de la página no hacen nada. */
-function useSoltarArchivos(caja: RefObject<HTMLElement | null>, alSoltar: (archivos: FileList) => void) {
-  const actual = useRef(alSoltar);
-  const [encima, setEncima] = useState(false);
-  useEffect(() => {
-    actual.current = alSoltar;
-  });
-  useEffect(() => {
-    const zona = () => caja.current?.closest("[data-conversacion]") ?? caja.current;
-    const conArchivos = (e: DragEvent) => e.dataTransfer?.types.includes("Files");
-    const adentro = (e: DragEvent) => Boolean(zona()?.contains(e.target as Node));
-    const arrastrar = (e: DragEvent) => {
-      if (!conArchivos(e)) return;
-      e.preventDefault();
-      setEncima(adentro(e));
-    };
-    const salir = (e: DragEvent) => !e.relatedTarget && setEncima(false);
-    // Sin esto el navegador abre el archivo en lugar de la bandeja, y se pierde lo escrito.
-    const soltar = (e: DragEvent) => {
-      if (!conArchivos(e)) return;
-      e.preventDefault();
-      setEncima(false);
-      if (adentro(e) && e.dataTransfer!.files.length) actual.current(e.dataTransfer!.files);
-    };
-    window.addEventListener("dragover", arrastrar);
-    window.addEventListener("dragleave", salir);
-    window.addEventListener("drop", soltar);
-    return () => {
-      window.removeEventListener("dragover", arrastrar);
-      window.removeEventListener("dragleave", salir);
-      window.removeEventListener("drop", soltar);
-    };
-  }, [caja]);
-  return encima;
-}
-
-function VistaArchivo({ archivo, onQuitar }: { archivo: File; onQuitar(): void }) {
-  const url = archivo.type.startsWith("image/") ? urlLocal(archivo) : null;
-  return (
-    <div className="mx-3 mt-2 flex w-fit max-w-[calc(100%-1.5rem)] items-center gap-2.5 rounded-lg border border-line bg-muted py-1.5 pr-1.5 pl-2">
-      {url ? (
-        // eslint-disable-next-line @next/next/no-img-element -- es un archivo local, sin subir.
-        <img src={url} alt="" className="size-10 rounded-md object-cover" />
-      ) : (
-        <FileText aria-hidden className="size-5 shrink-0 text-primary" />
-      )}
-      <span className="flex min-w-0 flex-col">
-        <span className="truncate text-sm font-medium">{archivo.name}</span>
-        <span className="text-xs text-muted-foreground">{tamanioDe(archivo.size)}</span>
-      </span>
-      <Button type="button" variant="ghost" size="icon-sm" aria-label="Quitar archivo" onClick={onQuitar}>
-        <X aria-hidden />
-      </Button>
-    </div>
-  );
-}
-
-/** Lo escrito para el cliente que ahora no se le puede mandar: no se pierde ni se esconde. */
-function TextoGuardado({ texto, onPasar }: { texto: string; onPasar?: () => void }) {
-  return (
-    <div className="mx-3 mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-line bg-surface px-3 py-2 text-sm">
-      <div className="min-w-0 flex-1 basis-48">
-        <span className="text-xs font-medium text-muted-foreground">Tu mensaje sin enviar</span>
-        <p className="line-clamp-3 break-words whitespace-pre-wrap">{texto}</p>
-      </div>
-      {onPasar && (
-        <Button type="button" variant="outline" size="sm" onClick={onPasar}>
-          Pasarlo a la nota
-        </Button>
-      )}
-    </div>
-  );
-}
-
 /** Donde se escribe: al cliente o, con otro color y en otro campo, una nota para el equipo. Se monta con `key={llave}`. */
 export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, onEnviado, ref }: Props) {
-  const { borrador, plantilla, envio, aviso, cerradaCon } = useEntrada(llave);
+  const { borrador, plantilla, envio, aviso, validacion, cerradaCon } = useEntrada(llave);
   const { capacidades } = detalle.canal;
   const { puede_responder: puedeResponder, puede_escribir: puedeAnotar } = detalle.permisos;
   const modo: Modo = borrador.modo === "nota" || !puedeResponder ? "nota" : "respuesta";
@@ -136,7 +63,13 @@ export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, 
   // La API manda: si dijo que está cerrada, lo está hasta que el cliente vuelva a escribir.
   const ahora = useAhora(ventana.vence_en);
   const cerradaPorApi = cerradaCon !== undefined && cerradaCon === detalle.ultimo_entrante_id;
-  const cerrada = cerradaPorApi || !ventanaAbierta(ventana, ahora);
+  const cerrada = cerradaPorApi || !ventanaAbierta(ventana);
+  // La cuenta llegó a cero: se le pregunta a la API antes de bloquear nada (y de nuevo cada minuto, mientras diga que sigue abierta).
+  const consultar = !cerrada && hayQueConsultarVentana(ventana, ahora);
+  const releerVentana = useEffectEvent(() => plantillas.recargar());
+  useEffect(() => {
+    if (consultar) releerVentana();
+  }, [consultar, ahora]);
   const indicador = textoDeVentana(cerradaPorApi ? { ...ventana, aplica: true, abierta: false } : ventana, ahora);
   /** Texto libre: siempre en una nota; al cliente, con la ventana abierta. */
   const libre = modo === "nota" || !cerrada;
@@ -158,7 +91,8 @@ export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, 
   const { fase, items } = useSugerencias(token);
   const elegida = Math.min(activa, Math.max(0, items.length - 1));
 
-  const avisar = (texto: string) => cambiarEntrada(llave, { aviso: { texto } });
+  const avisar = (texto: string) => cambiarEntrada(llave, { validacion: texto });
+  const comun = { llave, conversacionId: detalle.id, nombre: nombreDeContacto({ nombre: detalle.contacto.nombre, telefono: detalle.contacto.telefono_e164 }), yo, vistoHasta, ultimoEntrante: detalle.ultimo_entrante_id, onEnviado };
 
   /** Cambia el texto y deja el cursor donde corresponde, si todavía es lo que se está viendo. */
   const escribir = useCallback(
@@ -229,7 +163,7 @@ export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, 
     const contenido: Contenido = { clase: "plantilla", nombre: p.nombre, idioma: p.idioma, variables, texto: completar(p.cuerpo, variables) };
     // Una sin datos no tiene borrador propio hasta acá: si falla, tiene que volver a esta.
     cambiarEntrada(llave, { plantilla: { nombre: p.nombre, idioma: p.idioma, variables, clave } });
-    enviar({ llave, conversacionId: detalle.id, yo, contenido, clave, vistoHasta, ultimoEntrante: detalle.ultimo_entrante_id, onEnviado });
+    enviar({ ...comun, contenido, clave });
   }
 
   function enviarAhora() {
@@ -250,7 +184,7 @@ export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, 
       if (b.texto.trim().length > tope) return avisar(`${b.archivo ? "El texto que acompaña a un archivo" : "El mensaje"} admite hasta ${formatearNumero(tope)} caracteres.`);
       contenido = b.archivo ? { clase: "adjunto", archivo: b.archivo, texto: b.texto } : { clase: "texto", texto: b.texto };
     }
-    enviar({ llave, conversacionId: detalle.id, yo, contenido, clave: modo === "nota" ? null : b.clave, vistoHasta, ultimoEntrante: detalle.ultimo_entrante_id, onEnviado });
+    enviar({ ...comun, contenido, clave: modo === "nota" ? null : b.clave });
     setCursor(0);
     area.current?.focus();
   }
@@ -301,7 +235,12 @@ export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, 
     if ((e.key === "Enter" || e.key === "Tab") && !e.shiftKey) {
       // Mientras busca, Enter espera: si no, al cliente le llegaría «/env».
       if (fase === "cargando") return e.key === "Enter";
-      if (!items.length) return false;
+      if (!items.length) {
+        // «/algo» que no es ninguna respuesta: el primer Enter cierra la lista y recién el segundo lo manda tal cual.
+        if (token.tipo === "mencion" || e.key === "Tab") return false;
+        setCerrado(token.inicio);
+        return true;
+      }
       void elegir(items[elegida], token);
       return true;
     }
@@ -320,7 +259,14 @@ export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, 
   }
 
   const motivo = motivoSinRespuesta(detalle, yo);
-  if (!puedeResponder && !puedeAnotar) return <p className="shrink-0 border-t border-line bg-surface px-4 py-3 text-center text-sm text-muted-foreground">{motivo}</p>;
+  if (!puedeResponder && !puedeAnotar) {
+    return (
+      <div className="shrink-0 border-t border-line bg-surface">
+        <SinEnviar llave={llave} />
+        <p className="px-4 py-3 text-center text-sm text-muted-foreground">{motivo}</p>
+      </div>
+    );
+  }
 
   const esNota = modo === "nota";
   const tope = esNota ? TOPES.nota : borrador.archivo ? TOPES.pie : TOPES.texto;
@@ -328,14 +274,18 @@ export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, 
   const fallo = envio?.fase === "fallo";
   const enviando = envio?.fase === "enviando";
   const sinNada = esNota ? !largo : !largo && !borrador.archivo;
-  const elegidaDe = plantilla && plantillas.plantillas?.find((p) => p.nombre === plantilla.nombre && p.idioma === plantilla.idioma);
-  function reintentar() {
-    if (fallo) return reintentarEnvio(llave, vistoHasta);
-    // Lo que falló está en el otro campo: se lo muestra, y nunca sale lo que hay en este.
-    if (aviso?.nota !== undefined && aviso.nota !== esNota) return enfocar(aviso.nota ? "nota" : "respuesta");
-    if (libre) enviarAhora();
-    else if (elegidaDe && !leerEntrada(llave).envio) enviarPlantilla(elegidaDe, plantilla!.variables);
-  }
+  const enRevision = envio?.fase === "incierto";
+  // Lo que falló puede no estar a la vista (otro campo, o la ventana cambió): se dice qué es.
+  const fallido = envio ? (fallo ? envio : undefined) : aviso?.fallido;
+  const clase = fallido?.contenido.clase;
+  const aLaVista = !fallido || (!fallo && (clase === "nota" ? esNota : !esNota && (clase === "plantilla") === !libre));
+  const permitido = clase === "nota" ? puedeAnotar : puedeResponder;
+  const reintentar = () => reintentarEnvio(llave, { vistoHasta, ultimoEntrante: detalle.ultimo_entrante_id });
+  const ofrecer = envio ? sePuedeReintentar(envio) && (enRevision || permitido) : Boolean(aviso?.reintentar) && permitido;
+  let texto: string | null = null;
+  if (enRevision) texto = textoDeEnvio(envio);
+  else if (fallo) texto = `Antes de seguir: ${clase === "nota" ? "la nota anterior no se guardó" : "el mensaje anterior no salió"}${envio.motivo ? `. ${envio.motivo}` : "."}`;
+  else if (aviso && !aviso.sesion) texto = aLaVista ? aviso.texto : `${textoDeEnvio(fallido!)} ${aviso.texto}`;
 
   return (
     <div ref={caja} data-redactor className="shrink-0 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] @md:px-4 @md:pb-4">
@@ -344,15 +294,25 @@ export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, 
           <AvisoSesion onReintentar={reintentar} />
         </div>
       )}
-      {!aviso?.sesion && (aviso || fallo) && (
-        <div role="alert" className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-bad-soft px-3 py-2 text-sm text-bad-ink">
-          <p className="min-w-0 flex-1 basis-52">{fallo ? `Antes de seguir: el mensaje anterior no salió${envio.motivo ? `. ${envio.motivo}` : "."}` : aviso!.texto}</p>
-          {fallo && (
-            <Button type="button" variant="ghost" size="sm" onClick={() => descartarEnvio(llave)}>
+      {validacion && (
+        <p role="alert" className="mb-2 rounded-xl bg-bad-soft px-3 py-2 text-sm text-bad-ink">
+          {validacion}
+        </p>
+      )}
+      {texto && aviso?.bueno && (
+        <p role="status" className="mb-2 rounded-xl bg-ok-soft px-3 py-2 text-sm text-ok-ink">
+          {texto}
+        </p>
+      )}
+      {texto && !aviso?.bueno && (
+        <div role="alert" className={cn("mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl px-3 py-2 text-sm", enRevision ? "bg-warn-soft text-warn-ink" : "bg-bad-soft text-bad-ink")}>
+          <p className="min-w-0 flex-1 basis-52">{texto}</p>
+          {!aLaVista && (
+            <Button type="button" variant="ghost" size="sm" onClick={() => (fallo ? descartarEnvio(llave) : cambiarEntrada(llave, { aviso: null }))}>
               Descartar
             </Button>
           )}
-          {(fallo || aviso?.reintentar) && (
+          {ofrecer && !aviso?.sesion && (
             <Button type="button" variant="outline" size="sm" onClick={reintentar}>
               <RotateCw aria-hidden />
               Reintentar
@@ -383,7 +343,17 @@ export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, 
           )}
         </div>
         {motivo && <p className="px-3 pt-1.5 text-xs text-muted-foreground">{motivo}</p>}
-        {(!puedeResponder || !libre) && borrador.texto.trim() && <TextoGuardado texto={borrador.texto} onPasar={puedeAnotar ? pasarANota : undefined} />}
+        {(!puedeResponder || !libre) && (borrador.texto.trim() || borrador.archivo) && (
+          <div className="mx-3 mt-2">
+            <TextoSinEnviar titulo="Tu mensaje sin enviar" texto={borrador.texto} archivo={borrador.archivo}>
+              {puedeAnotar && borrador.texto.trim() && (
+                <Button type="button" variant="outline" size="sm" onClick={pasarANota}>
+                  Pasarlo a la nota
+                </Button>
+              )}
+            </TextoSinEnviar>
+          </div>
+        )}
         {!esNota && libre && borrador.archivo && (
           <VistaArchivo
             archivo={borrador.archivo}
@@ -400,7 +370,8 @@ export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, 
             lectura={plantillas}
             borrador={plantilla}
             ocupado={Boolean(envio)}
-            onCambiar={(b) => cambiarEntrada(llave, { plantilla: b, aviso: aviso?.sesion ? aviso : null })}
+            enviando={enviando}
+            onCambiar={(b) => cambiarPlantilla(llave, b)}
             onEnviar={(p, variables) => enviarPlantilla(p, variables)}
           />
         )}

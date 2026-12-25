@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { pedir } from "./cliente";
 import { mensajeDeError } from "./errores";
+import { ahoraDelServidor } from "./reloj";
 import type { Plantilla, Ventana } from "./tipos";
 
 export type LecturaPlantillas = {
@@ -32,14 +33,14 @@ export function usePlantillas(id: string, activo: boolean, marca: string | null)
   return { plantillas: propio?.datos?.plantillas ?? null, ventana: propio?.datos?.ventana ?? null, cargando: activo && propio?.pedido !== pedido, error: propio?.pedido === pedido ? propio.error : null, recargar };
 }
 
-/** La hora, que avanza cada minuto y justo cuando vence la ventana. */
+/** La hora del servidor, que avanza cada minuto y justo cuando vence la ventana. */
 export function useAhora(venceEn: string | null): Date {
-  const [ahora, setAhora] = useState(() => new Date());
+  const [ahora, setAhora] = useState(() => new Date(ahoraDelServidor()));
   useEffect(() => {
-    const mirar = () => setAhora(new Date());
+    const mirar = () => setAhora(new Date(ahoraDelServidor()));
     const cada = setInterval(mirar, 60_000);
-    const falta = venceEn ? Date.parse(venceEn) - Date.now() : 0;
-    const alVencer = falta > 0 ? setTimeout(mirar, falta) : undefined;
+    const falta = venceEn ? Date.parse(venceEn) - ahoraDelServidor() : 0;
+    const alVencer = falta > 0 ? setTimeout(mirar, falta + 250) : undefined;
     // En una pestaña de fondo los relojes se atrasan.
     document.addEventListener("visibilitychange", mirar);
     return () => {

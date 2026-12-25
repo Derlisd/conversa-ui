@@ -91,11 +91,22 @@ describe("la ventana", () => {
     fireEvent.change(mensaje()!, { target: { value: "Casi listo" } });
     await act(() => vi.advanceTimersByTimeAsync(60_000));
     expect(screen.getByText("Ventana de 24 h: queda 1 min")).toBeInTheDocument();
+    // Al llegar a cero se pregunta: la que decide es la API.
+    delDetalle = { ...delDetalle, abierta: false };
     await act(() => vi.advanceTimersByTimeAsync(95_000));
     expect(screen.getByText("Ventana cerrada")).toBeInTheDocument();
     expect(mensaje()).toBeNull();
     expect(screen.getByRole("searchbox", { name: "Buscar plantilla" })).toBeInTheDocument();
     expect(screen.getByText("Casi listo")).toBeInTheDocument();
+  });
+
+  it("con el reloj de la computadora adelantado se sigue pudiendo escribir: la API dice que está abierta", async () => {
+    delDetalle = en(-300);
+    montar();
+    await waitFor(() => expect(mensaje()).not.toBeNull());
+    await waitFor(() => expect(llamadas("/plantillas").length).toBeGreaterThan(1));
+    expect(mensaje()).not.toBeNull();
+    expect(screen.queryByText("Ventana cerrada")).toBeNull();
   });
 
   it("VENTANA_CERRADA pasa a plantillas sin borrar el texto; si el cliente escribe, se vuelve a poder", async () => {
@@ -166,7 +177,7 @@ describe("elegir y mandar una plantilla", () => {
   });
 
   it("si falla quedan los datos y el reintento usa la misma clave; al cambiarlos, otra", async () => {
-    envio = () => new ErrorBandeja(0, null, "");
+    envio = () => new ErrorBandeja(409, "BOT_RESPONDIENDO", "");
     montar();
     await elegir(/aviso_entrega/);
     const campo = (i: number) => screen.getByRole("textbox", { name: new RegExp(`Dato ${i}`) });

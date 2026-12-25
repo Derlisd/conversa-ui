@@ -21,7 +21,7 @@ const AIRE = 64;
 const ESPERA_LEIDA_MS = 15_000;
 
 /** Lo que se está mandando y todavía no está en el hilo. */
-export type Pendiente = { clave: string; item: MensajeHilo | NotaHilo };
+export type Pendiente = { clave: string; item: MensajeHilo | NotaHilo; /** Cómo va: «Enviando», «No sabemos si salió». */ etiqueta?: string };
 
 type Props = {
   conversacion: Conversacion;
@@ -291,7 +291,7 @@ export function Hilo({ conversacion, yo, nombres, pendiente, onVisto, onLeida, o
         })}
         {pendiente && (
           <div className="flex flex-col gap-1">
-            <Mensaje item={pendiente.item} yo={yo} nombres={nombres} version={version} local onReintentar={reintentar} onVencido={releer} />
+            <Mensaje item={pendiente.item} yo={yo} nombres={nombres} version={version} local={pendiente.etiqueta ?? "Enviando"} onReintentar={reintentar} onVencido={releer} />
           </div>
         )}
       </>
@@ -311,7 +311,7 @@ export function Hilo({ conversacion, yo, nombres, pendiente, onVisto, onLeida, o
         </div>
       )}
       {/* `overflow-anchor: none`: del lugar se ocupa `acomodar`; con los dos, el navegador lo corregiría dos veces. */}
-      <div ref={caja} role="log" aria-label="Mensajes" tabIndex={0} onScroll={revisar} className="relative flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain outline-none [overflow-anchor:none] focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-inset">
+      <div ref={caja} role="log" aria-label="Mensajes" aria-busy={fase === "cargandoMas"} tabIndex={0} onScroll={revisar} className="relative flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain outline-none [overflow-anchor:none] focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-inset">
         <div ref={contenido} className="flex min-h-full shrink-0 flex-col justify-end gap-2.5 p-4">
           {cuerpo()}
         </div>

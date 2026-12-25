@@ -18,14 +18,15 @@ type Props = {
   lectura: LecturaPlantillas;
   /** La elegida y sus datos. Vive con el borrador de la conversación: cambiar de conversación no lo pierde. */
   borrador: BorradorPlantilla | null;
-  /** Está saliendo: no se puede cambiar. */
+  /** Hay algo saliendo o sin resolver: no se puede cambiar. */
   ocupado: boolean;
+  enviando: boolean;
   onCambiar(b: BorradorPlantilla | null): void;
   onEnviar(p: Plantilla, variables: string[]): void;
 };
 
 /** Con la ventana cerrada, lo único que se le puede mandar al cliente: elegir una plantilla aprobada y completar sus datos. */
-export function SelectorPlantilla({ lectura: { plantillas, cargando, error, recargar }, borrador, ocupado, onCambiar, onEnviar }: Props) {
+export function SelectorPlantilla({ lectura: { plantillas, cargando, error, recargar }, borrador, ocupado, enviando, onCambiar, onEnviar }: Props) {
   const [q, setQ] = useState("");
 
   if (!plantillas) {
@@ -91,7 +92,7 @@ export function SelectorPlantilla({ lectura: { plantillas, cargando, error, reca
           <p className="text-xs text-muted-foreground">{textoDeCosto(elegida.costo_estimado)}</p>
           <Button type="submit" size="sm" disabled={!completa || ocupado}>
             <SendHorizontal aria-hidden />
-            {ocupado ? "Enviando…" : "Enviar plantilla"}
+            {enviando ? "Enviando…" : "Enviar plantilla"}
           </Button>
         </div>
       </form>

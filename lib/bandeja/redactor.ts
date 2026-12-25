@@ -31,6 +31,10 @@ export type Entrada = {
   /** Lo que está saliendo: uno a la vez, así llegan en orden. */
   envio: Envio | null;
   aviso: Aviso | null;
+  /** Lo que no pasó el control antes de salir (el largo, el tipo de archivo). */
+  validacion?: string | null;
+  /** Se registró pero falló sin que nadie tuviera la conversación a la vista: con quién era. Se ve en el hilo al abrirla. */
+  falloEnHilo?: { nombre: string | null } | null;
   /** La API dijo que la ventana está cerrada con este como último mensaje del cliente; si escribe otro, deja de valer. */
   cerradaCon?: string | null;
 };
@@ -40,21 +44,49 @@ const VACIA: Entrada = { borrador: { modo: "respuesta", texto: "", nota: "", arc
 const entradas = new Map<string, Entrada>();
 const oyentes = new Set<() => void>();
 
+let version = 0;
+const avisarCambio = () => {
+  version++;
+  oyentes.forEach((f) => f());
+};
+
 /** `llave`: la persona y la conversación. */
 export const leerEntrada = (llave: string): Entrada => entradas.get(llave) ?? VACIA;
 
 export function cambiarEntrada(llave: string, cambio: Partial<Entrada>): void {
   entradas.set(llave, { ...leerEntrada(llave), ...cambio });
-  oyentes.forEach((f) => f());
+  avisarCambio();
+}
+
+/** Cambió lo que había fallado: ya no hay qué reintentar. Que venció la sesión sigue siendo cierto. */
+const sinFallido = (a: Aviso | null): Aviso | null => (a?.sesion ? { ...a, fallido: undefined } : null);
+
+export function cambiarPlantilla(llave: string, plantilla: BorradorPlantilla | null): void {
+  const { aviso } = leerEntrada(llave);
+  cambiarEntrada(llave, { plantilla, aviso: aviso?.fallido && aviso.fallido.contenido.clase !== "plantilla" ? aviso : sinFallido(aviso) });
 }
 
 export function cambiarBorrador(llave: string, p: Partial<Borrador>): void {
   const { borrador, aviso } = leerEntrada(llave);
   const cambia = (["texto", "archivo"] as const).some((k) => k in p && p[k] !== borrador[k]);
-  const escribe = cambia || ("nota" in p && p.nota !== borrador.nota);
+  const cambiaNota = "nota" in p && p.nota !== borrador.nota;
+  const escribe = cambia || cambiaNota;
+  const clase = aviso?.fallido?.contenido.clase;
+  // Lo que falló se olvida solo si se cambia eso: escribir en otro campo no lo resuelve.
+  const resuelve = clase === "nota" ? cambiaNota : clase === "plantilla" ? false : clase ? cambia : escribe;
   // Otro contenido es otro mensaje: con la clave vieja la API devolvería el anterior.
   const clave = "clave" in p ? p.clave! : cambia ? null : borrador.clave;
-  cambiarEntrada(llave, { borrador: { ...borrador, ...p, clave }, aviso: escribe && !aviso?.sesion ? null : aviso });
+  cambiarEntrada(llave, { borrador: { ...borrador, ...p, clave }, aviso: resuelve ? sinFallido(aviso) : aviso, ...(escribe && { validacion: null }) });
+}
+
+/** Todas las de una persona, por conversación. Cambian de identidad con cada cambio: se leen con `useVersionEntradas`. */
+export const entradasDe = (yo: string): [conversacionId: string, Entrada][] =>
+  [...entradas].filter(([llave]) => llave.startsWith(`${yo}:`)).map(([llave, e]) => [llave.slice(yo.length + 1), e]);
+
+export const hayAlgoSinEnviar = () => [...entradas.values()].some(hayAlgo);
+export function vaciarEntradas(): void {
+  entradas.clear();
+  avisarCambio();
 }
 
 const suscribir = (f: () => void) => {
@@ -69,6 +101,10 @@ export function useEntrada(llave: string): Entrada {
   return useSyncExternalStore(suscribir, leer, leer);
 }
 
+const leerVersion = () => version;
+/** Cambia con cualquier cambio de cualquier conversación. */
+export const useVersionEntradas = (): number => useSyncExternalStore(suscribir, leerVersion, leerVersion);
+
 export function useBorradores(llave: string): [Borrador, (p: Partial<Borrador>) => void] {
   const { borrador } = useEntrada(llave);
   return [borrador, useCallback((p) => cambiarBorrador(llave, p), [llave])];
@@ -80,7 +116,7 @@ const hayAlgo = ({ borrador: b, plantilla, envio }: Entrada) => Boolean(b.texto.
 export function useAvisoAlSalir(): void {
   useEffect(() => {
     const alSalir = (e: BeforeUnloadEvent) => {
-      if ([...entradas.values()].some(hayAlgo)) e.preventDefault();
+      if (hayAlgoSinEnviar()) e.preventDefault();
     };
     window.addEventListener("beforeunload", alSalir);
     return () => window.removeEventListener("beforeunload", alSalir);
@@ -176,12 +212,15 @@ export function mencionesEn(texto: string, elegidas: PersonaHilo[]): PersonaHilo
     });
 }
 
-/** ¿Se le puede escribir libremente? Lo que dijo la API, más el paso del tiempo desde entonces. */
-export const ventanaAbierta = (v: Ventana, ahora: Date): boolean => !v.aplica || (v.abierta && (v.vence_en === null || Date.parse(v.vence_en) > ahora.getTime()));
+/** ¿Se le puede escribir libremente? Lo decide la API: el reloj de acá solo sirve para la cuenta regresiva. */
+export const ventanaAbierta = (v: Ventana): boolean => !v.aplica || v.abierta;
+
+/** La cuenta llegó a cero y lo último que dijo la API es que estaba abierta: hay que volver a preguntarle. */
+export const hayQueConsultarVentana = (v: Ventana, ahora: Date): boolean => v.aplica && v.abierta && v.vence_en !== null && Date.parse(v.vence_en) <= ahora.getTime();
 
 export function textoDeVentana(v: Ventana, ahora: Date): { texto: string; tono: Tono } | null {
   if (!v.aplica) return null;
-  if (!ventanaAbierta(v, ahora)) return { texto: "Ventana cerrada", tono: "bad" };
+  if (!ventanaAbierta(v)) return { texto: "Ventana cerrada", tono: "bad" };
   if (v.vence_en === null) return null;
   const minutos = Math.floor((Date.parse(v.vence_en) - ahora.getTime()) / 60_000);
   const [h, m] = [Math.floor(minutos / 60), minutos % 60];
@@ -189,9 +228,13 @@ export function textoDeVentana(v: Ventana, ahora: Date): { texto: string; tono: 
   return { texto: `Ventana de 24 h: ${minutos < 2 ? "queda" : "quedan"} ${cuanto}`, tono: minutos < 120 ? "warn" : "neutro" };
 }
 
-/** Entre dos lecturas, la que vence más tarde es la más nueva: cada mensaje del cliente corre la ventana y nada la acorta. */
+/**
+ * Entre dos lecturas, la que vence más tarde es la más nueva: cada mensaje del cliente corre la ventana y nada la acorta. Con el
+ * mismo vencimiento, la que ya la da por cerrada.
+ */
 export function ventanaVigente(leida: Ventana | null, delDetalle: Ventana): Ventana {
   if (!leida) return delDetalle;
   if (!leida.aplica) return leida;
-  return Date.parse(delDetalle.vence_en ?? "") > (leida.vence_en ? Date.parse(leida.vence_en) : -Infinity) ? delDetalle : leida;
+  const [a, b] = [leida, delDetalle].map((v) => (v.vence_en ? Date.parse(v.vence_en) : -Infinity));
+  return b > a || (a === b && !delDetalle.abierta) ? delDetalle : leida;
 }

@@ -1,5 +1,6 @@
 /** El único camino del navegador a los datos de la bandeja: el reenvío de `app/bandeja/api/datos`. */
 import { CAMPOS_DE_ERROR, ErrorBandeja, type ExtraDeError } from "./errores";
+import { sincronizarReloj } from "./reloj";
 
 export type OpcionesPedido = {
   metodo?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -28,8 +29,10 @@ export async function pedir<T>(ruta: string, o: OpcionesPedido = {}): Promise<T>
     body = JSON.stringify(cuerpo);
   }
   const query = consulta?.toString();
+  const pedido = Date.now();
   try {
     const r = await fetch(`/bandeja/api/datos/${ruta}${query ? `?${query}` : ""}`, { method: metodo, headers, body, signal, cache: "no-store" });
+    sincronizarReloj(r.headers.get("date"), pedido, Date.now());
     // Una redirección o un 200 que no es JSON es la pantalla de entrar: la sesión venció.
     if (r.redirected) throw new ErrorBandeja(401, null, "");
     if (!r.ok) throw await errorDe(r);

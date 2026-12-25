@@ -108,7 +108,7 @@ describe("textoDeVentana", () => {
     ["menos de 2 h", { aplica: true, abierta: true, vence_en: en(119) }, { texto: "Ventana de 24 h: quedan 1 h 59 min", tono: "warn" }],
     ["menos de 1 h", { aplica: true, abierta: true, vence_en: en(40) }, { texto: "Ventana de 24 h: quedan 40 min", tono: "warn" }],
     ["el último minuto", { aplica: true, abierta: true, vence_en: en(0.5) }, { texto: "Ventana de 24 h: queda menos de 1 min", tono: "warn" }],
-    ["vencida mientras se miraba", { aplica: true, abierta: true, vence_en: en(0) }, { texto: "Ventana cerrada", tono: "bad" }],
+    ["llegó a cero y la API todavía no dijo nada", { aplica: true, abierta: true, vence_en: en(-5) }, { texto: "Ventana de 24 h: queda menos de 1 min", tono: "warn" }],
     ["el cliente nunca escribió", { aplica: true, abierta: false, vence_en: null }, { texto: "Ventana cerrada", tono: "bad" }],
   ])("%s", (_, v, r) => expect(textoDeVentana(v, ahora)).toEqual(r));
 });
@@ -121,6 +121,10 @@ describe("ventanaVigente", () => {
     expect(ventanaVigente(nueva, vieja)).toBe(nueva);
     expect(ventanaVigente(v(null), nueva)).toBe(nueva);
     expect(ventanaVigente(null, vieja)).toBe(vieja);
+    // El mismo vencimiento: cerrada es más nueva que abierta.
+    const cerrada = { ...vieja, abierta: false };
+    expect(ventanaVigente(cerrada, vieja)).toBe(cerrada);
+    expect(ventanaVigente(vieja, cerrada)).toBe(cerrada);
     const sin = { aplica: false, abierta: true, vence_en: null };
     expect(ventanaVigente(sin, vieja)).toBe(sin);
   });

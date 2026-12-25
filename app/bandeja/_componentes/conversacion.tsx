@@ -4,16 +4,17 @@ import { MessageSquareOff } from "lucide-react";
 import { useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
 import { flushSync } from "react-dom";
 import { Avatar, EmptyState } from "@/components/ui";
-import { escucharEnvios, itemDeEnvio } from "@/lib/bandeja/envio";
+import { escucharEnvios, itemDeEnvio, type Envio } from "@/lib/bandeja/envio";
 import { ErrorBandeja } from "@/lib/bandeja/errores";
 import { useConversacion } from "@/lib/bandeja/hilo";
 import type { Nombres } from "@/lib/bandeja/nombres";
 import { usePlantillas } from "@/lib/bandeja/plantillas";
-import { useEntrada, ventanaVigente } from "@/lib/bandeja/redactor";
+import { cambiarEntrada, useEntrada, ventanaVigente } from "@/lib/bandeja/redactor";
 import type { DetalleConversacion } from "@/lib/bandeja/tipos";
 import type { Contexto } from "./aplicacion";
 import { Hilo } from "./hilo";
 import { Redactor, type RefRedactor } from "./redactor";
+import { SinEnviar } from "./sin-enviar";
 
 /** Lo que piden los atajos y el tiempo real de la conversación abierta. */
 export type RefConversacion = RefRedactor & { refrescar(): void; releer(mensajeId: string): void };
@@ -41,6 +42,14 @@ function quienAtiende(d: DetalleConversacion, yo: string) {
   return d.asignado.usuario_id === yo ? "La atendés vos" : `La atiende ${d.asignado.nombre}`;
 }
 
+function etiquetaDe({ fase, contenido }: Envio): string {
+  const nota = contenido.clase === "nota";
+  if (fase === "confirmar") return "Falta confirmar";
+  if (fase === "incierto") return nota ? "No sabemos si se guardó" : "No sabemos si salió";
+  if (fase === "fallo") return nota ? "No se guardó" : "No salió";
+  return nota ? "Guardando" : "Enviando";
+}
+
 /** Una conversación abierta. Se monta con `key={id}`: nada de una (posición, avisos, pedidos en vuelo) pasa a otra. */
 export function Conversacion({ id, nombre, contexto, nombres, onCambio, onLeida, onNoDisponible, onModo, onVolver, ref }: Props) {
   const { yo } = contexto;
@@ -58,12 +67,17 @@ export function Conversacion({ id, nombre, contexto, nombres, onCambio, onLeida,
   const plantillas = usePlantillas(id, !contexto.soloLectura && Boolean(capacidades?.ventana_24h || capacidades?.plantillas), detalle?.ultimo_entrante_id ?? null);
 
   const llave = `${yo}:${id}`;
-  const { envio } = useEntrada(llave);
+  const { envio, falloEnHilo } = useEntrada(llave);
   const pendiente = useMemo(() => {
     if (!envio) return null;
     const estado = envio.fase === "fallo" ? "FALLIDO" : "ENCOLADO";
-    return { clave: envio.clave, item: itemDeEnvio(envio, { id: envio.clave, estado, fecha: envio.fecha }) };
+    return { clave: envio.clave, item: itemDeEnvio(envio, { id: envio.clave, estado, fecha: envio.fecha }), etiqueta: etiquetaDe(envio) };
   }, [envio]);
+  // Ya está a la vista, en el hilo y con su motivo.
+  const visto = Boolean(falloEnHilo && detalle);
+  useEffect(() => {
+    if (visto) cambiarEntrada(llave, { falloEnHilo: null });
+  }, [visto, llave]);
   useEffect(
     () =>
       escucharEnvios(llave, (s) => {
@@ -89,13 +103,16 @@ export function Conversacion({ id, nombre, contexto, nombres, onCambio, onLeida,
 
   if (noDisponible) {
     return (
-      <EmptyState
-        icono={<MessageSquareOff aria-hidden className="size-5" />}
-        titulo="Ya no tenés acceso a esta conversación"
-        descripcion="Puede que la hayan asignado a otra persona."
-        accion={{ etiqueta: "Volver a la lista", onClick: onVolver }}
-        className="my-auto"
-      />
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+        <EmptyState
+          icono={<MessageSquareOff aria-hidden className="size-5" />}
+          titulo="Ya no tenés acceso a esta conversación"
+          descripcion="Puede que la hayan asignado a otra persona."
+          accion={{ etiqueta: "Volver a la lista", onClick: onVolver }}
+          className="my-auto"
+        />
+        <SinEnviar llave={llave} sinAcceso />
+      </div>
     );
   }
 
@@ -111,6 +128,7 @@ export function Conversacion({ id, nombre, contexto, nombres, onCambio, onLeida,
       </div>
       <Hilo conversacion={conversacion} yo={yo} nombres={nombres} pendiente={pendiente} onVisto={(f) => setVistoHasta((v) => (v && Date.parse(v) >= Date.parse(f) ? v : f))} onLeida={() => onLeida(id)} onCambio={onCambio} />
       {detalle && !contexto.soloLectura && <Redactor key={llave} llave={llave} yo={yo} detalle={detalle} ventana={ventanaVigente(plantillas.ventana, detalle.ventana)} plantillas={plantillas} vistoHasta={vistoHasta} onEnviado={onCambio} ref={redactor} />}
+      {(contexto.soloLectura || (!detalle && conversacion.fase === "error")) && <SinEnviar llave={llave} />}
     </div>
   );
 }
