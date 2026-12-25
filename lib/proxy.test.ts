@@ -37,6 +37,31 @@ describe("proxy.ts en /copiloto", () => {
   });
 });
 
+describe("proxy.ts en /bandeja", () => {
+  const pedir = async (ruta: string) => {
+    const { NextRequest } = await import("next/server");
+    const { proxy } = await import("../proxy");
+    return proxy(new NextRequest(`http://localhost${ruta}`));
+  };
+
+  it("/bandeja sin cookie redirige a /entrar", async () => {
+    const r = await pedir("/bandeja");
+    expect(r.status).toBe(307);
+    expect(r.headers.get("location")).toBe("http://localhost/entrar");
+  });
+
+  it.each(["/bandeja/api/eventos", "/bandeja/api/datos/conversaciones", "/bandeja/api/x"])("%s sin cookie responde 401 sin redirigir", async (ruta) => {
+    const r = await pedir(ruta);
+    expect(r.status).toBe(401);
+    expect(r.headers.get("location")).toBeNull();
+    expect(r.headers.get("cache-control")).toBe("no-store");
+  });
+
+  it("el matcher incluye la bandeja y sus subrutas", () => {
+    expect(config.matcher).toEqual(expect.arrayContaining(["/bandeja", "/bandeja/:path*"]));
+  });
+});
+
 describe("el matcher de proxy.ts", () => {
   // Las secciones con PANTALLA, de toda `app/` y sin lista de grupos: ver `lib/pantallas-de-app.ts` (la mutación que tiene que ponerlo
   // rojo es `app/(grupo-nuevo)/x/page.tsx`).

@@ -35,6 +35,11 @@ export function proxy(request: NextRequest) {
   if (request.cookies.get(NOMBRE_COOKIE_SESION)?.value) {
     return NextResponse.next();
   }
+  // Los pedidos de la pantalla de la bandeja contestan 401: una redirección a `/entrar` es un 200 con HTML, y la conexión de
+  // eventos la tomaría como «conectado».
+  if (pathname.startsWith("/bandeja/api/")) {
+    return new NextResponse(null, { status: 401, headers: { "Cache-Control": "no-store" } });
+  }
 
   // Sin `?volver=`: reconstruir el destino después de entrar significa
   // redirigir a una URL que vino del request, y eso es un redirect abierto
@@ -76,6 +81,8 @@ export const config = {
     "/cuenta/:path*",
     "/mi-empresa",
     "/mi-empresa/:path*",
+    "/bandeja",
+    "/bandeja/:path*",
     "/equipo",
     "/equipo/:path*",
     "/llaves",
