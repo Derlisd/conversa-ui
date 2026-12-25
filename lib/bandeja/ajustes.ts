@@ -5,6 +5,7 @@ import { errorDeEquipo } from "@/app/(panel)/equipo/errores";
 import { apiFetch, ErrorApi } from "@/lib/api";
 import { RUTA_DEL_PANEL } from "@/lib/panel";
 import { leerSesion } from "@/lib/sesion";
+import { personaDe } from "./persona-servidor";
 import type { TarjetaPanel } from "./tipos";
 
 /** Los ajustes de la bandeja (`/bandeja/...` de la API, solo ADMIN). Los componentes de cliente importan solo los tipos. */
@@ -53,11 +54,24 @@ export async function leerEstadoIa(): Promise<EstadoIa | null> {
   }
 }
 
-export type Resultado<T> = { ok: true; datos: T } | { ok: false; error: string };
+export type Resultado<T> = { ok: true; datos: T } | { ok: false; error: string; recargar?: boolean };
 
-/** El paso común de las acciones: sesión, una llamada a `/bandeja/<ruta>` y el rechazo de la API dicho con su texto. */
-export async function llamarBandeja<T = unknown>(metodo: "POST" | "PATCH" | "DELETE", ruta: string, cuerpo: unknown, fallo: string): Promise<Resultado<T>> {
-  if (!(await leerSesion())) redirect("/entrar");
+const OTRA_PERSONA = "En este navegador se entró con otra empresa u otra persona después de abrir esta pantalla. No guardamos nada. Recargá la página para seguir.";
+
+/**
+ * `persona`: para quién se dibujó la pantalla desde la que se guarda (`PantallaDeLaPersona`). Si la sesión ya es de otra empresa o de
+ * otra persona no se guarda. `null` si puede seguir. Lo que dice el navegador solo sirve para rechazar: la empresa sale de la sesión.
+ */
+export async function exigirPersona(persona: string): Promise<{ error: string; recargar: true } | null> {
+  const sesion = await leerSesion();
+  if (!sesion) redirect("/entrar");
+  return persona === personaDe(sesion) ? null : { error: OTRA_PERSONA, recargar: true };
+}
+
+/** El paso común de las acciones: de quién es la pantalla, una llamada a `/bandeja/<ruta>` y el rechazo de la API dicho con su texto. */
+export async function llamarBandeja<T = unknown>(persona: string, metodo: "POST" | "PATCH" | "DELETE", ruta: string, cuerpo: unknown, fallo: string): Promise<Resultado<T>> {
+  const rechazo = await exigirPersona(persona);
+  if (rechazo) return { ok: false, ...rechazo };
   try {
     const datos = await apiFetch<T>(`/bandeja/${ruta}`, { method: metodo, ...(cuerpo === undefined ? {} : { body: JSON.stringify(cuerpo) }) });
     return { ok: true, datos };

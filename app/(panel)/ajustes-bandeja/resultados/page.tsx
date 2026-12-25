@@ -3,6 +3,7 @@ import { PageHeader } from "@/components/ui";
 import { exigirAdmin } from "@/lib/bandeja/ajustes";
 import type { ResultadoCierre } from "@/lib/bandeja/tipos";
 import { leerPagina } from "../consulta";
+import { PantallaDeLaPersona } from "../pantalla-de-la-persona";
 import { CONFIG_RESULTADOS, RUTA_RESULTADOS, leerConsultaResultados } from "./consulta";
 import { TablaResultados } from "./tabla";
 
@@ -16,7 +17,9 @@ export default async function Resultados({ searchParams }: { searchParams: Promi
   return (
     <>
       <PageHeader eyebrow="Ajustes de la bandeja" titulo="Resultados de cierre" descripcion="Cómo puede terminar una conversación." />
-      <TablaResultados lectura={lectura} consulta={consulta} />
+      <PantallaDeLaPersona>
+        <TablaResultados lectura={lectura} consulta={consulta} />
+      </PantallaDeLaPersona>
     </>
   );
 }

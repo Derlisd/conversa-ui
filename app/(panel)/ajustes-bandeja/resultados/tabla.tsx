@@ -21,7 +21,7 @@ function FormularioResultado({ resultado, alTerminar, alCancelar }: { resultado?
         if (!datos.nombre) return "Escribí el nombre del resultado.";
         return /^\d{1,5}$/.test(orden) && datos.orden <= 10000 ? null : "El orden es un número entre 0 y 10000.";
       }}
-      guardar={() => (resultado ? editarResultadoAction(resultado.id, { ...datos, activo }) : crearResultadoAction(datos))}
+      guardar={(persona) => (resultado ? editarResultadoAction(persona, resultado.id, { ...datos, activo }) : crearResultadoAction(persona, datos))}
       alTerminar={alTerminar}
       alCancelar={alCancelar}
       textoGuardar={resultado ? "Guardar" : "Crear resultado"}

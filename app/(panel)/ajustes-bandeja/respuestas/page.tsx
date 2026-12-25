@@ -5,6 +5,7 @@ import { exigirAdmin, leerBandeja } from "@/lib/bandeja/ajustes";
 import type { Equipo, RespuestaRapida } from "@/lib/bandeja/tipos";
 import { leerMiEmpresa } from "@/lib/panel";
 import { leerPagina } from "../consulta";
+import { PantallaDeLaPersona } from "../pantalla-de-la-persona";
 import { CONFIG_RESPUESTAS, RUTA_RESPUESTAS, leerConsultaRespuestas } from "./consulta";
 import { TablaRespuestas } from "./tabla";
 
@@ -32,7 +33,9 @@ export default async function Respuestas({ searchParams }: { searchParams: Promi
   return (
     <>
       <PageHeader eyebrow="Ajustes de la bandeja" titulo="Respuestas rápidas" descripcion="Textos listos para responder en segundos." />
-      <TablaRespuestas lectura={lectura} consulta={consulta} equipos={equipos} empresa={empresa} />
+      <PantallaDeLaPersona>
+        <TablaRespuestas lectura={lectura} consulta={consulta} equipos={equipos} empresa={empresa} />
+      </PantallaDeLaPersona>
     </>
   );
 }

@@ -38,7 +38,7 @@ function FormularioEtiqueta({ etiqueta, alTerminar, alCancelar }: { etiqueta?: E
         if (!datos.nombre) return "Escribí el nombre de la etiqueta.";
         return COLOR.test(color) ? null : "El código de color tiene que ser como #2563eb: un # y seis caracteres.";
       }}
-      guardar={() => (etiqueta ? editarEtiquetaAction(etiqueta.id, datos) : crearEtiquetaAction(datos))}
+      guardar={(persona) => (etiqueta ? editarEtiquetaAction(persona, etiqueta.id, datos) : crearEtiquetaAction(persona, datos))}
       alTerminar={alTerminar}
       alCancelar={alCancelar}
       textoGuardar={etiqueta ? "Guardar" : "Crear etiqueta"}

@@ -57,7 +57,7 @@ export function FormularioRespuesta({ respuesta, equipos, empresa, alTerminar, a
         if (!datos.texto) return "Escribí el texto de la respuesta.";
         return datos.texto.length > 2000 ? "El texto llega hasta 2000 caracteres." : null;
       }}
-      guardar={() => (respuesta ? editarRespuestaAction(respuesta.id, datos) : crearRespuestaAction(datos))}
+      guardar={(persona) => (respuesta ? editarRespuestaAction(persona, respuesta.id, datos) : crearRespuestaAction(persona, datos))}
       alTerminar={alTerminar}
       alCancelar={alCancelar}
       textoGuardar={respuesta ? "Guardar" : "Crear respuesta"}

@@ -58,6 +58,6 @@ describe("respuestas rápidas", () => {
     await userEvent.click(screen.getAllByRole("button", { name: "Eliminar /hola" })[0]);
     expect(acciones.eliminarRespuestaAction).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: "Eliminar la respuesta rápida" }));
-    await waitFor(() => expect(acciones.eliminarRespuestaAction).toHaveBeenCalledWith("r1"));
+    await waitFor(() => expect(acciones.eliminarRespuestaAction).toHaveBeenCalledWith("", "r1"));
   });
 });

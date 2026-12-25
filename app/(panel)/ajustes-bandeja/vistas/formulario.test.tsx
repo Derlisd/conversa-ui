@@ -29,7 +29,7 @@ describe("formulario de vista de empresa", () => {
     await userEvent.click(screen.getByRole("button", { name: "Sin responder" }));
     await userEvent.click(screen.getByRole("button", { name: "Crear vista" }));
     await waitFor(() =>
-      expect(acciones.crearVistaAction).toHaveBeenCalledWith({ nombre: "Pendientes", filtros: { sin_responder: true, pestania: "todas" }, orden_lista: "prioridad", equipo_id: null }),
+      expect(acciones.crearVistaAction).toHaveBeenCalledWith("", { nombre: "Pendientes", filtros: { sin_responder: true, pestania: "todas" }, orden_lista: "prioridad", equipo_id: null }),
     );
   });
 
@@ -37,7 +37,7 @@ describe("formulario de vista de empresa", () => {
     montar({ id: "v1", nombre: "Del mes", filtros: { desde: "2026-12-01", hasta: "2026-12-31", q: "factura", pestania: "equipo" }, orden_lista: "recientes", de_empresa: true, equipo_id: E1 });
     await userEvent.click(screen.getByRole("button", { name: "Guardar" }));
     await waitFor(() =>
-      expect(acciones.editarVistaAction).toHaveBeenCalledWith("v1", {
+      expect(acciones.editarVistaAction).toHaveBeenCalledWith("", "v1", {
         nombre: "Del mes",
         filtros: { desde: "2026-12-01", hasta: "2026-12-31", q: "factura", pestania: "equipo" },
         orden_lista: "recientes",
@@ -49,7 +49,7 @@ describe("formulario de vista de empresa", () => {
   it("un filtro guardado que dejó de valer no impide guardar", async () => {
     montar({ id: "v1", nombre: "Vieja", filtros: { sla: "otro" as never, equipo_id: "no-es-uuid", sin_responder: true, pestania: "todas" }, orden_lista: "prioridad", de_empresa: true, equipo_id: null });
     await userEvent.click(screen.getByRole("button", { name: "Guardar" }));
-    await waitFor(() => expect(acciones.editarVistaAction.mock.calls[0][1].filtros).toEqual({ sin_responder: true, pestania: "todas" }));
+    await waitFor(() => expect(acciones.editarVistaAction.mock.calls[0][2].filtros).toEqual({ sin_responder: true, pestania: "todas" }));
   });
 
   it("sin nombre no llama a la API", async () => {
@@ -64,6 +64,6 @@ describe("formulario de vista de empresa", () => {
     await userEvent.type(screen.getByLabelText(/^Nombre/), "Cerradas");
     await userEvent.selectOptions(screen.getByLabelText("Se abre en"), "cerradas");
     await userEvent.click(screen.getByRole("button", { name: "Crear vista" }));
-    await waitFor(() => expect(acciones.crearVistaAction.mock.calls[0][0].orden_lista).toBe("recientes"));
+    await waitFor(() => expect(acciones.crearVistaAction.mock.calls[0][1].orden_lista).toBe("recientes"));
   });
 });

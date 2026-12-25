@@ -355,9 +355,44 @@ describe("la persona de esta pantalla", () => {
   ])("si en otra pestaña %s, se limpia y vuelve a empezar", async (_, aviso, destino) => {
     await abrir(`/bandeja?c=${C1}`);
     escribir();
+    otraSesion = "entro" in aviso;
     await desdeOtra(aviso);
     limpia();
     expect(mocks.irA).toHaveBeenCalledExactlyOnceWith(destino);
+  });
+
+  it("un aviso viejo de otra pestaña no vacía: se le pregunta al servidor, y no se contesta con otro aviso", async () => {
+    await abrir(`/bandeja?c=${C1}`);
+    escribir();
+    const llego = vi.fn();
+    const oyente = new BroadcastChannel("bandeja-persona");
+    oyente.onmessage = (e) => llego(e.data);
+    await desdeOtra({ entro: `otra-empresa:${YO}` });
+    oyente.close();
+    expect(cuantos("contadores")).toBe(1);
+    expect(screen.getByDisplayValue("Ya te lo preparo")).toBeInTheDocument();
+    expect(mocks.irA).not.toHaveBeenCalled();
+    expect(llego).toHaveBeenCalledExactlyOnceWith({ entro: `otra-empresa:${YO}` });
+    // Ya se aclaró: el próximo evento no vuelve a preguntar.
+    await emitir(evento("presencia.viendo", C1, { datos: { usuarioId: U1 } }));
+    expect(cuantos("contadores")).toBe(1);
+  });
+
+  it.each([
+    ["un 5xx", () => json({}, 502)],
+    ["la red cortada", () => Promise.reject(new TypeError("network error"))],
+  ])("si la comprobación falla por %s no se vacía, y se repite con el próximo evento", async (_, falla) => {
+    await abrir(`/bandeja?c=${C1}`);
+    escribir();
+    fallas.set("contadores", falla);
+    await desdeOtra({ entro: `otra-empresa:${YO}` });
+    expect(screen.getByDisplayValue("Ya te lo preparo")).toBeInTheDocument();
+    expect(mocks.irA).not.toHaveBeenCalled();
+    expect(cuantos("contadores")).toBe(1);
+    otraSesion = true;
+    await emitir(evento("presencia.viendo", C1, { datos: { usuarioId: U1 } }));
+    limpia();
+    expect(mocks.irA).toHaveBeenCalledExactlyOnceWith("/bandeja");
   });
 
   it("si en otra pestaña vuelve a entrar la misma, no se pierde nada", async () => {

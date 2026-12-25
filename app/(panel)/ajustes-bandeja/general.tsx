@@ -6,7 +6,8 @@ import type { ConfigBandeja, EstadoIa } from "@/lib/bandeja/ajustes";
 import type { EstadoAccion } from "@/lib/formulario";
 import { Seleccion } from "../ruteo/campos";
 import { cambiarModoAction, guardarAjustesAction } from "./acciones";
-import { Aviso } from "./aviso";
+import { Aviso, TextoDeError } from "./aviso";
+import { usePersona } from "./persona";
 
 const CAMBIO = {
   CONECTA: {
@@ -73,6 +74,7 @@ function Interruptor({ etiqueta, ayuda, valor, onCambio, disabled }: { etiqueta:
 
 /** Dónde se atiende. Cambiarlo afecta a toda la empresa: siempre con confirmación. */
 function Modo({ modo, exigirEnLinea }: { modo: ConfigBandeja["modo"]; exigirEnLinea: boolean }) {
+  const persona = usePersona();
   const destino = modo === "CONECTA" ? "CHATWOOT" : "CONECTA";
   const cambio = CAMBIO[destino];
   const [abierto, setAbierto] = useState(false);
@@ -108,11 +110,12 @@ function Modo({ modo, exigirEnLinea }: { modo: ConfigBandeja["modo"]; exigirEnLi
           textoEnviando="Cambiando…"
           escribir={destino === "CONECTA" ? { valor: "CONECTA" } : undefined}
           enviando={enviando}
-          error={aviso.error}
+          error={aviso.error && <TextoDeError estado={aviso} />}
+          confirmarBloqueado={aviso.recargar}
           onCerrar={() => setAbierto(false)}
           onConfirmar={() =>
             iniciar(async () => {
-              const r = await cambiarModoAction(destino);
+              const r = await cambiarModoAction(persona, destino);
               setAviso(r);
               if (!r.error) setAbierto(false);
             })
@@ -132,6 +135,7 @@ const permisosDe = (c: ConfigBandeja) => Object.fromEntries(CAMPOS.map((k) => [k
  * nuevo y lo que estoy cambiando se queda.
  */
 function Agentes({ config }: { config: ConfigBandeja }) {
+  const persona = usePersona();
   const leido = permisosDe(config);
   const [base, setBase] = useState(leido);
   const [valores, setValores] = useState(leido);
@@ -160,7 +164,7 @@ function Agentes({ config }: { config: ConfigBandeja }) {
       ))}
       <Aviso estado={aviso} />
       <div>
-        <Button type="button" disabled={enviando || !hayCambios} onClick={() => iniciar(async () => setAviso(await guardarAjustesAction(cambios)))}>
+        <Button type="button" disabled={enviando || !hayCambios} onClick={() => iniciar(async () => setAviso(await guardarAjustesAction(persona, cambios)))}>
           {enviando ? "Guardando…" : "Guardar cambios"}
         </Button>
       </div>
@@ -169,6 +173,7 @@ function Agentes({ config }: { config: ConfigBandeja }) {
 }
 
 function Ia({ activa, estado }: { activa: boolean; estado: EstadoIa | null }) {
+  const persona = usePersona();
   const [valor, setValor] = useState(activa);
   const [aviso, setAviso] = useState<EstadoAccion>({});
   const [enviando, iniciar] = useTransition();
@@ -188,7 +193,7 @@ function Ia({ activa, estado }: { activa: boolean; estado: EstadoIa | null }) {
         onCambio={(v) => {
           setValor(v);
           iniciar(async () => {
-            const r = await guardarAjustesAction({ ia_activa: v });
+            const r = await guardarAjustesAction(persona, { ia_activa: v });
             setAviso(r);
             if (r.error) setValor(!v);
           });

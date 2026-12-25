@@ -85,7 +85,7 @@ describe("etiquetas", () => {
     await userEvent.click(screen.getAllByRole("button", { name: "Editar Mayorista" })[0]);
     await userEvent.click(screen.getByRole("button", { name: "Color rojo" }));
     await userEvent.click(screen.getByRole("button", { name: "Guardar" }));
-    await waitFor(() => expect(acciones.editarEtiquetaAction).toHaveBeenCalledWith("e1", { nombre: "Mayorista", color: "#dc2626" }));
+    await waitFor(() => expect(acciones.editarEtiquetaAction).toHaveBeenCalledWith("", "e1", { nombre: "Mayorista", color: "#dc2626" }));
   });
 
   it("eliminar pide confirmación y dice de cuántas conversaciones se quita", async () => {
@@ -95,6 +95,6 @@ describe("etiquetas", () => {
     expect(screen.getByRole("dialog").textContent).toContain("Se quita de 3 conversaciones.");
     expect(acciones.eliminarEtiquetaAction).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: "Eliminar la etiqueta" }));
-    await waitFor(() => expect(acciones.eliminarEtiquetaAction).toHaveBeenCalledWith("e1"));
+    await waitFor(() => expect(acciones.eliminarEtiquetaAction).toHaveBeenCalledWith("", "e1"));
   });
 });

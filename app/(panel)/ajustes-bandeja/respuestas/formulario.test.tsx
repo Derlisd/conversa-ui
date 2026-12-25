@@ -52,7 +52,7 @@ describe("formulario de respuesta rápida", () => {
     montar();
     await escribir("/hola");
     await userEvent.click(screen.getByRole("button", { name: "Crear respuesta" }));
-    await waitFor(() => expect(acciones.crearRespuestaAction).toHaveBeenCalledWith({ atajo: "hola", titulo: "Saludo", texto: "Hola", equipo_id: null }));
+    await waitFor(() => expect(acciones.crearRespuestaAction).toHaveBeenCalledWith("", { atajo: "hola", titulo: "Saludo", texto: "Hola", equipo_id: null }));
   });
 
   it("ATAJO_REPETIDO se muestra", async () => {
@@ -60,6 +60,6 @@ describe("formulario de respuesta rápida", () => {
     montar({ id: "r1", atajo: "hola", titulo: "Saludo", texto: "Hola", equipo_id: E1 });
     await userEvent.click(screen.getByRole("button", { name: "Guardar" }));
     expect(await screen.findByText("Ya hay una respuesta rápida con ese atajo.")).toBeTruthy();
-    expect(acciones.editarRespuestaAction).toHaveBeenCalledWith("r1", { atajo: "hola", titulo: "Saludo", texto: "Hola", equipo_id: E1 });
+    expect(acciones.editarRespuestaAction).toHaveBeenCalledWith("", "r1", { atajo: "hola", titulo: "Saludo", texto: "Hola", equipo_id: E1 });
   });
 });

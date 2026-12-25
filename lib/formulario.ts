@@ -16,6 +16,6 @@ export function elegidos<T extends string>(formData: FormData, nombre: string, p
 
 /**
  * Cómo salió una acción destructiva (quitar, revocar), para que `ConfirmarAccion` lo diga en la ficha: `error` (no se hizo) o
- * `hecho` (se hizo, o ya estaba hecho). Nunca lleva un mensaje de la API.
+ * `hecho` (se hizo, o ya estaba hecho). Nunca lleva un mensaje de la API. `recargar`: solo se arregla recargando la página.
  */
-export type EstadoAccion = { error?: string; hecho?: string };
+export type EstadoAccion = { error?: string; hecho?: string; recargar?: boolean };

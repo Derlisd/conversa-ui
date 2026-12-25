@@ -1,3 +1,4 @@
+import { Children, isValidElement, type ReactElement, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ apiFetch: vi.fn() }));
@@ -12,12 +13,13 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "",
 }));
 vi.mock("@/lib/api", async (original) => ({ ...(await original<typeof import("@/lib/api")>()), apiFetch: mocks.apiFetch }));
-vi.mock("@/lib/sesion", () => ({ leerSesion: async () => ({ exp: 1 }) }));
+vi.mock("@/lib/sesion", () => ({ leerSesion: async () => ({ tenantId: "e", usuarioId: "u" }) }));
 
 import { ErrorApi } from "@/lib/api";
 import Etiquetas from "./etiquetas/page";
 import General from "./page";
 import Panel from "./panel/page";
+import { PantallaDeLaPersona } from "./pantalla-de-la-persona";
 import Respuestas from "./respuestas/page";
 import Resultados from "./resultados/page";
 import { SoloAdmin } from "./solo-admin";
@@ -33,6 +35,26 @@ beforeEach(() => {
 });
 
 const searchParams = Promise.resolve({});
+
+/** Los elementos de lo que devuelve una página, sin dibujarla. */
+const elementos = (n: ReactNode): ReactElement<{ children?: ReactNode }>[] => Children.toArray(n).flatMap((e) => (isValidElement<{ children?: ReactNode }>(e) ? [e, ...elementos(e.props.children)] : []));
+
+describe("cada pantalla dice para quién se dibujó", () => {
+  it.each([
+    ["general", () => General()],
+    ["etiquetas", () => Etiquetas({ searchParams })],
+    ["resultados", () => Resultados({ searchParams })],
+    ["respuestas", () => Respuestas({ searchParams })],
+    ["vistas", () => Vistas({ searchParams })],
+    ["panel", () => Panel()],
+  ])("%s", async (_, abrir) => {
+    mocks.apiFetch.mockImplementation(async (ruta: string) => (ruta === "/bandeja/equipos" ? [] : { items: [], tarjetas: [], total: 0, pagina: 1, tamanio: 20 }));
+    const pantalla = elementos(await abrir()).find((e) => e.type === PantallaDeLaPersona);
+    expect(pantalla).toBeTruthy();
+    const dibujada = await PantallaDeLaPersona({ children: null });
+    expect([dibujada.key, dibujada.props.persona]).toEqual(["e:u", "e:u"]);
+  });
+});
 
 describe("un AGENTE no entra a los ajustes", () => {
   it.each([

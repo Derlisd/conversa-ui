@@ -7,6 +7,7 @@ import type { ConfigBandeja } from "@/lib/bandeja/ajustes";
 import type { TarjetaPanel } from "@/lib/bandeja/tipos";
 import type { EstadoAccion } from "@/lib/formulario";
 import { Aviso } from "../aviso";
+import { usePersona } from "../persona";
 import { guardarTarjetasAction } from "./acciones";
 
 const NOMBRES: Record<TarjetaPanel, string> = {
@@ -24,6 +25,7 @@ const NOMBRES: Record<TarjetaPanel, string> = {
 const iguales = (a: ConfigBandeja["tarjetas"], b: ConfigBandeja["tarjetas"]) => a.length === b.length && a.every((t, i) => t.clave === b[i].clave && t.activa === b[i].activa);
 
 export function Tarjetas({ tarjetas }: { tarjetas: ConfigBandeja["tarjetas"] }) {
+  const persona = usePersona();
   /** `base`: lo último leído; contra eso se mide si toqué algo. */
   const [base, setBase] = useState(tarjetas);
   const [lista, setLista] = useState(tarjetas);
@@ -93,7 +95,7 @@ export function Tarjetas({ tarjetas }: { tarjetas: ConfigBandeja["tarjetas"] }) 
           disabled={enviando || !hayCambios}
           onClick={() =>
             iniciar(async () => {
-              const r = await guardarTarjetasAction(lista, base);
+              const r = await guardarTarjetasAction(persona, lista, base);
               setAviso(r);
               if (r.hecho) setAjeno(false);
             })

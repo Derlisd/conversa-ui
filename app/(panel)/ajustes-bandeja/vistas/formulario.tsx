@@ -39,7 +39,7 @@ export function FormularioVista({ vista, equipos, alTerminar, alCancelar }: { vi
   return (
     <Formulario
       validar={() => (nombre.trim() ? null : "Escribí el nombre de la vista.")}
-      guardar={() => (vista ? editarVistaAction(vista.id, datos()) : crearVistaAction(datos()))}
+      guardar={(persona) => (vista ? editarVistaAction(persona, vista.id, datos()) : crearVistaAction(persona, datos()))}
       alTerminar={alTerminar}
       alCancelar={alCancelar}
       textoGuardar={vista ? "Guardar" : "Crear vista"}

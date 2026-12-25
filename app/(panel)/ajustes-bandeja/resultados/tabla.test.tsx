@@ -48,7 +48,7 @@ describe("resultados de cierre", () => {
     await userEvent.click(screen.getByRole("button", { name: "Nuevo resultado" }));
     await userEvent.type(screen.getByLabelText(/^Nombre/), "Sin interés");
     await userEvent.click(screen.getByRole("button", { name: "Crear resultado" }));
-    await waitFor(() => expect(acciones.crearResultadoAction).toHaveBeenCalledWith({ nombre: "Sin interés", orden: 0 }));
+    await waitFor(() => expect(acciones.crearResultadoAction).toHaveBeenCalledWith("", { nombre: "Sin interés", orden: 0 }));
   });
 
   it("editar puede archivar", async () => {
@@ -57,7 +57,7 @@ describe("resultados de cierre", () => {
     await userEvent.click(screen.getAllByRole("button", { name: "Editar Venta" })[0]);
     await userEvent.click(screen.getByRole("switch", { name: "Activo" }));
     await userEvent.click(screen.getByRole("button", { name: "Guardar" }));
-    await waitFor(() => expect(acciones.editarResultadoAction).toHaveBeenCalledWith("r1", { nombre: "Venta", orden: 1, activo: false }));
+    await waitFor(() => expect(acciones.editarResultadoAction).toHaveBeenCalledWith("", "r1", { nombre: "Venta", orden: 1, activo: false }));
   });
 
   it("eliminar pide confirmación y avisa que puede quedar archivado", async () => {
@@ -67,6 +67,6 @@ describe("resultados de cierre", () => {
     expect(screen.getByRole("dialog").textContent).toContain("Si ya se usó, queda archivado.");
     expect(acciones.eliminarResultadoAction).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: "Eliminar el resultado" }));
-    await waitFor(() => expect(acciones.eliminarResultadoAction).toHaveBeenCalledWith("r1"));
+    await waitFor(() => expect(acciones.eliminarResultadoAction).toHaveBeenCalledWith("", "r1"));
   });
 });

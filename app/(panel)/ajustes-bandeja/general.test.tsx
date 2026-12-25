@@ -44,7 +44,7 @@ describe("ajustes generales", () => {
     expect(boton.disabled).toBe(true);
     await userEvent.type(screen.getByRole("textbox"), "CONECTA");
     await userEvent.click(boton);
-    await waitFor(() => expect(acciones.cambiarModoAction).toHaveBeenCalledWith("CONECTA"));
+    await waitFor(() => expect(acciones.cambiarModoAction).toHaveBeenCalledWith("", "CONECTA"));
   });
 
   it("volver a Chatwoot confirma sin escribir y muestra por qué la API se negó", async () => {
@@ -67,7 +67,7 @@ describe("ajustes generales", () => {
     await userEvent.click(screen.getByRole("switch", { name: "Reasignar conversaciones" }));
     await userEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
     await waitFor(() => expect(acciones.guardarAjustesAction).toHaveBeenCalled());
-    expect(acciones.guardarAjustesAction.mock.calls[0][0]).toEqual({ agente_puede_reasignar: true });
+    expect(acciones.guardarAjustesAction.mock.calls[0][1]).toEqual({ agente_puede_reasignar: true });
   });
 
   it("SIN_TECHO avisa y deja el interruptor usable", async () => {
@@ -76,7 +76,7 @@ describe("ajustes generales", () => {
     const interruptor = screen.getByRole("switch", { name: "Preparar resumen y borrador de respuesta" }) as HTMLButtonElement;
     expect(interruptor.disabled).toBe(false);
     await userEvent.click(interruptor);
-    await waitFor(() => expect(acciones.guardarAjustesAction).toHaveBeenCalledWith({ ia_activa: false }));
+    await waitFor(() => expect(acciones.guardarAjustesAction).toHaveBeenCalledWith("", { ia_activa: false }));
   });
 
   it("sin el estado de la IA la pantalla funciona sin aviso", () => {
@@ -104,6 +104,6 @@ describe("dos personas editando", () => {
     expect(prendido("Reasignar conversaciones")).toBe("true");
     expect(prendido("Preparar resumen y borrador de respuesta")).toBe("false");
     await userEvent.click(boton());
-    await waitFor(() => expect(acciones.guardarAjustesAction).toHaveBeenCalledWith({ agente_puede_reasignar: true }));
+    await waitFor(() => expect(acciones.guardarAjustesAction).toHaveBeenCalledWith("", { agente_puede_reasignar: true }));
   });
 });

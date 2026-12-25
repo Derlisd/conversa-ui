@@ -6,7 +6,8 @@ import { BarraListado, Button, DataTable, Dialog, DialogContent, DialogFooter, D
 import { useListado } from "@/componentes/usar-listado";
 import type { EstadoAccion } from "@/lib/formulario";
 import { hayBusqueda, type ConfigListado, type Consulta, type Pagina } from "@/lib/listado";
-import { Aviso } from "./aviso";
+import { Aviso, TextoDeError } from "./aviso";
+import { usePersona } from "./persona";
 
 /** El formulario avisa que está enviando, para que el diálogo no se cierre por Escape o por un clic afuera. */
 const Ocupado = createContext<RefObject<boolean> | null>(null);
@@ -26,16 +27,17 @@ type Props<T> = {
   vacio: string;
   /** El formulario de alta (sin `item`) o de edición; `alTerminar` cierra el diálogo y muestra el resultado. */
   formulario(item: T | undefined, alTerminar: (r: EstadoAccion) => void, alCancelar: () => void): ReactNode;
-  borrar: { mensaje(item: T): string; accion(id: string): Promise<EstadoAccion> };
+  borrar: { mensaje(item: T): string; accion(persona: string, id: string): Promise<EstadoAccion> };
 };
 
 /** Un catálogo de los ajustes: búsqueda, filtros y página en el servidor; alta, edición y borrado con confirmación. */
 export function ListaAjustes<T extends { id: string }>({ ruta, config, consulta, lectura, nombres: [uno, varios], genero = "f", columnas, nombreDe, buscar, filtros, vacio, formulario, borrar }: Props<T>) {
+  const persona = usePersona();
   const router = useRouter();
   const lista = useListado({ ruta, consulta, total: lectura.total, config });
   const [editando, setEditando] = useState<T | "nuevo" | null>(null);
   const [borrando, setBorrando] = useState<T | null>(null);
-  const [errorBorrar, setErrorBorrar] = useState<string>();
+  const [errorBorrar, setErrorBorrar] = useState<EstadoAccion>({});
   const [aviso, setAviso] = useState<EstadoAccion>({});
   const [enviando, iniciar] = useTransition();
   const ocupado = useRef(false);
@@ -64,7 +66,7 @@ export function ListaAjustes<T extends { id: string }>({ ruta, config, consulta,
           aria-label={`Eliminar ${nombreDe(item)}`}
           onClick={() => {
             setAviso({});
-            setErrorBorrar(undefined);
+            setErrorBorrar({});
             setBorrando(item);
           }}
         >
@@ -136,14 +138,15 @@ export function ListaAjustes<T extends { id: string }>({ ruta, config, consulta,
         textoEnviando="Eliminando…"
         destructivo
         enviando={enviando}
-        error={errorBorrar}
+        error={errorBorrar.error && <TextoDeError estado={errorBorrar} />}
+        confirmarBloqueado={errorBorrar.recargar}
         onCerrar={() => setBorrando(null)}
         onConfirmar={() => {
           if (!borrando) return;
           const { id } = borrando;
           iniciar(async () => {
-            const r = await borrar.accion(id);
-            if (r.error) setErrorBorrar(r.error);
+            const r = await borrar.accion(persona, id);
+            if (r.error) setErrorBorrar(r);
             else {
               setBorrando(null);
               setAviso(r);
@@ -158,7 +161,8 @@ export function ListaAjustes<T extends { id: string }>({ ruta, config, consulta,
 type FormularioProps = {
   /** Devuelve el motivo por el que no se puede guardar, sin llegar a la API. */
   validar?(): string | null;
-  guardar(): Promise<EstadoAccion>;
+  /** Con para quién se dibujó la pantalla: es lo primero que recibe cada acción. */
+  guardar(persona: string): Promise<EstadoAccion>;
   alTerminar(r: EstadoAccion): void;
   alCancelar(): void;
   textoGuardar: string;
@@ -167,31 +171,32 @@ type FormularioProps = {
 
 /** El cuerpo de un diálogo de alta o edición: un solo envío a la vez y el rechazo dicho adentro. */
 export function Formulario({ validar, guardar, alTerminar, alCancelar, textoGuardar, children }: FormularioProps) {
-  const [error, setError] = useState<string>();
+  const persona = usePersona();
+  const [error, setError] = useState<EstadoAccion>({});
   const [enviando, iniciar] = useTransition();
   const ocupado = useContext(Ocupado);
   const enviar = (e: FormEvent) => {
     e.preventDefault();
     const motivo = validar?.();
-    if (motivo) return setError(motivo);
-    setError(undefined);
+    if (motivo) return setError({ error: motivo });
+    setError({});
     iniciar(async () => {
       if (ocupado) ocupado.current = true;
-      const r = await guardar();
+      const r = await guardar(persona);
       if (ocupado) ocupado.current = false;
-      if (r.error) setError(r.error);
+      if (r.error) setError(r);
       else alTerminar(r);
     });
   };
   return (
     <form noValidate onSubmit={enviar} className="flex min-w-0 flex-col gap-4">
       {children}
-      <Aviso estado={{ error }} />
+      <Aviso estado={error} />
       <DialogFooter>
         <Button type="button" variant="outline" onClick={alCancelar} disabled={enviando}>
           Cancelar
         </Button>
-        <Button type="submit" disabled={enviando}>
+        <Button type="submit" disabled={enviando || error.recargar}>
           {enviando ? "Guardando…" : textoGuardar}
         </Button>
       </DialogFooter>

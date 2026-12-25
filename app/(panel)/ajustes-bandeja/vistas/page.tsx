@@ -3,6 +3,7 @@ import { PageHeader } from "@/components/ui";
 import { exigirAdmin, leerBandeja } from "@/lib/bandeja/ajustes";
 import type { Equipo, Vista } from "@/lib/bandeja/tipos";
 import { leerPagina } from "../consulta";
+import { PantallaDeLaPersona } from "../pantalla-de-la-persona";
 import { CONFIG_VISTAS, RUTA_VISTAS, leerConsultaVistas } from "./consulta";
 import { TablaVistas } from "./tabla";
 
@@ -16,7 +17,9 @@ export default async function Vistas({ searchParams }: { searchParams: Promise<R
   return (
     <>
       <PageHeader eyebrow="Ajustes de la bandeja" titulo="Vistas" descripcion="Filtros guardados que aparecen en la bandeja de todo tu equipo." />
-      <TablaVistas lectura={lectura} consulta={consulta} equipos={equipos} />
+      <PantallaDeLaPersona>
+        <TablaVistas lectura={lectura} consulta={consulta} equipos={equipos} />
+      </PantallaDeLaPersona>
     </>
   );
 }

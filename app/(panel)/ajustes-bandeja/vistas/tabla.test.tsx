@@ -70,6 +70,6 @@ describe("vistas de la empresa", () => {
     await userEvent.click(screen.getAllByRole("button", { name: "Eliminar Pendientes" })[0]);
     expect(acciones.eliminarVistaAction).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: "Eliminar la vista" }));
-    await waitFor(() => expect(acciones.eliminarVistaAction).toHaveBeenCalledWith("v1"));
+    await waitFor(() => expect(acciones.eliminarVistaAction).toHaveBeenCalledWith("", "v1"));
   });
 });

@@ -3,7 +3,7 @@
  * controlar la espera entre intentos y detectar conexiones muertas. Sin React ni `server-only`.
  */
 
-import { fetchDeLaPersona } from "./persona";
+import { comprobarPersona, fetchDeLaPersona } from "./persona";
 
 export type EventoCliente = { tipo: string; conversacionId: string; datos?: Record<string, unknown>; asignadoA?: string | null };
 export type EstadoConexion = "conectando" | "conectado" | "reconectando" | "sin_sesion" | "sin_acceso" | "reemplazada";
@@ -142,6 +142,7 @@ export function conectarEventos(o: OpcionesEventos): () => void {
       porRecargar = false;
       if (toca) avisar(o.onRecargar);
     } else if (evento === "bandeja") {
+      void comprobarPersona();
       const e = leerEvento(datos);
       // El cursor ya avanzó: un evento que la pantalla no pudo aplicar solo se recupera recargando.
       if (e && !avisar(() => o.onEvento(e))) avisar(o.onRecargar);

@@ -1,11 +1,14 @@
 // @vitest-environment jsdom
 import { beforeEach, expect, it, vi } from "vitest";
+import { irA } from "./navegar";
 import { activarAvisos, cambiarPreferencia, leerPreferencias } from "./avisos";
 import { pedir } from "./cliente";
 import { anotarDuda, dudasGuardadas } from "./dudas";
-import { usarPersona } from "./persona";
+import { personaActual, usarPersona } from "./persona";
 import { accionesPropias, anotarPropias } from "./propias";
 import { cambiarBorrador, hayAlgoSinEnviar, leerEntrada } from "./redactor";
+
+vi.mock("./navegar", () => ({ irA: vi.fn() }));
 
 beforeEach(() => {
   localStorage.clear();
@@ -69,4 +72,23 @@ it("volver a activar los avisos no prende lo que la persona había apagado", asy
   cambiarPreferencia({ activos: false });
   await activarAvisos();
   expect(leerPreferencias()).toEqual({ activos: true, sonido: false, asignaciones: true, mensajes: false });
+});
+
+it("el rechazo a un pedido de la identidad anterior no vacía la pantalla de la nueva; el de la nueva, sí", async () => {
+  const responder: ((r: Response) => void)[] = [];
+  vi.stubGlobal("fetch", () => new Promise((f) => responder.push(f)));
+  const rechazo = () => new Response(null, { status: 401, headers: { "X-Bandeja-Otra-Persona": "1" } });
+  const viejo = pedir("contadores").catch(() => undefined);
+  usarPersona("e2:ana");
+  cambiarBorrador("ana:c1", { texto: "Para la segunda" });
+  responder[0](rechazo());
+  await viejo;
+  expect([personaActual(), leerEntrada("ana:c1").borrador.texto]).toEqual(["e2:ana", "Para la segunda"]);
+  expect(irA).not.toHaveBeenCalled();
+  const nuevo = pedir("contadores").catch(() => undefined);
+  responder[1](rechazo());
+  await nuevo;
+  expect(leerEntrada("ana:c1").borrador.texto).toBe("");
+  expect(irA).toHaveBeenCalledExactlyOnceWith("/bandeja");
+  vi.unstubAllGlobals();
 });

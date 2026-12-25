@@ -4,6 +4,7 @@ import { exigirAdmin, leerEstadoIa } from "@/lib/bandeja/ajustes";
 import { leerRuteoSiAdmin } from "@/lib/ruteo";
 import type { ConfigRuteo } from "@/lib/ruteo-tipos";
 import { General } from "./general";
+import { PantallaDeLaPersona } from "./pantalla-de-la-persona";
 
 export const metadata = { title: "Ajustes de la bandeja — Novasis Conecta" };
 
@@ -19,7 +20,9 @@ export default async function AjustesDeLaBandeja() {
   return (
     <>
       <PageHeader eyebrow="Atención" titulo="Ajustes de la bandeja" descripcion="Dónde se atienden las conversaciones y qué puede hacer cada persona." />
-      <General config={config} estadoIa={estadoIa} exigirEnLinea={ruteo?.exigir_en_linea === true} />
+      <PantallaDeLaPersona>
+        <General config={config} estadoIa={estadoIa} exigirEnLinea={ruteo?.exigir_en_linea === true} />
+      </PantallaDeLaPersona>
     </>
   );
 }

@@ -1,7 +1,7 @@
 /**
  * De quién es la pantalla. Lo que queda en memoria (borradores, avisos pendientes) sobrevive a salir y volver a entrar sin recargar
  * la página: con otra persona se olvida, y las preferencias guardadas en el navegador son de cada una. Todas las pestañas comparten
- * la sesión: si en una se sale o entra otra persona, las demás se vacían y empiezan de nuevo. La misma persona con otra empresa cuenta
+ * la sesión: si en una se sale o entra otra persona, las demás se vacían y empiezan de nuevo (si entró otra, lo confirma el servidor). La misma persona con otra empresa cuenta
  * como otra: `persona` es siempre `<empresa>:<usuario>`, armada en el servidor con la sesión (`personaDe`).
  */
 import { useSyncExternalStore } from "react";
@@ -56,6 +56,7 @@ export const usePantallaDejada = (): boolean =>
 
 type Aviso = { entro: string } | { salio: true };
 const CANAL = "bandeja-persona";
+const TOPE_COMPROBAR_MS = 10_000;
 let canal: BroadcastChannel | null = null;
 
 function anunciar(aviso: Aviso) {
@@ -73,14 +74,44 @@ export function compartirPersona(persona: string): () => void {
   const propio = new BroadcastChannel(CANAL);
   propio.onmessage = ({ data }: MessageEvent<Aviso>) => {
     if ("salio" in data) dejarPantalla("/entrar");
-    else if (data.entro !== persona) dejarPantalla("/bandeja");
+    else if (data.entro !== persona) {
+      sospecha = true;
+      void comprobarPersona();
+    }
   };
   canal = propio;
   anunciarEntrada(persona);
   return () => {
     propio.close();
     if (canal === propio) canal = null;
+    sospecha = false;
   };
+}
+
+/** Otra pestaña dijo ser de otra persona, y todavía no se sabe si es cierto. */
+let sospecha = false;
+let comprobando = false;
+
+/**
+ * El aviso de otra pestaña puede ser viejo (Next vuelve a mostrar pantallas ya visitadas): quien sabe de quién es la sesión es el
+ * servidor, y solo su rechazo vacía la pantalla (en `fetchDeLaPersona`). Si no se pudo preguntar, se repite con el próximo evento;
+ * cualquier otro pedido también lo aclara. No avisa nada a las demás pestañas.
+ */
+export async function comprobarPersona(): Promise<void> {
+  if (!sospecha || comprobando) return;
+  comprobando = true;
+  sospecha = false;
+  let respondio = false;
+  try {
+    const r = await fetchDeLaPersona("/bandeja/api/datos/contadores", { cache: "no-store", signal: AbortSignal.timeout(TOPE_COMPROBAR_MS) });
+    respondio = r.status < 500;
+  } catch {
+    // Sin red no se sabe.
+  }
+  comprobando = false;
+  if (!respondio) sospecha = true;
+  // Llegó otro aviso mientras se preguntaba.
+  else if (sospecha) void comprobarPersona();
 }
 
 /** Una acción que redirige rechaza su promesa en el navegador: así avisa Next que hay que ir a otra página. */
@@ -102,8 +133,10 @@ export async function salirDeTodas(salir: () => Promise<void>): Promise<void> {
 /** `fetch` al servidor de la consola, diciendo de quién es la pantalla. */
 export async function fetchDeLaPersona(url: string, init: RequestInit = {}): Promise<Response> {
   const headers = new Headers(init.headers);
-  if (actual) headers.set("X-Bandeja-Persona", actual);
+  const persona = actual;
+  if (persona) headers.set("X-Bandeja-Persona", persona);
   const r = await fetch(url, { ...init, headers });
-  if (r.headers.get("x-bandeja-otra-persona")) dejarPantalla("/bandeja");
+  // Si mientras tanto la pantalla pasó a ser de otra, el rechazo es para la anterior.
+  if (persona === actual && r.headers.get("x-bandeja-otra-persona")) dejarPantalla("/bandeja");
   return r;
 }

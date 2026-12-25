@@ -3,6 +3,7 @@ import { PageHeader } from "@/components/ui";
 import { exigirAdmin } from "@/lib/bandeja/ajustes";
 import type { Etiqueta } from "@/lib/bandeja/tipos";
 import { leerPagina } from "../consulta";
+import { PantallaDeLaPersona } from "../pantalla-de-la-persona";
 import { CONFIG_ETIQUETAS, RUTA_ETIQUETAS, leerConsultaEtiquetas } from "./consulta";
 import { TablaEtiquetas } from "./tabla";
 
@@ -16,7 +17,9 @@ export default async function Etiquetas({ searchParams }: { searchParams: Promis
   return (
     <>
       <PageHeader eyebrow="Ajustes de la bandeja" titulo="Etiquetas" descripcion="Las etiquetas que tu equipo les puede poner a las conversaciones." />
-      <TablaEtiquetas lectura={lectura} consulta={consulta} />
+      <PantallaDeLaPersona>
+        <TablaEtiquetas lectura={lectura} consulta={consulta} />
+      </PantallaDeLaPersona>
     </>
   );
 }

@@ -23,7 +23,7 @@ describe("tarjetas del panel del cliente", () => {
     await userEvent.click(screen.getByRole("button", { name: "Subir Carrito" }));
     await userEvent.click(screen.getByRole("button", { name: "Guardar" }));
     await waitFor(() => expect(acciones.guardarTarjetasAction).toHaveBeenCalled());
-    const [enviado, vistas] = acciones.guardarTarjetasAction.mock.calls[0];
+    const [, enviado, vistas] = acciones.guardarTarjetasAction.mock.calls[0];
     expect(vistas).toEqual(todas);
     expect(enviado).toHaveLength(9);
     expect(enviado.slice(0, 3)).toEqual([{ clave: "carrito", activa: false }, { clave: "cliente", activa: true }, { clave: "descuento", activa: true }]);
@@ -39,7 +39,7 @@ describe("tarjetas del panel del cliente", () => {
     render(<Tarjetas tarjetas={todas} />);
     await userEvent.click(screen.getByRole("switch", { name: "Mostrar Pedidos" }));
     await userEvent.click(screen.getByRole("button", { name: "Guardar" }));
-    await waitFor(() => expect(acciones.guardarTarjetasAction.mock.calls[0][0]).toContainEqual({ clave: "pedidos", activa: false }));
+    await waitFor(() => expect(acciones.guardarTarjetasAction.mock.calls[0][1]).toContainEqual({ clave: "pedidos", activa: false }));
   });
 });
 
