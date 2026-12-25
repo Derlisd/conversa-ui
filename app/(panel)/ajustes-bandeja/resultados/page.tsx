@@ -3,7 +3,7 @@ import { PageHeader } from "@/components/ui";
 import { exigirAdmin } from "@/lib/bandeja/ajustes";
 import type { ResultadoCierre } from "@/lib/bandeja/tipos";
 import { leerPagina } from "../consulta";
-import { PantallaDeLaPersona } from "../pantalla-de-la-persona";
+import { PantallaDeLaPersona } from "../../pantalla-de-la-persona";
 import { CONFIG_RESULTADOS, RUTA_RESULTADOS, leerConsultaResultados } from "./consulta";
 import { TablaResultados } from "./tabla";
 

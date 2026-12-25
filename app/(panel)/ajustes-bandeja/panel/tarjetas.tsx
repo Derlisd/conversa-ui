@@ -6,8 +6,8 @@ import { Button, Card, CardContent, Nota, Switch } from "@/components/ui";
 import type { ConfigBandeja } from "@/lib/bandeja/ajustes";
 import type { TarjetaPanel } from "@/lib/bandeja/tipos";
 import type { EstadoAccion } from "@/lib/formulario";
-import { Aviso } from "../aviso";
-import { usePersona } from "../persona";
+import { Aviso } from "@/componentes/aviso-de-accion";
+import { usePersona } from "../../persona";
 import { guardarTarjetasAction } from "./acciones";
 
 const NOMBRES: Record<TarjetaPanel, string> = {

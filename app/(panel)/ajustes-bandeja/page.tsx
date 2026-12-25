@@ -4,7 +4,7 @@ import { exigirAdmin, leerEstadoIa } from "@/lib/bandeja/ajustes";
 import { leerRuteoSiAdmin } from "@/lib/ruteo";
 import type { ConfigRuteo } from "@/lib/ruteo-tipos";
 import { General } from "./general";
-import { PantallaDeLaPersona } from "./pantalla-de-la-persona";
+import { PantallaDeLaPersona } from "../pantalla-de-la-persona";
 
 export const metadata = { title: "Ajustes de la bandeja — Novasis Conecta" };
 

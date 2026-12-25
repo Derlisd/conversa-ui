@@ -1,7 +1,5 @@
-import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
-import { personaDe } from "@/lib/bandeja/persona-servidor";
-import { leerSesion } from "@/lib/sesion";
+import { leerPersona } from "@/lib/persona-del-panel";
 import { ProveedorPersona } from "./persona";
 
 /**
@@ -9,9 +7,7 @@ import { ProveedorPersona } from "./persona";
  * marco: el marco no se vuelve a dibujar al navegar. Con otra persona empieza de nuevo, sin nada de lo que se estaba cambiando.
  */
 export async function PantallaDeLaPersona({ children }: { children: ReactNode }) {
-  const sesion = await leerSesion();
-  if (!sesion) redirect("/entrar");
-  const persona = personaDe(sesion);
+  const persona = await leerPersona();
   return (
     <ProveedorPersona key={persona} persona={persona}>
       {children}

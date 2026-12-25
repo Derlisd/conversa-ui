@@ -5,7 +5,7 @@ import { exigirAdmin, leerBandeja } from "@/lib/bandeja/ajustes";
 import type { Equipo, RespuestaRapida } from "@/lib/bandeja/tipos";
 import { leerMiEmpresa } from "@/lib/panel";
 import { leerPagina } from "../consulta";
-import { PantallaDeLaPersona } from "../pantalla-de-la-persona";
+import { PantallaDeLaPersona } from "../../pantalla-de-la-persona";
 import { CONFIG_RESPUESTAS, RUTA_RESPUESTAS, leerConsultaRespuestas } from "./consulta";
 import { TablaRespuestas } from "./tabla";
 
