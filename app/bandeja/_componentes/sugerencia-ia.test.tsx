@@ -169,6 +169,16 @@ describe("pedirla", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
+  it("«Usar en la respuesta» con una pedida a mano en camino avisa, también al lector de pantalla, sin pedir otra", () => {
+    borrador = () => new Promise(() => undefined);
+    render(ui(ajena));
+    act(() => ref.current!.sugerir());
+    expect(screen.queryByRole("alert")).toBeNull();
+    act(() => ref.current!.sugerir("Confirmar"));
+    expect(screen.getByRole("alert")).toHaveTextContent(/Ya se está preparando una sugerencia/);
+    expect(pedidos()).toHaveLength(1);
+  });
+
   it("con texto escrito no pide nada ni lo toca: lo explica", () => {
     render(ui(ajena));
     fireEvent.change(campo(), { target: { value: "Hola" } });

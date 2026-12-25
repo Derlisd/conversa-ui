@@ -153,6 +153,64 @@ describe("lo que ya se contestó o se descartó", () => {
     expect(ia().sugerencia?.texto).toBe("Hola");
   });
 
+  /** El cliente escribe mientras sale algo de antes, que a los 2,5 s sigue sin resolverse. */
+  const conEnvioDeAntes = async () => {
+    const h = montar();
+    await pasar();
+    mocks.pedir.mockClear();
+    poner(envio("enviando"));
+    h.cambiar({ ultimoEntrante: "e2", ultimoMensaje: "t2" });
+    await pasar();
+    expect(pedidos()).toEqual([]);
+    return h;
+  };
+
+  it("si el cliente escribe durante un envío que tarda, la automática sale una vez cuando termina", async () => {
+    const { ia } = await conEnvioDeAntes();
+    poner(envio("incierto"));
+    await pasar();
+    expect(pedidos()).toEqual([]);
+    poner(null);
+    await pasar();
+    expect(pedidos()).toEqual([{ automatico: true }]);
+    expect(ia().sugerencia?.texto).toBe("Hola");
+    poner(envio("enviando", "nota", "k2"));
+    poner(null);
+    await pasar(60_000);
+    expect(pedidos()).toHaveLength(1);
+  });
+
+  it.each<[string, (h: ReturnType<typeof montar>) => void]>([
+    ["quedó contestado", (h) => h.cambiar({ ultimoMensaje: "t3", mia: false })],
+    ["se le contesta con otro envío", () => (poner(envio("enviando", "texto", "k2")), poner(null))],
+    ["ya hay algo escrito", (h) => h.cambiar({ vacio: false })],
+  ])("al terminar ese envío no se pide si %s", async (_, hacer) => {
+    const h = await conEnvioDeAntes();
+    poner(null);
+    hacer(h);
+    await pasar();
+    expect(pedidos()).toEqual([]);
+  });
+
+  it("si durante ese envío se pidió a mano, al terminar no se paga otra", async () => {
+    const { ia } = await conEnvioDeAntes();
+    responder = () => sin("SIN_TECHO");
+    act(() => ia().pedir());
+    await pasar();
+    poner(null);
+    await pasar();
+    expect(pedidos()).toEqual([{}]);
+  });
+
+  it("un envío en duda que contestaba ese mismo mensaje no lo pide al aclararse", async () => {
+    poner({ ...envio("incierto"), ultimoEntrante: "e1" });
+    montar();
+    await pasar();
+    poner(null);
+    await pasar();
+    expect(pedidos()).toEqual([]);
+  });
+
   it("reintentar un mensaje que había fallado también es contestar", async () => {
     await conMensajeNuevo();
     act(() => cambiarEntrada("yo:a", { reintentos: { m1: { clave: "k1", fase: "enviando" } } }));
@@ -247,6 +305,29 @@ describe("a mano", () => {
     act(() => ia().pedir());
     await pasar();
     expect(pedidos()).toEqual([{ indicacion: "Confirmar el precio" }]);
+  });
+
+  it("con una pedida a mano en camino, otra con indicación no se paga: avisa, y el aviso se va cuando llega", async () => {
+    let listo!: (v: unknown) => void;
+    responder = () => new Promise((ok) => (listo = ok));
+    const { ia } = montar({ mia: false });
+    act(() => ia().pedir());
+    expect(ia().error).toBeNull();
+    act(() => ia().pedir("Confirmar el precio"));
+    expect([ia().pidiendo, ia().error]).toEqual([true, expect.stringMatching(/Ya se está preparando una sugerencia/)]);
+    await act(async () => listo(b("Hola")));
+    expect([ia().sugerencia?.texto, ia().error]).toEqual(["Hola", null]);
+    expect(pedidos()).toEqual([{}]);
+  });
+
+  it("con la automática en camino, la que lleva indicación se pide como siempre", async () => {
+    responder = ({ automatico }) => (automatico ? new Promise(() => undefined) : b("Con indicación"));
+    const { ia } = montar();
+    await pasar(1000);
+    act(() => ia().pedir("Confirmar el precio"));
+    await pasar();
+    expect(pedidos()).toEqual([{ automatico: true }, { indicacion: "Confirmar el precio" }]);
+    expect([ia().sugerencia?.texto, ia().error]).toEqual(["Con indicación", null]);
   });
 
   it("si el automático ya está en camino no paga otro; si vuelve sin nada, ahí sí pide", async () => {

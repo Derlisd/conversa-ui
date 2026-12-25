@@ -130,31 +130,39 @@ export function useBorrador({ llave, conversacionId, vacio, activo, mia, ultimoE
       // La pidió a mano mientras venía la automática, que volvió sin nada: ahora sí se pide, y si no se puede se explica. Salvo que
       // ya no se le pueda responder o se haya escrito algo: se pagaría por algo que nadie va a ver.
       if (este.aMano && actual.current.activo && actual.current.vacio) return lanzar(true);
-      poner({ pidiendo: false });
+      poner({ pidiendo: false, error: null });
     },
     [conversacionId, soltar],
   );
 
   // Una vez por mensaje del cliente. Si para entonces ya se está escribiendo, no se gasta en algo que nadie va a mirar.
   const para = activo && mia && !apagada ? ultimoEntrante : null;
+  /** El mensaje para el que ya se pidió, sola o a mano, o que ya se contestó. */
   const pedida = useRef<string | null>(null);
+  const yaAbierta = useRef(false);
+  /** Mientras sale algo no se pide: si el mensaje llegó después de ese envío, se espera a que termine. */
+  const ocupada = salidas !== "";
   const programada = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => {
     const clave = `${conversacionId} ${para}`;
-    if (!para || pedida.current === clave || leerEntrada(llave).sugerenciaVista === para) return;
+    // Al terminar un envío se espera más: el detalle nuevo dice si con eso quedó contestado.
+    if (ocupada) yaAbierta.current = true;
+    if (!para || ocupada || pedida.current === clave || leerEntrada(llave).sugerenciaVista === para) return;
     programada.current = setTimeout(
       () => {
-        pedida.current = clave;
+        yaAbierta.current = true;
         // En la espera se pudo contestar o descartar.
         const entrada = leerEntrada(llave);
         if (entrada.sugerenciaVista === para || saliendo(entrada).length) return;
         const { vacio: libre, vigente: v } = actual.current;
-        if (libre && !v.sugerencia && !enVuelo()) void lanzar(false);
+        if (!libre || v.sugerencia || enVuelo()) return;
+        pedida.current = clave;
+        void lanzar(false);
       },
-      pedida.current ? TRAS_MENSAJE_MS : AL_ABRIR_MS,
+      yaAbierta.current || pedida.current ? TRAS_MENSAJE_MS : AL_ABRIR_MS,
     );
     return () => clearTimeout(programada.current);
-  }, [conversacionId, llave, para, lanzar]);
+  }, [conversacionId, llave, para, ocupada, lanzar]);
 
   /** Ni lo que está en camino ni lo programado: para este mensaje del cliente ya no se pide sola. */
   const cancelar = useCallback(() => {
@@ -165,8 +173,13 @@ export function useBorrador({ llave, conversacionId, vacio, activo, mia, ultimoE
   const salidasPrevias = useRef(salidas);
   useEffect(() => {
     if (hayNueva(salidas, salidasPrevias.current)) cancelar();
+    else if (salidas) {
+      // Al abrir ya estaba saliendo: si era la respuesta a este mensaje, tampoco se pide cuando termine.
+      const { envio } = leerEntrada(llave);
+      if (envio && envio.contenido.clase !== "nota" && envio.ultimoEntrante === ultimoEntrante) pedida.current = `${conversacionId} ${ultimoEntrante}`;
+    }
     salidasPrevias.current = salidas;
-  }, [salidas, cancelar]);
+  }, [salidas, cancelar, llave, conversacionId, ultimoEntrante]);
 
   /** Ya se usó o se descartó: no vuelve sola para ese mensaje del cliente, tampoco al reabrir la conversación. */
   function cerrar() {
@@ -182,7 +195,12 @@ export function useBorrador({ llave, conversacionId, vacio, activo, mia, ultimoE
     apagada,
     pedir(indicacion?: string): void {
       const en = enVuelo();
-      if (en?.aMano) return;
+      if (en?.aMano) {
+        // No se paga otra, pero que no parezca que el botón no anda.
+        if (indicacion) setEstado((e) => ({ ...e, error: EN_CURSO }));
+        return;
+      }
+      pedida.current = `${conversacionId} ${ultimoEntrante}`;
       if (!en || indicacion) return void lanzar(true, indicacion);
       en.aMano = true;
       setEstado((e) => ({ ...e, pidiendo: "a mano", error: en.enCurso ? EN_CURSO : null }));
