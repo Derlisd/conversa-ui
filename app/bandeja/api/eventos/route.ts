@@ -1,0 +1,31 @@
+import { apiStream } from "@/lib/api";
+import { leerSesion } from "@/lib/sesion";
+
+/** `<época>.<seq>`: lo único que se deja pasar a la API. */
+const CURSOR = /^[a-z0-9]{8}\.\d{1,15}$/;
+const vacia = (status: number) => new Response(null, { status });
+
+/** `GET /bandeja/api/eventos?desde=` → `GET /bandeja/eventos`: retransmite el flujo SSE de la API sin acumularlo. */
+export async function GET(req: Request) {
+  if (!(await leerSesion())) return vacia(401);
+  const desde = new URL(req.url).searchParams.get("desde");
+  try {
+    const r = await apiStream(`/bandeja/eventos${desde && CURSOR.test(desde) ? `?desde=${desde}` : ""}`, { signal: req.signal });
+    if (!r) return vacia(401);
+    if (!r.ok || !r.body) {
+      // El cuerpo de un error puede traer detalles internos: no se reenvía.
+      await r.body?.cancel();
+      return vacia(r.status >= 400 && r.status < 600 ? r.status : 502);
+    }
+    return new Response(r.body, {
+      headers: {
+        "Content-Type": "text/event-stream; charset=utf-8",
+        // `no-transform` evita que la compresión de Next acumule tramas; `X-Accel-Buffering` hace lo mismo con nginx.
+        "Cache-Control": "no-cache, no-transform",
+        "X-Accel-Buffering": "no",
+      },
+    });
+  } catch {
+    return vacia(502);
+  }
+}

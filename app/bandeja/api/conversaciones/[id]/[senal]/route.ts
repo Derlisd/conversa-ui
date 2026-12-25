@@ -1,0 +1,11 @@
+import { apiFetch } from "@/lib/api";
+import { cuerpoJson, esUuid, reenviar } from "@/lib/copiloto-servidor";
+
+/** `POST /bandeja/api/conversaciones/:id/{viendo|escribiendo}` `{ activo? }` → la misma ruta de la API. */
+export async function POST(req: Request, { params }: { params: Promise<{ id: string; senal: string }> }) {
+  const { id, senal } = await params;
+  if (senal !== "viendo" && senal !== "escribiendo") return new Response(null, { status: 404 });
+  if (!esUuid(id)) return new Response(null, { status: 400 });
+  const { activo } = await cuerpoJson(req);
+  return reenviar(() => apiFetch(`/bandeja/conversaciones/${id}/${senal}`, { method: "POST", body: JSON.stringify(typeof activo === "boolean" ? { activo } : {}) }));
+}

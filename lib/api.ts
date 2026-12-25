@@ -118,6 +118,16 @@ export async function apiFetch<T>(
   return (await leerCuerpo(respuesta)) as T;
 }
 
+/**
+ * Como `apiFetch`, pero devuelve la `Response` sin leer el cuerpo: para los flujos (SSE) que se retransmiten tal cual.
+ * `null` = sin sesión utilizable (y no se llama a la API). `signal` corta el pedido cuando el navegador se va.
+ */
+export async function apiStream(ruta: string, init: { signal: AbortSignal }): Promise<Response | null> {
+  const cabeceras = new Headers({ Accept: "text/event-stream" });
+  if (!(await adjuntarCredencial(cabeceras))) return null;
+  return fetch(`${urlBase()}${ruta}`, { cache: "no-store", headers: cabeceras, signal: init.signal });
+}
+
 /** El cuerpo como JSON si la API lo mandó como JSON; si no, el texto crudo. Nunca lanza. */
 async function leerCuerpo(respuesta: Response): Promise<unknown> {
   const tipo = respuesta.headers.get("content-type") ?? "";
