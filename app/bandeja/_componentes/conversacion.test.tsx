@@ -24,7 +24,7 @@ const mensaje = (id: string, conversacion_id: string, texto: string) => ({
   clase: "mensaje", id, conversacion_id, fecha: "2026-12-01T10:00:00.000Z", direccion: "ENTRANTE", tipo: "TEXTO", texto, transcripcion: null, adjunto: null, ubicacion: null, estado: "ENTREGADO", error_legible: null, plantilla: false, autor: { tipo: "cliente" },
 });
 
-const props = { nombres: crearNombres(), contexto: { yo: "yo", rol: "ADMIN" as const, soloLectura: false }, onCambio: vi.fn(), onLeida: vi.fn(), onNoDisponible: vi.fn(), onModo: vi.fn(), onVolver: vi.fn() };
+const props = { nombres: crearNombres(), contexto: { yo: "yo", rol: "ADMIN" as const, soloLectura: false }, onCambio: vi.fn(), onLeida: vi.fn(), onNoDisponible: vi.fn(), onModo: vi.fn(), onVolver: vi.fn(), onIr: vi.fn() };
 let responder: (ruta: string) => unknown;
 beforeEach(() => {
   Object.values(props).forEach((p) => typeof p === "function" && "mockClear" in p && p.mockClear());

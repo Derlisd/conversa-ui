@@ -236,6 +236,7 @@ export function AplicacionBandeja({ contexto }: { contexto: Contexto }) {
             onNoDisponible={(id) => despachar({ tipo: "quitar", id })}
             onModo={() => router.refresh()}
             onVolver={volver}
+            onIr={abrir}
           />
         ) : (
           <EmptyState icono={<MessagesSquare aria-hidden className="size-5" />} titulo="Elegí una conversación" descripcion="Se abre acá, sin perder tu lugar en la lista." className="my-auto" />

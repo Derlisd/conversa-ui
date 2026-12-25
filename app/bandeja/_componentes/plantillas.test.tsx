@@ -26,7 +26,7 @@ let delDetalle: Ventana;
 let entrante: string;
 let lectura: () => unknown;
 let envio: (ruta: string, o: Opciones) => unknown;
-const props = { nombres: crearNombres(), contexto: { yo: "yo", rol: "ADMIN" as const, soloLectura: false }, onCambio: vi.fn(), onLeida: vi.fn(), onNoDisponible: vi.fn(), onModo: vi.fn(), onVolver: vi.fn() };
+const props = { nombres: crearNombres(), contexto: { yo: "yo", rol: "ADMIN" as const, soloLectura: false }, onCambio: vi.fn(), onLeida: vi.fn(), onNoDisponible: vi.fn(), onModo: vi.fn(), onVolver: vi.fn(), onIr: vi.fn() };
 beforeEach(() => {
   id = `conv${n++}`;
   capacidades = { plantillas: true, adjuntos: true, imagenes_salientes: [], ventana_24h: true };

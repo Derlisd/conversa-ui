@@ -11,12 +11,13 @@ import type { Nombres } from "@/lib/bandeja/nombres";
 import { usePlantillas } from "@/lib/bandeja/plantillas";
 import { useEntrada, ventanaVigente } from "@/lib/bandeja/redactor";
 import type { DetalleConversacion } from "@/lib/bandeja/tipos";
+import { AccionesConversacion, type AccionAbrible, type RefAcciones } from "./acciones";
 import type { Contexto } from "./aplicacion";
 import { Hilo } from "./hilo";
 import { Redactor, type RefRedactor } from "./redactor";
 
 /** Lo que piden los atajos y el tiempo real de la conversación abierta. */
-export type RefConversacion = RefRedactor & { refrescar(): void; releer(mensajeId: string): void };
+export type RefConversacion = RefRedactor & { refrescar(): void; releer(mensajeId: string): void; abrirAccion(accion: AccionAbrible): void };
 
 type Props = {
   id: string;
@@ -31,6 +32,8 @@ type Props = {
   /** La bandeja dejó de estar habilitada o cambió de modo. */
   onModo(): void;
   onVolver(): void;
+  /** Abrir otra (al reabrir puede haber ya una abierta). */
+  onIr(id: string): void;
   ref?: Ref<RefConversacion>;
 };
 
@@ -42,15 +45,16 @@ function quienAtiende(d: DetalleConversacion, yo: string) {
 }
 
 /** Una conversación abierta. Se monta con `key={id}`: nada de una (posición, avisos, pedidos en vuelo) pasa a otra. */
-export function Conversacion({ id, nombre, contexto, nombres, onCambio, onLeida, onNoDisponible, onModo, onVolver, ref }: Props) {
+export function Conversacion({ id, nombre, contexto, nombres, onCambio, onLeida, onNoDisponible, onModo, onVolver, onIr, ref }: Props) {
   const { yo } = contexto;
   const conversacion = useConversacion(id);
   const { detalle, noDisponible, codigo, agregar, refrescar, releer } = conversacion;
   const [vistoHasta, setVistoHasta] = useState<string | null>(null);
   const redactor = useRef<RefRedactor>(null);
+  const acciones = useRef<RefAcciones>(null);
   useImperativeHandle(
     ref,
-    () => ({ refrescar, releer, enfocar: (modo) => redactor.current?.enfocar(modo), insertar: (texto) => redactor.current?.insertar(texto) }),
+    () => ({ refrescar, releer, enfocar: (modo) => redactor.current?.enfocar(modo), insertar: (texto) => redactor.current?.insertar(texto), abrirAccion: (accion) => acciones.current?.abrir(accion) }),
     [refrescar, releer],
   );
 
@@ -102,12 +106,25 @@ export function Conversacion({ id, nombre, contexto, nombres, onCambio, onLeida,
   const titulo = detalle ? detalle.contacto.nombre?.trim() || detalle.contacto.telefono_e164 || "Sin nombre" : (nombre ?? "Conversación");
   return (
     <div data-conversacion={id} className="@container flex min-h-0 flex-1 flex-col">
-      <div className="flex shrink-0 items-center gap-2.5 border-b border-line bg-surface px-4 py-2">
+      <div className="flex shrink-0 flex-wrap items-center gap-x-2.5 gap-y-1.5 border-b border-line bg-surface px-4 py-2">
         <Avatar nombre={detalle ? detalle.contacto.nombre : (nombre ?? null)} tamano="sm" aria-hidden />
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-sm font-semibold">{titulo}</h2>
           <p className="truncate text-xs text-muted-foreground">{detalle ? `${detalle.canal.nombre} · ${quienAtiende(detalle, yo)}` : "Cargando…"}</p>
         </div>
+        {detalle && (
+          <AccionesConversacion
+            ref={acciones}
+            detalle={detalle}
+            yo={yo}
+            soloLectura={contexto.soloLectura}
+            onCambio={() => {
+              refrescar();
+              onCambio();
+            }}
+            onIr={onIr}
+          />
+        )}
       </div>
       <Hilo conversacion={conversacion} yo={yo} nombres={nombres} pendiente={pendiente} onVisto={(f) => setVistoHasta((v) => (v && Date.parse(v) >= Date.parse(f) ? v : f))} onLeida={() => onLeida(id)} onCambio={onCambio} />
       {detalle && !contexto.soloLectura && <Redactor key={llave} llave={llave} yo={yo} detalle={detalle} ventana={ventanaVigente(plantillas.ventana, detalle.ventana)} plantillas={plantillas} vistoHasta={vistoHasta} onEnviado={onCambio} ref={redactor} />}
