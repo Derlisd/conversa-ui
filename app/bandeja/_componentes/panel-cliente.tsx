@@ -1,0 +1,203 @@
+"use client";
+
+import { RefreshCw } from "lucide-react";
+import { useRef, useState } from "react";
+import { Button, cn, DialogoConfirmar, EmptyState, Etiqueta, Skeleton } from "@/components/ui";
+import { pedir } from "@/lib/bandeja/cliente";
+import { mensajeDeError } from "@/lib/bandeja/errores";
+import type { Panel } from "@/lib/bandeja/panel";
+import { aTarjeta, TITULOS_TARJETA, type DatosTarjeta, type LineaTarjeta } from "@/lib/bandeja/tarjetas";
+import type { DetalleConversacion, TarjetaLeida } from "@/lib/bandeja/tipos";
+import { AvisoSesion } from "./aviso-sesion";
+
+type Props = {
+  /** `null` mientras llega. */
+  detalle: DetalleConversacion | null;
+  soloLectura: boolean;
+  panel: Panel;
+};
+
+function Cargando() {
+  return (
+    <div role="status" aria-label="Cargando datos del cliente" className="flex flex-col gap-3">
+      <Skeleton className="h-24 w-full rounded-xl" />
+      <Skeleton className="h-16 w-full rounded-xl" />
+    </div>
+  );
+}
+
+function Cabecera({ detalle }: { detalle: DetalleConversacion }) {
+  const { contacto, etiquetas, resultado_cierre: resultado } = detalle;
+  const telefono = contacto.telefono_e164;
+  return (
+    <div className="flex flex-col gap-1 border-b border-line pb-3">
+      <h2 className="text-[15px] font-bold break-words">{contacto.nombre?.trim() || telefono || "Sin nombre"}</h2>
+      {telefono && (
+        <a href={`tel:${telefono}`} className="w-fit text-xs text-muted-foreground underline-offset-4 hover:underline pointer-coarse:py-1">
+          {telefono}
+        </a>
+      )}
+      {(etiquetas.length > 0 || resultado) && (
+        <div className="mt-1 flex flex-wrap gap-1.5">
+          {etiquetas.map((e) => (
+            <Etiqueta key={e.id} tono="neutro">
+              {e.nombre}
+            </Etiqueta>
+          ))}
+          {resultado && <Etiqueta tono="info">Cerrada como: {resultado.nombre}</Etiqueta>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+type TarjetaProps = { datos: DatosTarjeta; onCancelar?: (linea: LineaTarjeta) => void };
+
+/** El único dibujo de una tarjeta: todo lo que cambia entre tipos ya viene resuelto en los datos. */
+function Contenido({ datos: { chips, lineas }, onCancelar }: TarjetaProps) {
+  return (
+    <>
+      {chips && (
+        <div className="flex flex-wrap gap-1.5">
+          {chips.map((c) => (
+            <Etiqueta key={c.texto} tono={c.tono}>
+              {c.texto}
+            </Etiqueta>
+          ))}
+        </div>
+      )}
+      {lineas.length > 0 && (
+        <ul className="flex flex-col gap-1.5 text-xs text-muted-foreground">
+          {lineas.map((l, i) => (
+            <li key={l.id ?? i} className="flex flex-wrap items-baseline justify-between gap-x-2">
+              {l.href ? (
+                <a href={l.href} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary underline-offset-4 hover:underline pointer-coarse:py-1">
+                  {l.texto}
+                </a>
+              ) : (
+                <span className="min-w-0 break-words">{l.texto}</span>
+              )}
+              {l.valor && <span className="ml-auto text-right font-medium text-ink">{l.valor}</span>}
+              {l.cancelable && onCancelar && (
+                <Button type="button" variant="ghost" size="sm" className="-ml-2 h-auto basis-full justify-start px-2 py-1 text-xs text-primary" aria-label={`Cancelar el seguimiento: ${l.texto}`} onClick={() => onCancelar(l)}>
+                  Cancelar
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
+function Tarjeta({ tarjeta, panel, onCancelar }: { tarjeta: TarjetaLeida; panel: Panel; onCancelar?: TarjetaProps["onCancelar"] }) {
+  const datos = aTarjeta(tarjeta);
+  const caida = "error" in tarjeta;
+  if (!datos && !caida) return null;
+  const titulo = TITULOS_TARJETA[tarjeta.tipo];
+  return (
+    <section aria-label={titulo} className="flex flex-col gap-1.5 rounded-xl border border-line px-3 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-xs font-bold">{titulo}</h3>
+        {datos?.total && <span className="font-mono text-xs font-medium">{datos.total}</span>}
+        {datos?.estado && <Etiqueta tono={datos.estado.tono}>{datos.estado.texto}</Etiqueta>}
+      </div>
+      {datos ? (
+        <Contenido datos={datos} onCancelar={onCancelar} />
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+          <p>No disponible ahora</p>
+          <Button type="button" variant="outline" size="sm" disabled={panel.cargando} onClick={panel.actualizar}>
+            Reintentar
+          </Button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** El panel del cliente. Los datos viven arriba (`usePanel`): se puede dibujar en la columna y en el cajón sin pedir dos veces. */
+export function PanelCliente({ detalle, soloLectura, panel }: Props) {
+  const [cancelar, setCancelar] = useState<LineaTarjeta | null>(null);
+  const [enviando, setEnviando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const enVuelo = useRef(false);
+  const { tarjetas } = panel;
+  const puedeCancelar = !soloLectura && Boolean(detalle?.permisos.puede_escribir);
+
+  // Lo que se estaba por cancelar es de la conversación anterior.
+  const [de, setDe] = useState(panel.id);
+  if (de !== panel.id) {
+    setDe(panel.id);
+    setCancelar(null);
+  }
+
+  async function confirmar() {
+    if (enVuelo.current || !cancelar) return;
+    enVuelo.current = true;
+    setEnviando(true);
+    setError(null);
+    try {
+      await pedir(`conversaciones/${panel.id}/seguimientos/${cancelar.id}/cancelar`, { metodo: "POST" });
+      setCancelar(null);
+      panel.recargar();
+    } catch (e) {
+      setError(mensajeDeError(e));
+    } finally {
+      enVuelo.current = false;
+      setEnviando(false);
+    }
+  }
+
+  const visibles = tarjetas?.filter((t) => "error" in t || aTarjeta(t));
+  return (
+    <div className="flex shrink-0 flex-col gap-3 text-ink">
+      {detalle && <Cabecera detalle={detalle} />}
+      {panel.sesionVencida && <AvisoSesion onReintentar={panel.recargar} />}
+      {panel.error && !panel.sesionVencida && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-bad-soft px-3 py-2 text-sm text-bad-ink">
+          <p>{panel.error}</p>
+          <Button type="button" variant="ghost" size="sm" onClick={panel.recargar}>
+            Reintentar
+          </Button>
+        </div>
+      )}
+      {!tarjetas && panel.cargando && <Cargando />}
+      {visibles?.map((t) => (
+        <Tarjeta
+          key={t.tipo}
+          tarjeta={t}
+          panel={panel}
+          onCancelar={
+            puedeCancelar
+              ? (linea) => {
+                  setError(null);
+                  setCancelar(linea);
+                }
+              : undefined
+          }
+        />
+      ))}
+      {visibles && !visibles.length && <EmptyState titulo="Todavía no hay más datos" descripcion="Acá aparece lo que se vaya sabiendo de este cliente." className="py-6" />}
+      {tarjetas && (
+        <Button type="button" variant="ghost" size="sm" className="self-center text-muted-foreground" disabled={panel.cargando} onClick={panel.actualizar}>
+          <RefreshCw aria-hidden className={cn(panel.cargando && "animate-spin")} />
+          Actualizar
+        </Button>
+      )}
+      <DialogoConfirmar
+        key={cancelar?.id ?? "nada"}
+        abierto={cancelar !== null}
+        titulo="Cancelar el seguimiento"
+        mensaje={`«${cancelar?.texto ?? ""}» no se le va a mandar a este cliente.`}
+        textoConfirmar="Cancelar seguimiento"
+        destructivo
+        enviando={enviando}
+        error={error}
+        onConfirmar={() => void confirmar()}
+        onCerrar={() => setCancelar(null)}
+      />
+    </div>
+  );
+}

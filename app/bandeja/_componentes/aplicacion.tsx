@@ -8,8 +8,9 @@ import { salir } from "@/app/entrar/acciones";
 import { Button, EmptyState } from "@/components/ui";
 import { useContadores, useListaBandeja } from "@/lib/bandeja/lista";
 import { crearNombres } from "@/lib/bandeja/nombres";
+import { usePanel } from "@/lib/bandeja/panel";
 import { useAvisoAlSalir } from "@/lib/bandeja/redactor";
-import type { FiltrosBandeja, OrdenLista, Pestania, RolUsuario, Vista } from "@/lib/bandeja/tipos";
+import type { DetalleConversacion, FiltrosBandeja, OrdenLista, Pestania, RolUsuario, Vista } from "@/lib/bandeja/tipos";
 import { escribirUrl, leerUrl, type EstadoUrl } from "@/lib/bandeja/url";
 import { Conversacion } from "./conversacion";
 import { nombreDeContacto } from "./fila";
@@ -17,6 +18,7 @@ import { FiltrosActivos, PanelFiltros, useNombres } from "./filtros";
 import { Lista } from "./lista";
 import { MarcoBandeja } from "./marco";
 import { NavegacionBandeja } from "./navegacion-bandeja";
+import { PanelCliente } from "./panel-cliente";
 import { filtrosDe, pestaniaDe, useVistas, VistasGuardadas } from "./vistas";
 
 export type Contexto = { yo: string; rol: RolUsuario; soloLectura: boolean };
@@ -93,6 +95,8 @@ export function AplicacionBandeja({ contexto }: { contexto: Contexto }) {
   const { recargar: recargarLista, estado, despachar } = lista;
   const [nombresHilo] = useState(crearNombres);
   useAvisoAlSalir();
+  const panel = usePanel(url.conversacion);
+  const [detalle, setDetalle] = useState<DetalleConversacion | null>(null);
 
   // La bandeja dejó de estar habilitada (o cambió de modo): lo decide de nuevo el servidor.
   const cambioDeModo = estado.codigo === "BANDEJA_SOLO_ADMIN" || estado.codigo === "BANDEJA_EN_MODO_CHATWOOT";
@@ -223,6 +227,9 @@ export function AplicacionBandeja({ contexto }: { contexto: Contexto }) {
           <FiltrosActivos filtros={filtros} nombres={nombres} onCambio={alFiltrar} vista={vista?.nombre} onSoltarVista={() => elegirVista(null)} onLimpiar={limpiar} />
         </Lista>
       }
+      panel={
+        url.conversacion && !panel.noDisponible ? <PanelCliente detalle={detalle?.id === url.conversacion ? detalle : null} soloLectura={contexto.soloLectura} panel={panel} /> : undefined
+      }
       hilo={
         url.conversacion ? (
           <Conversacion
@@ -237,6 +244,7 @@ export function AplicacionBandeja({ contexto }: { contexto: Contexto }) {
             onModo={() => router.refresh()}
             onVolver={volver}
             onIr={abrir}
+            onDetalle={setDetalle}
           />
         ) : (
           <EmptyState icono={<MessagesSquare aria-hidden className="size-5" />} titulo="Elegí una conversación" descripcion="Se abre acá, sin perder tu lugar en la lista." className="my-auto" />

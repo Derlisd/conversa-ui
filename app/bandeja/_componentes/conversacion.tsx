@@ -34,6 +34,8 @@ type Props = {
   onVolver(): void;
   /** Abrir otra (al reabrir puede haber ya una abierta). */
   onIr(id: string): void;
+  /** Lo que se sabe de la abierta, para lo que se dibuja al costado. */
+  onDetalle?(detalle: DetalleConversacion | null): void;
   ref?: Ref<RefConversacion>;
 };
 
@@ -45,7 +47,7 @@ function quienAtiende(d: DetalleConversacion, yo: string) {
 }
 
 /** Una conversación abierta. Se monta con `key={id}`: nada de una (posición, avisos, pedidos en vuelo) pasa a otra. */
-export function Conversacion({ id, nombre, contexto, nombres, onCambio, onLeida, onNoDisponible, onModo, onVolver, onIr, ref }: Props) {
+export function Conversacion({ id, nombre, contexto, nombres, onCambio, onLeida, onNoDisponible, onModo, onVolver, onIr, onDetalle, ref }: Props) {
   const { yo } = contexto;
   const conversacion = useConversacion(id);
   const { detalle, noDisponible, codigo, agregar, refrescar, releer } = conversacion;
@@ -84,6 +86,7 @@ export function Conversacion({ id, nombre, contexto, nombres, onCambio, onLeida,
   useEffect(() => {
     avisos.current = { onNoDisponible, onModo };
   });
+  useEffect(() => onDetalle?.(detalle), [detalle, onDetalle]);
   useEffect(() => {
     if (noDisponible) avisos.current.onNoDisponible(id);
   }, [noDisponible, id]);
