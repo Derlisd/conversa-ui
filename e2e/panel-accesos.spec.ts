@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { psql } from "./semilla.ts";
+import { bloquearJs, noSeEnvia } from "./sin-hidratar.ts";
 
 /**
  * "Quién puede mandar en mi nombre": llaves de API, hosts permitidos y endpoints de webhook (Task 9), contra la API y la
@@ -275,101 +276,58 @@ test("el envío de la llave no pone los campos en la URL, ni siquiera con JavaSc
   creados.llaves.push(idPor("api_keys", "nombre", nombre));
 });
 
-test.describe("sin hidratar (lo que pasa si se envía antes de que cargue el JavaScript)", () => {
-  test("el formulario de la llave manda un POST y nada viaja por la URL", async ({ page }) => {
-    const pedidos: { metodo: string; url: string }[] = [];
-    page.on("request", (r) => pedidos.push({ metodo: r.method(), url: r.url() }));
-    await page.route("**/_next/static/**/*.js", (r) => r.abort());
-    // Sin JavaScript no hay "Ya la guardé": la respuesta al POST trae la llave en la página. Se junta lo que se afirma y se SALE de
-    // la página antes de afirmar, para que un fallo no deje el secreto en el snapshot de `test-results`.
-    let hizoPost = false;
-    let getConCampos = true;
-    let busqueda = "?";
-    let id = "";
-    try {
-      await page.goto("/llaves");
-      await crearLlave(page, llaves.sinHidratar);
-      await page.waitForLoadState("load");
-      await expect.poll(() => pedidos.some((p) => p.metodo === "POST")).toBe(true).catch(() => {});
-      await expect.poll(() => idPor("api_keys", "nombre", llaves.sinHidratar)).not.toBe("").catch(() => {});
-      id = idPor("api_keys", "nombre", llaves.sinHidratar);
-      hizoPost = pedidos.some((p) => p.metodo === "POST");
-      getConCampos = pedidos.filter((p) => p.metodo === "GET").some((p) => p.url.includes("scopes=") || p.url.includes("nombre="));
-      busqueda = new URL(page.url()).search;
-    } finally {
-      await page.goto("about:blank");
-    }
-    if (id) creados.llaves.push(id);
-    expect(hizoPost, "hubo un POST").toBe(true);
-    expect(id, "la llave se creó").not.toBe("");
-    expect(getConCampos, "algún GET llevó los campos").toBe(false);
-    expect(busqueda).toBe("");
+test.describe("sin hidratar (lo que pasa si se intenta enviar antes de que cargue el JavaScript)", () => {
+  test("el formulario de la llave no se envía: sin POST, sin llave y nada en la URL", async ({ page }) => {
+    const envios = await bloquearJs(page);
+    await page.goto("/llaves");
+    const nombre = page.getByLabel("Nombre", { exact: true }).filter({ visible: true });
+    await nombre.fill(llaves.sinHidratar);
+    await page.getByLabel("Enviar mensajes").filter({ visible: true }).check();
+    await page.getByLabel("WhatsApp").filter({ visible: true }).check();
+    await noSeEnvia(page, envios, page.getByRole("button", { name: "Crear llave" }).filter({ visible: true }), nombre);
+    expect(idPor("api_keys", "nombre", llaves.sinHidratar)).toBe("");
   });
 
-  // M-4: las tres acciones destructivas pasaron de `<form action={accion}>` a `useActionState`, otro mecanismo para el envío sin
-  // hidratar. Quitar un host (los hosts sembrados no son secretos: se puede mirar la página) por el camino de un cliente que
-  // confirma antes de que cargue el JavaScript: el POST sale y la fila se va de la base.
-  test("confirmar 'Sí, quitar' en un host manda un POST y lo quita", async ({ page }) => {
+  // Las acciones de fila antes de hidratar son un <details> (abre sin JavaScript) con el botón de confirmar deshabilitado.
+  test("'Sí, quitar' en un host no se puede confirmar y el host sigue", async ({ page }) => {
     const hostPropio = `t9c-${S}.example.org`;
     const idPropio = randomUUID();
     psql(`INSERT INTO hosts_permitidos (id, tenant_id, host) VALUES ('${idPropio}', '${tenantId}', '${hostPropio}');`);
     creados.hosts.push(idPropio);
-    const pedidos: string[] = [];
-    page.on("request", (r) => pedidos.push(r.method()));
-    await page.route("**/_next/static/**/*.js", (r) => r.abort());
-    try {
-      await page.goto("/hosts");
-      await abrirConfirmacion(ficha(page, hostPropio), "Quitar"); // un <details> abre sin JavaScript
-      await ficha(page, hostPropio).getByRole("button", { name: "Sí, quitar" }).click();
-      await page.waitForLoadState("load");
-      await expect.poll(() => psql(`SELECT count(*) FROM hosts_permitidos WHERE id = '${idPropio}';`).trim()).toBe("0");
-      expect(pedidos.filter((m) => m === "POST").length, "hubo un POST").toBeGreaterThanOrEqual(1);
-    } finally {
-      await page.goto("about:blank");
-    }
+    const envios = await bloquearJs(page);
+    await page.goto("/hosts");
+    await abrirConfirmacion(ficha(page, hostPropio), "Quitar");
+    await noSeEnvia(page, envios, ficha(page, hostPropio).getByRole("button", { name: "Sí, quitar" }));
+    expect(psql(`SELECT count(*) FROM hosts_permitidos WHERE id = '${idPropio}';`).trim()).toBe("1");
+    psql(`DELETE FROM hosts_permitidos WHERE id = '${idPropio}';`); // los tests de hosts parten de la lista vacía
   });
 
-  // Revocar una llave y quitar un endpoint: la fila ofrece, antes de hidratar, un <details> con un <form action> (ConfirmarSinJs).
-  test("confirmar 'Sí, revocar' en una llave manda un POST y la revoca", async ({ page }) => {
+  test("'Sí, revocar' en una llave no se puede confirmar y sigue activa", async ({ page }) => {
     const nombre = `Sin JS revocar ${S}`;
     const id = randomUUID();
     psql(`INSERT INTO api_keys (id, tenant_id, nombre, key_hash, key_prefix, scopes, tipos_canal)
           VALUES ('${id}', '${tenantId}', '${nombre}', 'h-${randomUUID()}', 'convk_dddd4444', ARRAY['MENSAJES_ENVIAR']::api_scope[], ARRAY['WHATSAPP']::canal_tipo[]);`);
     creados.llaves.push(id);
-    const pedidos: string[] = [];
-    page.on("request", (r) => pedidos.push(r.method()));
-    await page.route("**/_next/static/**/*.js", (r) => r.abort());
-    try {
-      await page.goto("/llaves");
-      await fila(page, nombre).getByText("Revocar", { exact: true }).click(); // un <details> abre sin JavaScript
-      await fila(page, nombre).getByRole("button", { name: "Sí, revocar" }).click();
-      await page.waitForLoadState("load");
-      await expect.poll(() => psql(`SELECT revocada_en IS NOT NULL FROM api_keys WHERE id = '${id}';`).trim()).toBe("t");
-      expect(pedidos.filter((m) => m === "POST").length, "hubo un POST").toBeGreaterThanOrEqual(1);
-    } finally {
-      await page.goto("about:blank");
-    }
+    const envios = await bloquearJs(page);
+    await page.goto("/llaves");
+    await fila(page, nombre).getByText("Revocar", { exact: true }).click();
+    await noSeEnvia(page, envios, fila(page, nombre).getByRole("button", { name: "Sí, revocar" }));
+    expect(psql(`SELECT revocada_en IS NULL FROM api_keys WHERE id = '${id}';`).trim()).toBe("t");
+    psql(`DELETE FROM api_keys WHERE id = '${id}';`);
   });
 
-  test("confirmar 'Sí, quitar' en un endpoint manda un POST y lo quita", async ({ page }) => {
+  test("'Sí, quitar' en un endpoint no se puede confirmar y el endpoint sigue", async ({ page }) => {
     const url = `https://sinjs-${S}.example.org/hook`;
     const id = randomUUID();
     psql(`INSERT INTO webhooks_salientes (id, tenant_id, url, secreto_cifrado, eventos)
           VALUES ('${id}', '${tenantId}', '${url}', 'no-es-un-secreto', ARRAY['MENSAJE_RECIBIDO']::webhook_evento[]);`);
     creados.webhooks.push(id);
-    const pedidos: string[] = [];
-    page.on("request", (r) => pedidos.push(r.method()));
-    await page.route("**/_next/static/**/*.js", (r) => r.abort());
-    try {
-      await page.goto("/webhooks");
-      await fila(page, url).getByText("Quitar", { exact: true }).click(); // un <details> abre sin JavaScript
-      await fila(page, url).getByRole("button", { name: "Sí, quitar" }).click();
-      await page.waitForLoadState("load");
-      await expect.poll(() => psql(`SELECT count(*) FROM webhooks_salientes WHERE id = '${id}';`).trim()).toBe("0");
-      expect(pedidos.filter((m) => m === "POST").length, "hubo un POST").toBeGreaterThanOrEqual(1);
-    } finally {
-      await page.goto("about:blank");
-    }
+    const envios = await bloquearJs(page);
+    await page.goto("/webhooks");
+    await fila(page, url).getByText("Quitar", { exact: true }).click();
+    await noSeEnvia(page, envios, fila(page, url).getByRole("button", { name: "Sí, quitar" }));
+    expect(psql(`SELECT count(*) FROM webhooks_salientes WHERE id = '${id}' AND activo;`).trim()).toBe("1");
+    psql(`DELETE FROM webhooks_salientes WHERE id = '${id}';`);
   });
 });
 
