@@ -7,12 +7,14 @@ import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { salir } from "@/app/entrar/acciones";
 import { Button, EmptyState } from "@/components/ui";
 import { useContadores, useListaBandeja } from "@/lib/bandeja/lista";
-import type { OrdenLista, Pestania, RolUsuario } from "@/lib/bandeja/tipos";
+import type { FiltrosBandeja, OrdenLista, Pestania, RolUsuario, Vista } from "@/lib/bandeja/tipos";
 import { escribirUrl, leerUrl, type EstadoUrl } from "@/lib/bandeja/url";
 import { nombreDeContacto } from "./fila";
+import { FiltrosActivos, PanelFiltros, useNombres } from "./filtros";
 import { Lista } from "./lista";
 import { MarcoBandeja } from "./marco";
 import { NavegacionBandeja } from "./navegacion-bandeja";
+import { useVistas, VistasGuardadas } from "./vistas";
 
 export type Contexto = { yo: string; rol: RolUsuario; soloLectura: boolean };
 
@@ -61,6 +63,21 @@ function elegirPestania(pestania: Pestania) {
 function limpiar() {
   const e = urlActual();
   reemplazar({ ...e, vista: null, orden: ordenInicial(e.pestania), filtros: {} });
+}
+
+/** Los filtros puestos a mano. La vista sigue aplicada mientras no se le cambie ni quite ninguno de los suyos. */
+function filtrar(filtros: FiltrosBandeja, vista: Vista | undefined) {
+  const e = urlActual();
+  const respetada = Object.entries(vista?.filtros ?? {}).every(([campo, v]) => JSON.stringify(filtros[campo as keyof FiltrosBandeja]) === JSON.stringify(v));
+  reemplazar({ ...e, vista: respetada ? e.vista : null, filtros });
+}
+
+/** Una vista vale para todas las conversaciones: se abre en «Todas», o en «Cerradas» si solo mira esas. */
+function elegirVista(vista: Vista | null) {
+  const e = urlActual();
+  if (!vista) return reemplazar({ ...e, vista: null });
+  const pestania: Pestania = vista.filtros.estado?.join() === "CERRADA" ? "cerradas" : "todas";
+  reemplazar({ ...e, pestania, vista: vista.id, orden: vista.orden_lista, filtros: {} });
 }
 
 export function AplicacionBandeja({ contexto }: { contexto: Contexto }) {
@@ -118,6 +135,18 @@ export function AplicacionBandeja({ contexto }: { contexto: Contexto }) {
     recargarContadores();
   }
 
+  const vistas = useVistas();
+  const vista = vistas.vistas?.find((v) => v.id === url.vista);
+  // Lo mismo que aplica la API: los filtros de la vista más los de la URL, que ganan.
+  const filtros = { ...vista?.filtros, ...url.filtros };
+  const nombres = useNombres(filtros);
+  const alFiltrar = (f: FiltrosBandeja) => filtrar(f, vista);
+  const alElegirVista = (v: Vista | null) => {
+    elegirVista(v);
+    recargarContadores();
+    if (v && urlActual().conversacion && enAngosto()) setTimeout(volver);
+  };
+
   const fila = estado.items.find((f) => f.id === url.conversacion);
 
   return (
@@ -146,9 +175,27 @@ export function AplicacionBandeja({ contexto }: { contexto: Contexto }) {
         </>
       }
       aviso={contexto.soloLectura && <p className="shrink-0 bg-info-soft px-4 py-2 text-sm font-medium text-info-ink">Solo lectura: las conversaciones se atienden en otra herramienta</p>}
-      navegacion={<NavegacionBandeja pestania={url.pestania} contadores={contadores} onElegir={alElegirPestania} />}
+      navegacion={
+        <NavegacionBandeja pestania={url.pestania} contadores={contadores} onElegir={alElegirPestania}>
+          <VistasGuardadas url={url} filtros={filtros} nombres={nombres} rol={contexto.rol} estado={vistas} onElegir={alElegirVista} />
+        </NavegacionBandeja>
+      }
       lista={
-        <Lista url={url} lista={lista} soloLectura={contexto.soloLectura} onBuscar={buscar} onOrdenar={ordenar} onLimpiar={limpiar} onAbrir={abrir} onTomada={alTomar} />
+        <Lista
+          url={url}
+          lista={lista}
+          soloLectura={contexto.soloLectura}
+          onBuscar={buscar}
+          onOrdenar={ordenar}
+          onLimpiar={limpiar}
+          onAbrir={abrir}
+          onTomada={alTomar}
+          onHecho={recargarContadores}
+          titulo={vista?.nombre}
+          acciones={<PanelFiltros filtros={filtros} nombres={nombres} onCambio={alFiltrar} onLimpiar={limpiar} />}
+        >
+          <FiltrosActivos filtros={filtros} nombres={nombres} onCambio={alFiltrar} vista={vista?.nombre} onSoltarVista={() => elegirVista(null)} onLimpiar={limpiar} />
+        </Lista>
       }
       hilo={
         url.conversacion ? (

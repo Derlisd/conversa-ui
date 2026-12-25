@@ -72,6 +72,7 @@ beforeEach(() => {
   mocks.refresh.mockReset();
   mocks.pedir.mockReset().mockImplementation((ruta: string, o: { metodo?: string; consulta?: URLSearchParams; cuerpo?: unknown } = {}) => {
     if (o.metodo && o.metodo !== "GET") return responder(escribir(ruta, o));
+    if (ruta === "vistas") return responder([]);
     return responder(ruta === "contadores" ? CONTADORES : lista(o.consulta!));
   });
 });
@@ -157,9 +158,10 @@ describe("fila", () => {
     expect(f).toHaveTextContent("+59••••123");
   });
 
-  it("un audio va con «🎤» y la transcripción; un adjunto sin texto lo dice", async () => {
+  it("un audio va con el ícono de micrófono y la transcripción; un adjunto sin texto lo dice", async () => {
     const f = await conUna({ ultimo_mensaje: { direccion: "ENTRANTE", tipo: "ADJUNTO", texto: "necesito ayuda", es_audio: true, fecha: hace(1) } });
-    expect(f).toHaveTextContent("🎤 necesito ayuda");
+    expect(f).toHaveTextContent("Audio: necesito ayuda");
+    expect(f).not.toHaveTextContent("🎤");
   });
 
   it("adjunto sin texto", async () => {

@@ -1,8 +1,8 @@
 "use client";
 
-import { AtSign, Clock, CornerUpLeft, Hand } from "lucide-react";
+import { AtSign, Clock, CornerUpLeft, Hand, Mic } from "lucide-react";
 import { memo } from "react";
-import { Avatar, Button, cn, Etiqueta } from "@/components/ui";
+import { Avatar, Button, Checkbox, cn, Etiqueta } from "@/components/ui";
 import { formatearFecha, formatearHora } from "@/lib/formato";
 import { tonoDePrioridad } from "@/lib/bandeja/lista";
 import type { FilaBandeja } from "@/lib/bandeja/tipos";
@@ -14,7 +14,15 @@ export const nombreDeContacto = (c: { nombre: string | null; telefono?: string |
 
 function textoUltimo(u: FilaBandeja["ultimo_mensaje"]) {
   if (!u) return "Sin mensajes";
-  if (u.es_audio) return `🎤 ${u.texto ?? "Audio"}`;
+  if (u.es_audio) {
+    return (
+      <>
+        <Mic aria-hidden className="mr-1 inline size-3 align-[-2px]" />
+        {u.texto ? <span className="sr-only">Audio: </span> : null}
+        {u.texto ?? "Audio"}
+      </>
+    );
+  }
   return u.texto ?? SIN_TEXTO[u.tipo];
 }
 
@@ -32,16 +40,22 @@ type Props = {
   /** Solo en «Con el bot». */
   onTomar?(fila: FilaBandeja): void;
   tomando?: boolean;
+  /** Sin esto no hay casilla (solo lectura). `tramo`: con Mayús, desde la última marcada. */
+  onSeleccionar?(id: string, tramo: boolean): void;
+  seleccionada?: boolean;
+  /** Se está seleccionando: todas las casillas a la vista. */
+  seleccionando?: boolean;
 };
 
 /** Memorizada: al recargar o abrir otra, las filas que no cambiaron no se vuelven a dibujar. */
-export const Fila = memo(function Fila({ fila, abierta, hace, onAbrir, onTomar, tomando }: Props) {
+export const Fila = memo(function Fila({ fila, abierta, hace, onAbrir, onTomar, tomando, onSeleccionar, seleccionada, seleccionando }: Props) {
   const nombre = nombreDeContacto(fila.contacto);
   const u = fila.ultimo_mensaje;
   const sinLeer = Math.min(fila.no_leidos, 99);
   const cuando = pospuesta(fila);
+  const casillaALaVista = Boolean(seleccionada || seleccionando);
   return (
-    <li className={cn("border-b border-line/60", abierta ? "bg-primary/10" : "hover:bg-muted")}>
+    <li className={cn("group/fila relative border-b border-line/60", abierta ? "bg-primary/10" : seleccionada ? "bg-primary/5" : "hover:bg-muted")}>
       <button
         type="button"
         data-fila={fila.id}
@@ -49,7 +63,11 @@ export const Fila = memo(function Fila({ fila, abierta, hace, onAbrir, onTomar, 
         onClick={() => onAbrir(fila.id)}
         className="flex w-full gap-2.5 px-3 py-2.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-inset"
       >
-        <Avatar nombre={fila.contacto.nombre} aria-hidden />
+        <Avatar
+          nombre={fila.contacto.nombre}
+          aria-hidden
+          className={cn(onSeleccionar && (casillaALaVista ? "invisible" : "pointer-fine:group-hover/fila:invisible pointer-fine:group-has-[[role=checkbox]:focus-visible]/fila:invisible"))}
+        />
         <span className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="flex items-baseline justify-between gap-2">
             <span className={cn("truncate text-[13px]", sinLeer ? "font-bold" : "font-semibold")}>{nombre}</span>
@@ -96,7 +114,8 @@ export const Fila = memo(function Fila({ fila, abierta, hace, onAbrir, onTomar, 
                 <span key={e.id} className="inline-flex max-w-32 shrink-0 items-center gap-1 rounded-full border border-line py-px pr-2 pl-1.5 text-[11px] text-muted-foreground">
                   {/* El color lo eligió la empresa: es un dato, no parte del tema. */}
                   <span aria-hidden className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: e.color }} />
-                  <span className="truncate">{e.nombre}</span>
+                  {/* El píxel de más evita que el recorte se coma el borde de la última letra. */}
+                  <span className="truncate pr-px">{e.nombre}</span>
                 </span>
               ))}
               {fila.etiquetas.length > ETIQUETAS_A_LA_VISTA && <span className="text-[11px] text-muted-foreground">+{fila.etiquetas.length - ETIQUETAS_A_LA_VISTA}</span>}
@@ -105,6 +124,18 @@ export const Fila = memo(function Fila({ fila, abierta, hace, onAbrir, onTomar, 
           )}
         </span>
       </button>
+      {/* Ocupa el lugar del avatar: a la vista al pasar el cursor, al enfocarla o mientras se selecciona; al tacto, tocar el avatar la marca. */}
+      {onSeleccionar && (
+        <Checkbox
+          checked={Boolean(seleccionada)}
+          aria-label={`Seleccionar la conversación de ${nombre}`}
+          onClick={(e) => onSeleccionar(fila.id, e.shiftKey)}
+          className={cn(
+            "absolute top-4 left-5 size-5 after:absolute after:-inset-2",
+            !casillaALaVista && "opacity-0 focus-visible:opacity-100 pointer-fine:group-hover/fila:opacity-100",
+          )}
+        />
+      )}
       {onTomar && (
         <div className="flex justify-end px-3 pb-2">
           <Button type="button" variant="outline" size="sm" disabled={tomando} aria-label={`Tomar la conversación de ${nombre}`} onClick={() => onTomar(fila)}>
