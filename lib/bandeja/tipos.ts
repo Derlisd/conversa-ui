@@ -200,10 +200,13 @@ export interface MensajeEnviado {
 export type TarjetaPanel = "cliente" | "carrito" | "descuento" | "pedidos" | "oportunidad" | "seguimientos" | "resumenes" | "ruteo" | "costo";
 export type TarjetaLeida = { tipo: TarjetaPanel; datos: unknown } | { tipo: TarjetaPanel; error: "NO_DISPONIBLE" };
 
+/** Lo que guarda una vista: los filtros y la pestaña donde se armó (las viejas no la traen). */
+export type FiltrosVista = FiltrosBandeja & { pestania?: Pestania };
+
 export interface Vista {
   id: string;
   nombre: string;
-  filtros: FiltrosBandeja;
+  filtros: FiltrosVista;
   orden_lista: OrdenLista;
   de_empresa: boolean;
   equipo_id: string | null;

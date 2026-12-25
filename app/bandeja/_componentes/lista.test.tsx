@@ -74,6 +74,7 @@ beforeEach(() => {
   mocks.refresh.mockReset();
   mocks.pedir.mockReset().mockImplementation((ruta: string, o: { metodo?: string; consulta?: URLSearchParams; cuerpo?: unknown } = {}) => {
     if (o.metodo && o.metodo !== "GET") return responder(escribir(ruta, o));
+    if (ruta === "vistas") return responder([]);
     return responder(ruta === "contadores" ? CONTADORES : lista(o.consulta!));
   });
 });
@@ -159,9 +160,10 @@ describe("fila", () => {
     expect(f).toHaveTextContent("+59••••123");
   });
 
-  it("un audio va con «🎤» y la transcripción; un adjunto sin texto lo dice", async () => {
+  it("un audio va con el ícono de micrófono y la transcripción; un adjunto sin texto lo dice", async () => {
     const f = await conUna({ ultimo_mensaje: { direccion: "ENTRANTE", tipo: "ADJUNTO", texto: "necesito ayuda", es_audio: true, fecha: hace(1) } });
-    expect(f).toHaveTextContent("🎤 necesito ayuda");
+    expect(f).toHaveTextContent("Audio: necesito ayuda");
+    expect(f).not.toHaveTextContent("🎤");
   });
 
   it("adjunto sin texto", async () => {
@@ -332,7 +334,10 @@ describe("paginación", () => {
       return fallar ? new ErrorBandeja(0, null, "") : pagina([fila(C1, "Cliente uno"), fila(C2, "Cliente dos")]);
     };
     app();
-    fireEvent.click(await screen.findByRole("button", { name: "Cargar más" }));
+    const mas = await screen.findByRole("button", { name: "Cargar más" });
+    // El botón se ve un instante antes de que el primer pedido termine de cerrarse: un clic ahí no hace nada.
+    await act(async () => undefined);
+    fireEvent.click(mas);
     expect(await screen.findByText("Sin conexión. Probá de nuevo.")).toBeInTheDocument();
     expect(filas()).toHaveLength(1);
     fallar = false;
@@ -400,5 +405,143 @@ describe("Tomar, en «Con el bot»", () => {
     app({ soloLectura: true });
     await waitFor(() => expect(filas()).toHaveLength(1));
     expect(screen.queryByRole("button", { name: /Tomar/ })).not.toBeInTheDocument();
+  });
+});
+
+/** Un pedido que se contesta cuando el test quiere. */
+function diferido() {
+  let resolver!: (v: unknown) => void;
+  const promesa = new Promise((si) => {
+    resolver = si;
+  });
+  return { promesa, resolver };
+}
+
+describe("Tomar en vuelo y la persona ya se fue a otra cosa", () => {
+  const preparar = async () => {
+    window.history.replaceState(null, "", "/bandeja?p=bot");
+    const post = diferido();
+    escribir = () => post.promesa;
+    lista = (q) => pagina(q.get("pestania") === "bot" ? [fila(C1, "Cliente del bot", { estado: "BOT" })] : [fila(C2, "Cliente nuevo")]);
+    app();
+    fireEvent.click(await screen.findByRole("button", { name: /Tomar la conversación/ }));
+    return post;
+  };
+
+  it("cambió de pestaña: no pinta filas de la consulta anterior ni abre la conversación", async () => {
+    const post = await preparar();
+    fireEvent.click(boton(/^Sin asignar/));
+    await screen.findByText("Cliente nuevo");
+    await act(async () => post.resolver({ id: C1 }));
+    await waitFor(() => expect(lasListas().length).toBeGreaterThan(2));
+    expect(lasListas().at(-1)!.get("pestania")).toBe("sin_asignar");
+    expect(screen.queryByText("Cliente del bot")).not.toBeInTheDocument();
+    expect(screen.getByText("Cliente nuevo")).toBeInTheDocument();
+    expect(window.location.search).toBe("?p=sin_asignar");
+  });
+
+  it("la lista nueva estaba cargando: no queda el esqueleto para siempre", async () => {
+    const post = await preparar();
+    const carga = diferido();
+    const antes = lista;
+    let primera = true;
+    lista = (q) => {
+      if (q.get("pestania") === "bot" || !primera) return antes(q);
+      primera = false;
+      return carga.promesa;
+    };
+    fireEvent.click(boton(/^Sin asignar/));
+    await act(async () => post.resolver({ id: C1 }));
+    expect(await screen.findByText("Cliente nuevo")).toBeInTheDocument();
+    expect(screen.queryByRole("status", { name: "Cargando…" })).not.toBeInTheDocument();
+  });
+});
+
+const enAngosto = () => vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("max-width"), media: q }));
+
+describe("cambiar la lista con una conversación abierta", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("en el celular, elegir pestaña muestra esa lista y la elección queda", async () => {
+    enAngosto();
+    app();
+    await waitFor(() => expect(filas()).toHaveLength(2));
+    fireEvent.click(boton(/Cliente uno/));
+    fireEvent.click(boton(/^Todas/));
+    await waitFor(() => expect(window.location.search).toBe("?p=todas"));
+    await new Promise((r) => setTimeout(r, 30));
+    expect(window.location.search).toBe("?p=todas");
+  });
+
+  it("en ancho la conversación sigue abierta, y «Volver» no pierde la pestaña elegida", async () => {
+    app();
+    await waitFor(() => expect(filas()).toHaveLength(2));
+    fireEvent.click(boton(/Cliente uno/));
+    fireEvent.click(boton(/^Todas/));
+    expect(window.location.search).toBe(`?p=todas&c=${C1}`);
+    fireEvent.click(boton("Volver a la lista"));
+    await waitFor(() => expect(window.location.search).toBe("?p=todas"));
+    await new Promise((r) => setTimeout(r, 30));
+    expect(window.location.search).toBe("?p=todas");
+  });
+
+  it("el Atrás del teléfono tampoco la pierde", async () => {
+    app();
+    await waitFor(() => expect(filas()).toHaveLength(2));
+    fireEvent.click(boton(/Cliente uno/));
+    fireEvent.click(boton(/^Todas/));
+    act(() => window.history.back());
+    await waitFor(() => expect(window.location.search).toBe("?p=todas"));
+  });
+});
+
+describe("menores de la revisión", () => {
+  it("al volver, el foco queda en la fila de la que se salió", async () => {
+    app();
+    await waitFor(() => expect(filas()).toHaveLength(2));
+    fireEvent.click(boton(/Cliente dos/));
+    boton("Volver a la lista").focus();
+    fireEvent.click(boton("Volver a la lista"));
+    await waitFor(() => expect(boton(/Cliente dos/)).toHaveFocus());
+  });
+
+  it("Tomar con BANDEJA_SOLO_ADMIN vuelve a preguntar al servidor", async () => {
+    window.history.replaceState(null, "", "/bandeja?p=bot");
+    lista = () => pagina([fila(C1, "Cliente uno", { estado: "BOT" })]);
+    app();
+    const tomar = await screen.findByRole("button", { name: /Tomar la conversación/ });
+    escribir = () => new ErrorBandeja(403, "BANDEJA_SOLO_ADMIN", "No.");
+    lista = () => new ErrorBandeja(403, "BANDEJA_SOLO_ADMIN", "No.");
+    fireEvent.click(tomar);
+    await waitFor(() => expect(mocks.refresh).toHaveBeenCalled());
+  });
+
+  it("dos «Tomar» en vuelo quedan los dos deshabilitados", async () => {
+    window.history.replaceState(null, "", "/bandeja?p=bot");
+    lista = () => pagina([fila(C1, "Cliente uno", { estado: "BOT" }), fila(C2, "Cliente dos", { estado: "BOT" })]);
+    escribir = () => new Promise(() => undefined);
+    app();
+    const [a, b] = await screen.findAllByRole("button", { name: /Tomar la conversación/ });
+    fireEvent.click(a);
+    fireEvent.click(b);
+    expect(a).toBeDisabled();
+    expect(b).toBeDisabled();
+  });
+
+  it("al pasar a solo lectura se relee la lista", async () => {
+    const r = app();
+    await waitFor(() => expect(filas()).toHaveLength(2));
+    const antes = lasListas().length;
+    r.rerender(<AplicacionBandeja contexto={{ ...ADMIN, soloLectura: true }} />);
+    await waitFor(() => expect(lasListas().length).toBeGreaterThan(antes));
+  });
+
+  it("«Limpiar filtros» sin nada que limpiar vuelve a pedir", async () => {
+    lista = () => new ErrorBandeja(400, "ORDEN_INVALIDO", "No vale.");
+    app();
+    const limpiarBoton = await screen.findByRole("button", { name: "Limpiar filtros" });
+    lista = () => pagina([fila(C1, "Cliente uno")]);
+    fireEvent.click(limpiarBoton);
+    await waitFor(() => expect(filas()).toHaveLength(1));
   });
 });

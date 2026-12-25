@@ -18,6 +18,10 @@ export type EstadoLista = {
   /** Se muestra «Tu sesión venció», nunca una lista vacía. */
   sesionVencida?: boolean;
   seleccion: ReadonlySet<string>;
+  /** Cada fila marcada tal como se veía al marcarla: es lo que viaja en `vistos`. */
+  vistos: ReadonlyMap<string, FilaBandeja>;
+  /** Las marcadas cuyo `vistos` se reemplaza con la próxima recarga (ya se contó que cambiaron). */
+  porRenovar?: readonly string[];
   /** La consulta a la que pertenece lo cargado. */
   clave?: string;
 };
@@ -32,27 +36,75 @@ export type AccionLista =
   | { tipo: "fila"; fila: FilaBandeja }
   | { tipo: "quitar"; id: string }
   | { tipo: "seleccionar"; id: string }
+  | { tipo: "marcar"; ids: string[] }
+  | { tipo: "desmarcar"; ids: string[] }
+  | { tipo: "renovar"; ids: string[] }
   | { tipo: "limpiarSeleccion" };
 
-export const LISTA_VACIA: EstadoLista = { items: [], siguiente: null, parcial: false, fase: "cargando", seleccion: new Set() };
+/** El tope de una acción masiva en la API. */
+export const TOPE_SELECCION = 100;
+
+export const LISTA_VACIA: EstadoLista = { items: [], siguiente: null, parcial: false, fase: "cargando", seleccion: new Set(), vistos: new Map() };
 
 /** Sin ids repetidos: el dato nuevo queda en el lugar del viejo. */
 const sinRepetir = (filas: FilaBandeja[]) => [...new Map(filas.map((f) => [f.id, f])).values()];
 
+/** Las marcadas se quedan donde estaban, aunque la recarga las haya movido o ya no las traiga. */
+function sinMover(antes: FilaBandeja[], nuevas: FilaBandeja[], marcadas: ReadonlySet<string>): FilaBandeja[] {
+  const fijas = antes.flatMap((fila, lugar) => (marcadas.has(fila.id) ? [{ fila, lugar }] : []));
+  if (!fijas.length) return nuevas;
+  const porId = new Map(nuevas.map((f) => [f.id, f]));
+  const quietas = new Set(fijas.map((f) => f.fila.id));
+  const salida = nuevas.filter((f) => !quietas.has(f.id));
+  for (const { fila, lugar } of fijas) salida.splice(lugar, 0, porId.get(fila.id) ?? fila);
+  return salida;
+}
+
+function marcar(e: EstadoLista, ids: string[]): EstadoLista {
+  const seleccion = new Set(e.seleccion);
+  const vistos = new Map(e.vistos);
+  for (const id of ids) {
+    const fila = e.items.find((f) => f.id === id);
+    if (!fila || seleccion.has(id) || seleccion.size >= TOPE_SELECCION) continue;
+    seleccion.add(id);
+    vistos.set(id, fila);
+  }
+  return { ...e, seleccion, vistos };
+}
+
+function desmarcar(e: EstadoLista, ids: string[]): EstadoLista {
+  const seleccion = new Set(e.seleccion);
+  const vistos = new Map(e.vistos);
+  for (const id of ids) {
+    seleccion.delete(id);
+    vistos.delete(id);
+  }
+  return { ...e, seleccion, vistos };
+}
+
 export function reducirLista(e: EstadoLista, a: AccionLista): EstadoLista {
   switch (a.tipo) {
     case "reiniciar":
-      return { ...LISTA_VACIA, clave: a.clave };
+      // Volver a traer la misma consulta no suelta lo marcado.
+      return a.clave !== undefined && a.clave === e.clave
+        ? { ...LISTA_VACIA, clave: a.clave, seleccion: e.seleccion, vistos: e.vistos }
+        : { ...LISTA_VACIA, clave: a.clave };
     case "pidiendoMas":
       return { ...e, fase: "cargandoMas", error: undefined, codigo: undefined };
     case "pagina": {
       const { items, siguiente, parcial } = a.pagina;
+      const vistos = new Map(e.vistos);
+      if (a.reemplazar) {
+        for (const fila of items) if (e.porRenovar?.includes(fila.id) && vistos.has(fila.id)) vistos.set(fila.id, fila);
+      }
       return {
-        items: sinRepetir(a.reemplazar ? items : [...e.items, ...items]),
+        items: a.reemplazar ? sinMover(e.items, sinRepetir(items), e.seleccion) : sinRepetir([...e.items, ...items]),
         siguiente,
         parcial,
         fase: "listo",
         seleccion: e.seleccion,
+        vistos,
+        porRenovar: a.reemplazar ? undefined : e.porRenovar,
         clave: e.clave,
       };
     }
@@ -68,18 +120,18 @@ export function reducirLista(e: EstadoLista, a: AccionLista): EstadoLista {
     }
     case "fila":
       return { ...e, items: e.items.map((f) => (f.id === a.fila.id ? a.fila : f)) };
-    case "quitar": {
-      const seleccion = new Set(e.seleccion);
-      seleccion.delete(a.id);
-      return { ...e, items: e.items.filter((f) => f.id !== a.id), seleccion };
-    }
-    case "seleccionar": {
-      const seleccion = new Set(e.seleccion);
-      if (!seleccion.delete(a.id)) seleccion.add(a.id);
-      return { ...e, seleccion };
-    }
+    case "quitar":
+      return { ...desmarcar(e, [a.id]), items: e.items.filter((f) => f.id !== a.id) };
+    case "seleccionar":
+      return e.seleccion.has(a.id) ? desmarcar(e, [a.id]) : marcar(e, [a.id]);
+    case "marcar":
+      return marcar(e, a.ids);
+    case "desmarcar":
+      return desmarcar(e, a.ids);
+    case "renovar":
+      return { ...e, porRenovar: a.ids };
     case "limpiarSeleccion":
-      return { ...e, seleccion: new Set() };
+      return { ...e, seleccion: new Set(), vistos: new Map() };
   }
 }
 
@@ -93,6 +145,8 @@ export function useListaBandeja(url: EstadoUrl) {
   useEffect(() => {
     actual.current = estado;
   });
+  /** La consulta vigente. La leen los pedidos: un callback guardado de un dibujo anterior no puede pedir la consulta vieja. */
+  const vigente = useRef(clave);
   /** El pedido en curso. Uno nuevo aborta al anterior, y lo abortado nunca se despacha. */
   const enCurso = useRef<{ control: AbortController; fin: boolean } | null>(null);
 
@@ -112,39 +166,26 @@ export function useListaBandeja(url: EstadoUrl) {
 
   const traer = useCallback(
     async (signal: AbortSignal, cursor?: string) => {
-      const consulta = new URLSearchParams(clave);
+      const consulta = new URLSearchParams(vigente.current);
       if (cursor) consulta.set("cursor", cursor);
       const pagina = await pedir<PaginaBandeja>("conversaciones", { consulta, signal });
       // La respuesta vieja que llega tarde no entra, aunque el pedido no se haya cortado a tiempo.
       signal.throwIfAborted();
       return pagina;
     },
-    [clave],
+    [],
   );
 
   const desdeElPrincipio = useCallback(() => {
-    despachar({ tipo: "reiniciar", clave });
+    despachar({ tipo: "reiniciar", clave: vigente.current });
     lanzar(async (signal) => despachar({ tipo: "pagina", pagina: await traer(signal), reemplazar: true }));
-  }, [clave, lanzar, traer]);
+  }, [lanzar, traer]);
 
   useEffect(() => {
+    vigente.current = clave;
     desdeElPrincipio();
     return () => enCurso.current?.control.abort();
-  }, [desdeElPrincipio]);
-
-  const cargarMas = useCallback(() => {
-    const { siguiente, fase } = actual.current;
-    if (!siguiente || fase !== "listo" || (enCurso.current && !enCurso.current.fin)) return;
-    despachar({ tipo: "pidiendoMas" });
-    lanzar(
-      async (signal) => despachar({ tipo: "pagina", pagina: await traer(signal, siguiente) }),
-      (error) => {
-        const vencido = error instanceof ErrorBandeja && error.codigo === "CURSOR_INVALIDO";
-        if (vencido) desdeElPrincipio();
-        return vencido;
-      },
-    );
-  }, [lanzar, traer, desdeElPrincipio]);
+  }, [clave, desdeElPrincipio]);
 
   /** Sin esqueleto ni saltos: trae tantas filas como había y las cambia de una vez. */
   const recargar = useCallback(() => {
@@ -160,6 +201,21 @@ export function useListaBandeja(url: EstadoUrl) {
       despachar({ tipo: "pagina", pagina: { ...pagina, items: todas }, reemplazar: true });
     });
   }, [lanzar, traer, desdeElPrincipio]);
+
+  const cargarMas = useCallback(() => {
+    const { siguiente, fase } = actual.current;
+    if (!siguiente || fase !== "listo" || (enCurso.current && !enCurso.current.fin)) return;
+    despachar({ tipo: "pidiendoMas" });
+    lanzar(
+      async (signal) => despachar({ tipo: "pagina", pagina: await traer(signal, siguiente) }),
+      (error) => {
+        const vencido = error instanceof ErrorBandeja && error.codigo === "CURSOR_INVALIDO";
+        // Con filas marcadas se rehace sin vaciar la lista.
+        if (vencido) (actual.current.seleccion.size ? recargar : desdeElPrincipio)();
+        return vencido;
+      },
+    );
+  }, [lanzar, traer, desdeElPrincipio, recargar]);
 
   // Entre que cambia la URL y corre el efecto, lo cargado es de otra consulta: no se muestra.
   return { estado: estado.clave === clave ? estado : LISTA_VACIA, despachar, cargarMas, recargar };

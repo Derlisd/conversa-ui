@@ -214,3 +214,38 @@ describe("useContadores", () => {
     expect(mocks.pedir.mock.calls[0][0]).toBe("contadores");
   });
 });
+
+describe("selección", () => {
+  const marcada = (...items: string[]) => items.reduce((e, id) => reducirLista(e, { tipo: "seleccionar", id }), con(["a", "b", "c"]));
+
+  it("recuerda la fila tal como se veía al marcarla", () => {
+    const e = reducirLista(marcada("b"), { tipo: "fila", fila: fila("b", { no_leidos: 4 }) });
+    expect(e.vistos.get("b")?.no_leidos).toBe(0);
+    expect(reducirLista(e, { tipo: "seleccionar", id: "b" }).vistos.size).toBe(0);
+  });
+
+  it("una recarga no mueve ni hace desaparecer lo marcado", () => {
+    const e = reducirLista(marcada("b", "c"), { tipo: "pagina", pagina: pagina(["c", "z", "a"]), reemplazar: true });
+    expect(ids(e)).toEqual(["z", "b", "c", "a"]);
+  });
+
+  it("renovar toma lo que se ve en la próxima recarga, solo de las pedidas", () => {
+    let e = reducirLista(marcada("a", "b"), { tipo: "renovar", ids: ["a"] });
+    e = reducirLista(e, { tipo: "pagina", pagina: { items: [fila("a", { no_leidos: 2 }), fila("b", { no_leidos: 2 })], siguiente: null, parcial: false }, reemplazar: true });
+    expect([e.vistos.get("a")?.no_leidos, e.vistos.get("b")?.no_leidos]).toEqual([2, 0]);
+  });
+
+  it("marcar varias respeta el tope de 100 y desmarcar saca las que se pidan", () => {
+    const muchas = Array.from({ length: 105 }, (_, i) => `n${i}`);
+    const e = reducirLista(con(muchas), { tipo: "marcar", ids: muchas });
+    expect(e.seleccion.size).toBe(100);
+    expect(reducirLista(e, { tipo: "seleccionar", id: "n104" }).seleccion.size).toBe(100);
+    expect(reducirLista(e, { tipo: "desmarcar", ids: ["n0", "n1"] }).seleccion.size).toBe(98);
+  });
+
+  it("reiniciar la misma consulta la conserva; otra consulta la suelta", () => {
+    const e = { ...marcada("a"), clave: "p=mias" };
+    expect(reducirLista(e, { tipo: "reiniciar", clave: "p=mias" }).seleccion.size).toBe(1);
+    expect(reducirLista(e, { tipo: "reiniciar", clave: "p=todas" }).seleccion.size).toBe(0);
+  });
+});

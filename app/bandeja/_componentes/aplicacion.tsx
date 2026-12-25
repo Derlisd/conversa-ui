@@ -3,19 +3,21 @@
 import { LayoutDashboard, LogOut, MessagesSquare } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { salir } from "@/app/entrar/acciones";
 import { Button, EmptyState } from "@/components/ui";
 import { useContadores, useListaBandeja } from "@/lib/bandeja/lista";
 import { crearNombres } from "@/lib/bandeja/nombres";
 import { useAvisoAlSalir } from "@/lib/bandeja/redactor";
-import type { OrdenLista, Pestania, RolUsuario } from "@/lib/bandeja/tipos";
+import type { FiltrosBandeja, OrdenLista, Pestania, RolUsuario, Vista } from "@/lib/bandeja/tipos";
 import { escribirUrl, leerUrl, type EstadoUrl } from "@/lib/bandeja/url";
 import { Conversacion } from "./conversacion";
 import { nombreDeContacto } from "./fila";
+import { FiltrosActivos, PanelFiltros, useNombres } from "./filtros";
 import { Lista } from "./lista";
 import { MarcoBandeja } from "./marco";
 import { NavegacionBandeja } from "./navegacion-bandeja";
+import { filtrosDe, pestaniaDe, useVistas, VistasGuardadas } from "./vistas";
 
 export type Contexto = { yo: string; rol: RolUsuario; soloLectura: boolean };
 
@@ -36,6 +38,9 @@ function abrir(id: string) {
   if (antes.conversacion) window.history.replaceState(marca(), "", ruta);
   else window.history.pushState({ conversacionAbierta: true }, "", ruta);
 }
+
+/** Menos de 48rem: el hilo tapa la lista (el corte de `MarcoBandeja`, que ocupa toda la pantalla). */
+const enAngosto = () => window.matchMedia?.("(max-width: 47.99rem)").matches ?? false;
 
 function volver() {
   if (window.history.state?.conversacionAbierta) window.history.back();
@@ -63,6 +68,22 @@ function limpiar() {
   reemplazar({ ...e, vista: null, orden: ordenInicial(e.pestania), filtros: {} });
 }
 
+/** Los filtros puestos a mano. La vista sigue aplicada mientras no se le cambie ni quite ninguno de los suyos. */
+function filtrar(filtros: FiltrosBandeja, vista: Vista | undefined) {
+  const e = urlActual();
+  const respetada = Object.entries(filtrosDe(vista)).every(([campo, v]) => JSON.stringify(filtros[campo as keyof FiltrosBandeja]) === JSON.stringify(v));
+  reemplazar({ ...e, vista: respetada ? e.vista : null, filtros });
+}
+
+/** Abre la vista en su pestaña, con sus filtros. */
+function elegirVista(vista: Vista | null) {
+  const e = urlActual();
+  if (!vista) return reemplazar({ ...e, vista: null });
+  const pestania = pestaniaDe(vista);
+  const orden = pestania === "cerradas" && vista.orden_lista === "prioridad" ? "recientes" : vista.orden_lista;
+  reemplazar({ ...e, pestania, orden, vista: vista.id, filtros: {} });
+}
+
 export function AplicacionBandeja({ contexto }: { contexto: Contexto }) {
   const parametros = useSearchParams();
   const url = leerUrl(new URLSearchParams(parametros.toString()));
@@ -70,7 +91,7 @@ export function AplicacionBandeja({ contexto }: { contexto: Contexto }) {
   const lista = useListaBandeja(url);
   const { contadores, recargar: recargarContadores } = useContadores();
   const { recargar: recargarLista, estado, despachar } = lista;
-  const [nombres] = useState(crearNombres);
+  const [nombresHilo] = useState(crearNombres);
   useAvisoAlSalir();
 
   // La bandeja dejó de estar habilitada (o cambió de modo): lo decide de nuevo el servidor.
@@ -79,16 +100,43 @@ export function AplicacionBandeja({ contexto }: { contexto: Contexto }) {
     if (cambioDeModo) router.refresh();
   }, [cambioDeModo, router]);
 
+  // Volver (el botón o el Atrás del teléfono) cierra la conversación, pero no deshace lo que se eligió con ella abierta: la
+  // entrada anterior del historial tiene la lista de antes, y se le escribe la de ahora.
+  const elegido = useRef(url);
+  useLayoutEffect(() => {
+    elegido.current = url;
+  });
+  useEffect(() => {
+    const alVolver = () => {
+      const antes = elegido.current;
+      if (!antes.conversacion || urlActual().conversacion) return;
+      // Después de que Next restaure la entrada a la que se volvió.
+      setTimeout(() => reemplazar({ ...antes, conversacion: null }));
+    };
+    window.addEventListener("popstate", alVolver, { capture: true });
+    return () => window.removeEventListener("popstate", alVolver, { capture: true });
+  }, []);
+
+  // Al cambiar de modo, lo cargado (y su error) es del modo anterior.
+  const modoVisto = useRef(contexto.soloLectura);
+  useEffect(() => {
+    if (modoVisto.current === contexto.soloLectura) return;
+    modoVisto.current = contexto.soloLectura;
+    recargarLista();
+  }, [contexto.soloLectura, recargarLista]);
+
   const alElegirPestania = useCallback(
     (p: Pestania) => {
       elegirPestania(p);
+      // En el celular la lista elegida quedaría tapada por la conversación.
+      if (urlActual().conversacion && enAngosto()) setTimeout(volver);
       recargarContadores();
     },
     [recargarContadores],
   );
 
-  function alTomar(id: string) {
-    abrir(id);
+  function alTomar(id: string, seguir: boolean) {
+    if (seguir) abrir(id);
     alCambiar();
   }
 
@@ -112,10 +160,23 @@ export function AplicacionBandeja({ contexto }: { contexto: Contexto }) {
   const trasCambio = useCallback(() => actuales.current.alCambiar(), []);
   const trasLeer = useCallback((id: string) => actuales.current.alLeer(id), []);
 
+  const vistas = useVistas();
+  const vista = vistas.vistas?.find((v) => v.id === url.vista);
+  // Lo mismo que aplica la API: los filtros de la vista más los de la URL, que ganan.
+  const filtros = { ...filtrosDe(vista), ...url.filtros };
+  const nombres = useNombres(filtros);
+  const alFiltrar = (f: FiltrosBandeja) => filtrar(f, vista);
+  const alElegirVista = (v: Vista | null) => {
+    elegirVista(v);
+    recargarContadores();
+    if (v && urlActual().conversacion && enAngosto()) setTimeout(volver);
+  };
+
   const fila = estado.items.find((f) => f.id === url.conversacion);
 
   return (
     <MarcoBandeja
+      vistaElegida={url.vista}
       abierta={url.conversacion !== null}
       onVolver={volver}
       cabecera={
@@ -140,9 +201,27 @@ export function AplicacionBandeja({ contexto }: { contexto: Contexto }) {
         </>
       }
       aviso={contexto.soloLectura && <p className="shrink-0 bg-info-soft px-4 py-2 text-sm font-medium text-info-ink">Solo lectura: las conversaciones se atienden en otra herramienta</p>}
-      navegacion={<NavegacionBandeja pestania={url.pestania} contadores={contadores} onElegir={alElegirPestania} />}
+      navegacion={
+        <NavegacionBandeja pestania={url.pestania} contadores={contadores} onElegir={alElegirPestania}>
+          <VistasGuardadas url={url} filtros={filtros} nombres={nombres} rol={contexto.rol} estado={vistas} onElegir={alElegirVista} />
+        </NavegacionBandeja>
+      }
       lista={
-        <Lista url={url} lista={lista} soloLectura={contexto.soloLectura} onBuscar={buscar} onOrdenar={ordenar} onLimpiar={limpiar} onAbrir={abrir} onTomada={alTomar} />
+        <Lista
+          url={url}
+          lista={lista}
+          soloLectura={contexto.soloLectura}
+          onBuscar={buscar}
+          onOrdenar={ordenar}
+          onLimpiar={limpiar}
+          onAbrir={abrir}
+          onTomada={alTomar}
+          onHecho={recargarContadores}
+          titulo={vista?.nombre}
+          acciones={<PanelFiltros filtros={filtros} nombres={nombres} onCambio={alFiltrar} onLimpiar={limpiar} />}
+        >
+          <FiltrosActivos filtros={filtros} nombres={nombres} onCambio={alFiltrar} vista={vista?.nombre} onSoltarVista={() => elegirVista(null)} onLimpiar={limpiar} />
+        </Lista>
       }
       hilo={
         url.conversacion ? (
@@ -151,7 +230,7 @@ export function AplicacionBandeja({ contexto }: { contexto: Contexto }) {
             id={url.conversacion}
             nombre={fila && nombreDeContacto(fila.contacto)}
             contexto={contexto}
-            nombres={nombres}
+            nombres={nombresHilo}
             onCambio={trasCambio}
             onLeida={trasLeer}
             onNoDisponible={(id) => despachar({ tipo: "quitar", id })}
