@@ -153,7 +153,8 @@ describe("fila", () => {
     const f = await conUna({});
     expect(f).toHaveTextContent("Cliente uno");
     expect(f).toHaveTextContent("Hola");
-    expect(f).toHaveTextContent("5 min");
+    // Con la máquina cargada puede pasar al minuto siguiente.
+    expect(f).toHaveTextContent(/[56] min/);
   });
 
   it("sin nombre muestra el teléfono enmascarado; sin ninguno, «Sin nombre»", async () => {

@@ -47,7 +47,9 @@ function respuestaDeError(error: ErrorApi): Response {
   if (status === 413 && cuerpo.codigo === null) cuerpo.message = ARCHIVO_DEMASIADO_GRANDE;
   else if (typeof message === "string") cuerpo.message = message;
   else if (Array.isArray(message)) cuerpo.message = message.filter((m) => typeof m === "string").join(" ");
-  return json(status, cuerpo);
+  const r = json(status, cuerpo);
+  if (error.reintentarEn) r.headers.set("Retry-After", error.reintentarEn);
+  return r;
 }
 
 /** El cuerpo entero, o `null` si pasa del tope: se mide mientras se lee, porque `Content-Length` puede no venir. */

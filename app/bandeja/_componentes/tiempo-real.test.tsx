@@ -28,6 +28,8 @@ let contadores: Record<string, number>;
 let mensajes: Record<string, unknown>[];
 let ocultas: Set<string>;
 let fallaPresencia: boolean;
+/** Lo que contesta la API a una lectura, si no es lo normal. */
+let fallas: Map<string, () => Response | Promise<Response>>;
 /** Lo que contesta la API al mandar un mensaje. */
 let alEnviar: () => Response | Promise<Response>;
 
@@ -48,6 +50,7 @@ async function fetchFalso(entrada: string, init: RequestInit = {}): Promise<Resp
   }
   const ruta = url.pathname.replace("/bandeja/api/", "").replace("datos/", "");
   pedidos.push({ metodo, ruta, cuerpo: typeof init.body === "string" ? JSON.parse(init.body) : undefined });
+  if (metodo === "GET" && fallas.has(ruta)) return fallas.get(ruta)!();
   if (ruta === "senales") return json({});
   if (/\/(viendo|escribiendo|leida)$/.test(ruta)) return new Response(null, { status: 204 });
   if (ruta === "presencia") return metodo === "PUT" && fallaPresencia ? json({ message: "x" }, 500) : json({ estado: "DISPONIBLE" });
@@ -99,6 +102,7 @@ beforeEach(() => {
   mensajes = [mensaje("m1", "Hola")];
   ocultas = new Set();
   fallaPresencia = false;
+  fallas = new Map();
   alEnviar = () => json({ message: "No se pudo." }, 409);
   vi.stubGlobal("fetch", vi.fn(fetchFalso));
 });
@@ -412,14 +416,91 @@ describe("avisos", () => {
   });
 });
 
-it("los contadores siguen al día aunque falle una vuelta", async () => {
-  await abrir();
-  vi.stubGlobal("fetch", vi.fn(async (u: string, i?: RequestInit) => (u.includes("contadores") ? json({}, 500) : fetchFalso(u, i))));
-  await emitir(evento("mensaje.nuevo", C2));
-  await pasar(1000);
-  vi.stubGlobal("fetch", vi.fn(fetchFalso));
-  contadores = { ...contadores, mias: 9 };
-  await emitir(evento("mensaje.nuevo", C2));
-  await pasar(3000);
-  expect(screen.getAllByRole("button", { name: /Mías/ })[0]).toHaveTextContent("9");
+describe("una recarga en vivo que falla se recupera sola, sin otro evento", () => {
+  const error = (status: number, cabeceras?: HeadersInit) => () => Response.json({}, { status, headers: cabeceras });
+  const novedad = async () => {
+    mensajes.push(mensaje("m2", "¿Siguen ahí?", { fecha: "2026-12-01T10:05:00.000Z" }));
+    filas = [fila(C1, "Cliente uno", { no_leidos: 7 }), filas[1]];
+    contadores = { ...contadores, mias: 9 };
+    await emitir(evento("mensaje.nuevo", C1, { datos: { mensajeId: "m2", direccion: "ENTRANTE" } }));
+  };
+
+  it.each([
+    ["503", error(503)],
+    ["429", error(429)],
+    ["la red", () => Promise.reject(new TypeError("red"))],
+  ])("%s en la lista, el hilo y los contadores", async (_, falla) => {
+    await abrir(`/bandeja?c=${C1}`);
+    const rutas = ["conversaciones", "contadores", `conversaciones/${C1}/hilo`];
+    rutas.forEach((r) => fallas.set(r, falla));
+    await novedad();
+    await pasar(1000);
+    expect(screen.queryByText("¿Siguen ahí?")).toBeNull();
+    fallas.clear();
+    await pasar(6000);
+    expect(screen.getByText("¿Siguen ahí?")).toBeInTheDocument();
+    expect(screen.getByLabelText("7 sin leer")).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /Mías/ })[0]).toHaveTextContent("9");
+  });
+
+  it("espera lo que pide la API, aunque lleguen más eventos", async () => {
+    await abrir();
+    fallas.set("conversaciones", error(429, { "Retry-After": "20" }));
+    await emitir(evento("mensaje.nuevo", C2));
+    await pasar(1000);
+    await emitir(evento("mensaje.nuevo", C2));
+    await pasar(17_000);
+    expect(cuantos("conversaciones")).toBe(1);
+    // Lo que no falló no espera.
+    expect(cuantos("contadores")).toBe(2);
+    fallas.clear();
+    await pasar(8000);
+    expect(cuantos("conversaciones")).toBe(2);
+  });
+
+  it.each([401, 403, 404])("con %s no insiste", async (status) => {
+    await abrir();
+    ["conversaciones", "contadores"].forEach((r) => fallas.set(r, error(status)));
+    await emitir(evento("mensaje.nuevo", C2));
+    await pasar(120_000);
+    expect([cuantos("conversaciones"), cuantos("contadores")]).toEqual([1, 1]);
+  });
+
+  it("en el hilo abierto, los eventos que llegan mientras tanto también esperan", async () => {
+    await abrir(`/bandeja?c=${C1}`);
+    fallas.set(`conversaciones/${C1}/hilo`, error(429, { "Retry-After": "20" }));
+    await novedad();
+    await emitir(evento("mensaje.nuevo", C1) + evento("mensaje.estado", C1, { datos: { mensajeId: "m1" } }));
+    await pasar(18_000);
+    expect(cuantos(`conversaciones/${C1}/hilo`)).toBe(1);
+    fallas.clear();
+    await pasar(8000);
+    expect(screen.getByText("¿Siguen ahí?")).toBeInTheDocument();
+  });
+
+  it("también el estado de un mensaje", async () => {
+    await abrir(`/bandeja?c=${C1}`);
+    fallas.set(`conversaciones/${C1}/hilo`, error(503));
+    mensajes = [mensaje("m1", "Hola, corregido")];
+    await emitir(evento("mensaje.estado", C1, { datos: { mensajeId: "m1", estado: "LEIDO" } }));
+    fallas.clear();
+    await pasar(6000);
+    expect(screen.getByText("Hola, corregido")).toBeInTheDocument();
+  });
+
+  it("si la persona recarga encima de la que iba en vivo, esa también cuenta", async () => {
+    filas = [filas[0], fila(C2, "Cliente dos", { estado: "BOT" })];
+    await abrir("/bandeja?p=bot");
+    let cortar!: () => void;
+    fallas.set("conversaciones", () => new Promise((_, mal) => (cortar = () => mal(new DOMException("x", "AbortError")))));
+    await novedad();
+    await pasar(1000);
+    fallas.set("conversaciones", error(503));
+    fireEvent.click(screen.getByRole("button", { name: "Tomar la conversación de Cliente dos" }));
+    cortar();
+    await pasar(100);
+    fallas.clear();
+    await pasar(6000);
+    expect(screen.getByLabelText("7 sin leer")).toBeInTheDocument();
+  });
 });

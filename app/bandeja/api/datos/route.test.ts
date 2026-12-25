@@ -53,6 +53,12 @@ describe("/bandeja/api/datos", () => {
     expect(fetchFalso).not.toHaveBeenCalled();
   });
 
+  it("un error deja pasar cuánto hay que esperar para insistir", async () => {
+    fetchFalso.mockResolvedValueOnce(Response.json({ message: "x" }, { status: 429, headers: { "Retry-After": "12" } }));
+    const r = await pedido("GET", "contadores");
+    expect([r.status, r.headers.get("retry-after")]).toEqual([429, "12"]);
+  });
+
   it.each(PERMITIDAS)("%s %s se reenvía a la misma ruta de la API", async (metodo, camino) => {
     expect((await pedido(metodo, camino)).status).toBe(200);
     const [url, init] = fetchFalso.mock.calls[0];

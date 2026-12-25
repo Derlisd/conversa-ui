@@ -1,5 +1,5 @@
 /** El estado de la lista de la bandeja: un reductor puro y los hooks que la traen de la API. Lo usan componentes de cliente. */
-import { useCallback, useEffect, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import { formatearFecha } from "../formato";
 import { pedir } from "./cliente";
 import { ErrorBandeja, mensajeDeError } from "./errores";
@@ -164,6 +164,9 @@ export function reducirLista(e: EstadoLista, a: AccionLista): EstadoLista {
   }
 }
 
+/** El pedido que reemplazó a uno cortado; ninguno si se cortó porque la pantalla se fue. */
+const relevo = (otro: { control: AbortController; promesa: Promise<unknown> } | null) => (otro?.control.signal.aborted === false ? otro.promesa : undefined);
+
 const esAborto = (e: unknown) => (e as { name?: unknown } | null)?.name === "AbortError";
 
 export function useListaBandeja(url: EstadoUrl) {
@@ -171,24 +174,29 @@ export function useListaBandeja(url: EstadoUrl) {
   const clave = consultaDeLista(url).toString();
   const [estado, despachar] = useReducer(reducirLista, LISTA_VACIA);
   const actual = useRef(estado);
-  useEffect(() => {
+  // Antes de pintar: un clic apenas aparece el botón ya encuentra lo que se ve.
+  useLayoutEffect(() => {
     actual.current = estado;
   });
   /** La consulta vigente. La leen los pedidos: un callback guardado de un dibujo anterior no puede pedir la consulta vieja. */
   const vigente = useRef(clave);
   /** El pedido en curso. Uno nuevo aborta al anterior, y lo abortado nunca se despacha. */
-  const enCurso = useRef<{ control: AbortController; fin: boolean; promesa: Promise<void> } | null>(null);
+  const enCurso = useRef<{ control: AbortController; fin: boolean; promesa: Promise<unknown> } | null>(null);
   /** Lo último que trajo la API, sin esperar al dibujo: cuántas filas y con qué cursor se sigue. */
   const traido = useRef<{ filas: number; siguiente: string | null }>({ filas: 0, siguiente: null });
 
-  const lanzar = useCallback((hacer: (signal: AbortSignal) => Promise<void>, alFallar?: (e: unknown) => boolean): Promise<void> => {
+  /** Termina con el error, si falló. Si otro pedido lo reemplazó, vale cómo termine ese. */
+  const lanzar = useCallback((hacer: (signal: AbortSignal) => Promise<void>, alFallar?: (e: unknown) => boolean): Promise<unknown> => {
     enCurso.current?.control.abort();
-    const propio = { control: new AbortController(), fin: false, promesa: Promise.resolve() };
+    const propio = { control: new AbortController(), fin: false, promesa: Promise.resolve() as Promise<unknown> };
     enCurso.current = propio;
     const { signal } = propio.control;
     propio.promesa = hacer(signal)
       .catch((error: unknown) => {
-        if (!signal.aborted && !esAborto(error) && !alFallar?.(error)) despachar({ tipo: "fallo", error });
+        if (signal.aborted) return relevo(enCurso.current);
+        if (esAborto(error) || alFallar?.(error)) return undefined;
+        despachar({ tipo: "fallo", error });
+        return error;
       })
       .finally(() => {
         propio.fin = true;
@@ -253,13 +261,13 @@ export function useListaBandeja(url: EstadoUrl) {
 
   /**
    * La recarga del tiempo real: nadie la pidió, así que no corta lo que esté en curso ni vacía nada. `quieta` se pregunta al llegar
-   * la respuesta: si la persona está sobre la lista, las filas no cambian de lugar.
+   * la respuesta: si la persona está sobre la lista, las filas no cambian de lugar. Termina con el error, si falló.
    */
   const ponerAlDia = useCallback(
-    async (quieta?: () => boolean) => {
+    async (quieta?: () => boolean): Promise<unknown> => {
       const consulta = vigente.current;
       for (let previo = ocupado(); previo; previo = ocupado()) await previo;
-      if (vigente.current === consulta) await retraer(quieta);
+      return vigente.current === consulta ? retraer(quieta) : undefined;
     },
     [retraer],
   );
@@ -296,22 +304,24 @@ export function useListaBandeja(url: EstadoUrl) {
   return { estado: estado.clave === clave ? estado : LISTA_VACIA, despachar, cargarMas, recargar, ponerAlDia };
 }
 
-export function useContadores(): { contadores: ContadoresBandeja | null; recargar(): Promise<void> } {
+/** `recargar` termina con el error, si falló. */
+export function useContadores(): { contadores: ContadoresBandeja | null; recargar(): Promise<unknown> } {
   const [contadores, setContadores] = useState<ContadoresBandeja | null>(null);
-  const enCurso = useRef<AbortController | null>(null);
-  const recargar = useCallback((): Promise<void> => {
-    enCurso.current?.abort();
+  const enCurso = useRef<{ control: AbortController; promesa: Promise<unknown> } | null>(null);
+  const recargar = useCallback((): Promise<unknown> => {
+    enCurso.current?.control.abort();
     const control = new AbortController();
-    enCurso.current = control;
-    return pedir<ContadoresBandeja>("contadores", { signal: control.signal }).then(
-      (c) => void (!control.signal.aborted && setContadores(c)),
+    const promesa = pedir<ContadoresBandeja>("contadores", { signal: control.signal }).then(
+      (c) => (control.signal.aborted ? relevo(enCurso.current) : setContadores(c)),
       // Sin contadores nuevos quedan los últimos; la sesión vencida la dice la lista.
-      () => undefined,
+      (error: unknown) => (control.signal.aborted ? relevo(enCurso.current) : error),
     );
+    enCurso.current = { control, promesa };
+    return promesa;
   }, []);
   useEffect(() => {
     void recargar();
-    return () => enCurso.current?.abort();
+    return () => enCurso.current?.control.abort();
   }, [recargar]);
   return { contadores, recargar };
 }

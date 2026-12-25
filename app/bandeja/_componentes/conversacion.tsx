@@ -62,15 +62,15 @@ function etiquetaDe({ fase, contenido }: Envio): string {
 export function Conversacion({ id, nombre, contexto, nombres, onCambio, onLeida, onNoDisponible, onModo, onVolver, onIr, onDetalle, ref }: Props) {
   const { yo } = contexto;
   const conversacion = useConversacion(id);
-  const { detalle, noDisponible, codigo, agregar, refrescar, releer, ocultar } = conversacion;
+  const { detalle, noDisponible, codigo, agregar, refrescar, ponerAlDia, ocultar } = conversacion;
   const [vistoHasta, setVistoHasta] = useState<string | null>(null);
   const redactor = useRef<RefRedactor>(null);
   const acciones = useRef<RefAcciones>(null);
   const encabezado = useRef<HTMLHeadingElement>(null);
   useImperativeHandle(
     ref,
-    () => ({ refrescar, releer, ocultar, enfocar: (modo) => redactor.current?.enfocar(modo), insertar: (texto) => redactor.current?.insertar(texto), abrirAccion: (accion) => acciones.current?.abrir(accion) }),
-    [refrescar, releer, ocultar],
+    () => ({ ponerAlDia, ocultar, enfocar: (modo) => redactor.current?.enfocar(modo), insertar: (texto) => redactor.current?.insertar(texto), abrirAccion: (accion) => acciones.current?.abrir(accion) }),
+    [ponerAlDia, ocultar],
   );
 
   const capacidades = detalle?.canal.capacidades;

@@ -168,6 +168,20 @@ describe("useConversacion", () => {
     expect(result.current.items[0]).toMatchObject({ id: "2", estado: "LEIDO" });
   });
 
+  it("dos mensajes de la misma página: la vuelta de más busca a los dos, aunque se hayan corrido", async () => {
+    const { result } = renderHook(() => useConversacion(A));
+    await abrir(A, hilo([msj("2", 2), msj("1", 1)], "c1"));
+    act(() => {
+      result.current.releer("2");
+      result.current.releer("1");
+    });
+    await responder(`conversaciones/${A}/hilo`, hilo([msj("2", 2), msj("1", 1)], "c1"));
+    // Entró otro y «1» pasó a la página siguiente.
+    await responder(`conversaciones/${A}/hilo`, hilo([msj("3", 3), msj("2", 2)], "c2"));
+    await responder(`conversaciones/${A}/hilo`, hilo([msj("1", 1, { estado: "LEIDO" })]), "c2");
+    expect(result.current.items[0]).toMatchObject({ id: "1", estado: "LEIDO" });
+  });
+
   it("una lectura que salió antes no pisa lo que trajo una posterior", async () => {
     const { result } = renderHook(() => useConversacion(A));
     await abrir(A, hilo([msj("1", 1, { estado: "ENCOLADO" })]));

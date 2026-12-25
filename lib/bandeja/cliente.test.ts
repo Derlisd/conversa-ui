@@ -45,6 +45,15 @@ describe("pedir", () => {
     expect(e.extra).toEqual({ autor_nombre: "Persona uno", hace_s: 3 });
   });
 
+  it("un error dice cuánto pidió esperar la API, en segundos o con una fecha", async () => {
+    fetchFalso.mockResolvedValueOnce(Response.json({}, { status: 429, headers: { "Retry-After": "7" } }));
+    expect((await fallo(pedir("contadores"))).esperaMs).toBe(7000);
+    fetchFalso.mockResolvedValueOnce(Response.json({}, { status: 503, headers: { "Retry-After": new Date(Date.now() + 60_000).toUTCString() } }));
+    expect((await fallo(pedir("contadores"))).esperaMs).toBeGreaterThan(50_000);
+    fetchFalso.mockResolvedValueOnce(Response.json({}, { status: 503, headers: { "Retry-After": "nada" } }));
+    expect((await fallo(pedir("contadores"))).esperaMs).toBe(0);
+  });
+
   it("sin red lanza ErrorBandeja con status 0 y deja pasar AbortError", async () => {
     fetchFalso.mockRejectedValue(new TypeError("fetch failed"));
     expect((await fallo(pedir("x"))).status).toBe(0);

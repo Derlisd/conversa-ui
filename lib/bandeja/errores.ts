@@ -32,6 +32,8 @@ export class ErrorBandeja extends Error {
     readonly codigo: string | null,
     message: string,
     readonly extra: ExtraDeError = {},
+    /** Cuánto pidió esperar la API antes de insistir (`Retry-After`). */
+    readonly esperaMs = 0,
   ) {
     super(message);
     this.name = "ErrorBandeja";

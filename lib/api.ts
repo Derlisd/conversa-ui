@@ -31,6 +31,8 @@ export class ErrorApi extends Error {
     readonly status: number,
     readonly cuerpo: unknown,
     ruta: string,
+    /** La cabecera `Retry-After`, si vino. */
+    readonly reintentarEn: string | null = null,
   ) {
     super(`La API respondió ${status} en ${ruta.split("?")[0]}`);
     this.name = "ErrorApi";
@@ -112,7 +114,7 @@ export async function apiFetch<T>(
   const sinCuerpo = respuesta.status === 204 || respuesta.status === 205 || respuesta.status === 304;
 
   if (!respuesta.ok) {
-    throw new ErrorApi(respuesta.status, sinCuerpo ? null : await leerCuerpo(respuesta), ruta);
+    throw new ErrorApi(respuesta.status, sinCuerpo ? null : await leerCuerpo(respuesta), ruta, respuesta.headers.get("retry-after"));
   }
 
   if (sinCuerpo) return undefined as T;

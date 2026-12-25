@@ -7,14 +7,15 @@ import type { EstadoConexion, EventoCliente } from "./eventos";
 import type { useListaBandeja } from "./lista";
 import type { Presencia } from "./presencia";
 import { accionesPropias, compartirPropias } from "./propias";
-import { agruparRecargas, type Recargas } from "./recargas";
+import { agruparRecargas, type Fallas, type Recargas } from "./recargas";
 import { TAMANIO } from "./url";
 import { useEventosBandeja } from "./useEventosBandeja";
 
 type Lista = ReturnType<typeof useListaBandeja>;
-type Parte = "lista" | "contadores" | "hilo" | "presencia";
+/** `mensaje <conversación> <id>`: uno solo, que puede no estar en la última página. */
+type Parte = "lista" | "contadores" | "hilo" | "presencia" | `mensaje ${string} ${string}`;
 /** Lo que el tiempo real le pide a la conversación abierta. */
-export type ConversacionViva = { refrescar(): void; releer(mensajeId: string): void; ocultar(): void };
+export type ConversacionViva = { /** Termina con el error, si falló. */ ponerAlDia(mensajeId?: string): Promise<unknown>; ocultar(): void };
 
 const TIEMPOS = { quieto: 500, maximo: 1500 };
 /** La API admite 120 lecturas por minuto y por ruta: con muchas filas cargadas, cada recarga son varias. */
@@ -27,7 +28,7 @@ type Opciones = {
   abierta: string | null;
   lista: Lista;
   noLeidas: number;
-  recargarContadores(): Promise<void>;
+  recargarContadores(): Promise<unknown>;
   conversacion: RefObject<ConversacionViva | null>;
   presencia: Presencia;
   onAbrir(id: string): void;
@@ -72,15 +73,19 @@ export function useTiempoReal(o: Opciones): TiempoReal {
   useEffect(() => {
     const recargas = agruparRecargas<Parte>(
       async (partes) => {
-        const { lista: l, recargarContadores, conversacion, presencia } = actual.current;
-        if (partes.has("hilo")) conversacion.current?.refrescar();
-        if (partes.has("presencia")) presencia.reiniciar();
-        await Promise.all([
-          partes.has("lista") && l.ponerAlDia(() => encima.current || actual.current.lista.estado.seleccion.size > 0),
-          partes.has("contadores") && recargarContadores(),
-        ]);
+        const { lista: l, recargarContadores, conversacion, presencia, abierta } = actual.current;
+        const traer = (parte: Parte): Promise<unknown> | undefined => {
+          if (parte === "lista") return l.ponerAlDia(() => encima.current || actual.current.lista.estado.seleccion.size > 0);
+          if (parte === "contadores") return recargarContadores();
+          if (parte === "hilo") return conversacion.current?.ponerAlDia();
+          if (parte === "presencia") return void presencia.reiniciar();
+          const [, conv, mensaje] = parte.split(" ");
+          return conv === abierta ? conversacion.current?.ponerAlDia(mensaje) : undefined;
+        };
+        const fallas: Fallas<Parte> = await Promise.all([...partes].map(async (p) => [p, await traer(p)] as const));
+        return fallas.filter(([, error]) => error);
       },
-      { ...TIEMPOS, pausa: () => Math.ceil(actual.current.lista.estado.items.length / TAMANIO) * PAUSA_POR_PAGINA_MS },
+      { ...TIEMPOS, pausa: () => Math.ceil(actual.current.lista.estado.items.length / TAMANIO) * PAUSA_POR_PAGINA_MS, ruta: (p) => (p.startsWith("mensaje ") ? "hilo" : p) },
     );
     const avisador = crearAvisador({ abrir: (id) => actual.current.onAbrir(id) });
     motor.current = { recargas, avisador };
@@ -107,13 +112,21 @@ export function useTiempoReal(o: Opciones): TiempoReal {
       // Una recarga que ya salió puede traerla todavía: la que sigue la saca.
       recargas.pedir("lista");
     }
-    if (plan.refrescarHilo) conversacion.current?.refrescar();
-    if (plan.releerMensaje) conversacion.current?.releer(plan.releerMensaje);
+    // El hilo a la vista no espera a juntarse con nada; si falla, se vuelve a pedir con lo demás.
+    const leer = (parte: Parte, mensajeId?: string) => {
+      if (recargas.enEspera(parte)) return recargas.pedir(parte);
+      void conversacion.current?.ponerAlDia(mensajeId).then((error) => error && recargas.fallo(parte, error));
+    };
+    if (plan.refrescarHilo) leer("hilo");
+    if (plan.releerMensaje) leer(`mensaje ${e.conversacionId} ${plan.releerMensaje}`, plan.releerMensaje);
     if (plan.refrescarLista) recargas.pedir("lista");
     if (plan.refrescarContadores) recargas.pedir("contadores");
     if (plan.avisar && !soloLectura) avisador.avisar(plan.avisar, e.conversacionId);
   }, []);
-  const onRecargar = useCallback(() => motor.current?.recargas.pedir("lista", "contadores", "hilo", "presencia"), []);
+  const onRecargar = useCallback(() => {
+    motor.current?.recargas.reanudar();
+    motor.current?.recargas.pedir("lista", "contadores", "hilo", "presencia");
+  }, []);
   const { estado, reconectar } = useEventosBandeja({ onEvento, onRecargar });
 
   useEffect(() => {

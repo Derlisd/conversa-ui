@@ -131,20 +131,20 @@ export function useConversacion(id: string | null) {
     actual.current = estado;
   });
   /** Lo que se está pidiendo para la conversación abierta. Al cambiarla se corta todo y nada de eso se despacha. */
-  const abierta = useRef<{ id: string; control: AbortController; enCurso: Map<string, { otra: boolean }> } | null>(null);
+  const abierta = useRef<{ id: string; control: AbortController; enCurso: Map<string, { otra: boolean; promesa: Promise<unknown> }>; buscados: Map<string, Set<string>> } | null>(null);
   const turno = useRef(0);
 
-  /** Una tarea por clave a la vez; lo que se pide mientras corre se junta en una sola vuelta más. */
-  const lanzar = useCallback((clave: string, tarea: (id: string, signal: AbortSignal) => Promise<void>, alFallar?: (e: unknown) => boolean) => {
+  /** Una tarea por clave a la vez; lo que se pide mientras corre se junta en una sola vuelta más. Termina con el error, si falló. */
+  const lanzar = useCallback((clave: string, tarea: (id: string, signal: AbortSignal) => Promise<void>, alFallar?: (e: unknown) => boolean): Promise<unknown> => {
     const sesion = abierta.current;
-    if (!sesion) return;
+    if (!sesion) return Promise.resolve();
     const { signal } = sesion.control;
     const previa = sesion.enCurso.get(clave);
     if (previa) {
       previa.otra = true;
-      return;
+      return previa.promesa;
     }
-    const propia = { otra: true };
+    const propia = { otra: true, promesa: Promise.resolve() as Promise<unknown> };
     sesion.enCurso.set(clave, propia);
     const correr = async () => {
       while (propia.otra && !signal.aborted) {
@@ -157,11 +157,14 @@ export function useConversacion(id: string | null) {
         }
       }
     };
-    correr()
+    propia.promesa = correr()
       .finally(() => sesion.enCurso.delete(clave))
       .catch((error: unknown) => {
-        if (!signal.aborted && !alFallar?.(error)) despachar({ tipo: "fallo", error });
+        if (signal.aborted || alFallar?.(error)) return undefined;
+        despachar({ tipo: "fallo", error });
+        return error;
       });
+    return propia.promesa;
   }, []);
 
   /** El próximo pedido de la primera página reemplaza lo cargado (el cursor de lo viejo ya no sirve). */
@@ -185,10 +188,10 @@ export function useConversacion(id: string | null) {
   useEffect(() => {
     despachar({ tipo: "abrir", id });
     if (!id) return;
-    const sesion = { id, control: new AbortController(), enCurso: new Map() };
+    const sesion = { id, control: new AbortController(), enCurso: new Map(), buscados: new Map() };
     abierta.current = sesion;
     reemplazarTodo.current = false;
-    inicio();
+    void inicio();
     return () => {
       // Puede no ser la misma: `ocultar` empieza otra.
       abierta.current?.control.abort();
@@ -196,18 +199,19 @@ export function useConversacion(id: string | null) {
     };
   }, [id, inicio]);
 
-  /** La primera página y el detalle, sin vaciar lo que hay. */
-  const refrescar = useCallback(() => {
+  const traerInicio = useCallback(() => {
     if (actual.current.fase === "error") despachar({ tipo: "cargando" });
-    inicio();
+    return inicio();
   }, [inicio]);
+  /** La primera página y el detalle, sin vaciar lo que hay. */
+  const refrescar = useCallback(() => void traerInicio(), [traerInicio]);
 
   const siCursorVencido = useCallback(
     (error: unknown) => {
       const vencido = error instanceof ErrorBandeja && error.codigo === "CURSOR_INVALIDO";
       if (vencido) {
         reemplazarTodo.current = true;
-        inicio();
+        void inicio();
       }
       return vencido;
     },
@@ -218,7 +222,7 @@ export function useConversacion(id: string | null) {
     const { siguiente: cursor, fase } = actual.current;
     if (!cursor || fase !== "listo" || abierta.current?.enCurso.has("anteriores")) return;
     despachar({ tipo: "pidiendoMas" });
-    lanzar(
+    void lanzar(
       "anteriores",
       async (conv, signal) => {
         const propio = ++turno.current;
@@ -230,15 +234,22 @@ export function useConversacion(id: string | null) {
     );
   }, [lanzar, siCursorVencido]);
 
-  /** Vuelve a leer un mensaje (su estado, o un adjunto con el enlace vencido). No hay ruta para uno solo: se relee su página. */
-  const releer = useCallback(
-    (mensajeId: string) => {
+  /** No hay ruta para un mensaje solo: se relee su página. */
+  const traerMensaje = useCallback(
+    (mensajeId: string): Promise<unknown> => {
       const clave = `mensaje:${mensajeId}`;
       const pagina = actual.current.paginas.get(clave);
-      if (pagina === undefined) return refrescar();
-      lanzar(
-        `pagina:${pagina ?? ""}`,
+      if (pagina === undefined) return traerInicio();
+      // Varios de la misma página se juntan en una vuelta: se buscan todos.
+      const tarea = `pagina:${pagina ?? ""}`;
+      const buscados = abierta.current?.buscados.get(tarea) ?? new Set<string>();
+      abierta.current?.buscados.set(tarea, buscados.add(clave));
+      return lanzar(
+        tarea,
         async (conv, signal) => {
+          // Los que se pidan durante esta vuelta son de la que sigue.
+          const faltan = new Set(buscados);
+          buscados.clear();
           let cursor = pagina;
           for (let i = 0; i < PAGINAS_AL_RELEER; i++) {
             const propio = ++turno.current;
@@ -246,22 +257,27 @@ export function useConversacion(id: string | null) {
             signal.throwIfAborted();
             // Solo lo que ya estaba: lo nuevo entra por `refrescar`, que cuida que no queden huecos.
             despachar({ tipo: "items", items: leida.items.filter((x) => actual.current.paginas.has(claveDeItem(x))), cursor, turno: propio });
-            if (!leida.siguiente || leida.items.some((x) => claveDeItem(x) === clave)) return;
+            leida.items.forEach((x) => faltan.delete(claveDeItem(x)));
+            if (!leida.siguiente || !faltan.size) break;
             cursor = leida.siguiente;
           }
         },
         siCursorVencido,
       );
     },
-    [lanzar, refrescar, siCursorVencido],
+    [lanzar, traerInicio, siCursorVencido],
   );
+  /** Vuelve a leer un mensaje: su estado, o un adjunto con el enlace vencido. */
+  const releer = useCallback((mensajeId: string) => void traerMensaje(mensajeId), [traerMensaje]);
+  /** Lo que pide el tiempo real: un mensaje, o lo último y el detalle. Termina con el error, si falló. */
+  const ponerAlDia = useCallback((mensajeId?: string) => (mensajeId ? traerMensaje(mensajeId) : traerInicio()), [traerMensaje, traerInicio]);
 
   /** Dejó de verse: se cierra sin preguntar, y lo que venía en camino ya no la muestra. */
   const ocultar = useCallback(() => {
     const sesion = abierta.current;
     if (!sesion) return;
     sesion.control.abort();
-    abierta.current = { id: sesion.id, control: new AbortController(), enCurso: new Map() };
+    abierta.current = { id: sesion.id, control: new AbortController(), enCurso: new Map(), buscados: new Map() };
     despachar({ tipo: "fallo", error: new ErrorBandeja(404, "CONVERSACION_NO_ENCONTRADA", "") });
   }, []);
 
@@ -273,7 +289,7 @@ export function useConversacion(id: string | null) {
 
   // Entre que cambia el `id` y corre el efecto, lo cargado es de otra conversación: no se muestra.
   const { detalle, items, fase, error, codigo, sesionVencida, siguiente, leidoHasta, noDisponible } = estado.id === id ? estado : vacio(id);
-  return { detalle, items, fase, error, codigo, sesionVencida, siguiente, leidoHasta, noDisponible, cargarAnteriores, refrescar, releer, agregar, ocultar };
+  return { detalle, items, fase, error, codigo, sesionVencida, siguiente, leidoHasta, noDisponible, cargarAnteriores, refrescar, releer, ponerAlDia, agregar, ocultar };
 }
 
 export type Conversacion = ReturnType<typeof useConversacion>;

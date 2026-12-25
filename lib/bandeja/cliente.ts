@@ -12,10 +12,21 @@ export type OpcionesPedido = {
 
 const esAborto = (e: unknown) => (e as { name?: unknown } | null)?.name === "AbortError";
 
+/** Tope a lo que pida `Retry-After`: un valor absurdo no puede dejar la pantalla sin recargar para siempre. */
+const RETRY_AFTER_MAXIMO_MS = 300_000;
+
+/** `Retry-After` viene en segundos o como fecha. */
+function esperaDe(r: Response): number {
+  const valor = r.headers.get("retry-after");
+  if (!valor) return 0;
+  const ms = /^\d+$/.test(valor.trim()) ? Number(valor) * 1000 : Date.parse(valor) - Date.now();
+  return ms > 0 ? Math.min(ms, RETRY_AFTER_MAXIMO_MS) : 0;
+}
+
 async function errorDe(r: Response): Promise<ErrorBandeja> {
   const cuerpo = ((await r.json().catch(() => null)) ?? {}) as Record<string, unknown>;
   const extra = Object.fromEntries(CAMPOS_DE_ERROR.filter((c) => c in cuerpo).map((c) => [c, cuerpo[c]])) as ExtraDeError;
-  return new ErrorBandeja(r.status, typeof cuerpo.codigo === "string" ? cuerpo.codigo : null, typeof cuerpo.message === "string" ? cuerpo.message : "", extra);
+  return new ErrorBandeja(r.status, typeof cuerpo.codigo === "string" ? cuerpo.codigo : null, typeof cuerpo.message === "string" ? cuerpo.message : "", extra, esperaDe(r));
 }
 
 export async function pedir<T>(ruta: string, o: OpcionesPedido = {}): Promise<T> {
