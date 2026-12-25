@@ -87,7 +87,7 @@ export const TEXTOS = {
   topeDiario: "Llegaste al máximo de sugerencias de hoy.",
   envioEnCurso: "Ya se está enviando…",
   envioFallido: "No se pudo enviar, probá de nuevo",
-  envioIncierto: "No sabemos si salió: revisá la conversación antes de reintentar",
+  envioIncierto: "Pudo haberle llegado al cliente: revisá la conversación antes de repetirlo.",
   espera: "Hiciste muchos pedidos seguidos. Esperá un minuto y probá de nuevo.",
   noEncontrada: "No encontramos esa conversación. Recargá la página.",
   falloLlm: "No pudimos generar la sugerencia.",

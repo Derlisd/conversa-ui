@@ -210,7 +210,7 @@ it("si lo que mandé falló, la conversación vuelve a «sin responder» en la l
   contadores = { ...contadores, mias: 7 };
   // El mensaje falla y la API recalcula la conversación.
   await emitir(evento("mensaje.estado", C1, { datos: { mensajeId: "m1", estado: "FALLIDO" } }));
-  await emitir(evento("conversacion.cambio", C1, { asignadoA: YO, datos: { cambio: "sin_responder" } }));
+  await emitir(evento("conversacion.cambio", C1, { asignadoA: YO, datos: { cambio: "respuesta" } }));
   await pasar(1500);
   expect(within(screen.getByRole("list", { name: "Conversaciones" })).getByText("Esperando hace 4 min")).toBeInTheDocument();
   expect(within(screen.getAllByRole("navigation", { name: "Pestañas" })[0]).getByRole("button", { name: /Mías/ })).toHaveTextContent("7");

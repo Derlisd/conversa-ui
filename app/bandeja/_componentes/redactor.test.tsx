@@ -251,6 +251,15 @@ describe("respuestas de la API", () => {
     await screen.findByRole("alert");
   });
 
+  it("ENVIO_INCIERTO: dice que pudo haberle llegado y que se revise antes de repetir; no ofrece Reintentar", async () => {
+    rutas["conversaciones/a/mensajes"] = () => error("ENVIO_INCIERTO");
+    montar();
+    enviar();
+    const aviso = await screen.findByRole("alert");
+    expect(aviso).toHaveTextContent("Pudo haberle llegado al cliente: revisá la conversación antes de repetirlo.");
+    expect(within(aviso).queryByRole("button", { name: "Reintentar" })).toBeNull();
+  });
+
   it("BOT_RESPONDIENDO: Reintentar con la misma clave", async () => {
     rutas["conversaciones/a/mensajes"] = () => error("BOT_RESPONDIENDO");
     montar();
