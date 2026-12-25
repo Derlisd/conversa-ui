@@ -6,6 +6,7 @@ import { Avatar, Button, Checkbox, cn, Etiqueta } from "@/components/ui";
 import { formatearFecha, formatearHora } from "@/lib/formato";
 import { tonoDePrioridad } from "@/lib/bandeja/lista";
 import type { FilaBandeja } from "@/lib/bandeja/tipos";
+import { PresenciaEnFila } from "./presencia";
 
 const ETIQUETAS_A_LA_VISTA = 3;
 const SIN_TEXTO = { TEXTO: "Mensaje", ADJUNTO: "Adjunto", UBICACION: "Ubicación", OTRO: "Mensaje" } as const;
@@ -69,10 +70,11 @@ export const Fila = memo(function Fila({ fila, abierta, hace, onAbrir, onTomar, 
           className={cn(onSeleccionar && (casillaALaVista ? "invisible" : "pointer-fine:group-hover/fila:invisible pointer-fine:group-has-[[role=checkbox]:focus-visible]/fila:invisible"))}
         />
         <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="flex items-baseline justify-between gap-2">
+          <span className="flex items-baseline gap-2">
             <span className={cn("truncate text-[13px]", sinLeer ? "font-bold" : "font-semibold")}>{nombre}</span>
+            <PresenciaEnFila id={fila.id} />
             {fila.ultimo_mensaje_en && (
-              <span className={cn("shrink-0 text-[11px]", sinLeer ? "font-semibold text-primary" : "text-muted-foreground")}>{hace}</span>
+              <span className={cn("ml-auto shrink-0 text-[11px]", sinLeer ? "font-semibold text-primary" : "text-muted-foreground")}>{hace}</span>
             )}
           </span>
           <span className="flex items-center gap-2">

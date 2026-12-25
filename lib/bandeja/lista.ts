@@ -22,6 +22,8 @@ export type EstadoLista = {
   vistos: ReadonlyMap<string, FilaBandeja>;
   /** Las marcadas cuyo `vistos` se reemplaza con la próxima recarga (ya se contó que cambiaron). */
   porRenovar?: readonly string[];
+  /** El orden nuevo que trajo una recarga mientras la lista tenía que quedarse quieta: entra con «acomodar». */
+  enEspera?: FilaBandeja[];
   /** La consulta a la que pertenece lo cargado. */
   clave?: string;
 };
@@ -29,7 +31,8 @@ export type EstadoLista = {
 export type AccionLista =
   | { tipo: "reiniciar"; clave?: string }
   /** `reemplazar`: la primera página o una recarga; si no, se agrega al final. */
-  | { tipo: "pagina"; pagina: PaginaBandeja; reemplazar?: boolean }
+  | { tipo: "pagina"; pagina: PaginaBandeja; reemplazar?: boolean; /** Las filas se actualizan sin cambiar de lugar. */ quieta?: boolean }
+  | { tipo: "acomodar" }
   | { tipo: "fallo"; error: unknown }
   | { tipo: "pidiendoMas" }
   /** Actualiza una fila que ya está; las nuevas entran al recargar. */
@@ -48,6 +51,28 @@ export const LISTA_VACIA: EstadoLista = { items: [], siguiente: null, parcial: f
 
 /** Sin ids repetidos: el dato nuevo queda en el lugar del viejo. */
 const sinRepetir = (filas: FilaBandeja[]) => [...new Map(filas.map((f) => [f.id, f])).values()];
+
+/** La que no cambió sigue siendo el mismo objeto: su fila no se vuelve a dibujar. */
+function conservar(antes: FilaBandeja[], nuevas: FilaBandeja[]): FilaBandeja[] {
+  const porId = new Map(antes.map((f) => [f.id, f]));
+  return nuevas.map((f) => {
+    const previa = porId.get(f.id);
+    return previa && JSON.stringify(previa) === JSON.stringify(f) ? previa : f;
+  });
+}
+
+/** Lo que queda esperando, si es que cambia algo de lo que se ve. */
+const porAcomodar = (aLaVista: FilaBandeja[], nuevas: FilaBandeja[] | undefined) =>
+  nuevas && (nuevas.length !== aLaVista.length || nuevas.some((f, i) => f.id !== aLaVista[i].id)) ? nuevas : undefined;
+
+function mezclar(e: EstadoLista, filas: FilaBandeja[], { reemplazar, quieta }: { reemplazar?: boolean; quieta?: boolean }): Pick<EstadoLista, "items" | "enEspera"> {
+  if (!reemplazar) return { items: sinRepetir([...e.items, ...filas]), enEspera: e.enEspera && sinRepetir([...e.enEspera, ...filas]) };
+  const nuevas = conservar(e.items, sinRepetir(filas));
+  if (!quieta || !e.items.length) return { items: sinMover(e.items, nuevas, e.seleccion), enEspera: undefined };
+  const porId = new Map(nuevas.map((f) => [f.id, f]));
+  const items = e.items.map((f) => porId.get(f.id) ?? f);
+  return { items, enEspera: porAcomodar(items, nuevas) };
+}
 
 /** Las marcadas se quedan donde estaban, aunque la recarga las haya movido o ya no las traiga. */
 function sinMover(antes: FilaBandeja[], nuevas: FilaBandeja[], marcadas: ReadonlySet<string>): FilaBandeja[] {
@@ -98,7 +123,7 @@ export function reducirLista(e: EstadoLista, a: AccionLista): EstadoLista {
         for (const fila of items) if (e.porRenovar?.includes(fila.id) && vistos.has(fila.id)) vistos.set(fila.id, fila);
       }
       return {
-        items: a.reemplazar ? sinMover(e.items, sinRepetir(items), e.seleccion) : sinRepetir([...e.items, ...items]),
+        ...mezclar(e, items, a),
         siguiente,
         parcial,
         fase: "listo",
@@ -119,9 +144,13 @@ export function reducirLista(e: EstadoLista, a: AccionLista): EstadoLista {
       };
     }
     case "fila":
-      return { ...e, items: e.items.map((f) => (f.id === a.fila.id ? a.fila : f)) };
-    case "quitar":
-      return { ...desmarcar(e, [a.id]), items: e.items.filter((f) => f.id !== a.id) };
+      return { ...e, items: e.items.map((f) => (f.id === a.fila.id ? a.fila : f)), enEspera: e.enEspera?.map((f) => (f.id === a.fila.id ? a.fila : f)) };
+    case "quitar": {
+      const items = e.items.filter((f) => f.id !== a.id);
+      return { ...desmarcar(e, [a.id]), items, enEspera: porAcomodar(items, e.enEspera?.filter((f) => f.id !== a.id)) };
+    }
+    case "acomodar":
+      return e.enEspera ? { ...e, items: sinMover(e.items, e.enEspera, e.seleccion), enEspera: undefined } : e;
     case "seleccionar":
       return e.seleccion.has(a.id) ? desmarcar(e, [a.id]) : marcar(e, [a.id]);
     case "marcar":
@@ -148,21 +177,27 @@ export function useListaBandeja(url: EstadoUrl) {
   /** La consulta vigente. La leen los pedidos: un callback guardado de un dibujo anterior no puede pedir la consulta vieja. */
   const vigente = useRef(clave);
   /** El pedido en curso. Uno nuevo aborta al anterior, y lo abortado nunca se despacha. */
-  const enCurso = useRef<{ control: AbortController; fin: boolean } | null>(null);
+  const enCurso = useRef<{ control: AbortController; fin: boolean; promesa: Promise<void> } | null>(null);
+  /** Lo último que trajo la API, sin esperar al dibujo: cuántas filas y con qué cursor se sigue. */
+  const traido = useRef<{ filas: number; siguiente: string | null }>({ filas: 0, siguiente: null });
 
-  const lanzar = useCallback((hacer: (signal: AbortSignal) => Promise<void>, alFallar?: (e: unknown) => boolean) => {
+  const lanzar = useCallback((hacer: (signal: AbortSignal) => Promise<void>, alFallar?: (e: unknown) => boolean): Promise<void> => {
     enCurso.current?.control.abort();
-    const propio = { control: new AbortController(), fin: false };
+    const propio = { control: new AbortController(), fin: false, promesa: Promise.resolve() };
     enCurso.current = propio;
     const { signal } = propio.control;
-    hacer(signal)
+    propio.promesa = hacer(signal)
       .catch((error: unknown) => {
         if (!signal.aborted && !esAborto(error) && !alFallar?.(error)) despachar({ tipo: "fallo", error });
       })
       .finally(() => {
         propio.fin = true;
       });
+    return propio.promesa;
   }, []);
+
+  /** Lo que haya en curso, para esperarlo. Se mira de nuevo al despertar: otro que también esperaba pudo empezar algo. */
+  const ocupado = () => (enCurso.current?.fin === false ? enCurso.current.promesa : null);
 
   const traer = useCallback(
     async (signal: AbortSignal, cursor?: string) => {
@@ -178,7 +213,12 @@ export function useListaBandeja(url: EstadoUrl) {
 
   const desdeElPrincipio = useCallback(() => {
     despachar({ tipo: "reiniciar", clave: vigente.current });
-    lanzar(async (signal) => despachar({ tipo: "pagina", pagina: await traer(signal), reemplazar: true }));
+    traido.current = { filas: 0, siguiente: null };
+    void lanzar(async (signal) => {
+      const pagina = await traer(signal);
+      traido.current = { filas: pagina.items.length, siguiente: pagina.siguiente };
+      despachar({ tipo: "pagina", pagina, reemplazar: true });
+    });
   }, [lanzar, traer]);
 
   useEffect(() => {
@@ -187,27 +227,61 @@ export function useListaBandeja(url: EstadoUrl) {
     return () => enCurso.current?.control.abort();
   }, [clave, desdeElPrincipio]);
 
-  /** Sin esqueleto ni saltos: trae tantas filas como había y las cambia de una vez. */
-  const recargar = useCallback(() => {
-    const { items, fase } = actual.current;
-    if (fase === "cargando" || fase === "error") return desdeElPrincipio();
-    lanzar(async (signal) => {
-      let pagina = await traer(signal);
-      const todas = [...pagina.items];
-      while (pagina.siguiente && todas.length < items.length) {
-        pagina = await traer(signal, pagina.siguiente);
-        todas.push(...pagina.items);
-      }
-      despachar({ tipo: "pagina", pagina: { ...pagina, items: todas }, reemplazar: true });
-    });
-  }, [lanzar, traer, desdeElPrincipio]);
+  /** Trae tantas filas como había y las cambia de una vez. */
+  const retraer = useCallback(
+    (quieta?: () => boolean) =>
+      lanzar(async (signal) => {
+        const { filas } = traido.current;
+        let pagina = await traer(signal);
+        const todas = [...pagina.items];
+        while (pagina.siguiente && todas.length < filas) {
+          pagina = await traer(signal, pagina.siguiente);
+          todas.push(...pagina.items);
+        }
+        traido.current = { filas: todas.length, siguiente: pagina.siguiente };
+        despachar({ tipo: "pagina", pagina: { ...pagina, items: todas }, reemplazar: true, quieta: quieta?.() });
+      }),
+    [lanzar, traer],
+  );
 
-  const cargarMas = useCallback(() => {
-    const { siguiente, fase } = actual.current;
-    if (!siguiente || fase !== "listo" || (enCurso.current && !enCurso.current.fin)) return;
+  /** Sin esqueleto ni saltos. */
+  const recargar = useCallback(() => {
+    const { fase } = actual.current;
+    if (fase === "cargando" || fase === "error") desdeElPrincipio();
+    else void retraer();
+  }, [desdeElPrincipio, retraer]);
+
+  /**
+   * La recarga del tiempo real: nadie la pidió, así que no corta lo que esté en curso ni vacía nada. `quieta` se pregunta al llegar
+   * la respuesta: si la persona está sobre la lista, las filas no cambian de lugar.
+   */
+  const ponerAlDia = useCallback(
+    async (quieta?: () => boolean) => {
+      const consulta = vigente.current;
+      for (let previo = ocupado(); previo; previo = ocupado()) await previo;
+      if (vigente.current === consulta) await retraer(quieta);
+    },
+    [retraer],
+  );
+
+  const esperandoMas = useRef(false);
+  const seguir = useCallback(async () => {
+    if (!actual.current.siguiente || actual.current.fase !== "listo" || esperandoMas.current) return;
+    // Con una recarga silenciosa en curso, se sigue desde donde termine.
+    const consulta = vigente.current;
+    esperandoMas.current = true;
+    for (let previo = ocupado(); previo; previo = ocupado()) await previo;
+    esperandoMas.current = false;
+    if (vigente.current !== consulta) return;
+    const { siguiente, filas } = traido.current;
+    if (!siguiente) return;
     despachar({ tipo: "pidiendoMas" });
-    lanzar(
-      async (signal) => despachar({ tipo: "pagina", pagina: await traer(signal, siguiente) }),
+    await lanzar(
+      async (signal) => {
+        const pagina = await traer(signal, siguiente);
+        traido.current = { filas: filas + pagina.items.length, siguiente: pagina.siguiente };
+        despachar({ tipo: "pagina", pagina });
+      },
       (error) => {
         const vencido = error instanceof ErrorBandeja && error.codigo === "CURSOR_INVALIDO";
         // Con filas marcadas se rehace sin vaciar la lista.
@@ -216,24 +290,29 @@ export function useListaBandeja(url: EstadoUrl) {
       },
     );
   }, [lanzar, traer, desdeElPrincipio, recargar]);
+  const cargarMas = useCallback(() => void seguir(), [seguir]);
 
   // Entre que cambia la URL y corre el efecto, lo cargado es de otra consulta: no se muestra.
-  return { estado: estado.clave === clave ? estado : LISTA_VACIA, despachar, cargarMas, recargar };
+  return { estado: estado.clave === clave ? estado : LISTA_VACIA, despachar, cargarMas, recargar, ponerAlDia };
 }
 
-export function useContadores(): { contadores: ContadoresBandeja | null; recargar(): void } {
+export function useContadores(): { contadores: ContadoresBandeja | null; recargar(): Promise<void> } {
   const [contadores, setContadores] = useState<ContadoresBandeja | null>(null);
-  const [vez, setVez] = useState(0);
-  useEffect(() => {
+  const enCurso = useRef<AbortController | null>(null);
+  const recargar = useCallback((): Promise<void> => {
+    enCurso.current?.abort();
     const control = new AbortController();
-    pedir<ContadoresBandeja>("contadores", { signal: control.signal }).then(
-      (c) => !control.signal.aborted && setContadores(c),
+    enCurso.current = control;
+    return pedir<ContadoresBandeja>("contadores", { signal: control.signal }).then(
+      (c) => void (!control.signal.aborted && setContadores(c)),
       // Sin contadores nuevos quedan los últimos; la sesión vencida la dice la lista.
       () => undefined,
     );
-    return () => control.abort();
-  }, [vez]);
-  const recargar = useCallback(() => setVez((v) => v + 1), []);
+  }, []);
+  useEffect(() => {
+    void recargar();
+    return () => enCurso.current?.abort();
+  }, [recargar]);
   return { contadores, recargar };
 }
 

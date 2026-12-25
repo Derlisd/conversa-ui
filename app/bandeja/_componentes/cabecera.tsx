@@ -1,0 +1,130 @@
+"use client";
+
+import { Bell, BellOff, BellRing, LayoutDashboard, LogOut } from "lucide-react";
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { salir } from "@/app/entrar/acciones";
+import { Button, cn, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui";
+import { activarAvisos, cambiarPreferencia, prepararSonido, usePreferencias } from "@/lib/bandeja/avisos";
+import { pedir } from "@/lib/bandeja/cliente";
+import { mensajeDeError } from "@/lib/bandeja/errores";
+import type { EstadoPresencia } from "@/lib/bandeja/tipos";
+import type { Contexto } from "./aplicacion";
+
+const esEstado = (v: unknown): v is EstadoPresencia => v === "DISPONIBLE" || v === "AUSENTE";
+
+/** Mi «Disponible» o «Ausente»: decide si me llegan conversaciones nuevas. Cambia al tocarlo y vuelve atrás si la API no lo guardó. */
+function MiPresencia() {
+  const [estado, setEstado] = useState<EstadoPresencia | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const guardando = useRef(false);
+
+  useEffect(() => {
+    const control = new AbortController();
+    pedir<{ estado: EstadoPresencia }>("presencia", { signal: control.signal }).then(
+      (r) => !control.signal.aborted && esEstado(r?.estado) && setEstado((e) => e ?? r.estado),
+      () => undefined,
+    );
+    return () => control.abort();
+  }, []);
+
+  async function cambiar() {
+    if (!estado || guardando.current) return;
+    const nuevo = estado === "DISPONIBLE" ? "AUSENTE" : "DISPONIBLE";
+    guardando.current = true;
+    setEstado(nuevo);
+    setError(null);
+    try {
+      await pedir("presencia", { metodo: "PUT", cuerpo: { estado: nuevo } });
+    } catch (e) {
+      setEstado(estado);
+      setError(mensajeDeError(e));
+    } finally {
+      guardando.current = false;
+    }
+  }
+
+  // Sin saber cómo estoy no se ofrece cambiarlo a ciegas.
+  if (!estado) return null;
+  const disponible = estado === "DISPONIBLE";
+  return (
+    <div className="relative">
+      <Button type="button" variant="outline" size="sm" role="switch" aria-checked={disponible} aria-label="Disponible" onClick={() => void cambiar()}>
+        <span aria-hidden className={cn("size-2 rounded-full", disponible ? "bg-ok" : "bg-muted-foreground/50")} />
+        {disponible ? "Disponible" : "Ausente"}
+      </Button>
+      {error && (
+        <p role="alert" className="absolute top-full right-0 z-20 mt-1 w-56 rounded-lg bg-bad-soft px-2.5 py-1.5 text-xs text-bad-ink shadow-md">
+          No se guardó. {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function BotonAvisos() {
+  const { activos, sonido } = usePreferencias();
+  if (!activos) {
+    return (
+      <Button type="button" variant="ghost" size="sm" aria-label="Activar avisos" onClick={() => void activarAvisos()}>
+        <Bell aria-hidden />
+        <span className="hidden @5xl:inline">Activar avisos</span>
+      </Button>
+    );
+  }
+  const bloqueadas = typeof Notification === "undefined" || Notification.permission !== "granted";
+  return (
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger asChild>
+        <Button type="button" variant="ghost" size="icon-sm" aria-label="Avisos">
+          {sonido ? <BellRing aria-hidden /> : <BellOff aria-hidden />}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="max-w-64">
+        <DropdownMenuCheckboxItem
+          checked={sonido}
+          onCheckedChange={(v) => {
+            prepararSonido();
+            cambiarPreferencia({ sonido: v === true });
+          }}
+        >
+          Sonido
+        </DropdownMenuCheckboxItem>
+        <DropdownMenuCheckboxItem checked onCheckedChange={() => cambiarPreferencia({ activos: false })}>
+          Avisarme si me asignan o me mencionan
+        </DropdownMenuCheckboxItem>
+        {bloqueadas && <p className="px-2 py-1.5 text-xs text-muted-foreground">Este navegador no muestra las notificaciones: permitilas para este sitio en su configuración. Mientras tanto, solo suena.</p>}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+export function Cabecera({ contexto: { rol, soloLectura } }: { contexto: Contexto }) {
+  return (
+    <>
+      <h1 className="font-display text-base font-bold">Bandeja</h1>
+      <div className="ml-auto flex items-center gap-1.5">
+        {!soloLectura && (
+          <>
+            <MiPresencia />
+            <BotonAvisos />
+          </>
+        )}
+        {rol === "ADMIN" && (
+          <Button asChild variant="ghost" size="sm">
+            <Link href="/mi-empresa" aria-label="Panel">
+              <LayoutDashboard aria-hidden />
+              <span className="hidden @3xl:inline">Panel</span>
+            </Link>
+          </Button>
+        )}
+        <form action={salir}>
+          <Button type="submit" variant="ghost" size="sm" aria-label="Salir">
+            <LogOut aria-hidden />
+            <span className="hidden @3xl:inline">Salir</span>
+          </Button>
+        </form>
+      </div>
+    </>
+  );
+}

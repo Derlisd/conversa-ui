@@ -17,6 +17,7 @@ import {
 import { pedir } from "@/lib/bandeja/cliente";
 import { ErrorBandeja, mensajeDeError } from "@/lib/bandeja/errores";
 import { tiempoRelativo, type useListaBandeja } from "@/lib/bandeja/lista";
+import type { TiempoReal } from "@/lib/bandeja/tiempo-real";
 import type { FilaBandeja, OrdenLista, Pestania } from "@/lib/bandeja/tipos";
 import type { EstadoUrl } from "@/lib/bandeja/url";
 import { AvisoSesion } from "./aviso-sesion";
@@ -108,6 +109,8 @@ type Props = {
   url: EstadoUrl;
   lista: ReturnType<typeof useListaBandeja>;
   soloLectura: boolean;
+  /** Mientras el cursor está sobre las filas, lo que llega en vivo no las cambia de lugar. */
+  quietud?: TiempoReal["quietud"];
   onBuscar(q: string): void;
   onOrdenar(orden: OrdenLista): void;
   onLimpiar(): void;
@@ -124,7 +127,7 @@ type Props = {
   onHecho(): void;
 };
 
-export function Lista({ url, lista, soloLectura, onBuscar, onOrdenar, onLimpiar, onAbrir, onTomada, titulo, acciones, children, onHecho }: Props) {
+export function Lista({ url, lista, quietud, soloLectura, onBuscar, onOrdenar, onLimpiar, onAbrir, onTomada, titulo, acciones, children, onHecho }: Props) {
   const { estado, despachar, cargarMas, recargar } = lista;
   const { items, fase } = estado;
   const ahora = useAhora(items);
@@ -335,8 +338,17 @@ export function Lista({ url, lista, soloLectura, onBuscar, onOrdenar, onLimpiar,
       )}
       {estado.parcial && fase !== "cargando" && <p className="bg-info-soft px-3 py-2 text-xs font-medium text-info-ink">La búsqueda es muy amplia: afinala</p>}
       {/* La `key` vuelve arriba al cambiar de consulta; recargar la misma no mueve el scroll. */}
-      <div key={estado.clave} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-        {cuerpo()}
+      <div className="relative flex min-h-0 flex-1 flex-col" {...quietud}>
+        {/* Por encima y sin ocupar lugar: aparecer no mueve las filas. */}
+        {estado.enEspera && (
+          <Button type="button" size="sm" className="absolute top-2 left-1/2 z-10 -translate-x-1/2 rounded-full shadow-md" onClick={() => despachar({ tipo: "acomodar" })}>
+            <ArrowUpDown aria-hidden />
+            Hay cambios: actualizar
+          </Button>
+        )}
+        <div key={estado.clave} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          {cuerpo()}
+        </div>
       </div>
       {!soloLectura && <BarraMasiva lista={lista} onHecho={onHecho} onSoltar={() => setEligiendo(false)} />}
     </>

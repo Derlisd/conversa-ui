@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { avisarSenal, pedir } from "./cliente";
+import { pedir } from "./cliente";
+import { avisarSenal } from "./presencia";
 import { ErrorBandeja, mensajeDeError } from "./errores";
 
 const fetchFalso = vi.fn();

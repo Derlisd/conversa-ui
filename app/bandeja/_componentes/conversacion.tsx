@@ -1,22 +1,25 @@
 "use client";
 
-import { MessageSquareOff } from "lucide-react";
 import { useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
 import { flushSync } from "react-dom";
-import { Avatar, EmptyState } from "@/components/ui";
+import { Avatar } from "@/components/ui";
 import { escucharEnvios, itemDeEnvio } from "@/lib/bandeja/envio";
 import { ErrorBandeja } from "@/lib/bandeja/errores";
 import { useConversacion } from "@/lib/bandeja/hilo";
 import type { Nombres } from "@/lib/bandeja/nombres";
 import { usePlantillas } from "@/lib/bandeja/plantillas";
+import { useSenalEscribiendo, useSenalViendo } from "@/lib/bandeja/presencia";
 import { useEntrada, ventanaVigente } from "@/lib/bandeja/redactor";
+import type { ConversacionViva } from "@/lib/bandeja/tiempo-real";
 import type { DetalleConversacion } from "@/lib/bandeja/tipos";
 import type { Contexto } from "./aplicacion";
 import { Hilo } from "./hilo";
+import { PresenciaEnHilo } from "./presencia";
 import { Redactor, type RefRedactor } from "./redactor";
+import { SinAcceso } from "./sin-acceso";
 
 /** Lo que piden los atajos y el tiempo real de la conversación abierta. */
-export type RefConversacion = RefRedactor & { refrescar(): void; releer(mensajeId: string): void };
+export type RefConversacion = RefRedactor & ConversacionViva;
 
 type Props = {
   id: string;
@@ -45,13 +48,13 @@ function quienAtiende(d: DetalleConversacion, yo: string) {
 export function Conversacion({ id, nombre, contexto, nombres, onCambio, onLeida, onNoDisponible, onModo, onVolver, ref }: Props) {
   const { yo } = contexto;
   const conversacion = useConversacion(id);
-  const { detalle, noDisponible, codigo, agregar, refrescar, releer } = conversacion;
+  const { detalle, noDisponible, codigo, agregar, refrescar, releer, ocultar } = conversacion;
   const [vistoHasta, setVistoHasta] = useState<string | null>(null);
   const redactor = useRef<RefRedactor>(null);
   useImperativeHandle(
     ref,
-    () => ({ refrescar, releer, enfocar: (modo) => redactor.current?.enfocar(modo), insertar: (texto) => redactor.current?.insertar(texto) }),
-    [refrescar, releer],
+    () => ({ refrescar, releer, ocultar, enfocar: (modo) => redactor.current?.enfocar(modo), insertar: (texto) => redactor.current?.insertar(texto) }),
+    [refrescar, releer, ocultar],
   );
 
   const capacidades = detalle?.canal.capacidades;
@@ -59,6 +62,8 @@ export function Conversacion({ id, nombre, contexto, nombres, onCambio, onLeida,
 
   const llave = `${yo}:${id}`;
   const { envio } = useEntrada(llave);
+  useSenalViendo(id, Boolean(detalle) && !contexto.soloLectura);
+  useSenalEscribiendo(id, llave, Boolean(detalle?.permisos.puede_responder && detalle.permisos.puede_escribir) && !contexto.soloLectura);
   const pendiente = useMemo(() => {
     if (!envio) return null;
     const estado = envio.fase === "fallo" ? "FALLIDO" : "ENCOLADO";
@@ -87,17 +92,7 @@ export function Conversacion({ id, nombre, contexto, nombres, onCambio, onLeida,
     if (codigo === "BANDEJA_SOLO_ADMIN" || codigo === "BANDEJA_EN_MODO_CHATWOOT") avisos.current.onModo();
   }, [codigo]);
 
-  if (noDisponible) {
-    return (
-      <EmptyState
-        icono={<MessageSquareOff aria-hidden className="size-5" />}
-        titulo="Ya no tenés acceso a esta conversación"
-        descripcion="Puede que la hayan asignado a otra persona."
-        accion={{ etiqueta: "Volver a la lista", onClick: onVolver }}
-        className="my-auto"
-      />
-    );
-  }
+  if (noDisponible) return <SinAcceso llave={llave} onVolver={onVolver} />;
 
   const titulo = detalle ? detalle.contacto.nombre?.trim() || detalle.contacto.telefono_e164 || "Sin nombre" : (nombre ?? "Conversación");
   return (
@@ -110,6 +105,7 @@ export function Conversacion({ id, nombre, contexto, nombres, onCambio, onLeida,
         </div>
       </div>
       <Hilo conversacion={conversacion} yo={yo} nombres={nombres} pendiente={pendiente} onVisto={(f) => setVistoHasta((v) => (v && Date.parse(v) >= Date.parse(f) ? v : f))} onLeida={() => onLeida(id)} onCambio={onCambio} />
+      {!contexto.soloLectura && <PresenciaEnHilo id={id} />}
       {detalle && !contexto.soloLectura && <Redactor key={llave} llave={llave} yo={yo} detalle={detalle} ventana={ventanaVigente(plantillas.ventana, detalle.ventana)} plantillas={plantillas} vistoHasta={vistoHasta} onEnviado={onCambio} ref={redactor} />}
     </div>
   );

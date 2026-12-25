@@ -1,17 +1,19 @@
 "use client";
 
-import { LayoutDashboard, LogOut, MessagesSquare } from "lucide-react";
-import Link from "next/link";
+import { MessagesSquare } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { salir } from "@/app/entrar/acciones";
-import { Button, EmptyState } from "@/components/ui";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { EmptyState } from "@/components/ui";
 import { useContadores, useListaBandeja } from "@/lib/bandeja/lista";
 import { crearNombres } from "@/lib/bandeja/nombres";
+import { ContextoPresencia, crearPresencia } from "@/lib/bandeja/presencia";
 import { useAvisoAlSalir } from "@/lib/bandeja/redactor";
+import { useTiempoReal } from "@/lib/bandeja/tiempo-real";
 import type { FiltrosBandeja, OrdenLista, Pestania, RolUsuario, Vista } from "@/lib/bandeja/tipos";
 import { escribirUrl, leerUrl, type EstadoUrl } from "@/lib/bandeja/url";
-import { Conversacion } from "./conversacion";
+import { Cabecera } from "./cabecera";
+import { AvisoConexion } from "./conexion";
+import { Conversacion, type RefConversacion } from "./conversacion";
 import { nombreDeContacto } from "./fila";
 import { FiltrosActivos, PanelFiltros, useNombres } from "./filtros";
 import { Lista } from "./lista";
@@ -160,6 +162,21 @@ export function AplicacionBandeja({ contexto }: { contexto: Contexto }) {
   const trasCambio = useCallback(() => actuales.current.alCambiar(), []);
   const trasLeer = useCallback((id: string) => actuales.current.alLeer(id), []);
 
+  const conversacion = useRef<RefConversacion>(null);
+  const [presencia] = useState(() => crearPresencia(contexto.yo));
+  const compartido = useMemo(() => (contexto.soloLectura ? null : { presencia, nombres: nombresHilo }), [contexto.soloLectura, presencia, nombresHilo]);
+  const vivo = useTiempoReal({
+    ...contexto,
+    abierta: url.conversacion,
+    lista,
+    noLeidas: contadores?.no_leidas_mias ?? 0,
+    recargarContadores,
+    conversacion,
+    presencia,
+    onAbrir: abrir,
+    onSinAcceso: () => router.refresh(),
+  });
+
   const vistas = useVistas();
   const vista = vistas.vistas?.find((v) => v.id === url.vista);
   // Lo mismo que aplica la API: los filtros de la vista más los de la URL, que ganan.
@@ -175,72 +192,61 @@ export function AplicacionBandeja({ contexto }: { contexto: Contexto }) {
   const fila = estado.items.find((f) => f.id === url.conversacion);
 
   return (
-    <MarcoBandeja
-      vistaElegida={url.vista}
-      abierta={url.conversacion !== null}
-      onVolver={volver}
-      cabecera={
-        <>
-          <h1 className="font-display text-base font-bold">Bandeja</h1>
-          <div className="ml-auto flex items-center gap-1.5">
-            {contexto.rol === "ADMIN" && (
-              <Button asChild variant="ghost" size="sm">
-                <Link href="/mi-empresa">
-                  <LayoutDashboard aria-hidden />
-                  Panel
-                </Link>
-              </Button>
-            )}
-            <form action={salir}>
-              <Button type="submit" variant="ghost" size="sm">
-                <LogOut aria-hidden />
-                Salir
-              </Button>
-            </form>
-          </div>
-        </>
-      }
-      aviso={contexto.soloLectura && <p className="shrink-0 bg-info-soft px-4 py-2 text-sm font-medium text-info-ink">Solo lectura: las conversaciones se atienden en otra herramienta</p>}
-      navegacion={
-        <NavegacionBandeja pestania={url.pestania} contadores={contadores} onElegir={alElegirPestania}>
-          <VistasGuardadas url={url} filtros={filtros} nombres={nombres} rol={contexto.rol} estado={vistas} onElegir={alElegirVista} />
-        </NavegacionBandeja>
-      }
-      lista={
-        <Lista
-          url={url}
-          lista={lista}
-          soloLectura={contexto.soloLectura}
-          onBuscar={buscar}
-          onOrdenar={ordenar}
-          onLimpiar={limpiar}
-          onAbrir={abrir}
-          onTomada={alTomar}
-          onHecho={recargarContadores}
-          titulo={vista?.nombre}
-          acciones={<PanelFiltros filtros={filtros} nombres={nombres} onCambio={alFiltrar} onLimpiar={limpiar} />}
-        >
-          <FiltrosActivos filtros={filtros} nombres={nombres} onCambio={alFiltrar} vista={vista?.nombre} onSoltarVista={() => elegirVista(null)} onLimpiar={limpiar} />
-        </Lista>
-      }
-      hilo={
-        url.conversacion ? (
-          <Conversacion
-            key={url.conversacion}
-            id={url.conversacion}
-            nombre={fila && nombreDeContacto(fila.contacto)}
-            contexto={contexto}
-            nombres={nombresHilo}
-            onCambio={trasCambio}
-            onLeida={trasLeer}
-            onNoDisponible={(id) => despachar({ tipo: "quitar", id })}
-            onModo={() => router.refresh()}
-            onVolver={volver}
-          />
-        ) : (
-          <EmptyState icono={<MessagesSquare aria-hidden className="size-5" />} titulo="Elegí una conversación" descripcion="Se abre acá, sin perder tu lugar en la lista." className="my-auto" />
-        )
-      }
-    />
+    <ContextoPresencia value={compartido}>
+      <MarcoBandeja
+        vistaElegida={url.vista}
+        abierta={url.conversacion !== null}
+        onVolver={volver}
+        cabecera={<Cabecera contexto={contexto} />}
+        aviso={
+          <>
+            <AvisoConexion estado={vivo.estado} sesionAvisada={Boolean(estado.sesionVencida)} onReconectar={vivo.reconectar} />
+            {contexto.soloLectura && <p className="shrink-0 bg-info-soft px-4 py-2 text-sm font-medium text-info-ink">Solo lectura: las conversaciones se atienden en otra herramienta</p>}
+          </>
+        }
+        navegacion={
+          <NavegacionBandeja pestania={url.pestania} contadores={contadores} onElegir={alElegirPestania}>
+            <VistasGuardadas url={url} filtros={filtros} nombres={nombres} rol={contexto.rol} estado={vistas} onElegir={alElegirVista} />
+          </NavegacionBandeja>
+        }
+        lista={
+          <Lista
+            url={url}
+            lista={lista}
+            quietud={vivo.quietud}
+            soloLectura={contexto.soloLectura}
+            onBuscar={buscar}
+            onOrdenar={ordenar}
+            onLimpiar={limpiar}
+            onAbrir={abrir}
+            onTomada={alTomar}
+            onHecho={recargarContadores}
+            titulo={vista?.nombre}
+            acciones={<PanelFiltros filtros={filtros} nombres={nombres} onCambio={alFiltrar} onLimpiar={limpiar} />}
+          >
+            <FiltrosActivos filtros={filtros} nombres={nombres} onCambio={alFiltrar} vista={vista?.nombre} onSoltarVista={() => elegirVista(null)} onLimpiar={limpiar} />
+          </Lista>
+        }
+        hilo={
+          url.conversacion ? (
+            <Conversacion
+              key={url.conversacion}
+              ref={conversacion}
+              id={url.conversacion}
+              nombre={fila && nombreDeContacto(fila.contacto)}
+              contexto={contexto}
+              nombres={nombresHilo}
+              onCambio={trasCambio}
+              onLeida={trasLeer}
+              onNoDisponible={(id) => despachar({ tipo: "quitar", id })}
+              onModo={() => router.refresh()}
+              onVolver={volver}
+            />
+          ) : (
+            <EmptyState icono={<MessagesSquare aria-hidden className="size-5" />} titulo="Elegí una conversación" descripcion="Se abre acá, sin perder tu lugar en la lista." className="my-auto" />
+          )
+        }
+      />
+    </ContextoPresencia>
   );
 }
