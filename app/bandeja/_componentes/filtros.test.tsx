@@ -33,7 +33,7 @@ beforeEach(() => {
   mocks.pedir.mockReset().mockImplementation(async (ruta: string, o: { consulta?: URLSearchParams } = {}) => catalogo[ruta](o.consulta ?? new URLSearchParams()));
 });
 
-const app = () => render(<AplicacionBandeja contexto={{ yo: "yo", rol: "ADMIN", soloLectura: false }} />);
+const app = () => render(<AplicacionBandeja persona="empresa:yo" contexto={{ yo: "yo", rol: "ADMIN", soloLectura: false }} />);
 const params = () => new URLSearchParams(window.location.search);
 const consultaDeLista = () => mocks.pedir.mock.calls.filter(([r]) => r === "conversaciones").at(-1)![1].consulta as URLSearchParams;
 const consultasDe = (ruta: string) => mocks.pedir.mock.calls.filter(([r]) => r === ruta).map(([, o]) => o?.consulta as URLSearchParams);

@@ -139,7 +139,7 @@ function avisoDe(error: unknown): Aviso {
   if (e?.codigo === "CLAVE_ANULADA") return { texto: "Tu envío anterior no salió. Podés volver a mandarlo.", reintentar: true };
   if (e?.codigo === "CLAVE_REPETIDA") return { texto: "No salió. Revisalo y volvé a enviarlo." };
   if (e?.codigo === "CAMBIO_CONCURRENTE") return { texto: e.extra.asignado_nombre ? `Ahora la atiende ${e.extra.asignado_nombre}. Tu texto no salió.` : "La conversación cambió mientras escribías. Tu texto no salió." };
-  return { texto: mensajeDeError(error), reintentar: e?.status === 429 || (e?.status ?? 0) >= 500 };
+  return { texto: mensajeDeError(error), reintentar: e?.status === 429 };
 }
 
 /** Una conexión colgada no puede dejar la conversación en «Enviando…» para siempre. Un archivo tarda más en subir. */
@@ -149,10 +149,13 @@ async function mandar(e: Envio, confirmar = false): Promise<void> {
   const { llave } = e;
   anotarDuda(dudaDe(e));
   cambiarEntrada(llave, { envio: { ...e, fase: "enviando", otro: undefined, motivo: undefined }, aviso: null, validacion: null });
+  // Si se salió de la bandeja con el pedido en el aire, lo que conteste ya no es de esta pantalla.
+  const sigue = () => leerEntrada(llave).envio?.clave === e.clave;
   let r: MensajeEnviado | NotaHilo;
   try {
     r = await pedirEnvio(e, confirmar);
   } catch (error) {
+    if (!sigue()) return;
     const { codigo, extra } = error instanceof ErrorBandeja ? error : { codigo: null, extra: {} };
     if (esIncierto(error)) {
       dejarEnDuda(e);
@@ -166,6 +169,7 @@ async function mandar(e: Envio, confirmar = false): Promise<void> {
     contar(llave, { tipo: "fallo", error });
     return;
   }
+  if (!sigue()) return;
   terminar(e, "clase" in r ? r : itemDeEnvio(e, { id: r.id, estado: r.estado, fecha: r.fecha }));
 }
 
@@ -186,7 +190,7 @@ function terminar(e: Envio, item: MensajeHilo | NotaHilo, aviso: Aviso | null = 
   e.onEnviado(item.clase === "nota" ? null : { id: item.id, estado: item.estado, fecha: item.fecha, autor_usuario_id: e.yo });
 }
 
-const dudaDe = (e: Envio): Duda => ({ yo: e.yo, conversacionId: e.conversacionId, clave: e.clave, clase: e.contenido.clase === "nota" ? "nota" : "mensaje" });
+const dudaDe = (e: Envio): Duda => ({ conversacionId: e.conversacionId, clave: e.clave, clase: e.contenido.clase === "nota" ? "nota" : "mensaje" });
 
 function dejarEnDuda(e: Envio) {
   const { llave } = e;
@@ -211,7 +215,7 @@ function dejarEnDuda(e: Envio) {
 
 /** Al abrir la bandeja: lo que quedó en duda antes de recargar la página. El texto no se guardó; saber qué pasó, sí se puede. */
 export function recuperarEnvios(yo: string, onEnviado: Envio["onEnviado"]): void {
-  for (const { conversacionId, clave, clase, mensajeId } of dudasGuardadas(yo)) {
+  for (const { conversacionId, clave, clase, mensajeId } of dudasGuardadas()) {
     const llave = `${yo}:${conversacionId}`;
     const { envio, reintentos } = leerEntrada(llave);
     // No hubo recarga: sigue en memoria.

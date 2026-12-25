@@ -32,7 +32,7 @@ const api = (ajustes: unknown, contadores: unknown = {}) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.leerSesion.mockResolvedValue({ usuarioId: "u1" });
+  mocks.leerSesion.mockResolvedValue({ usuarioId: "u1", tenantId: "e1" });
 });
 
 describe("la página de /bandeja", () => {
@@ -48,6 +48,17 @@ describe("la página de /bandeja", () => {
   ])("ajustes 200 es ADMIN; con modo %s, soloLectura %s", async (modo, soloLectura) => {
     api({ modo });
     expect(await contexto()).toEqual({ yo: "u1", rol: "ADMIN", soloLectura });
+  });
+
+  it("la pantalla es de la persona en esa empresa: con otra empresa empieza de nuevo", async () => {
+    api({ modo: "CONECTA" });
+    const una = await Bandeja();
+    mocks.leerSesion.mockResolvedValue({ usuarioId: "u1", tenantId: "e2" });
+    const otra = await Bandeja();
+    expect([una, otra].map((e) => [e.key, e.props.persona])).toEqual([
+      ["e1:u1", "e1:u1"],
+      ["e2:u1", "e2:u1"],
+    ]);
   });
 
   it("ajustes 403 y contadores 200 es AGENTE", async () => {

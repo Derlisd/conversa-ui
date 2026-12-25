@@ -49,7 +49,7 @@ beforeEach(() => {
   });
 });
 
-const app = (rol: RolUsuario = "ADMIN") => render(<AplicacionBandeja contexto={{ yo: "yo", rol, soloLectura: false }} />);
+const app = (rol: RolUsuario = "ADMIN") => render(<AplicacionBandeja persona="empresa:yo" contexto={{ yo: "yo", rol, soloLectura: false }} />);
 const params = () => new URLSearchParams(window.location.search);
 const consultaDeLista = () => mocks.pedir.mock.calls.filter(([r]) => r === "conversaciones").at(-1)![1].consulta as URLSearchParams;
 const boton = (nombre: RegExp | string) => screen.getByRole("button", { name: nombre });

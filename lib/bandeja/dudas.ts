@@ -4,10 +4,10 @@
  */
 import { pedir } from "./cliente";
 import { ErrorBandeja } from "./errores";
+import { personaActual } from "./persona";
 import type { MensajeEnviado } from "./tipos";
 
 export type Duda = {
-  yo: string;
   conversacionId: string;
   clave: string;
   clase: "mensaje" | "nota" | "reintento";
@@ -17,6 +17,8 @@ export type Duda = {
 
 /** Lo que quedó registrado. Una nota no tiene estado: no se le entrega a nadie. */
 export type Comprobado = Omit<MensajeEnviado, "estado"> & { estado: MensajeEnviado["estado"] | null };
+/** Con la persona (y la empresa) que lo mandó. */
+type Guardada = Duda & { persona: string | null };
 type Respuesta = { estado: "REGISTRADO"; mensaje: Comprobado } | { estado: "EN_CURSO" } | { estado: "ANULADO" };
 
 type Atento = {
@@ -27,9 +29,9 @@ type Atento = {
 };
 
 const GUARDADAS = "bandeja:en-duda";
-const esDuda = (d: Partial<Duda> | null) => Boolean(d && [d.yo, d.conversacionId, d.clave, d.clase].every((v) => typeof v === "string"));
+const esDuda = (d: Partial<Guardada> | null) => Boolean(d && [d.conversacionId, d.clave, d.clase].every((v) => typeof v === "string"));
 
-function leer(): Duda[] {
+function leer(): Guardada[] {
   try {
     const v: unknown = JSON.parse(sessionStorage.getItem(GUARDADAS) ?? "[]");
     return Array.isArray(v) ? v.filter(esDuda) : [];
@@ -37,7 +39,7 @@ function leer(): Duda[] {
     return [];
   }
 }
-function guardar(dudas: Duda[]) {
+function guardar(dudas: Guardada[]) {
   try {
     if (dudas.length) sessionStorage.setItem(GUARDADAS, JSON.stringify(dudas));
     else sessionStorage.removeItem(GUARDADAS);
@@ -47,7 +49,7 @@ function guardar(dudas: Duda[]) {
 }
 
 /** Antes de mandar: si la página se recarga con el pedido en el aire, también queda en duda. */
-export const anotarDuda = (d: Duda): void => guardar([...leer().filter((x) => x.clave !== d.clave), d]);
+export const anotarDuda = (d: Duda): void => guardar([...leer().filter((x) => x.clave !== d.clave), { ...d, persona: personaActual() }]);
 
 /** Ya se sabe qué pasó (o no importa más). */
 export function soltarDuda(clave: string): void {
@@ -56,9 +58,9 @@ export function soltarDuda(clave: string): void {
   guardar(leer().filter((d) => d.clave !== clave));
 }
 
-/** Las que quedaron de esta persona. Las de otra que usó la pestaña se olvidan. */
-export function dudasGuardadas(yo: string): Duda[] {
-  const mias = leer().filter((d) => d.yo === yo);
+/** Las que quedaron de esta persona en esta empresa. Las demás que haya en la pestaña se olvidan. */
+export function dudasGuardadas(): Duda[] {
+  const mias = leer().filter((d) => d.persona === personaActual());
   guardar(mias);
   return mias;
 }
@@ -124,8 +126,8 @@ async function preguntar(e: Espera): Promise<void> {
   e.atento.onSigue(error);
 }
 
-/** Sin respuesta (o con un error que no es una decisión de la API) no se sabe si llegó a hacerlo. */
-export const esIncierto = (e: unknown): boolean => !(e instanceof ErrorBandeja) || e.status === 0 || (e.status >= 500 && !e.codigo);
+/** Solo un 4xx es una decisión de la API. Sin respuesta o con un 5xx, aunque traiga código, no se sabe si llegó a hacerlo. */
+export const esIncierto = (e: unknown): boolean => !(e instanceof ErrorBandeja) || e.status < 400 || e.status >= 500;
 
 /** La API no conoce ese envío (o no conoce la consulta): seguir preguntando puede no aclararlo nunca. */
 export const noLoConoce = (e: unknown): boolean => e instanceof ErrorBandeja && (e.status === 404 || e.status === 400);

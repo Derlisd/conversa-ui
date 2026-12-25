@@ -82,7 +82,7 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 const ADMIN: Contexto = { yo: "yo", rol: "ADMIN", soloLectura: false };
-const app = (contexto: Partial<Contexto> = {}) => render(<AplicacionBandeja contexto={{ ...ADMIN, ...contexto }} />);
+const app = (contexto: Partial<Contexto> = {}) => render(<AplicacionBandeja persona="empresa:yo" contexto={{ ...ADMIN, ...contexto }} />);
 const filas = () => within(screen.getByRole("list", { name: "Conversaciones" })).getAllByRole("listitem");
 const lasListas = () => mocks.pedir.mock.calls.filter(([r]) => r === "conversaciones").map(([, o]) => o.consulta as URLSearchParams);
 const boton = (nombre: RegExp | string) => screen.getByRole("button", { name: nombre });
@@ -534,7 +534,7 @@ describe("menores de la revisión", () => {
     const r = app();
     await waitFor(() => expect(filas()).toHaveLength(2));
     const antes = lasListas().length;
-    r.rerender(<AplicacionBandeja contexto={{ ...ADMIN, soloLectura: true }} />);
+    r.rerender(<AplicacionBandeja persona="empresa:yo" contexto={{ ...ADMIN, soloLectura: true }} />);
     await waitFor(() => expect(lasListas().length).toBeGreaterThan(antes));
   });
 

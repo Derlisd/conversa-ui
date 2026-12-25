@@ -42,7 +42,7 @@ beforeEach(() => {
   });
 });
 
-const app = (soloLectura = false) => render(<AplicacionBandeja contexto={{ yo: "yo", rol: "AGENTE", soloLectura }} />);
+const app = (soloLectura = false) => render(<AplicacionBandeja persona="empresa:yo" contexto={{ yo: "yo", rol: "AGENTE", soloLectura }} />);
 const boton = (nombre: RegExp | string) => screen.getByRole("button", { name: nombre });
 const casilla = (nombre: string) => screen.getByRole("checkbox", { name: `Seleccionar la conversación de ${nombre}` });
 const marcar = (...nombres: string[]) => nombres.forEach((n) => fireEvent.click(casilla(n)));

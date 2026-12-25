@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const sesion = vi.hoisted(() => ({ viva: true }));
 vi.mock("@/lib/sesion", () => ({
-  leerSesion: async () => (sesion.viva ? { usuarioId: "u" } : null),
+  leerSesion: async () => (sesion.viva ? { usuarioId: "u", tenantId: "e" } : null),
   adjuntarCredencial: async (h: Headers) => {
     if (sesion.viva) h.set("Authorization", "Bearer TOKEN-SECRETO");
     return sesion.viva;
@@ -54,11 +54,20 @@ describe("/bandeja/api/datos", () => {
     expect(fetchFalso).not.toHaveBeenCalled();
   });
 
-  it("si en otra pestaña entró otra persona, la pantalla de la anterior no lee ni escribe con esa sesión", async () => {
-    expect((await pedido("GET", "contadores", { headers: { "X-Bandeja-Persona": "otra" } })).status).toBe(401);
-    expect((await pedido("POST", `conversaciones/${ID}/mensajes`, { body: "{}", headers: { "X-Bandeja-Persona": "otra" } })).status).toBe(401);
+  it("si en otra pestaña entró otra persona, o la misma con otra empresa, la pantalla de la anterior no lee ni escribe con esa sesión", async () => {
+    for (const persona of ["e:otra", "otra:u", "u"]) {
+      const headers = { "X-Bandeja-Persona": persona };
+      for (const r of [
+        await pedido("GET", "contadores", { headers }),
+        await pedido("POST", `conversaciones/${ID}/mensajes`, { body: "{}", headers }),
+        await pedido("PUT", "presencia", { body: "{}", headers }),
+        await pedido("POST", "vistas", { body: "{}", headers }),
+      ]) {
+        expect([r.status, r.headers.get("x-bandeja-otra-persona")]).toEqual([401, "1"]);
+      }
+    }
     expect(fetchFalso).not.toHaveBeenCalled();
-    expect((await pedido("GET", "contadores", { headers: { "X-Bandeja-Persona": "u" } })).status).toBe(200);
+    expect((await pedido("GET", "contadores", { headers: { "X-Bandeja-Persona": "e:u" } })).status).toBe(200);
   });
 
   it("un error deja pasar cuánto hay que esperar para insistir", async () => {

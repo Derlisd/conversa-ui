@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { Cargando } from "@/componentes/cargando";
 import { AnunciarPersona, FormularioSalir } from "@/app/entrar/salir";
+import { personaDe } from "@/lib/bandeja/persona-servidor";
 import { leerSesion } from "@/lib/sesion";
 import { hayRecordatorios } from "@/lib/seguimiento-servidor";
 import { MarcoApp } from "@/components/shell/marco-app";
@@ -22,7 +23,7 @@ async function ExigirSesion({ children }: { children: React.ReactNode }) {
   if (!sesion) redirect("/entrar");
   return (
     <>
-      <AnunciarPersona yo={sesion.usuarioId} />
+      <AnunciarPersona persona={personaDe(sesion)} />
       {children}
     </>
   );

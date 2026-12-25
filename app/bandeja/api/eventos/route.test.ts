@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const sesion = vi.hoisted(() => ({ viva: true }));
 vi.mock("@/lib/sesion", () => ({
-  leerSesion: async () => (sesion.viva ? { usuarioId: "u" } : null),
+  leerSesion: async () => (sesion.viva ? { usuarioId: "u", tenantId: "e" } : null),
   adjuntarCredencial: async (h: Headers) => {
     if (sesion.viva) h.set("Authorization", "Bearer t");
     return sesion.viva;
@@ -28,14 +28,14 @@ describe("GET /bandeja/api/eventos", () => {
     expect(fetchFalso).not.toHaveBeenCalled();
   });
 
-  it("con la sesión de otra persona no abre el flujo, y lo distingue de una vencida", async () => {
+  it.each(["e:otra", "otra:u"])("con la sesión de otra persona o de otra empresa (%s) no abre el flujo, y lo distingue de una vencida", async (ajena) => {
     const abrir = (persona: string) => GET(new Request("http://localhost/bandeja/api/eventos", { headers: { "X-Bandeja-Persona": persona } }));
-    const r = await abrir("otra");
+    const r = await abrir(ajena);
     expect([r.status, r.headers.get("x-bandeja-otra-persona")]).toEqual([401, "1"]);
     expect(fetchFalso).not.toHaveBeenCalled();
-    expect((await abrir("u")).status).toBe(200);
+    expect((await abrir("e:u")).status).toBe(200);
     sesion.viva = false;
-    expect((await abrir("otra")).headers.get("x-bandeja-otra-persona")).toBeNull();
+    expect((await abrir(ajena)).headers.get("x-bandeja-otra-persona")).toBeNull();
   });
 
   it("devuelve el cuerpo de la API sin esperar a que termine", async () => {

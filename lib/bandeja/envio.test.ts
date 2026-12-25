@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { descartarEnvio, enviar, escucharEnvios, recuperarEnvios, reintentarEnvio, type Contenido, type Suceso } from "./envio";
 import { ErrorBandeja } from "./errores";
-import { leerEntrada, vaciarEntradas } from "./redactor";
+import { hayAlgoSinEnviar, leerEntrada, vaciarEntradas } from "./redactor";
 import { reintentarMensaje } from "./reintentos";
 
 const mocks = vi.hoisted(() => ({ pedir: vi.fn() }));
@@ -100,6 +100,62 @@ describe.each(CLASES)("%s sin respuesta", (clase, contenido) => {
     await pasar(0);
     expect(claves()).toHaveLength(2);
     expect(claves()[1]).not.toBe(claves()[0]);
+  });
+});
+
+describe("salir con un envío en el aire", () => {
+  /** Sale mientras se espera la respuesta, que llega después. */
+  const salirYResponder = async (pedirlo: () => Promise<void>, r: unknown) => {
+    let responder!: (r: unknown) => void;
+    envio = () => new Promise((f) => (responder = f));
+    await pedirlo();
+    dejar();
+    vaciarEntradas();
+    responder(r);
+    await pasar(60_000);
+  };
+  const nadaQueda = () => {
+    expect(hayAlgoSinEnviar()).toBe(false);
+    expect(entrada()).toMatchObject({ envio: null, aviso: null, borrador: { texto: "", nota: "" } });
+    expect([entrada().falloEnHilo, entrada().reintentos]).toEqual([undefined, undefined]);
+    expect(comprobadas()).toHaveLength(0);
+    expect(onEnviado).not.toHaveBeenCalled();
+  };
+  const RESPUESTAS: [string, unknown][] = [
+    ["se corta", corte()],
+    ["se rechaza", new ErrorBandeja(409, "VENTANA_CERRADA", "x")],
+    ["otra persona respondió", new ErrorBandeja(409, "OTRO_RESPONDIO", "x")],
+    ["sale", REGISTRADO("FALLIDO").mensaje],
+  ];
+
+  it.each(RESPUESTAS)("si %s, no vuelve nada a la memoria", async (_, r) => {
+    await salirYResponder(() => mandar(), r);
+    nadaQueda();
+  });
+
+  it.each(RESPUESTAS)("un reintento, si %s, tampoco", async (_, r) => {
+    await salirYResponder(reintento, r);
+    nadaQueda();
+  });
+});
+
+describe("un 5xx con código", () => {
+  const error = () => new ErrorBandeja(503, "SERVICIO_NO_DISPONIBLE", "x");
+
+  it("deja el envío en duda: no dice que no salió ni genera otra clave", async () => {
+    envio = error;
+    await mandar();
+    expect(entrada()).toMatchObject({ envio: { fase: "incierto" }, aviso: null, borrador: { texto: "" } });
+    reintentarEnvio(LLAVE, { vistoHasta: null, ultimoEntrante: null });
+    await pasar(5_000);
+    expect(claves()).toHaveLength(1);
+    expect(new Set(comprobadas())).toEqual(new Set(claves()));
+  });
+
+  it("deja en duda un reintento", async () => {
+    envio = error;
+    await reintento();
+    expect(entrada().reintentos?.f1.fase).toBe("incierto");
   });
 });
 
@@ -266,7 +322,7 @@ describe("al recargar la página", () => {
     envio = () => REGISTRADO().mensaje;
     await mandar();
     expect(sessionStorage.getItem("bandeja:en-duda")).toBeNull();
-    sessionStorage.setItem("bandeja:en-duda", JSON.stringify([{ yo: "otra", conversacionId: "c1", clave: "k", clase: "mensaje" }, { basura: 1 }]));
+    sessionStorage.setItem("bandeja:en-duda", JSON.stringify([{ persona: "otra", conversacionId: "c1", clave: "k", clase: "mensaje" }, { basura: 1 }]));
     recuperarEnvios("yo", onEnviado);
     await pasar(5_000);
     expect(comprobadas()).toHaveLength(0);
