@@ -84,6 +84,31 @@ describe("el automático", () => {
     expect(pedidos()).toHaveLength(2);
   });
 
+  it("dos mensajes seguidos apenas abierta pagan una sola", async () => {
+    // Al abrir no había nada pendiente.
+    const { ia, cambiar } = montar({ mia: false });
+    await pasar(100);
+    cambiar({ mia: true, ultimoEntrante: "e2" });
+    await pasar(1_000);
+    cambiar({ ultimoEntrante: "e3" });
+    await pasar();
+    expect(pedidos()).toHaveLength(1);
+    expect(ia().sugerencia?.texto).toBe("Hola");
+  });
+
+  it("si el cliente acaba de escribir cuando se abre, también se espera a que termine; si no, sale enseguida", async () => {
+    const reciente = montar({ ultimoEntranteEn: new Date(Date.now() - 500).toISOString() });
+    await pasar(1_000);
+    expect(pedidos()).toHaveLength(0);
+    reciente.cambiar({ ultimoEntrante: "e2", ultimoEntranteEn: new Date().toISOString() });
+    await pasar();
+    expect(pedidos()).toHaveLength(1);
+    reciente.unmount();
+    montar({ llave: "yo:b", conversacionId: "b", ultimoEntranteEn: new Date(Date.now() - 60_000).toISOString() });
+    await pasar(500);
+    expect(pedidos()).toHaveLength(2);
+  });
+
   it("si alguien ya contestó, la sugerencia deja de valer y no se pide otra", async () => {
     const { ia, cambiar } = montar();
     await pasar();

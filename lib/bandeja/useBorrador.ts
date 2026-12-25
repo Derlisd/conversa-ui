@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { pedir } from "./cliente";
 import { ErrorBandeja, mensajeDeError } from "./errores";
+import { ahoraDelServidor } from "./reloj";
 import { cambiarEntrada, leerEntrada, useEntrada, type Entrada } from "./redactor";
 
 export type BorradorIa = { uso_id: string; texto: string; /** Datos que la IA escribió y nadie comprobó. */ no_verificados: string[] };
@@ -18,6 +19,8 @@ export type OpcionesBorrador = {
   /** La atiende quien mira y el cliente espera respuesta: se pide sola. */
   mia: boolean;
   ultimoEntrante: string | null;
+  /** Cuándo llegó, si se sabe. */
+  ultimoEntranteEn?: string | null;
   /** Cambia cuando contesta una persona. Lo que manda el bot no hace vieja una sugerencia. */
   ultimaRespuesta: string | null;
 };
@@ -80,7 +83,7 @@ function programar(f: () => void, ms: number): () => void {
   return cancelar;
 }
 
-export function useBorrador({ llave, conversacionId, vacio, activo, mia, ultimoEntrante, ultimaRespuesta }: OpcionesBorrador) {
+export function useBorrador({ llave, conversacionId, vacio, activo, mia, ultimoEntrante, ultimoEntranteEn, ultimaRespuesta }: OpcionesBorrador) {
   const de = `${conversacionId} ${ultimoEntrante} ${ultimaRespuesta}`;
   const nuevo: Estado = { de, conversacionId, sugerencia: null, pidiendo: false, error: null };
   const [estado, setEstado] = useState(nuevo);
@@ -161,6 +164,12 @@ export function useBorrador({ llave, conversacionId, vacio, activo, mia, ultimoE
   /** El mensaje para el que ya se pidió, sola o a mano, o que ya se contestó. */
   const pedida = useRef<string | null>(null);
   const yaAbierta = useRef(false);
+  /** Lo que ya estaba al abrir. Lo que llega después puede ser el comienzo de varios seguidos. */
+  const [alAbrir] = useState({ ultimoEntrante });
+  const llegada = useRef(ultimoEntranteEn);
+  useEffect(() => {
+    llegada.current = ultimoEntranteEn;
+  });
   /** Mientras sale algo no se pide: si el mensaje llegó después de ese envío, se espera a que termine. */
   const ocupada = salidas !== "";
   const programada = useRef<(() => void) | undefined>(undefined);
@@ -169,6 +178,9 @@ export function useBorrador({ llave, conversacionId, vacio, activo, mia, ultimoE
     // Al terminar un envío se espera más: el detalle nuevo dice si con eso quedó contestado.
     if (ocupada) yaAbierta.current = true;
     if (!para || ocupada || pedida.current === clave || leerEntrada(llave).sugerenciaVista === para) return;
+    // Si acaba de escribir también se le da tiempo a terminar.
+    const desdeQueLlego = llegada.current ? Math.max(0, ahoraDelServidor() - Date.parse(llegada.current)) : TRAS_MENSAJE_MS;
+    const enseguida = !yaAbierta.current && !pedida.current && para === alAbrir.ultimoEntrante;
     programada.current = programar(
       () => {
         yaAbierta.current = true;
@@ -180,10 +192,10 @@ export function useBorrador({ llave, conversacionId, vacio, activo, mia, ultimoE
         pedida.current = clave;
         void lanzar(false);
       },
-      yaAbierta.current || pedida.current ? TRAS_MENSAJE_MS : AL_ABRIR_MS,
+      enseguida ? Math.max(AL_ABRIR_MS, TRAS_MENSAJE_MS - desdeQueLlego) : TRAS_MENSAJE_MS,
     );
     return programada.current;
-  }, [conversacionId, llave, para, ocupada, lanzar]);
+  }, [conversacionId, llave, para, ocupada, lanzar, alAbrir]);
 
   /** Ni lo que está en camino ni lo programado: para este mensaje del cliente ya no se pide sola. */
   const cancelar = useCallback(() => {
