@@ -7,6 +7,7 @@ import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { expect, it } from "vitest";
 import { BotonEnviar } from "./BotonEnviar";
+import { Textarea } from "./textarea";
 
 const formulario = (
   <form action={() => undefined}>
@@ -27,10 +28,11 @@ it("si el formulario lo pide, queda deshabilitado", () => {
 
 function Controlado() {
   const [nombre, setNombre] = useState("");
-  const [permisos, setPermisos] = useState<string[]>([]);
+  const [permisos, setPermisos] = useState<string[]>(["enviar"]);
   const [plan, setPlan] = useState("a");
   const [tope, setTope] = useState("no");
-  const alternar = (p: string) => setPermisos((l) => (l.includes(p) ? l.filter((x) => x !== p) : [...l, p]));
+  // Con la lista de este dibujo, como lo hacen varios formularios: dos avisos juntos se pisarían.
+  const alternar = (p: string) => setPermisos(permisos.includes(p) ? permisos.filter((x) => x !== p) : [...permisos, p]);
   return (
     <form action={() => undefined}>
       <input aria-label="Nombre" value={nombre} onChange={(e) => setNombre(e.target.value)} />
@@ -58,19 +60,28 @@ it("lo que se escribió antes de que la página cargue no se pierde al seguir", 
   const campo = <T extends HTMLElement>(n: string) => screen.getByLabelText<T>(n);
   campo<HTMLInputElement>("Nombre").value = "Caja";
   campo<HTMLInputElement>("leer").checked = true;
-  campo<HTMLInputElement>("enviar").checked = true;
+  campo<HTMLInputElement>("enviar").checked = false;
+  campo<HTMLInputElement>("ver").checked = true;
   campo<HTMLSelectElement>("Plan").value = "b";
   campo<HTMLInputElement>("tope si").checked = true;
   campo<HTMLTextAreaElement>("Libre").value = "nota";
   const raiz = await act(async () => hydrateRoot(caja, <Controlado />));
-  expect(screen.getByRole("status")).toHaveTextContent("Caja|leer+enviar|b|si");
-  fireEvent.click(campo("ver"));
-  expect(screen.getByRole("status")).toHaveTextContent("Caja|leer+enviar+ver|b|si");
+  expect(screen.getByRole("status")).toHaveTextContent("Caja|leer+ver|b|si");
+  fireEvent.click(campo("enviar"));
+  expect(screen.getByRole("status")).toHaveTextContent("Caja|leer+ver+enviar|b|si");
   expect(campo("Nombre")).toHaveValue("Caja");
   expect(campo("leer")).toBeChecked();
   expect(campo("Libre")).toHaveValue("nota");
   await act(async () => raiz.unmount());
   caja.remove();
+});
+
+it("un texto largo ya guardado no se puede cambiar hasta que la página carga: React repondría el guardado", () => {
+  const guardado = <Textarea aria-label="Instrucciones" defaultValue="Hola" />;
+  expect(renderToString(guardado)).toMatch(/readonly/i);
+  expect(renderToString(<Textarea defaultValue="" />)).not.toMatch(/readonly/i);
+  render(guardado);
+  expect(screen.getByLabelText("Instrucciones")).not.toHaveAttribute("readonly");
 });
 
 const archivos = (dir: string): string[] =>

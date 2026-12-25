@@ -3,9 +3,12 @@
 import * as React from "react"
 import { cn } from "./cn"
 import { usePropsCampo } from "./campoContexto"
+import { useHidratado } from "./useHidratado"
 
 function Textarea({ className, ...resto }: React.ComponentProps<"textarea">) {
   const props = usePropsCampo(resto)
+  // Con un texto ya guardado, React lo repone al terminar de cargar la página y pisaría lo escrito antes: hasta ahí es solo lectura.
+  const cargando = !useHidratado() && Boolean(props.value ?? props.defaultValue)
   return (
     <textarea
       data-slot="textarea"
@@ -14,6 +17,7 @@ function Textarea({ className, ...resto }: React.ComponentProps<"textarea">) {
         className
       )}
       {...props}
+      readOnly={props.readOnly || cargando}
     />
   )
 }

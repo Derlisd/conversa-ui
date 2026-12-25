@@ -26,7 +26,7 @@ export function BotonEnviar({ children, enCurso, disabled, ...resto }: Props) {
   // Solo si vino dibujado del servidor: lo que se monta después ya nace con React escuchando.
   const [delServidor] = useState(!hidratado);
   useEffect(() => {
-    if (delServidor) recuperarLoEscrito(boton.current?.form ?? null);
+    if (delServidor) void recuperarLoEscrito(boton.current?.form ?? null);
   }, [delServidor]);
   return (
     <Button {...resto} ref={boton} type="submit" disabled={disabled || pending || !hidratado}>

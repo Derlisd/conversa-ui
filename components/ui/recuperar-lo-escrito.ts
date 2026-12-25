@@ -4,7 +4,7 @@ const vistos = new WeakSet<HTMLFormElement>();
  * Lo que se escribe antes de que la página termine de cargar queda en el campo, pero React no se entera: en un campo controlado
  * desaparece la próxima vez que se dibuja. Esto lo escribe de nuevo, ahora con React escuchando. Una sola vez por formulario.
  */
-export function recuperarLoEscrito(formulario: HTMLFormElement | null) {
+export async function recuperarLoEscrito(formulario: HTMLFormElement | null) {
   if (!formulario || vistos.has(formulario)) return;
   vistos.add(formulario);
   // Primero se juntan todos: con el primer aviso React vuelve a dibujar y pisa a los que todavía no conoce.
@@ -37,7 +37,11 @@ export function recuperarLoEscrito(formulario: HTMLFormElement | null) {
       });
     }
   }
-  pendientes.forEach((avisar) => avisar());
+  // De a uno y fuera del efecto, para que React dibuje entre uno y otro: si no, dos casillas calculan sobre la misma lista vieja.
+  for (const avisar of pendientes) {
+    await null;
+    avisar();
+  }
 }
 
 const inicialDe = (s: HTMLSelectElement) => (Array.from(s.options).find((o) => o.defaultSelected) ?? s.options[0])?.value;
