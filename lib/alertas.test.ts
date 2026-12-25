@@ -693,6 +693,11 @@ describe("entrante: lo que no está llegando", () => {
     expect(clases(f)).toEqual(["entrante"]);
   });
 
+  it.each([["INSTAGRAM", "META_INSTAGRAM"], ["MESSENGER", "META_MESSENGER"]])("un canal de %s sin suscripción registrada también alerta", (tipo, proveedor) => {
+    const f = madura({ canales: [{ tipo, proveedor, webhook_verificado_en: null, ultimo_entrante_en: null }] });
+    expect(JSON.stringify(calcular(f))).toContain("sin registro de handshake");
+  });
+
   it("un canal de Meta sin handshake confirmado alerta, con ese texto", () => {
     const f = madura({ canales: [{ proveedor: "META_CLOUD", webhook_verificado_en: null, ultimo_entrante_en: null }] });
     const a = calcular(f).find((x) => x.titulo.includes("handshake") || x.detalle.includes("handshake"));
