@@ -83,6 +83,8 @@ const PANTALLAS: { ruta: string; identidad: string[] }[] = [
   { ruta: "/ajustes-bandeja/etiquetas", identidad: ["Etiquetas de la bandeja — Novasis Conecta"] },
   { ruta: "/ajustes-bandeja/resultados", identidad: ["Resultados de cierre — Novasis Conecta"] },
   { ruta: "/ajustes-bandeja/panel", identidad: ["Panel del cliente — Novasis Conecta"] },
+  { ruta: "/ajustes-bandeja/respuestas", identidad: ["Respuestas rápidas — Novasis Conecta"] },
+  { ruta: "/ajustes-bandeja/vistas", identidad: ["Vistas de la empresa — Novasis Conecta"] },
   { ruta: "/costos", identidad: ["Cuántas respuestas usaste de tu plan"] },
 ];
 
