@@ -1,15 +1,22 @@
 "use client";
 
 import { CircleCheck, X } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui";
 import { pedir } from "@/lib/bandeja/cliente";
-import { ErrorBandeja, fallaDe, mensajeDeError } from "@/lib/bandeja/errores";
+import { ErrorBandeja, mensajeDeError } from "@/lib/bandeja/errores";
 import { desdeAca } from "@/lib/bandeja/gestos";
-import type { ContadoresBandeja } from "@/lib/bandeja/tipos";
-import { contarOtraAbierta, type Antes } from "./acciones";
+import { contarOtraAbierta } from "./acciones";
 
 const A_LA_VISTA_MS = 12_000;
+
+/** Lo que cambió desde el cierre, y por eso no volvió a como estaba. */
+const SIN_RESTAURAR: Record<string, string> = {
+  PERSONA: "Quien la atendía ya no está: quedó sin asignar.",
+  EQUIPO: "El equipo que la tenía ya no está activo.",
+  BOT: "El bot está apagado: quedó sin asignar.",
+  POSPUESTA: "Ya no queda pospuesta: pasó la fecha.",
+};
 
 /** Lo que pasó con una conversación que no es la abierta. */
 export type Noticia = { id: string; /** El cliente. */ nombre: string; texto: string };
@@ -40,12 +47,8 @@ export function NoticiaDe({ nombre, texto, onIr, onCerrar }: Noticia & { onIr?: 
 type Props = {
   id: string;
   nombre: string;
-  yo: string;
-  antes: Antes;
   /** Quedó algo escrito en ella. */
   sinEnviar: boolean;
-  /** Los de la persona; sin el dato se ofrece todo, y la API decide. */
-  permisos?: ContadoresBandeja["permisos"];
   /**
    * Volvió a estar abierta (`id`), o ya había otra con ese cliente y es esa. `seguir`: la persona no hizo otra cosa mientras tanto;
    * si no, no se la mueve. `contar`: lo que hay que decirle.
@@ -57,10 +60,12 @@ type Props = {
 };
 
 /** Lo que se acaba de resolver, con cómo deshacerlo. Se va solo, salvo que se lo esté mirando o que deshacer haya fallado. */
-export function Resuelta({ id, nombre, yo, antes, sinEnviar, permisos, onReabierta, onFallo, onCerrar }: Props) {
+export function Resuelta({ id, nombre, sinEnviar, onReabierta, onFallo, onCerrar }: Props) {
   const [mirando, setMirando] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** La API dijo que ya no se puede: no se ofrece de nuevo. */
+  const [tarde, setTarde] = useState(false);
   const enVuelo = useRef(false);
   const vivo = useRef(true);
   useEffect(() => {
@@ -80,27 +85,6 @@ export function Resuelta({ id, nombre, yo, antes, sinEnviar, permisos, onReabier
     return () => clearTimeout(reloj);
   }, [quieto]);
 
-  // La API la reabre a nombre de quien deshace: después hay que devolvérsela a quien la tenía.
-  const { asignado, conBot } = antes;
-  const eraMia = !conBot && asignado?.id === yo;
-  const puedeReabrir = asignado?.id === yo || permisos?.puede_tomar !== false;
-  const puedeDevolver = conBot || permisos?.puede_reasignar !== false;
-  const quien = conBot ? "el bot" : asignado ? (asignado.nombre ?? "otra persona") : null;
-
-  /** Lo que hay que contar si no quedó como estaba. */
-  async function devolver(): Promise<string | null> {
-    if (eraMia || !puedeDevolver) return null;
-    try {
-      if (conBot) await pedir(`conversaciones/${id}/devolver-al-bot`, { metodo: "POST" });
-      else await pedir(`conversaciones/${id}/asignar`, { metodo: "POST", cuerpo: { usuario_id: asignado?.id ?? null, asignado_visto: yo } });
-      return null;
-    } catch (e) {
-      if (e instanceof ErrorBandeja && e.codigo === "CAMBIO_CONCURRENTE" && e.extra.asignado_a !== yo) return `Pero ahora la atiende ${e.extra.asignado_nombre ?? "otra persona"}.`;
-      const destino = conBot ? "al bot" : quien ? `a ${quien}` : "a «Sin asignar»";
-      return fallaDe(e) ? `No sabemos si volvió ${destino}: fijate quién la atiende.` : `Pero quedó a tu nombre: no se pudo devolver ${destino}.`;
-    }
-  }
-
   async function deshacer() {
     if (enVuelo.current) return;
     enVuelo.current = true;
@@ -108,40 +92,35 @@ export function Resuelta({ id, nombre, yo, antes, sinEnviar, permisos, onReabier
     setOcupado(true);
     setError(null);
     try {
-      await pedir(`conversaciones/${id}/reabrir`, { metodo: "POST" });
-      const falta = await devolver();
+      const { sin_restaurar } = await pedir<{ sin_restaurar: string[] }>(`conversaciones/${id}/deshacer-cierre`, { metodo: "POST" });
+      const falta = sin_restaurar.flatMap((que) => SIN_RESTAURAR[que] ?? []);
       const seguir = sigue();
-      onReabierta(id, seguir, seguir && !falta ? null : { id, nombre, texto: [`Reabriste la conversación de ${nombre}.`, falta].filter(Boolean).join(" ") });
+      onReabierta(id, seguir, seguir && !falta.length ? null : { id, nombre, texto: [`Reabriste la conversación de ${nombre}.`, ...falta].join(" ") });
     } catch (e) {
       const otra = e instanceof ErrorBandeja && e.codigo === "HAY_OTRA_ABIERTA" ? e.extra.conversacion_id : undefined;
       if (otra) {
         const seguir = sigue();
         if (seguir) contarOtraAbierta(otra);
         onReabierta(otra, seguir, seguir ? null : { id: otra, nombre, texto: `Ya hay otra conversación abierta con ${nombre}.` });
-      } else if (vivo.current) setError(mensajeDeError(e));
-      else onFallo({ id, nombre, texto: `No se pudo reabrir la conversación de ${nombre}. ${mensajeDeError(e)}` });
+      } else if (vivo.current) {
+        setTarde(e instanceof ErrorBandeja && e.codigo === "NO_SE_PUEDE_DESHACER");
+        setError(mensajeDeError(e));
+      } else onFallo({ id, nombre, texto: `No se pudo deshacer el cierre de la conversación de ${nombre}. ${mensajeDeError(e)}` });
     } finally {
       enVuelo.current = false;
       setOcupado(false);
     }
   }
 
-  const detalles: ReactNode[] = [
-    sinEnviar && "Quedó un mensaje sin enviar.",
-    !puedeReabrir && "No tenés permiso para reabrirla.",
-    puedeReabrir && !eraMia && !puedeDevolver && `Si deshacés, queda a tu nombre: ${quien ? `la tenía ${quien}` : "no la tenía nadie"}.`,
-    puedeReabrir && antes.pospuesta && "Si deshacés, ya no queda pospuesta.",
-  ].filter(Boolean);
-
   return (
     <div onPointerEnter={() => setMirando(true)} onPointerLeave={() => setMirando(false)} onFocus={() => setMirando(true)} onBlur={() => setMirando(false)} className={CAJA}>
       <CircleCheck aria-hidden className="size-4 shrink-0 text-ok-ink" />
       <div className="min-w-0 flex-1">
         <p className="line-clamp-2 wrap-anywhere">Resolviste la conversación de {nombre}</p>
-        {detalles.length > 0 && <p className="text-xs text-muted-foreground">{detalles.join(" ")}</p>}
+        {sinEnviar && <p className="text-xs text-muted-foreground">Quedó un mensaje sin enviar.</p>}
         {error && <p className="text-xs text-bad-ink">No se pudo deshacer. {error}</p>}
       </div>
-      {puedeReabrir && (
+      {!tarde && (
         <Button type="button" variant="outline" size="sm" disabled={ocupado} onClick={() => void deshacer()}>
           {ocupado ? "Deshaciendo…" : "Deshacer"}
         </Button>

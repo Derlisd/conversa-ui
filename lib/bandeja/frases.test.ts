@@ -30,6 +30,7 @@ describe("fraseDeEvento", () => {
     ["resuelta sin resultado", evento("RESUELTA", { resultado_id: null }), "Persona uno resolvió la conversación"],
     ["resuelta con un resultado borrado", evento("RESUELTA", { resultado_id: "rx" }), "Persona uno resolvió la conversación · Resultado: (eliminado)"],
     ["reabierta", evento("REABIERTA"), "Persona uno reabrió la conversación"],
+    ["cierre deshecho", evento("REABIERTA", { deshacer: true }), "Persona uno deshizo el cierre"],
     ["etiquetada", evento("ETIQUETADA", { agregadas: ["t1"], quitadas: ["tx"] }), "Persona uno agregó la etiqueta Reclamo y quitó la etiqueta (eliminado)"],
     ["sin detalle", evento("ASIGNADA", null, null), "Cambió la asignación de la conversación"],
     ["un tipo que esta versión no conoce", evento("FUTURO" as TipoEventoHilo), "Hubo un cambio en la conversación"],

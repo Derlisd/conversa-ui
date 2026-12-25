@@ -30,12 +30,9 @@ type Props = {
   /** Abre los datos del cliente. Con el panel fijo al costado (80rem) no se ofrece en ancho. */
   onCliente?(): void;
   /** Se resolvió con éxito. */
-  onResuelta?(antes: Antes): void;
+  onResuelta?(): void;
   ref?: Ref<RefAcciones>;
 };
-
-/** Cómo estaba una conversación antes de resolverla, para poder deshacerlo. */
-export type Antes = { conBot: boolean; asignado: { id: string; /** `null`: no se sabe. */ nombre: string | null } | null; pospuesta: boolean };
 
 /** Lo que la persona tenía a la vista cuando decidió. */
 type Visto = { asignado: string | null; ultimo: string | null };
@@ -208,7 +205,7 @@ export function AccionesConversacion({ detalle, yo, soloLectura, onCambio, onIr,
       else await pedir(`conversaciones/${detalle.id}/${p.ruta}`, { metodo: p.metodo ?? "POST", cuerpo: p.cuerpo });
       onCambio();
       setDialogo(null);
-      if (vivo.current && "ruta" in p && p.ruta === "resolver") onResuelta?.(antesDe(p.cuerpo));
+      if (vivo.current && "ruta" in p && p.ruta === "resolver") onResuelta?.();
     } catch (error) {
       // Ya se está mirando otra: lo que respondió esta no mueve nada allá, y se cuenta al volver.
       if (vivo.current) tratar(error, p, sigue());
@@ -217,13 +214,6 @@ export function AccionesConversacion({ detalle, yo, soloLectura, onCambio, onIr,
       enVuelo.current = false;
       setOcupado(false);
     }
-  }
-
-  /** Quién la tenía según lo que se confirmó: el detalle puede ser de antes. */
-  function antesDe(cuerpo: unknown): Antes {
-    const { asignado_visto: id } = cuerpo as { asignado_visto: string | null };
-    const { estado, asignado, pospuesta_hasta, pospuesta_hasta_respuesta } = detalle;
-    return { conBot: estado === "BOT", asignado: id ? { id, nombre: asignado?.usuario_id === id ? asignado.nombre : null } : null, pospuesta: Boolean(pospuesta_hasta || pospuesta_hasta_respuesta) };
   }
 
   /** `sigue`: la persona no hizo otra cosa desde que lo pidió. */

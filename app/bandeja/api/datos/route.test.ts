@@ -33,7 +33,7 @@ beforeEach(() => {
 const PERMITIDAS: [Metodo, string][] = [
   ...["conversaciones", "contadores", "vistas", "respuestas", "etiquetas", "resultados", "personas", "equipos", "presencia", "canales"].map((r): [Metodo, string] => ["GET", r]),
   ...["", "/hilo", "/panel", "/plantillas"].map((r): [Metodo, string] => ["GET", `conversaciones/${ID}${r}`]),
-  ...["tomar", "asignar", "devolver-al-bot", "reabrir", "posponer", "resolver", "mensajes", "adjuntos", "plantilla", "notas", "leida", `respuestas/${ID}/aplicar`, `seguimientos/${ID}/cancelar`].map(
+  ...["tomar", "asignar", "devolver-al-bot", "reabrir", "deshacer-cierre", "posponer", "resolver", "mensajes", "adjuntos", "plantilla", "notas", "leida", `respuestas/${ID}/aplicar`, `seguimientos/${ID}/cancelar`].map(
     (r): [Metodo, string] => ["POST", `conversaciones/${ID}/${r}`],
   ),
   ["POST", `conversaciones/${ID}/envios/${ID}/comprobar`],

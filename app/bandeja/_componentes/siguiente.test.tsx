@@ -20,14 +20,13 @@ const permisos = { puede_tomar: false, puede_reasignar: true, puede_devolver: tr
 let filas: FilaBandeja[];
 let caida: boolean;
 let alResolver: () => Promise<unknown>;
-let alReabrir: () => Promise<unknown>;
+let alDeshacer: () => Promise<unknown>;
 let angosto: boolean;
 /** Rutas que contestan con ese status. */
 let fallas: [RegExp, number][];
 /** Quién atiende la que se resuelve. */
 let duenio: { estado?: string; asignado: { usuario_id: string; nombre: string } | null };
 let deLaPersona: { puede_tomar: boolean; puede_reasignar: boolean };
-let alAsignar: () => Promise<unknown>;
 
 beforeEach(() => {
   localStorage.clear();
@@ -37,11 +36,10 @@ beforeEach(() => {
   fallas = [];
   duenio = { asignado: { usuario_id: YO, nombre: "Persona uno" } };
   deLaPersona = { puede_tomar: true, puede_reasignar: true };
-  alAsignar = async () => ({});
   vi.stubGlobal("matchMedia", (q: string) => ({ matches: angosto && q.includes("47.99"), media: q, addEventListener: () => undefined, removeEventListener: () => undefined }));
   filas = [fila(C1, "Cliente uno"), fila(C2, "Cliente dos"), fila(C3, "Cliente tres")];
   alResolver = async () => ({});
-  alReabrir = async () => ({});
+  alDeshacer = async () => ({ sin_restaurar: [] });
   mocks.pedir.mockReset().mockImplementation(async (ruta: string) => {
     if (caida) throw new ErrorBandeja(0, null, "");
     const falla = fallas.find(([r]) => r.test(ruta));
@@ -52,12 +50,11 @@ beforeEach(() => {
       filas = filas.filter((f) => f.id !== id);
       return r;
     }
-    if (sub === "reabrir") {
-      const r = await alReabrir();
+    if (sub === "deshacer-cierre") {
+      const r = await alDeshacer();
       filas = [fila(id!, "Cliente dos"), ...filas];
       return r;
     }
-    if (sub === "asignar") return alAsignar();
     if (ruta === "conversaciones") return { items: filas, siguiente: null, parcial: false };
     if (ruta === "contadores") return { mias: 1, sin_asignar: 0, equipo: 0, todas: 2, bot: 0, pospuestas: 0, no_leidas_mias: 0, permisos: deLaPersona };
     if (ruta === "presencia") return { estado: "DISPONIBLE" };
@@ -115,24 +112,24 @@ describe("después de resolver", () => {
     expect(await screen.findByText("No queda ninguna en esta lista")).toBeInTheDocument();
     await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Deshacer" })));
     expect(abierta()).toBe(C2);
-    expect(mocks.pedir).toHaveBeenCalledWith(`conversaciones/${C2}/reabrir`, expect.objectContaining({ metodo: "POST" }));
+    expect(mocks.pedir).toHaveBeenCalledWith(`conversaciones/${C2}/deshacer-cierre`, expect.objectContaining({ metodo: "POST" }));
     expect(screen.queryByRole("button", { name: "Deshacer" })).toBeNull();
   });
 
   it("si deshacer falla, lo dice y se puede volver a probar", async () => {
-    alReabrir = async () => {
-      throw new ErrorBandeja(409, "OTRO", "No se puede reabrir ahora.");
+    alDeshacer = async () => {
+      throw new ErrorBandeja(409, "OTRO", "No se puede ahora.");
     };
     await abrir();
     await resolver();
     await act(async () => void fireEvent.click(await screen.findByRole("button", { name: "Deshacer" })));
-    expect(screen.getByText(/No se puede reabrir ahora/)).toBeInTheDocument();
+    expect(screen.getByText(/No se puede ahora/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Deshacer" })).toBeEnabled();
     expect(abierta()).toBe(C3);
   });
 
   it("si mientras tanto ya hay otra abierta con ese cliente, deshacer lleva a esa", async () => {
-    alReabrir = async () => {
+    alDeshacer = async () => {
       throw new ErrorBandeja(409, "HAY_OTRA_ABIERTA", "", { conversacion_id: C1 });
     };
     await abrir();
@@ -192,14 +189,14 @@ function tarde() {
   let soltar: (v: unknown) => void = () => undefined;
   let rechazar: (e: unknown) => void = () => undefined;
   const promesa = new Promise((ok, mal) => ((soltar = ok), (rechazar = mal)));
-  return { pedir: () => promesa, soltar: () => act(async () => soltar({})), rechazar: (e: unknown) => act(async () => rechazar(e)) };
+  return { pedir: () => promesa, soltar: () => act(async () => soltar({ sin_restaurar: [] })), rechazar: (e: unknown) => act(async () => rechazar(e)) };
 }
 const campo = () => screen.findByRole<HTMLTextAreaElement>("textbox", { name: "Mensaje para el cliente" });
 
 describe("«Deshacer» que contesta tarde", () => {
   it("si mientras tanto se escribe en la abierta no la mueve: avisa, y desde el aviso se va", async () => {
     const t = tarde();
-    alReabrir = t.pedir;
+    alDeshacer = t.pedir;
     await abrir();
     await resolver();
     await titulo("Cliente tres");
@@ -220,7 +217,7 @@ describe("«Deshacer» que contesta tarde", () => {
 
   it("si se fue a otra, tampoco; ni cuando el cliente ya tenía otra abierta", async () => {
     const t = tarde();
-    alReabrir = t.pedir;
+    alDeshacer = t.pedir;
     await abrir();
     await resolver();
     await tocar("Deshacer");
@@ -235,7 +232,7 @@ describe("«Deshacer» que contesta tarde", () => {
 
   it.each([true, false])("si mientras tanto se resolvió otra, su aviso queda y no la mueve (sale bien: %s)", async (bien) => {
     const t = tarde();
-    alReabrir = t.pedir;
+    alDeshacer = t.pedir;
     await abrir(C1);
     await resolver();
     await titulo("Cliente dos");
@@ -243,81 +240,69 @@ describe("«Deshacer» que contesta tarde", () => {
     await resolver();
     await titulo("Cliente tres");
     if (bien) await t.soltar();
-    else await t.rechazar(new ErrorBandeja(409, "OTRO", "No se puede reabrir ahora."));
+    else await t.rechazar(new ErrorBandeja(409, "OTRO", "No se puede ahora."));
     expect(abierta()).toBe(C3);
     expect(screen.getByText(/Resolviste la conversación de Cliente dos/)).toBeInTheDocument();
-    expect(screen.getByText(bien ? /Reabriste la conversación de Cliente uno/ : /No se pudo reabrir la conversación de Cliente uno.*No se puede reabrir ahora/)).toBeInTheDocument();
+    expect(screen.getByText(bien ? /Reabriste la conversación de Cliente uno/ : /No se pudo deshacer el cierre de la conversación de Cliente uno.*No se puede ahora/)).toBeInTheDocument();
   });
 });
 
-describe("«Deshacer» la deja con quien la tenía", () => {
+describe("«Deshacer» la deja como estaba", () => {
   const LUIS = "9a1b2c3d-0000-4000-8000-000000000002";
-  const cuerpos = (sub: string) => mocks.pedir.mock.calls.filter(([r]) => r === `conversaciones/${C2}/${sub}`).map(([, o]) => o.cuerpo);
+  /** Lo que cambia quién la atiende o si está abierta, sin contar que se resolvió. */
+  const cambios = () => mocks.pedir.mock.calls.flatMap(([r, o]) => (/\/(?:tomar|asignar|devolver-al-bot|reabrir|deshacer-cierre|posponer)$/.test(r) ? [[r, o.cuerpo]] : []));
+  const UNO = [`conversaciones/${C2}/deshacer-cierre`, undefined];
   const deshacer = async () => {
     await abrir();
     await resolver();
     await tocar("Deshacer");
   };
 
-  it("era mía: solo se reabre", async () => {
+  it.each([
+    ["era mía", { asignado: { usuario_id: YO, nombre: "Persona uno" } }],
+    ["era de otra persona", { asignado: { usuario_id: LUIS, nombre: "Luis" } }],
+    ["no la tenía nadie", { asignado: null }],
+    ["la tenía el bot", { estado: "BOT", asignado: null }],
+  ])("%s: un solo pedido sin cuerpo, también sin permiso para tomar ni reasignar", async (_, como) => {
+    duenio = como;
+    deLaPersona = { puede_tomar: false, puede_reasignar: false };
     await deshacer();
-    expect(cuerpos("reabrir")).toHaveLength(1);
-    expect(cuerpos("asignar")).toHaveLength(0);
-  });
-
-  it("era de otra persona, o de nadie: vuelve a como estaba", async () => {
-    duenio = { asignado: { usuario_id: LUIS, nombre: "Luis" } };
-    await deshacer();
-    expect(cuerpos("asignar")).toEqual([{ usuario_id: LUIS, asignado_visto: YO }]);
+    expect(cambios()).toEqual([UNO]);
     expect(abierta()).toBe(C2);
-    expect(screen.queryByText(/quedó a tu nombre/)).toBeNull();
-  });
-
-  it("no la tenía nadie", async () => {
-    duenio = { asignado: null };
-    await deshacer();
-    expect(cuerpos("asignar")).toEqual([{ usuario_id: null, asignado_visto: YO }]);
-  });
-
-  it("la tenía el bot: vuelve al bot", async () => {
-    duenio = { estado: "BOT", asignado: null };
-    await deshacer();
-    expect(cuerpos("devolver-al-bot")).toHaveLength(1);
-    expect(cuerpos("asignar")).toHaveLength(0);
+    expect(screen.queryByText(/Reabriste la conversación/)).toBeNull();
   });
 
   it.each([
-    [new ErrorBandeja(409, "OTRO", "No."), /quedó a tu nombre: no se pudo devolver a Luis/],
-    [new ErrorBandeja(0, null, ""), /No sabemos si volvió a Luis/],
-    [new ErrorBandeja(409, "CAMBIO_CONCURRENTE", "No.", { asignado_a: "eva", asignado_nombre: "Eva" }), /Pero ahora la atiende Eva/],
-  ])("si no se la pudo devolver, lo dice", async (error, texto) => {
-    duenio = { asignado: { usuario_id: LUIS, nombre: "Luis" } };
-    alAsignar = async () => {
-      throw error;
-    };
+    [["PERSONA"], /Quien la atendía ya no está: quedó sin asignar\./],
+    [["EQUIPO", "POSPUESTA"], /El equipo que la tenía ya no está activo\. Ya no queda pospuesta: pasó la fecha\./],
+    [["BOT"], /El bot está apagado: quedó sin asignar\./],
+  ])("si algo no volvió a como estaba, dice qué: %s", async (sin_restaurar, texto) => {
+    alDeshacer = async () => ({ sin_restaurar });
     await deshacer();
     expect(abierta()).toBe(C2);
     expect(screen.getByText(texto)).toBeInTheDocument();
   });
 
-  it("sin permiso para reasignar, el aviso dice antes que queda a su nombre", async () => {
-    duenio = { asignado: { usuario_id: LUIS, nombre: "Luis" } };
-    deLaPersona = { puede_tomar: true, puede_reasignar: false };
-    await abrir();
-    await resolver();
-    expect(await screen.findByText(/Si deshacés, queda a tu nombre: la tenía Luis/)).toBeInTheDocument();
+  it("si se cortó la red se puede reintentar, con el mismo pedido", async () => {
+    alDeshacer = async () => {
+      throw new ErrorBandeja(0, null, "");
+    };
+    await deshacer();
+    expect(screen.getByText(/No se pudo deshacer\. Sin conexión/)).toBeInTheDocument();
+    alDeshacer = async () => ({ sin_restaurar: [] });
     await tocar("Deshacer");
-    expect(cuerpos("asignar")).toHaveLength(0);
-    expect(cuerpos("reabrir")).toHaveLength(1);
+    expect(cambios()).toEqual([UNO, UNO]);
+    expect(abierta()).toBe(C2);
   });
 
-  it("sin permiso para tomarla no se ofrece", async () => {
-    duenio = { asignado: { usuario_id: LUIS, nombre: "Luis" } };
-    deLaPersona = { puede_tomar: false, puede_reasignar: false };
-    await abrir();
-    await resolver();
-    expect(await screen.findByText(/No tenés permiso para reabrirla/)).toBeInTheDocument();
+  it("si ya no se puede, lo dice y no lo ofrece más", async () => {
+    alDeshacer = async () => {
+      throw new ErrorBandeja(409, "NO_SE_PUEDE_DESHACER", "Ya no se puede deshacer este cierre: pasó el tiempo o la conversación cambió.");
+    };
+    await deshacer();
+    expect(screen.getByText(/pasó el tiempo o la conversación cambió/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Deshacer" })).toBeNull();
+    expect(abierta()).toBe(C3);
   });
 
   it("dice si quedó algo escrito sin enviar", async () => {

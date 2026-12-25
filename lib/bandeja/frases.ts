@@ -80,6 +80,7 @@ export function fraseDeEvento(e: EventoHilo, nombre: Nombres["nombre"]): string 
       return `${quien ? `${quien} resolvió la conversación` : "La conversación se resolvió"}${resultado ? ` · Resultado: ${resultado}` : ""}`;
     }
     case "REABIERTA":
+      if (d.deshacer) return quien ? `${quien} deshizo el cierre` : "Se deshizo el cierre";
       return quien ? `${quien} reabrió la conversación` : "La conversación se reabrió";
     case "ETIQUETADA": {
       const [agregadas, quitadas] = [lista(d.agregadas), lista(d.quitadas)];
