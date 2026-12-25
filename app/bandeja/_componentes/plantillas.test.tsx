@@ -137,7 +137,7 @@ describe("elegir y mandar una plantilla", () => {
     montar();
     const lista = await screen.findByRole("list", { name: "Plantillas" });
     expect(within(lista).getAllByRole("listitem")).toHaveLength(2);
-    expect(within(lista).getAllByRole("listitem")[0]).toHaveTextContent(/Costo estimado: .*0,0113/);
+    expect(within(lista).getAllByRole("listitem")[0]).toHaveTextContent("Costo estimado: US$ 0,01");
     expect(within(lista).getAllByRole("listitem")[1]).toHaveTextContent("Costo no disponible");
     const buscador = screen.getByRole("searchbox", { name: "Buscar plantilla" });
     fireEvent.change(buscador, { target: { value: "consúlta" } });

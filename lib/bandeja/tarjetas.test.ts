@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { aTarjeta, TITULOS_TARJETA } from "./tarjetas";
 import type { TarjetaPanel } from "./tipos";
 
@@ -16,9 +16,9 @@ describe("aTarjeta", () => {
     };
     const t = de("cliente", { contacto: {}, marketing: { consentimiento: "OTORGADO", baja_en: null }, erp, ficha_url: "https://ejemplo.com/f" })!;
     expect(t.chips).toEqual([{ texto: "Acepta promociones", tono: "ok" }]);
-    expect(t.lineas.map((l) => l.texto)).toEqual(["Cliente registrado", "Saldo pendiente", "Crédito disponible", "Pedido A1 · 20 dic 2026 · Listo retiro", "Compra grande · Cotizado", "Abrir la ficha completa"]);
-    expect(t.lineas[1].valor).toMatch(/Gs.*200\.000/);
-    expect(t.lineas[2].valor).toMatch(/4\.800\.000/);
+    expect(t.lineas.map((l) => l.texto)).toEqual(["Cliente registrado", "Saldo pendiente", "Límite de crédito", "Pedido A1 · 20 dic 2026 · Listo retiro", "Compra grande · Cotizado", "Abrir la ficha completa"]);
+    expect(t.lineas[1].valor).toBe("Gs. 200.000");
+    expect(t.lineas[2].valor).toBe("Gs. 5.000.000");
     expect(t.lineas[4].valor).toBeUndefined();
     expect(t.lineas.at(-1)!.href).toBe("https://ejemplo.com/f");
     const sinHttps = de("cliente", { marketing: null, erp, ficha_url: "javascript:alert(1)" })!;
@@ -29,13 +29,25 @@ describe("aTarjeta", () => {
     expect(de("cliente", { contacto: {}, marketing: null, erp: null, ficha_url: null })).toBeNull();
   });
 
+  it("una fecha sin hora es ese día, también en Asunción", () => {
+    vi.stubEnv("TZ", "America/Asuncion");
+    const erp = { cliente: { nombre: "Uno", ultima_compra: "2026-11-20", saldo: { saldo_pendiente: 0, limite_credito: null, moneda: "PYG" } }, lead: null, pedidos: [{ codigo: "A1", fecha: "2026-01-01", estado: "FACTURADO", total: 1, moneda: "PYG" }] };
+    const lineas = de("cliente", { marketing: null, erp, ficha_url: null })!.lineas;
+    expect(lineas.find((l) => l.texto === "Última compra")!.valor).toBe("20 nov 2026");
+    expect(lineas.at(-1)!.texto).toContain("01 ene 2026");
+    // Sin límite no se muestra, y un saldo en cero es un cero.
+    expect(lineas.map((l) => l.texto)).not.toContain("Límite de crédito");
+    expect(lineas.find((l) => l.texto === "Saldo pendiente")!.valor).toBe("Gs. 0");
+    vi.unstubAllEnvs();
+  });
+
   it("la baja de promociones manda sobre el consentimiento", () => {
     expect(de("cliente", { marketing: { consentimiento: "OTORGADO", baja_en: F }, erp: null })!.chips).toEqual([{ texto: "No quiere promociones", tono: "bad" }]);
   });
 
   it("carrito: total con su moneda, productos sin nombre y chips", () => {
     const t = de("carrito", { items: [{ id: "a", cantidad: 24, nombre: "Uno" }, { id: "b", cantidad: 1, nombre: null }], total: "1250000", moneda: "PYG", entrega_cargada: true, comprador_cargado: false, cant_cuotas: 3 })!;
-    expect(t.total).toMatch(/Gs.*1\.250\.000/);
+    expect(t.total).toBe("Gs. 1.250.000");
     expect(t.lineas).toEqual([{ texto: "Uno", valor: "× 24" }, { texto: "Producto sin nombre", valor: "× 1" }]);
     expect(t.chips).toEqual([{ texto: "Entrega cargada", tono: "ok" }, { texto: "3 cuotas", tono: "info" }]);
     expect(de("carrito", { items: [{ id: "a", cantidad: 1, nombre: "Uno" }], total: null, moneda: null })!.total).toBeUndefined();
@@ -62,8 +74,7 @@ describe("aTarjeta", () => {
 
   it("costo: sin importe no se muestra 0", () => {
     const t = de("costo", { costo: [{ importe: "0.0342", moneda: "USD", sin_dato: 1 }], venta: [{ importe: null, moneda: "USD", sin_dato: 2 }] })!;
-    expect(t.lineas[0].texto).toBe("Pagado a proveedores (falta algún dato)");
-    expect(t.lineas[0].valor).toContain("0,0342");
+    expect(t.lineas[0]).toEqual({ texto: "Pagado a proveedores", valor: "US$ 0,03 + 1 sin dato" });
     expect(t.lineas[1]).toEqual({ texto: "Se cobra como excedente", valor: "Sin dato" });
   });
 

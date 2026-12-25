@@ -9,6 +9,7 @@ import type { Panel } from "@/lib/bandeja/panel";
 import { aTarjeta, TITULOS_TARJETA, type DatosTarjeta, type LineaTarjeta } from "@/lib/bandeja/tarjetas";
 import type { DetalleConversacion, TarjetaLeida } from "@/lib/bandeja/tipos";
 import { AvisoSesion } from "./aviso-sesion";
+import { useVolverFoco } from "./volver-foco";
 
 type Props = {
   /** `null` mientras llega. */
@@ -31,7 +32,7 @@ function Cabecera({ detalle }: { detalle: DetalleConversacion }) {
   const telefono = contacto.telefono_e164;
   return (
     <div className="flex flex-col gap-1 border-b border-line pb-3">
-      <h2 className="text-[15px] font-bold break-words">{contacto.nombre?.trim() || telefono || "Sin nombre"}</h2>
+      <h2 tabIndex={-1} className="text-[15px] font-bold break-words outline-none focus-visible:ring-2 focus-visible:ring-primary/40">{contacto.nombre?.trim() || telefono || "Sin nombre"}</h2>
       {telefono && (
         <a href={`tel:${telefono}`} className="w-fit text-xs text-muted-foreground underline-offset-4 hover:underline pointer-coarse:py-1">
           {telefono}
@@ -51,7 +52,7 @@ function Cabecera({ detalle }: { detalle: DetalleConversacion }) {
   );
 }
 
-type TarjetaProps = { datos: DatosTarjeta; onCancelar?: (linea: LineaTarjeta) => void };
+type TarjetaProps = { datos: DatosTarjeta; onCancelar?: (linea: LineaTarjeta, desde: HTMLElement) => void };
 
 /** El único dibujo de una tarjeta: todo lo que cambia entre tipos ya viene resuelto en los datos. */
 function Contenido({ datos: { chips, lineas }, onCancelar }: TarjetaProps) {
@@ -79,7 +80,7 @@ function Contenido({ datos: { chips, lineas }, onCancelar }: TarjetaProps) {
               )}
               {l.valor && <span className="ml-auto text-right font-medium text-ink">{l.valor}</span>}
               {l.cancelable && onCancelar && (
-                <Button type="button" variant="ghost" size="sm" className="-ml-2 h-auto basis-full justify-start px-2 py-1 text-xs text-primary" aria-label={`Cancelar el seguimiento: ${l.texto}`} onClick={() => onCancelar(l)}>
+                <Button type="button" variant="ghost" size="sm" className="-ml-2 h-auto basis-full justify-start px-2 py-1 text-xs text-primary" aria-label={`Cancelar el seguimiento: ${l.texto}`} onClick={(e) => onCancelar(l, e.currentTarget)}>
                   Cancelar
                 </Button>
               )}
@@ -100,7 +101,7 @@ function Tarjeta({ tarjeta, panel, onCancelar }: { tarjeta: TarjetaLeida; panel:
     <section aria-label={titulo} className="flex flex-col gap-1.5 rounded-xl border border-line px-3 py-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-xs font-bold">{titulo}</h3>
-        {datos?.total && <span className="font-mono text-xs font-medium">{datos.total}</span>}
+        {datos?.total && <span className="text-xs font-medium tabular-nums">{datos.total}</span>}
         {datos?.estado && <Etiqueta tono={datos.estado.tono}>{datos.estado.texto}</Etiqueta>}
       </div>
       {datos ? (
@@ -126,12 +127,12 @@ export function PanelCliente({ detalle, soloLectura, panel }: Props) {
   const { tarjetas } = panel;
   const puedeCancelar = !soloLectura && Boolean(detalle?.permisos.puede_escribir);
 
-  // Lo que se estaba por cancelar es de la conversación anterior.
-  const [de, setDe] = useState(panel.id);
-  if (de !== panel.id) {
-    setDe(panel.id);
-    setCancelar(null);
-  }
+  const raiz = useRef<HTMLDivElement>(null);
+  // Al encabezado de la conversación; en el cajón (que no deja salir el foco), al del propio panel.
+  const foco = useVolverFoco(() => {
+    const propio = raiz.current?.querySelector("h2");
+    (raiz.current?.closest("[role=dialog]") ? propio : (document.querySelector<HTMLElement>("[data-conversacion] h2") ?? propio))?.focus();
+  });
 
   async function confirmar() {
     if (enVuelo.current || !cancelar) return;
@@ -152,7 +153,7 @@ export function PanelCliente({ detalle, soloLectura, panel }: Props) {
 
   const visibles = tarjetas?.filter((t) => "error" in t || aTarjeta(t));
   return (
-    <div className="flex shrink-0 flex-col gap-3 text-ink">
+    <div ref={raiz} className="flex shrink-0 flex-col gap-3 text-ink">
       {detalle && <Cabecera detalle={detalle} />}
       {panel.sesionVencida && <AvisoSesion onReintentar={panel.recargar} />}
       {panel.error && !panel.sesionVencida && (
@@ -171,7 +172,8 @@ export function PanelCliente({ detalle, soloLectura, panel }: Props) {
           panel={panel}
           onCancelar={
             puedeCancelar
-              ? (linea) => {
+              ? (linea, desde) => {
+                  foco.anotar(desde);
                   setError(null);
                   setCancelar(linea);
                 }
@@ -187,7 +189,7 @@ export function PanelCliente({ detalle, soloLectura, panel }: Props) {
         </Button>
       )}
       <DialogoConfirmar
-        key={cancelar?.id ?? "nada"}
+        alCerrarFoco={foco.alCerrar}
         abierto={cancelar !== null}
         titulo="Cancelar el seguimiento"
         mensaje={`«${cancelar?.texto ?? ""}» no se le va a mandar a este cliente.`}

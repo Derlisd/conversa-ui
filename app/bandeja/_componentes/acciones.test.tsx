@@ -32,9 +32,11 @@ const escritos = () => mocks.pedir.mock.calls.filter(([, o]) => o?.metodo && o.m
 
 const onCambio = vi.fn();
 const onIr = vi.fn();
+const alPerderFoco = vi.fn();
 beforeEach(() => {
   onCambio.mockClear();
   onIr.mockClear();
+  alPerderFoco.mockClear();
   resultados = [{ id: "r1", nombre: "Vendido" }];
   responder = () => ({ id: "c1" });
   mocks.pedir.mockReset().mockImplementation(async (ruta: string, o: { cuerpo?: unknown; metodo?: string } = {}) => {
@@ -50,8 +52,8 @@ beforeEach(() => {
 
 const montar = (d = detalle(), extra: { soloLectura?: boolean } = {}) => {
   const ref = createRef<RefAcciones>();
-  const vista = render(<AccionesConversacion detalle={d} yo="yo" soloLectura={Boolean(extra.soloLectura)} onCambio={onCambio} onIr={onIr} ref={ref} />);
-  const cambiar = (nuevo: DetalleConversacion) => vista.rerender(<AccionesConversacion detalle={nuevo} yo="yo" soloLectura={false} onCambio={onCambio} onIr={onIr} ref={ref} />);
+  const vista = render(<AccionesConversacion detalle={d} yo="yo" soloLectura={Boolean(extra.soloLectura)} onCambio={onCambio} onIr={onIr} alPerderFoco={alPerderFoco} ref={ref} />);
+  const cambiar = (nuevo: DetalleConversacion) => vista.rerender(<AccionesConversacion detalle={nuevo} yo="yo" soloLectura={false} onCambio={onCambio} onIr={onIr} alPerderFoco={alPerderFoco} ref={ref} />);
   return { ref, cambiar, ...vista };
 };
 const ancho = () => within(document.querySelector<HTMLElement>("[data-ancho]")!);
@@ -167,14 +169,60 @@ describe("lo que se manda es lo que se vio", () => {
     expect(escritos()).toEqual([["conversaciones/c1/posponer", "DELETE", undefined]]);
   });
 
-  it("etiquetar manda el conjunto completo, sin pisar las que entraron mientras tanto", async () => {
-    const { cambiar } = montar();
+  const marcarYQuitar = async () => {
     tocar("Etiquetar");
     fireEvent.click(await dialogo().findByRole("button", { name: "Dos" }));
+    enDialogo("Uno");
+  };
+  const masivo = (modo_etiquetas: string, id: string) => ["masivo", "POST", { ids: ["c1"], accion: "etiquetar", etiqueta_ids: [id], modo_etiquetas }];
+  const bien = { resultados: [{ id: "c1", ok: true }] };
+
+  it("etiquetar manda solo lo que cambió la persona: primero quitar y después agregar", async () => {
+    responder = () => bien;
+    const { cambiar } = montar();
+    await marcarYQuitar();
+    // Otra persona sumó una mientras tanto: no viaja, así que no se puede pisar.
     cambiar(detalle({ etiquetas: [{ id: "e1", nombre: "Uno" }, { id: "e3", nombre: "Tres" }] }));
     enDialogo("Guardar etiquetas");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(escritos()).toEqual([["conversaciones/c1/etiquetas", "PUT", { etiqueta_ids: ["e1", "e3", "e2"] }]]);
+    expect(escritos()).toEqual([masivo("quitar", "e1"), masivo("agregar", "e2")]);
+    expect(onCambio).toHaveBeenCalled();
+  });
+
+  it("sin cambios no manda nada", async () => {
+    montar();
+    tocar("Etiquetar");
+    enDialogo("Guardar etiquetas");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(escritos()).toEqual([]);
+  });
+
+  it("si quitar falla no sigue y muestra el motivo de la fila", async () => {
+    responder = () => ({ resultados: [{ id: "c1", ok: false, codigo: "SIN_PERMISO", message: "No tenés permiso." }] });
+    montar();
+    await marcarYQuitar();
+    enDialogo("Guardar etiquetas");
+    expect(await screen.findByRole("alert")).toHaveTextContent("No tenés permiso.");
+    expect(escritos()).toEqual([masivo("quitar", "e1")]);
+  });
+
+  it.each([
+    ["la fila falla", () => ({ resultados: [{ id: "c1", ok: false, codigo: "ETIQUETA_INVALIDA", message: "Alguna etiqueta no existe." }] })],
+    ["se corta la red", () => new ErrorBandeja(0, null, "")],
+  ])("si agregar falla (%s) relee y dice qué quedó", async (_, segunda) => {
+    let veces = 0;
+    responder = (ruta) => {
+      if (ruta !== "masivo") return { id: "c1", etiquetas: [{ id: "e3", nombre: "Tres" }] };
+      return veces++ ? segunda() : bien;
+    };
+    montar();
+    await marcarYQuitar();
+    enDialogo("Guardar etiquetas");
+    const aviso = await screen.findByRole("alert");
+    expect(aviso).toHaveTextContent("Se quitó Uno, pero no se pudo agregar Dos");
+    expect(aviso).toHaveTextContent("Ahora tiene: Tres.");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(onCambio).toHaveBeenCalled();
   });
 
   it("devolver y reabrir van sin cuerpo", async () => {
@@ -237,7 +285,67 @@ describe("resolver", () => {
   });
 });
 
+describe("foco al cerrar el diálogo", () => {
+  it("vuelve al botón que lo abrió", async () => {
+    montar();
+    const asignar = ancho().getByRole("button", { name: "Asignar" });
+    asignar.focus();
+    fireEvent.click(asignar);
+    enDialogo("Cancelar");
+    await waitFor(() => expect(asignar).toHaveFocus());
+  });
+
+  it("abierto desde el menú vuelve al botón «Más»", async () => {
+    montar();
+    const mas = angosto().getByRole("button", { name: "Más" });
+    await userEvent.click(mas);
+    await userEvent.click(screen.getByRole("menuitem", { name: "Etiquetar" }));
+    enDialogo("Cancelar");
+    await waitFor(() => expect(mas).toHaveFocus());
+  });
+
+  it("si el botón ya no existe, va al encabezado", async () => {
+    const { cambiar } = montar();
+    const resolver = ancho().getByRole("button", { name: "Resolver" });
+    resolver.focus();
+    fireEvent.click(resolver);
+    enDialogo("Cancelar");
+    await waitFor(() => expect(resolver).toHaveFocus());
+    cambiar(detalle({ permisos: { ...permisos, puede_resolver: false } }));
+    expect(alPerderFoco).toHaveBeenCalledTimes(1);
+  });
+
+  it("si desaparece con el diálogo abierto, va al encabezado", async () => {
+    const { cambiar } = montar();
+    tocar("Resolver");
+    cambiar(detalle({ permisos: { ...permisos, puede_resolver: false } }));
+    enDialogo("Cancelar");
+    await waitFor(() => expect(alPerderFoco).toHaveBeenCalled());
+  });
+});
+
 describe("conflictos y errores", () => {
+  it("no ofrece Tomar la que ya dice que atendés vos, aunque la API la permita", () => {
+    montar(detalle({ asignado: { usuario_id: "yo", nombre: "Persona uno" } }));
+    expect(nombres()).not.toContain("Tomar");
+  });
+
+  it("con el bot sí, aunque quede anotada a tu nombre", () => {
+    montar(detalle({ estado: "BOT", asignado: { usuario_id: "yo", nombre: "Persona uno" } }));
+    expect(nombres()).toContain("Tomar");
+  });
+
+  it("si falló cuando ya se estaba en otra, lo dice al volver", async () => {
+    let listo!: (v: unknown) => void;
+    responder = () => new Promise((ok) => (listo = ok));
+    const vista = montar(detalle({ id: "c9" }));
+    tocar("Tomar");
+    vista.unmount();
+    await act(async () => listo(fallo("SIN_PERMISO", {}, "No tenés permiso.")));
+    montar(detalle({ id: "c9" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("No tenés permiso.");
+  });
+
   it("CAMBIO_CONCURRENTE dice quién la tiene, refresca y la próxima va con eso", async () => {
     let veces = 0;
     responder = () => (veces++ ? { id: "c1" } : fallo("CAMBIO_CONCURRENTE", { asignado_a: "u7", asignado_nombre: "Persona siete" }));
@@ -288,7 +396,7 @@ describe("conflictos y errores", () => {
   it("una respuesta que llega con la conversación ya cambiada no mueve a ningún lado", async () => {
     let listo!: (v: unknown) => void;
     responder = () => new Promise((ok) => (listo = ok));
-    const vista = montar(detalle({ estado: "CERRADA", permisos: { ...permisos, puede_reabrir: true } }));
+    const vista = montar(detalle({ id: "c8", estado: "CERRADA", permisos: { ...permisos, puede_reabrir: true } }));
     tocar("Reabrir");
     vista.unmount();
     await act(async () => listo(fallo("HAY_OTRA_ABIERTA", { conversacion_id: "c2" })));

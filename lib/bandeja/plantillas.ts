@@ -1,5 +1,6 @@
 /** Las plantillas de una conversación, lo que cuestan y la ventana de 24 h, que se leen juntas. Lo usan componentes de cliente. */
 import { useCallback, useEffect, useState } from "react";
+import { textoImporte } from "../../componentes/importe";
 import { pedir } from "./cliente";
 import { mensajeDeError } from "./errores";
 import type { Plantilla, Ventana } from "./tipos";
@@ -56,12 +57,5 @@ export const completar = (cuerpo: string, variables: string[]): string => cuerpo
 
 export function textoDeCosto(costo: Plantilla["costo_estimado"]): string {
   if (!costo) return "Costo no disponible";
-  let monto: string;
-  try {
-    // Cuestan fracciones de centavo: con dos decimales parecería gratis.
-    monto = new Intl.NumberFormat("es-PY", { style: "currency", currency: costo.moneda, maximumFractionDigits: 4 }).format(costo.monto);
-  } catch {
-    monto = `${costo.moneda} ${costo.monto}`;
-  }
-  return `Costo estimado: ${monto}`;
+  return `Costo estimado: ${textoImporte({ importe: String(costo.monto), moneda: costo.moneda, sin_dato: 0 })}`;
 }

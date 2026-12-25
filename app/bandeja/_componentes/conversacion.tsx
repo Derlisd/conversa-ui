@@ -11,7 +11,7 @@ import type { Nombres } from "@/lib/bandeja/nombres";
 import { usePlantillas } from "@/lib/bandeja/plantillas";
 import { useEntrada, ventanaVigente } from "@/lib/bandeja/redactor";
 import type { DetalleConversacion } from "@/lib/bandeja/tipos";
-import { AccionesConversacion, type AccionAbrible, type RefAcciones } from "./acciones";
+import { AccionesConversacion, laAtendesVos, type AccionAbrible, type RefAcciones } from "./acciones";
 import type { Contexto } from "./aplicacion";
 import { Hilo } from "./hilo";
 import { Redactor, type RefRedactor } from "./redactor";
@@ -43,7 +43,7 @@ function quienAtiende(d: DetalleConversacion, yo: string) {
   if (d.estado === "CERRADA") return "Cerrada";
   if (d.estado === "BOT") return "La atiende el bot";
   if (!d.asignado) return "Sin asignar";
-  return d.asignado.usuario_id === yo ? "La atendés vos" : `La atiende ${d.asignado.nombre}`;
+  return laAtendesVos(d, yo) ? "La atendés vos" : `La atiende ${d.asignado.nombre}`;
 }
 
 /** Una conversación abierta. Se monta con `key={id}`: nada de una (posición, avisos, pedidos en vuelo) pasa a otra. */
@@ -54,6 +54,7 @@ export function Conversacion({ id, nombre, contexto, nombres, onCambio, onLeida,
   const [vistoHasta, setVistoHasta] = useState<string | null>(null);
   const redactor = useRef<RefRedactor>(null);
   const acciones = useRef<RefAcciones>(null);
+  const encabezado = useRef<HTMLHeadingElement>(null);
   useImperativeHandle(
     ref,
     () => ({ refrescar, releer, enfocar: (modo) => redactor.current?.enfocar(modo), insertar: (texto) => redactor.current?.insertar(texto), abrirAccion: (accion) => acciones.current?.abrir(accion) }),
@@ -112,7 +113,9 @@ export function Conversacion({ id, nombre, contexto, nombres, onCambio, onLeida,
       <div className="flex shrink-0 flex-wrap items-center gap-x-2.5 gap-y-1.5 border-b border-line bg-surface px-4 py-2">
         <Avatar nombre={detalle ? detalle.contacto.nombre : (nombre ?? null)} tamano="sm" aria-hidden />
         <div className="min-w-0 flex-1">
-          <h2 className="truncate text-sm font-semibold">{titulo}</h2>
+          <h2 ref={encabezado} tabIndex={-1} className="truncate text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
+            {titulo}
+          </h2>
           <p className="truncate text-xs text-muted-foreground">{detalle ? `${detalle.canal.nombre} · ${quienAtiende(detalle, yo)}` : "Cargando…"}</p>
         </div>
         {detalle && (
@@ -126,6 +129,7 @@ export function Conversacion({ id, nombre, contexto, nombres, onCambio, onLeida,
               onCambio();
             }}
             onIr={onIr}
+            alPerderFoco={() => encabezado.current?.focus()}
           />
         )}
       </div>

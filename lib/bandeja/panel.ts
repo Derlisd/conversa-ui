@@ -22,6 +22,8 @@ export type Panel = {
 
 export function usePanel(id: string | null): Panel {
   const [orden, setOrden] = useState<{ id: string | null; vez: number; actualizar: boolean }>({ id, vez: 0, actualizar: false });
+  // Lo pedido para otra no vuelve a valer al regresar.
+  if (orden.id !== id) setOrden({ id, vez: 0, actualizar: false });
   const propia = orden.id === id;
   const vez = propia ? orden.vez : 0;
   const forzar = propia && orden.actualizar;

@@ -2,7 +2,8 @@
  * Las tarjetas del panel del cliente: la API manda un objeto distinto por tipo y acá se vuelve texto. Puro. Una tarjeta sin nada
  * para decir da `null`.
  */
-import { formatearFecha, formatearHora } from "../formato";
+import { textoImporte } from "../../componentes/importe";
+import { formatearFecha, formatearHora, formatearNumero } from "../formato";
 import type { TarjetaLeida, TarjetaPanel } from "./tipos";
 
 export type TonoTarjeta = "ok" | "warn" | "bad" | "info" | "neutro";
@@ -52,17 +53,15 @@ const legible = (v: string) => {
 };
 const de = (textos: Record<string, string>, v: string) => textos[v] ?? legible(v);
 
-function dinero(monto: string | number, moneda: string | null, decimales = 2): string {
-  const n = Number(monto);
-  if (!moneda) return new Intl.NumberFormat("es-PY", { maximumFractionDigits: decimales }).format(n);
-  try {
-    // Sin mínimo propio: los guaraníes van sin decimales y las demás monedas con los suyos.
-    const propios = new Intl.NumberFormat("es-PY", { style: "currency", currency: moneda }).resolvedOptions().maximumFractionDigits ?? 2;
-    return new Intl.NumberFormat("es-PY", { style: "currency", currency: moneda, maximumFractionDigits: Math.max(propios, decimales > 2 ? decimales : 0) }).format(n);
-  } catch {
-    return `${moneda} ${monto}`;
-  }
+/** La plata, como en el resto de la consola (`componentes/importe`). Sin moneda, solo la cifra. */
+function dinero(monto: string | number, moneda: string | null): string {
+  if (!moneda) return formatearNumero(Number(monto));
+  const cero = moneda === "PYG" ? "Gs. 0" : moneda === "USD" ? "US$ 0,00" : `${moneda} 0,00`;
+  return textoImporte({ importe: String(monto), moneda, sin_dato: 0 }, cero);
 }
+
+/** Una fecha sin hora es ese día: leída como medianoche UTC, en Asunción daría el anterior. */
+const fecha = (iso: string) => formatearFecha(/^\d{4}-\d{2}-\d{2}$/.test(iso) ? `${iso}T12:00:00Z` : iso);
 
 const fechaYHora = (iso: string) => (Number.isNaN(Date.parse(iso)) ? "—" : `${formatearFecha(iso)}, ${formatearHora(new Date(iso))}`);
 
@@ -119,25 +118,24 @@ function cliente({ marketing, erp, ficha_url }: Cliente): DatosTarjeta {
     dato("Cliente registrado", c.nombre);
     dato("Documento", c.ruc_enmascarado);
     dato("Lo atiende", c.vendedor);
-    dato("Última compra", c.ultima_compra && formatearFecha(c.ultima_compra));
+    dato("Última compra", c.ultima_compra && fecha(c.ultima_compra));
     if (c.saldo) {
       const { saldo_pendiente, limite_credito, moneda } = c.saldo;
       dato("Saldo pendiente", dinero(saldo_pendiente, moneda));
-      dato("Crédito disponible", limite_credito === null ? null : dinero(limite_credito - saldo_pendiente, moneda));
+      dato("Límite de crédito", limite_credito === null ? null : dinero(limite_credito, moneda));
     }
   }
   if (erp?.lead) {
     dato("Interesado", legible(erp.lead.estado));
     if (!c) dato("Lo atiende", erp.lead.vendedor);
   }
-  for (const p of erp?.pedidos ?? []) lineas.push({ texto: `Pedido ${p.codigo} · ${formatearFecha(p.fecha)} · ${legible(p.estado)}`, valor: dinero(p.total, p.moneda) });
+  for (const p of erp?.pedidos ?? []) lineas.push({ texto: `Pedido ${p.codigo} · ${fecha(p.fecha)} · ${legible(p.estado)}`, valor: dinero(p.total, p.moneda) });
   for (const o of erp?.oportunidades ?? []) lineas.push({ texto: `${o.titulo} · ${o.etapa}`, ...(o.valor !== null && { valor: dinero(o.valor, null) }) });
   if (ficha_url?.startsWith("https://")) lineas.push({ texto: "Abrir la ficha completa", href: ficha_url });
   return { ...(chips.length && { chips }), lineas };
 }
 
-const importes = (texto: string, lista: Importe[]): LineaTarjeta[] =>
-  lista.map((i) => (i.importe === null ? { texto, valor: "Sin dato" } : { texto: i.sin_dato > 0 ? `${texto} (falta algún dato)` : texto, valor: dinero(i.importe, i.moneda, 4) }));
+const importes = (texto: string, lista: Importe[]): LineaTarjeta[] => lista.map((i) => ({ texto, valor: textoImporte({ ...i, importe: i.importe === null ? null : String(i.importe) }) }));
 
 const ARMADORES: { [K in TarjetaPanel]: (datos: Datos[K]) => DatosTarjeta } = {
   cliente,

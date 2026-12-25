@@ -228,7 +228,7 @@ export function AplicacionBandeja({ contexto }: { contexto: Contexto }) {
         </Lista>
       }
       panel={
-        url.conversacion && !panel.noDisponible ? <PanelCliente detalle={detalle?.id === url.conversacion ? detalle : null} soloLectura={contexto.soloLectura} panel={panel} /> : undefined
+        url.conversacion && !panel.noDisponible ? <PanelCliente key={url.conversacion} detalle={detalle?.id === url.conversacion ? detalle : null} soloLectura={contexto.soloLectura} panel={panel} /> : undefined
       }
       hilo={
         url.conversacion ? (

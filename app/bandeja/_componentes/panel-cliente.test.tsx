@@ -38,7 +38,7 @@ beforeEach(() => {
 
 function Panel({ id, d, soloLectura = false, veces = 1 }: { id: string; d?: DetalleConversacion | null; soloLectura?: boolean; veces?: number }) {
   const panel = usePanel(id);
-  const vista = <PanelCliente detalle={d === undefined ? detalle(id) : d} soloLectura={soloLectura} panel={panel} />;
+  const vista = <PanelCliente key={id} detalle={d === undefined ? detalle(id) : d} soloLectura={soloLectura} panel={panel} />;
   return (
     <>
       {vista}
@@ -128,6 +128,37 @@ describe("PanelCliente", () => {
     render(<Panel id="c1" soloLectura />);
     await screen.findByRole("heading", { level: 3, name: "Seguimientos programados" });
     expect(screen.queryByRole("button", { name: /Cancelar el seguimiento/ })).toBeNull();
+  });
+
+  it("al volver a una conversación no repite el «actualizar»", async () => {
+    const vista = render(<Panel id="c1" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Actualizar" }));
+    await waitFor(() => expect(lecturas()).toHaveLength(2));
+    vista.rerender(<Panel id="c2" />);
+    await waitFor(() => expect(lecturas()).toHaveLength(3));
+    vista.rerender(<Panel id="c1" />);
+    await waitFor(() => expect(lecturas()).toHaveLength(4));
+    expect(lecturas()[3][1].consulta).toBeUndefined();
+  });
+
+  it("al cerrar la confirmación el foco vuelve a «Cancelar», y si la línea ya no está, al encabezado", async () => {
+    render(
+      <>
+        <div data-conversacion="c1">
+          <h2 tabIndex={-1}>Conversación</h2>
+        </div>
+        <Panel id="c1" />
+      </>,
+    );
+    const boton = await screen.findByRole("button", { name: /Cancelar el seguimiento/ });
+    boton.focus();
+    fireEvent.click(boton);
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Volver" }));
+    await waitFor(() => expect(boton).toHaveFocus());
+    fireEvent.click(boton);
+    tarjetas = [carrito];
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancelar seguimiento" }));
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Conversación" })).toHaveFocus());
   });
 
   it("al cambiar de conversación corta el pedido y la respuesta vieja no se pinta", async () => {

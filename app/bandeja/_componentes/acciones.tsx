@@ -1,13 +1,14 @@
 "use client";
 
 import { Bot, CircleCheck, Clock, Hand, RotateCcw, Tag, UserRoundPlus, X, type LucideIcon } from "lucide-react";
-import { useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
+import { useEffect, useImperativeHandle, useRef, useState, type MouseEvent, type ReactNode, type Ref } from "react";
 import { Button, cn, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input, Label, MenuAcciones, Nota, Skeleton } from "@/components/ui";
 import { pedir, type OpcionesPedido } from "@/lib/bandeja/cliente";
 import { ErrorBandeja, mensajeDeError } from "@/lib/bandeja/errores";
 import type { DetalleConversacion, Paginado, ResultadoCierre } from "@/lib/bandeja/tipos";
-import { formatearDiaLargo, formatearFecha, formatearHora } from "@/lib/formato";
+import { formatearFecha, formatearHora } from "@/lib/formato";
 import { AvisoSesion } from "./aviso-sesion";
+import { useVolverFoco } from "./volver-foco";
 import { SelectorEquipo, SelectorEtiquetas, SelectorPersona, SelectorResultado, useLectura, type Opcion } from "./selectores";
 
 export type AccionAbrible = "asignar" | "posponer" | "resolver";
@@ -20,16 +21,50 @@ type Props = {
   /** Algo cambió (o pudo cambiar): hay que releer la conversación, la lista y los contadores. */
   onCambio(): void;
   onIr(id: string): void;
+  /** El control que abrió un diálogo ya no está: el foco va al encabezado de la conversación. */
+  alPerderFoco(): void;
   ref?: Ref<RefAcciones>;
 };
 
 /** Lo que la persona tenía a la vista cuando decidió. */
 type Visto = { asignado: string | null; ultimo: string | null };
 type Dialogo = { tipo: AccionAbrible | "etiquetar"; visto: Visto };
-type Peticion = { ruta: string; metodo?: OpcionesPedido["metodo"]; cuerpo?: unknown };
+type CambioEtiquetas = { quitar: Opcion[]; agregar: Opcion[] };
+type Peticion = { ruta: string; metodo?: OpcionesPedido["metodo"]; cuerpo?: unknown } | { etiquetas: CambioEtiquetas };
 type Aviso = { texto: string; sesion?: boolean; reintentar?: Peticion; tomar?: boolean; resultado?: boolean };
 
 const vistoDe = (d: DetalleConversacion): Visto => ({ asignado: d.asignado?.usuario_id ?? null, ultimo: d.ultimo_entrante_id });
+
+/** Con esto se decide lo que dice el encabezado y también si se ofrece «Tomar»: no se pueden contradecir. */
+export const laAtendesVos = (d: DetalleConversacion, yo: string) => d.estado !== "BOT" && d.estado !== "CERRADA" && d.asignado?.usuario_id === yo;
+
+const enLista = (etiquetas: { nombre: string }[]) => etiquetas.map((e) => e.nombre).join(", ");
+
+/**
+ * Manda solo lo que cambió la persona (quitar y después agregar), así no pisa lo que otra sumó o quitó. La acción de varias
+ * responde 200 aunque la fila falle: hay que mirar `ok`.
+ */
+async function cambiarEtiquetas(id: string, { quitar, agregar }: CambioEtiquetas): Promise<void> {
+  const mandar = async (etiquetas: Opcion[], modo_etiquetas: "quitar" | "agregar") => {
+    if (!etiquetas.length) return;
+    const { resultados } = await pedir<{ resultados: { ok: boolean; codigo?: string; message?: string }[] }>("masivo", {
+      metodo: "POST",
+      cuerpo: { ids: [id], accion: "etiquetar", etiqueta_ids: etiquetas.map((e) => e.id), modo_etiquetas },
+    });
+    const fila = resultados[0];
+    if (!fila?.ok) throw new ErrorBandeja(409, fila?.codigo ?? null, fila?.message ?? "No se pudo completar.");
+  };
+  await mandar(quitar, "quitar");
+  try {
+    await mandar(agregar, "agregar");
+  } catch (error) {
+    if (!quitar.length || (error instanceof ErrorBandeja && error.status === 401)) throw error;
+    const ahora = await pedir<DetalleConversacion>(`conversaciones/${id}`).catch(() => null);
+    const quedo = !ahora ? "Revisá cómo quedó." : ahora.etiquetas.length ? `Ahora tiene: ${enLista(ahora.etiquetas)}.` : "Ahora no tiene etiquetas.";
+    const se = quitar.length === 1 ? "Se quitó" : "Se quitaron";
+    throw new ErrorBandeja(409, "ETIQUETAS_A_MEDIAS", `${se} ${enLista(quitar)}, pero no se pudo agregar ${enLista(agregar)}: ${mensajeDeError(error)} ${quedo}`);
+  }
+}
 
 /** El aviso de una conversación a la que se está yendo: el componente de la anterior ya no existe cuando se muestra. */
 const alLlegar = new Map<string, Aviso>();
@@ -78,7 +113,7 @@ function Franja({ aviso, ocupado, onReintentar, onTomar, onCerrar }: { aviso: Av
 type IdAccion = "tomar" | "asignar" | "posponer" | "devolver" | "etiquetar" | "resolver" | "reabrir";
 type Boton = { id: IdAccion; texto: string; Icono: LucideIcon };
 
-function ConTexto({ boton: { texto, Icono }, principal, ocupado, onClick }: { boton: Boton; principal: boolean; ocupado: boolean; onClick(): void }) {
+function ConTexto({ boton: { texto, Icono }, principal, ocupado, onClick }: { boton: Boton; principal: boolean; ocupado: boolean; onClick(e: MouseEvent<HTMLButtonElement>): void }) {
   return (
     <Button type="button" size="sm" variant={principal ? "default" : "outline"} disabled={ocupado} onClick={onClick}>
       <Icono aria-hidden />
@@ -88,7 +123,8 @@ function ConTexto({ boton: { texto, Icono }, principal, ocupado, onClick }: { bo
 }
 
 /** Los botones de la conversación abierta. Se monta con ella: nada de acá pasa a otra. */
-export function AccionesConversacion({ detalle, yo, soloLectura, onCambio, onIr, ref }: Props) {
+export function AccionesConversacion({ detalle, yo, soloLectura, onCambio, onIr, alPerderFoco, ref }: Props) {
+  const foco = useVolverFoco(alPerderFoco);
   const [dialogo, setDialogo] = useState<Dialogo | null>(null);
   const [aviso, setAviso] = useState<Aviso | null>(() => alLlegar.get(detalle.id) ?? null);
   const [ocupado, setOcupado] = useState(false);
@@ -107,7 +143,7 @@ export function AccionesConversacion({ detalle, yo, soloLectura, onCambio, onIr,
 
   const { permisos, estado } = detalle;
   const se = {
-    tomar: permisos.puede_tomar,
+    tomar: permisos.puede_tomar && !laAtendesVos(detalle, yo),
     asignar: permisos.puede_reasignar,
     posponer: permisos.puede_escribir && estado !== "BOT" && estado !== "CERRADA",
     devolver: permisos.puede_devolver,
@@ -116,8 +152,9 @@ export function AccionesConversacion({ detalle, yo, soloLectura, onCambio, onIr,
     reabrir: permisos.puede_reabrir,
   };
 
-  function abrir(tipo: Dialogo["tipo"]) {
+  function abrir(tipo: Dialogo["tipo"], desde: HTMLElement | null = document.activeElement as HTMLElement | null) {
     if (soloLectura || !se[tipo] || enVuelo.current) return;
+    foco.anotar(desde);
     setAviso(null);
     setDialogo({ tipo, visto: vistoDe(detalle) });
   }
@@ -129,12 +166,14 @@ export function AccionesConversacion({ detalle, yo, soloLectura, onCambio, onIr,
     setOcupado(true);
     setAviso(null);
     try {
-      await pedir(`conversaciones/${detalle.id}/${p.ruta}`, { metodo: p.metodo ?? "POST", cuerpo: p.cuerpo });
+      if ("etiquetas" in p) await cambiarEtiquetas(detalle.id, p.etiquetas);
+      else await pedir(`conversaciones/${detalle.id}/${p.ruta}`, { metodo: p.metodo ?? "POST", cuerpo: p.cuerpo });
       onCambio();
       setDialogo(null);
     } catch (error) {
-      // Ya se está mirando otra: lo que respondió esta no mueve ni dice nada allá.
+      // Ya se está mirando otra: lo que respondió esta no mueve nada allá, y se cuenta al volver.
       if (vivo.current) tratar(error, p);
+      else alLlegar.set(detalle.id, avisoDe(error, yo));
     } finally {
       enVuelo.current = false;
       setOcupado(false);
@@ -157,7 +196,7 @@ export function AccionesConversacion({ detalle, yo, soloLectura, onCambio, onIr,
     }
     // La próxima confirmación va con lo que se acaba de contar.
     setDialogo((d) => {
-      if (!d || ["CONVERSACION_CON_BOT", "CONVERSACION_CERRADA", "CONVERSACION_NO_ENCONTRADA"].includes(e?.codigo ?? "")) return null;
+      if (!d || ["CONVERSACION_CON_BOT", "CONVERSACION_CERRADA", "CONVERSACION_NO_ENCONTRADA", "ETIQUETAS_A_MEDIAS"].includes(e?.codigo ?? "")) return null;
       if (e?.codigo === "CAMBIO_CONCURRENTE" && e.extra.asignado_a !== undefined) return { ...d, visto: { ...d.visto, asignado: e.extra.asignado_a } };
       if (e?.codigo === "MENSAJE_NUEVO" && e.extra.ultimo_entrante_id !== undefined) return { ...d, visto: { ...d.visto, ultimo: e.extra.ultimo_entrante_id } };
       return d;
@@ -182,11 +221,11 @@ export function AccionesConversacion({ detalle, yo, soloLectura, onCambio, onIr,
     ] satisfies Boton[]
   ).filter((b) => se[b.id]);
 
-  function elegir(id: IdAccion) {
+  function elegir(id: IdAccion, desde: HTMLElement | null) {
     if (id === "tomar") void tomar();
     else if (id === "devolver") void ejecutar({ ruta: "devolver-al-bot" });
     else if (id === "reabrir") void ejecutar({ ruta: "reabrir" });
-    else abrir(id);
+    else abrir(id, desde);
   }
 
   const principal = botones.find((b) => b.id === "resolver") ?? botones.find((b) => b.id === "reabrir");
@@ -200,17 +239,17 @@ export function AccionesConversacion({ detalle, yo, soloLectura, onCambio, onIr,
           <div data-ancho role="group" aria-label="Acciones de la conversación" className="hidden shrink-0 items-center gap-1 @lg:flex">
             {botones.map((b) =>
               b === principal || b.id === "tomar" ? (
-                <ConTexto key={b.id} boton={b} principal={b === principal} ocupado={ocupado} onClick={() => elegir(b.id)} />
+                <ConTexto key={b.id} boton={b} principal={b === principal} ocupado={ocupado} onClick={(e) => elegir(b.id, e.currentTarget)} />
               ) : (
-                <Button key={b.id} type="button" variant="ghost" size="icon-sm" aria-label={b.texto} title={b.texto} disabled={ocupado} onClick={() => elegir(b.id)}>
+                <Button key={b.id} type="button" variant="ghost" size="icon-sm" aria-label={b.texto} title={b.texto} disabled={ocupado} onClick={(e) => elegir(b.id, e.currentTarget)}>
                   <b.Icono aria-hidden />
                 </Button>
               ),
             )}
           </div>
           <div data-angosto className="flex shrink-0 items-center gap-1 @lg:hidden">
-            {principal && <ConTexto boton={principal} principal ocupado={ocupado} onClick={() => elegir(principal.id)} />}
-            {resto.length > 0 && <MenuAcciones etiqueta="Más" acciones={resto.map((b) => ({ id: b.id, etiqueta: b.texto }))} alElegir={(id) => elegir(id as IdAccion)} />}
+            {principal && <ConTexto boton={principal} principal ocupado={ocupado} onClick={(e) => elegir(principal.id, e.currentTarget)} />}
+            {resto.length > 0 && <MenuAcciones etiqueta="Más" acciones={resto.map((b) => ({ id: b.id, etiqueta: b.texto }))} alElegir={(id, disparador) => elegir(id as IdAccion, disparador)} />}
           </div>
         </>
       )}
@@ -219,6 +258,7 @@ export function AccionesConversacion({ detalle, yo, soloLectura, onCambio, onIr,
         <DialogoAccion
           key={dialogo.tipo}
           dialogo={dialogo}
+          alCerrarFoco={foco.alCerrar}
           detalle={detalle}
           ocupado={ocupado}
           aviso={franja}
@@ -237,6 +277,7 @@ export function AccionesConversacion({ detalle, yo, soloLectura, onCambio, onIr,
 
 type DialogoProps = {
   dialogo: Dialogo;
+  alCerrarFoco(e: Event): void;
   detalle: DetalleConversacion;
   ocupado: boolean;
   aviso: ReactNode;
@@ -249,7 +290,7 @@ type DialogoProps = {
 const TITULOS: Record<Dialogo["tipo"], [string, string]> = {
   asignar: ["Asignar la conversación", "Elegí una persona, un equipo o las dos cosas."],
   posponer: ["Posponer", "Sale de tu lista y vuelve cuando corresponda."],
-  etiquetar: ["Etiquetar", "Quedan exactamente las marcadas."],
+  etiquetar: ["Etiquetar", "Marcá las que van y desmarcá las que no."],
   resolver: ["Resolver la conversación", "Se cierra y deja de estar pendiente."],
 };
 
@@ -258,7 +299,7 @@ function DialogoAccion(props: DialogoProps) {
   const Cuerpo = { asignar: Asignar, posponer: Posponer, etiquetar: Etiquetar, resolver: Resolver }[props.dialogo.tipo];
   return (
     <Dialog open onOpenChange={(abierto) => !abierto && !props.ocupado && props.onCerrar()}>
-      <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-md">
+      <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-md" onCloseAutoFocus={props.alCerrarFoco}>
         <DialogHeader>
           <DialogTitle>{titulo}</DialogTitle>
           <DialogDescription>{detalle}</DialogDescription>
@@ -312,11 +353,16 @@ function atajos(ahora: Date): [string, Date][] {
   ];
 }
 
-const cuando = (fecha: Date) => `${formatearDiaLargo(fecha)}, ${formatearHora(fecha)}`;
+/** En la misma zona en la que se calculan los atajos y se lee el campo de fecha: la de quien mira. */
+const cuando = (fecha: Date) => new Intl.DateTimeFormat("es-PY", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(fecha);
+
+/** El valor de un `datetime-local`. */
+const paraElCampo = (f: Date) => new Date(f.getTime() - f.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 
 function Posponer({ dialogo, detalle, ocupado, aviso, onEjecutar, onCerrar }: DialogoProps) {
   const [fecha, setFecha] = useState("");
   const [opciones] = useState(() => atajos(new Date()));
+  const [minimo] = useState(() => paraElCampo(new Date(Date.now() + 5 * 60_000)));
   const posponer = (como: object) => onEjecutar({ ruta: "posponer", cuerpo: { ...como, ultimo_entrante_visto: dialogo.visto.ultimo } });
   const elegida = fecha ? new Date(fecha) : null;
   const pospuesta = detalle.pospuesta_hasta_respuesta || Boolean(detalle.pospuesta_hasta);
@@ -347,7 +393,7 @@ function Posponer({ dialogo, detalle, ocupado, aviso, onEjecutar, onCerrar }: Di
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="posponer-fecha">Fecha y hora</Label>
         <div className="flex flex-wrap gap-2">
-          <Input id="posponer-fecha" type="datetime-local" className="min-w-0 flex-1" value={fecha} onChange={(e) => setFecha(e.target.value)} />
+          <Input id="posponer-fecha" type="datetime-local" min={minimo} className="min-w-0 flex-1" value={fecha} onChange={(e) => setFecha(e.target.value)} />
           <Button type="button" disabled={ocupado || !elegida || Number.isNaN(elegida.getTime())} onClick={() => posponer({ hasta: elegida!.toISOString() })}>
             Posponer hasta esa fecha
           </Button>
@@ -363,11 +409,10 @@ function Etiquetar({ detalle, ocupado, aviso, onEjecutar, onCerrar }: DialogoPro
   const [alAbrir] = useState(() => detalle.etiquetas.map(({ id, nombre }) => ({ id, nombre })));
   const [elegidas, setElegidas] = useState<Opcion[]>(alAbrir);
   function guardar() {
-    const marcadas = new Set(elegidas.map((e) => e.id));
-    const habia = new Set(alAbrir.map((e) => e.id));
-    // Lo que cambió esta persona, sobre lo que hay ahora: no se pisa lo que sumó o quitó otra mientras tanto.
-    const quedan = detalle.etiquetas.map((e) => e.id).filter((id) => marcadas.has(id) || !habia.has(id));
-    onEjecutar({ ruta: "etiquetas", metodo: "PUT", cuerpo: { etiqueta_ids: [...quedan, ...elegidas.map((e) => e.id).filter((id) => !habia.has(id) && !quedan.includes(id))] } });
+    const quitar = alAbrir.filter((a) => !elegidas.some((e) => e.id === a.id));
+    const agregar = elegidas.filter((e) => !alAbrir.some((a) => a.id === e.id));
+    if (!quitar.length && !agregar.length) return onCerrar();
+    onEjecutar({ etiquetas: { quitar, agregar } });
   }
   return (
     <>
