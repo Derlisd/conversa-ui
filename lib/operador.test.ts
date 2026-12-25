@@ -18,7 +18,7 @@ vi.mock("next/navigation", () => ({
 
 import { ErrorApi } from "@/lib/api";
 import { leerConsulta } from "./listado";
-import { darDeBajaWebhook, generarEnlaceDeBandeja, leerBandeja, leerCanales, leerConsumoLista, leerEmpresa, leerEmpresasPagina, leerEntregas, leerFilaTablero, leerPersonas, leerTablero, leerTableroPagina, leerWebhooksSalientes } from "./operador";
+import { darDeBajaWebhook, generarEnlaceDeBandeja, leerBandeja, leerCanales, leerConsumoLista, leerEmpresa, leerEmpresasPagina, leerEntregas, leerFilaTablero, leerModoBandeja, leerPersonas, leerTablero, leerTableroPagina, leerWebhooksSalientes } from "./operador";
 
 beforeEach(() => vi.clearAllMocks());
 
@@ -198,5 +198,27 @@ describe("lecturas paginadas del operador", () => {
     expect(ruta).toContain("hasta=2026-12-02T02%3A59%3A59.999Z");
     await leerEntregas(T, { pagina: 1 });
     expect(mocks.apiFetch.mock.calls.at(-1)![0] as string).not.toContain("webhook_id");
+  });
+});
+
+describe("leerModoBandeja", () => {
+  it("lee dónde atiende la empresa", async () => {
+    mocks.apiFetch.mockResolvedValue({ modo: "CONECTA", sin_tope: true });
+    await expect(leerModoBandeja("e1")).resolves.toEqual({ modo: "CONECTA", sin_tope: true });
+    expect(mocks.apiFetch).toHaveBeenCalledWith("/operador/empresas/e1/bandeja/modo");
+  });
+
+  it("una API que todavía no tiene la ruta (404), o un modo que no se conoce, es que no hay nada para mostrar", async () => {
+    mocks.apiFetch.mockRejectedValue(new ErrorApi(404, null, "x"));
+    await expect(leerModoBandeja("e1")).resolves.toBeNull();
+    mocks.apiFetch.mockResolvedValue({ modo: "OTRO" });
+    await expect(leerModoBandeja("e1")).resolves.toBeNull();
+  });
+
+  it("cualquier otro error se propaga; el 429 va a /limite", async () => {
+    mocks.apiFetch.mockRejectedValue(new ErrorApi(500, null, "x"));
+    await expect(leerModoBandeja("e1")).rejects.toMatchObject({ status: 500 });
+    mocks.apiFetch.mockRejectedValue(new ErrorApi(429, null, "x"));
+    await expect(leerModoBandeja("e1")).rejects.toThrow("REDIRECT /limite");
   });
 });

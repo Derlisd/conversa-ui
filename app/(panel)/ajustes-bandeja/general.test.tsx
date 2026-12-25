@@ -106,6 +106,28 @@ describe("ajustes generales", () => {
   });
 });
 
+describe("si solo Novasis puede pasarla a Conecta", () => {
+  it("en Chatwoot lo dice, sin el botón", () => {
+    render(<General config={{ ...config, puede_habilitar_conecta: false }} estadoIa={null} />);
+    expect(screen.getByText(/la habilita Novasis/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Atender desde Novasis Conecta" })).toBeNull();
+  });
+
+  it("en Conecta siempre se puede volver, y se avisa que después la habilita Novasis", async () => {
+    render(<General config={{ ...config, modo: "CONECTA", puede_habilitar_conecta: false }} estadoIa={null} />);
+    await userEvent.click(screen.getByRole("button", { name: "Volver a atender en Chatwoot" }));
+    expect(screen.getByRole("dialog").textContent).toMatch(/la habilita Novasis/);
+    await userEvent.click(screen.getByRole("button", { name: "Volver a Chatwoot" }));
+    await waitFor(() => expect(acciones.cambiarModoAction).toHaveBeenCalledWith("", "CHATWOOT"));
+  });
+
+  it("si puede, el botón está", () => {
+    render(<General config={{ ...config, puede_habilitar_conecta: true }} estadoIa={null} />);
+    expect(screen.getByRole("button", { name: "Atender desde Novasis Conecta" })).toBeTruthy();
+    expect(screen.queryByText(/la habilita Novasis/)).toBeNull();
+  });
+});
+
 describe("dos personas editando", () => {
   const boton = () => screen.getByRole("button", { name: "Guardar cambios" }) as HTMLButtonElement;
   const prendido = (nombre: string) => screen.getByRole("switch", { name: nombre }).getAttribute("aria-checked");

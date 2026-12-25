@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { Button, Card, CardContent, CardHeader, CardTitle, DialogoConfirmar, Etiqueta, Label, Nota, Switch } from "@/components/ui";
 import type { ConfigBandeja, EstadoIa, IaDeLaEmpresa } from "@/lib/bandeja/ajustes";
+import { CONSECUENCIAS } from "@/lib/bandeja/cambio-de-modo";
 import type { EstadoAccion } from "@/lib/formulario";
 import { Seleccion } from "../ruteo/campos";
 import { cambiarModoAction, guardarAjustesAction } from "./acciones";
@@ -14,18 +15,20 @@ const CAMBIO = {
     boton: "Atender desde Novasis Conecta",
     titulo: "Atender desde Novasis Conecta",
     confirmar: "Pasar a Conecta",
-    mensaje:
-      "Las conversaciones se van a atender en la bandeja de Conecta. Chatwoot deja de actualizarse y lo que alguien responda desde ahí no le llega al cliente. Las conversaciones abiertas siguen como están; el historial de notas de Chatwoot no se importa. Avisá a tu equipo antes de cambiar.",
+    mensaje: `${CONSECUENCIAS.CONECTA} Avisá a tu equipo antes de cambiar.`,
   },
   CHATWOOT: {
     boton: "Volver a atender en Chatwoot",
     titulo: "Volver a atender en Chatwoot",
     confirmar: "Volver a Chatwoot",
-    mensaje: "Las conversaciones vuelven a sincronizarse con Chatwoot. Las notas escritas en Conecta no se suben, y los agentes dejan de poder usar la bandeja de Conecta.",
+    mensaje: CONSECUENCIAS.CHATWOOT,
   },
 } as const;
 
 const EN_LINEA = "En el ruteo está activado «Sólo a personas en línea»: si nadie tiene la bandeja abierta, ninguna conversación se asigna.";
+
+const LA_HABILITA_NOVASIS = "La atención desde Novasis Conecta la habilita Novasis: pedísela a quien te da el servicio.";
+const VOLVER_DESPUES = "Para volver a usarla después, la habilita Novasis.";
 
 const SIN_TOPE = "Tu empresa no tiene un límite mensual de IA: el gasto no se frena solo. Pedile a quien te da el servicio que ponga uno.";
 
@@ -75,7 +78,7 @@ function Interruptor({ etiqueta, ayuda, valor, onCambio, disabled }: { etiqueta:
 }
 
 /** Dónde se atiende. Cambiarlo afecta a toda la empresa: siempre con confirmación. */
-function Modo({ modo, exigirEnLinea, sinTope }: { modo: ConfigBandeja["modo"]; exigirEnLinea: boolean; sinTope: boolean }) {
+function Modo({ modo, puedeHabilitar, exigirEnLinea, sinTope }: { modo: ConfigBandeja["modo"]; puedeHabilitar: boolean; exigirEnLinea: boolean; sinTope: boolean }) {
   const persona = usePersona();
   const destino = modo === "CONECTA" ? "CHATWOOT" : "CONECTA";
   const cambio = CAMBIO[destino];
@@ -83,7 +86,7 @@ function Modo({ modo, exigirEnLinea, sinTope }: { modo: ConfigBandeja["modo"]; e
   const [aviso, setAviso] = useState<EstadoAccion>({});
   const [enviando, iniciar] = useTransition();
   const enLinea = exigirEnLinea ? EN_LINEA : null;
-  const advertencias = destino === "CONECTA" ? [enLinea, sinTope && SIN_TOPE].filter(Boolean) : [];
+  const advertencias = destino === "CONECTA" ? [enLinea, sinTope && SIN_TOPE].filter(Boolean) : puedeHabilitar ? [] : [VOLVER_DESPUES];
   return (
     <Tarjeta titulo="Dónde se atiende">
       <p className="flex flex-wrap items-center gap-2 text-sm text-ink">
@@ -91,11 +94,15 @@ function Modo({ modo, exigirEnLinea, sinTope }: { modo: ConfigBandeja["modo"]; e
       </p>
       {enLinea && modo === "CONECTA" && <Nota tono="warn">{enLinea}</Nota>}
       <Aviso estado={{ hecho: aviso.hecho }} />
-      <div>
-        <Button type="button" variant="outline" onClick={() => { setAviso({}); setAbierto(true); }}>
-          {cambio.boton}
-        </Button>
-      </div>
+      {destino === "CONECTA" && !puedeHabilitar ? (
+        <p className="text-sm text-muted-foreground">{LA_HABILITA_NOVASIS}</p>
+      ) : (
+        <div>
+          <Button type="button" variant="outline" onClick={() => { setAviso({}); setAbierto(true); }}>
+            {cambio.boton}
+          </Button>
+        </div>
+      )}
       {abierto && (
         <DialogoConfirmar
           abierto
@@ -212,7 +219,7 @@ function Ia({ activa, ia }: { activa: boolean; ia: IaDeLaEmpresa | null }) {
 export function General({ config, estadoIa, exigirEnLinea = false }: { config: ConfigBandeja; estadoIa: IaDeLaEmpresa | null; exigirEnLinea?: boolean }) {
   return (
     <div className="flex max-w-3xl flex-col gap-4">
-      <Modo modo={config.modo} exigirEnLinea={exigirEnLinea} sinTope={estadoIa?.sinTope === true} />
+      <Modo modo={config.modo} puedeHabilitar={config.puede_habilitar_conecta !== false} exigirEnLinea={exigirEnLinea} sinTope={estadoIa?.sinTope === true} />
       <Agentes config={config} />
       <Ia activa={config.ia_activa} ia={estadoIa} />
     </div>

@@ -19,6 +19,8 @@ export interface ConfigBandeja {
   resultado_obligatorio: boolean;
   tarjetas: { clave: TarjetaPanel; activa: boolean }[];
   ia_activa: boolean;
+  /** `false`: pasarla a `CONECTA` lo hace Novasis. Una API anterior no lo manda, y ahí puede el ADMIN. */
+  puede_habilitar_conecta?: boolean;
 }
 
 const ESTADOS_IA = ["DISPONIBLE", "SIN_TECHO", "FUERA_DEL_PLAN", "CLAVE_RECHAZADA", "NO_CONFIGURADA"] as const;

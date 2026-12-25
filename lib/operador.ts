@@ -348,6 +348,25 @@ export async function leerBandeja(tenantId: string): Promise<Bandeja> {
   }
 }
 
+/** Dónde atiende la empresa: Chatwoot o la bandeja propia. `sin_tope`: nada frena su gasto de IA del mes. */
+export type ModoBandeja = { modo: "CHATWOOT" | "CONECTA"; sin_tope?: boolean };
+
+/** `null` si la API todavía no lo tiene: la empresa ya se comprobó (`leerEmpresa`), así que un 404 es la ruta. */
+export async function leerModoBandeja(tenantId: string): Promise<ModoBandeja | null> {
+  try {
+    const r = await apiFetch<ModoBandeja>(`/operador/empresas/${tenantId}/bandeja/modo`);
+    return r?.modo === "CHATWOOT" || r?.modo === "CONECTA" ? r : null;
+  } catch (error) {
+    sinCupo(error);
+    if (error instanceof ErrorApi && error.status === 404) return null;
+    throw error;
+  }
+}
+
+export function cambiarModoBandeja(tenantId: string, modo: ModoBandeja["modo"]): Promise<ModoBandeja> {
+  return apiFetch<ModoBandeja>(`/operador/empresas/${tenantId}/bandeja/modo`, { method: "PATCH", body: JSON.stringify({ modo }) });
+}
+
 /**
  * Pide el enlace de ingreso de un ADMIN. **Es un secreto**: quien llama lo muestra una vez y no lo guarda ni lo registra.
  * Un error se propaga con su status (la Server Action elige qué decir).
