@@ -7,5 +7,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (senal !== "viendo" && senal !== "escribiendo") return new Response(null, { status: 404 });
   if (!esUuid(id)) return new Response(null, { status: 400 });
   const { activo } = await cuerpoJson(req);
-  return reenviar(() => apiFetch(`/bandeja/conversaciones/${id}/${senal}`, { method: "POST", body: JSON.stringify(typeof activo === "boolean" ? { activo } : {}) }));
+  if (activo !== undefined && typeof activo !== "boolean") return new Response(null, { status: 400 });
+  return reenviar(() => apiFetch(`/bandeja/conversaciones/${id}/${senal}`, { method: "POST", body: JSON.stringify({ activo }) }));
 }

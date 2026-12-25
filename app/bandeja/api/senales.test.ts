@@ -36,8 +36,13 @@ describe("POST /bandeja/api/conversaciones/:id/:senal", () => {
   it("solo reenvía activo, y solo si es booleano", async () => {
     await enviar("viendo", { activo: false, usuarioId: "otro" });
     expect(fetchFalso.mock.calls[0][1].body).toBe('{"activo":false}');
-    await enviar("viendo", { activo: "no" });
+    await enviar("viendo");
     expect(fetchFalso.mock.calls[1][1].body).toBe("{}");
+  });
+
+  it("un activo que no es booleano da 400 y no llama a la API", async () => {
+    expect((await enviar("viendo", { activo: "no" })).status).toBe(400);
+    expect(fetchFalso).not.toHaveBeenCalled();
   });
 
   it("otra señal da 404 y un id que no es UUID da 400, sin llamar a la API", async () => {

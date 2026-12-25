@@ -79,6 +79,11 @@ describe("GET /bandeja/api/eventos", () => {
     expect(await r.text()).toBe("");
   });
 
+  it("un 429 conserva Retry-After", async () => {
+    fetchFalso.mockResolvedValue(new Response(null, { status: 429, headers: { "Retry-After": "12" } }));
+    expect((await GET(pedido())).headers.get("retry-after")).toBe("12");
+  });
+
   it("un fallo de red da 502", async () => {
     fetchFalso.mockRejectedValue(new TypeError("fetch failed"));
     expect((await GET(pedido())).status).toBe(502);

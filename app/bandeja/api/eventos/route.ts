@@ -3,7 +3,7 @@ import { leerSesion } from "@/lib/sesion";
 
 /** `<época>.<seq>`: lo único que se deja pasar a la API. */
 const CURSOR = /^[a-z0-9]{8}\.\d{1,15}$/;
-const vacia = (status: number) => new Response(null, { status });
+const vacia = (status: number, headers?: HeadersInit) => new Response(null, { status, headers });
 
 /** `GET /bandeja/api/eventos?desde=` → `GET /bandeja/eventos`: retransmite el flujo SSE de la API sin acumularlo. */
 export async function GET(req: Request) {
@@ -15,7 +15,8 @@ export async function GET(req: Request) {
     if (!r.ok || !r.body) {
       // El cuerpo de un error puede traer detalles internos: no se reenvía.
       await r.body?.cancel();
-      return vacia(r.status >= 400 && r.status < 600 ? r.status : 502);
+      const espera = r.headers.get("retry-after");
+      return vacia(r.status >= 400 && r.status < 600 ? r.status : 502, espera ? { "Retry-After": espera } : undefined);
     }
     return new Response(r.body, {
       headers: {

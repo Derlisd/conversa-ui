@@ -8,15 +8,16 @@ const bandeja = (id: string | null, conversacionId: string) =>
 
 type Flujo = { url: string; signal: AbortSignal; emitir(t: string | Uint8Array): Promise<void>; cerrar(): Promise<void> };
 let flujos: Flujo[] = [];
-let estadosHttp: (number | "red")[] = [];
+let estadosHttp: (number | "red" | { retryAfter: string })[] = [];
 let parar: (() => void) | undefined;
 
 const tic = () => vi.advanceTimersByTimeAsync(0);
 
 /** `fetch` falso: cada pedido abre un flujo que la prueba maneja; abortar lo corta, como el de verdad. */
 const fetchFalso = vi.fn(async (url: string, init: RequestInit) => {
-  const status = estadosHttp.shift() ?? 200;
-  if (status === "red") throw new TypeError("fetch failed");
+  const siguiente = estadosHttp.shift() ?? 200;
+  const status = typeof siguiente === "object" ? 429 : siguiente;
+  if (siguiente === "red") throw new TypeError("fetch failed");
   let control!: ReadableStreamDefaultController<Uint8Array>;
   const cuerpo = new ReadableStream<Uint8Array>({ start: (c) => void (control = c) });
   const signal = init.signal!;
@@ -27,7 +28,8 @@ const fetchFalso = vi.fn(async (url: string, init: RequestInit) => {
     emitir: async (t) => (control.enqueue(typeof t === "string" ? enc.encode(t) : t), void (await tic())),
     cerrar: async () => (control.close(), void (await tic())),
   });
-  return new Response(status === 200 ? cuerpo : null, { status });
+  const headers: HeadersInit = typeof siguiente === "object" ? { "Retry-After": siguiente.retryAfter } : {};
+  return new Response(status === 200 ? cuerpo : null, { status: status as number, headers });
 });
 
 async function conectar(extra: Partial<OpcionesEventos> = {}) {
@@ -162,9 +164,11 @@ describe("conectarEventos", () => {
     const onEvento = vi.fn(() => {
       throw new Error("pantalla");
     });
-    await conectar({ onEvento });
+    const o = await conectar({ onEvento });
     await flujos[0].emitir("event: bandeja\ndata: {roto\n\nevent: bandeja\ndata: null\n\n" + bandeja(null, "c1") + bandeja(null, "c2"));
     expect(onEvento).toHaveBeenCalledTimes(2);
+    // El evento que no se pudo aplicar ya movió el cursor: se recupera recargando.
+    expect(o.onRecargar).toHaveBeenCalledTimes(2);
     expect(flujos[0].signal.aborted).toBe(false);
   });
 
@@ -181,5 +185,96 @@ describe("conectarEventos", () => {
     await conectar();
     parar!();
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("la espera vuelve a empezar con el listo, no con lo reenviado antes de él", async () => {
+    estadosHttp = [502, 502];
+    await conectar();
+    await vi.advanceTimersByTimeAsync(3000);
+    await flujos.at(-1)!.emitir(bandeja("ep000000.2", "c1"));
+    await flujos.at(-1)!.cerrar();
+    await vi.advanceTimersByTimeAsync(3999);
+    expect(fetchFalso).toHaveBeenCalledTimes(3);
+    await vi.advanceTimersByTimeAsync(1);
+    await flujos.at(-1)!.emitir(bandeja("ep000000.3", "c1") + listo("ep000000.3"));
+    await flujos.at(-1)!.cerrar();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(fetchFalso).toHaveBeenCalledTimes(5);
+  });
+
+  it("desconectar justo después de llegar un trozo no deja el temporizador de silencio", async () => {
+    await conectar();
+    const llegando = flujos[0].emitir(": ping\n\n");
+    parar!();
+    await llegando;
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("respeta Retry-After cuando pide más que la espera propia", async () => {
+    estadosHttp = [{ retryAfter: "20" }];
+    await conectar();
+    await vi.advanceTimersByTimeAsync(19_999);
+    expect(fetchFalso).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(fetchFalso).toHaveBeenCalledTimes(2);
+  });
+
+  describe("al volver la red o la pestaña", () => {
+    let ventana: EventTarget;
+    let documento: EventTarget & { visibilityState: string };
+    beforeEach(() => {
+      ventana = new EventTarget();
+      documento = Object.assign(new EventTarget(), { visibilityState: "visible" });
+      vi.stubGlobal("window", ventana);
+      vi.stubGlobal("document", documento);
+    });
+    afterEach(() => {
+      parar?.(); // antes de quitar los dobles, para que desenganche sus oyentes
+      vi.unstubAllGlobals();
+    });
+    const volver = async (donde: EventTarget, tipo: string) => (donde.dispatchEvent(new Event(tipo)), void (await tic()));
+
+    it.each([
+      ["online", () => ventana],
+      ["visibilitychange", () => documento],
+    ])("%s reintenta ya, sin esperar el turno", async (tipo, donde) => {
+      estadosHttp = [502];
+      await conectar();
+      await volver(donde(), tipo);
+      expect(fetchFalso).toHaveBeenCalledTimes(2);
+    });
+
+    it("con la pestaña oculta no adelanta nada", async () => {
+      estadosHttp = [502];
+      await conectar();
+      documento.visibilityState = "hidden";
+      await volver(documento, "visibilitychange");
+      expect(fetchFalso).toHaveBeenCalledTimes(1);
+    });
+
+    it("no se saltea un Retry-After", async () => {
+      estadosHttp = [{ retryAfter: "20" }];
+      await conectar();
+      await volver(ventana, "online");
+      expect(fetchFalso).toHaveBeenCalledTimes(1);
+    });
+
+    it("tras una suspensión con la conexión muerta reconecta ya; si está viva, la deja", async () => {
+      await conectar();
+      await volver(ventana, "online");
+      expect(flujos).toHaveLength(1);
+      vi.setSystemTime(Date.now() + 60_000); // suspendida: pasa la hora sin que corran los temporizadores
+      await volver(documento, "visibilitychange");
+      expect(flujos[0].signal.aborted).toBe(true);
+      expect(flujos).toHaveLength(2);
+    });
+
+    it("desconectar quita los oyentes", async () => {
+      estadosHttp = [502];
+      await conectar();
+      parar!();
+      await volver(ventana, "online");
+      expect(fetchFalso).toHaveBeenCalledTimes(1);
+    });
   });
 });

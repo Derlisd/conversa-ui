@@ -17,13 +17,17 @@ const RUTA = "/bandeja/api/eventos";
 /** La API manda `: ping` cada 15 s: tres perdidos seguidos es una conexión muerta. */
 const SILENCIO_MS = 45_000;
 const ESPERA_MAXIMA_S = 30;
+/** Tope a lo que pida `Retry-After`: un valor absurdo no puede dejar la pantalla sin eventos para siempre. */
+const RETRY_AFTER_MAXIMO_S = 300;
 
-/** Un error de la pantalla no puede cortar el flujo. */
-function avisar(f: () => void) {
+/** Un error de la pantalla no puede cortar el flujo. Devuelve si el manejador terminó bien. */
+function avisar(f: () => void): boolean {
   try {
     f();
+    return true;
   } catch (error) {
     console.error("bandeja: falló un manejador de eventos", error instanceof Error ? error.name : typeof error);
+    return false;
   }
 }
 
@@ -61,6 +65,10 @@ export function conectarEventos(o: OpcionesEventos): () => void {
   let control: AbortController | undefined;
   let silencio: ReturnType<typeof setTimeout> | undefined;
   let reintento: ReturnType<typeof setTimeout> | undefined;
+  let ultimoByte = Date.now();
+  /** Hasta cuándo pidió esperar la API (`Retry-After`): volver a la pestaña no lo saltea. */
+  let noAntesDe = 0;
+  let sinEspera = false;
 
   const pasarA = (nuevo: EstadoConexion) => {
     if (nuevo === estado) return;
@@ -68,8 +76,26 @@ export function conectarEventos(o: OpcionesEventos): () => void {
     avisar(() => o.onEstado?.(nuevo));
   };
 
+  const reintentar = () => {
+    clearTimeout(reintento);
+    reintento = undefined;
+    void conectar();
+  };
+
+  /** Volvió la red o la pestaña: no esperar el turno ni los 45 s de silencio (tras una suspensión los temporizadores van atrasados). */
+  const despertar = () => {
+    if (cerrado || Date.now() < noAntesDe || (typeof document !== "undefined" && document.visibilityState === "hidden")) return;
+    if (reintento !== undefined) reintentar();
+    else if (Date.now() - ultimoByte >= SILENCIO_MS) {
+      sinEspera = true;
+      control?.abort();
+    }
+  };
+
   const desconectar = () => {
     cerrado = true;
+    if (typeof window !== "undefined") window.removeEventListener("online", despertar);
+    if (typeof document !== "undefined") document.removeEventListener("visibilitychange", despertar);
     clearTimeout(silencio);
     clearTimeout(reintento);
     control?.abort();
@@ -82,6 +108,7 @@ export function conectarEventos(o: OpcionesEventos): () => void {
   };
 
   const vigilar = (c: AbortController) => {
+    ultimoByte = Date.now();
     clearTimeout(silencio);
     silencio = setTimeout(() => c.abort(), SILENCIO_MS);
   };
@@ -89,18 +116,18 @@ export function conectarEventos(o: OpcionesEventos): () => void {
   const procesar = (trama: string) => {
     const { evento, id, datos } = leerTrama(trama);
     if (evento === "reemplazada") return terminar("reemplazada");
-    // Cualquier otra trama (también el ping) muestra que la API responde: la espera vuelve a empezar. Al reanudar con `desde`
-    // puede no llegar un `listo`, y sin esto la espera quedaría en el máximo para siempre.
-    intentos = 0;
     if (id) cursor = id;
     if (evento === "listo") {
+      // La API lo manda al abrir y, al reanudar con `desde`, después de lo perdido: la conexión sirve.
+      intentos = 0;
       if (!huboListo) avisar(o.onRecargar);
       huboListo = true;
     } else if (evento === "recargar") {
       avisar(o.onRecargar);
     } else if (evento === "bandeja") {
       const e = leerEvento(datos);
-      if (e) avisar(() => o.onEvento(e));
+      // El cursor ya avanzó: un evento que la pantalla no pudo aplicar solo se recupera recargando.
+      if (e && !avisar(() => o.onEvento(e))) avisar(o.onRecargar);
     }
   };
 
@@ -108,6 +135,7 @@ export function conectarEventos(o: OpcionesEventos): () => void {
     const c = new AbortController();
     control = c;
     vigilar(c);
+    let pedidoPorLaApi = 0;
     try {
       const r = await pedir(cursor ? `${RUTA}?desde=${encodeURIComponent(cursor)}` : RUTA, { signal: c.signal, cache: "no-store" });
       if (cerrado) return;
@@ -120,7 +148,7 @@ export function conectarEventos(o: OpcionesEventos): () => void {
         let pendiente = "";
         while (!cerrado) {
           const { done, value } = await lector.read();
-          if (done) break;
+          if (done || cerrado) break;
           vigilar(c);
           const tramas = (pendiente + texto.decode(value, { stream: true })).split(/\r?\n\r?\n/);
           pendiente = tramas.pop() ?? "";
@@ -130,6 +158,8 @@ export function conectarEventos(o: OpcionesEventos): () => void {
           }
         }
       } else {
+        const segundos = Number(r.headers.get("retry-after"));
+        if (segundos > 0) pedidoPorLaApi = Math.min(segundos, RETRY_AFTER_MAXIMO_S) * 1000;
         await r.body?.cancel();
       }
     } catch {
@@ -140,9 +170,17 @@ export function conectarEventos(o: OpcionesEventos): () => void {
     c.abort();
     pasarA("reconectando");
     const base = Math.min(ESPERA_MAXIMA_S, 2 ** intentos++) * 1000;
-    reintento = setTimeout(() => void conectar(), Math.round(base * (0.8 + 0.4 * azar())));
+    noAntesDe = Date.now() + pedidoPorLaApi;
+    if (sinEspera) {
+      sinEspera = false;
+      reintentar();
+    } else {
+      reintento = setTimeout(reintentar, Math.max(pedidoPorLaApi, Math.round(base * (0.8 + 0.4 * azar()))));
+    }
   };
 
+  if (typeof window !== "undefined") window.addEventListener("online", despertar);
+  if (typeof document !== "undefined") document.addEventListener("visibilitychange", despertar);
   pasarA("conectando");
   void conectar();
   return desconectar;
