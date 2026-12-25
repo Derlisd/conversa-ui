@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
-import { atajoDe, ATAJOS } from "./atajos";
+import { atajoDe, ATAJOS, crearRafaga } from "./atajos";
 
 afterEach(() => void (document.body.innerHTML = ""));
 
@@ -92,4 +92,20 @@ describe("atajoDe", () => {
     expect(tecla("Enter", {}, '<a href="#" data-foco></a>')).toBeNull();
     expect(tecla("r", {}, "<button data-foco></button>")).toBe("responder");
   });
+});
+
+it("«j j j» a propósito después de que el campo se fue solo se mueve por la lista; escribir una palabra sigue sin ser atajo", () => {
+  const rafaga = crearRafaga();
+  const campo = document.body.appendChild(document.createElement("textarea"));
+  const tecla = (key: string, en: Element) => {
+    const e = new KeyboardEvent("keydown", { key, bubbles: true });
+    Object.defineProperty(e, "target", { value: en });
+    return rafaga.sigue(e);
+  };
+  tecla("a", campo);
+  expect([..."arriba"].map((k) => tecla(k, document.body))).toEqual(Array(6).fill(true));
+  expect(["j", "j", "j"].map((k) => tecla(k, document.body))).toEqual([true, false, false]);
+  tecla("a", campo);
+  expect(["k", "k"].map((k) => tecla(k, document.body))).toEqual([true, false]);
+  campo.remove();
 });

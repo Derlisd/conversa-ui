@@ -289,6 +289,7 @@ describe("«Deshacer» la deja con quien la tenía", () => {
   it.each([
     [new ErrorBandeja(409, "OTRO", "No."), /quedó a tu nombre: no se pudo devolver a Luis/],
     [new ErrorBandeja(0, null, ""), /No sabemos si volvió a Luis/],
+    [new ErrorBandeja(409, "CAMBIO_CONCURRENTE", "No.", { asignado_a: "eva", asignado_nombre: "Eva" }), /Pero ahora la atiende Eva/],
   ])("si no se la pudo devolver, lo dice", async (error, texto) => {
     duenio = { asignado: { usuario_id: LUIS, nombre: "Luis" } };
     alAsignar = async () => {

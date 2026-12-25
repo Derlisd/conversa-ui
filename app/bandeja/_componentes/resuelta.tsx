@@ -95,6 +95,7 @@ export function Resuelta({ id, nombre, yo, antes, sinEnviar, permisos, onReabier
       else await pedir(`conversaciones/${id}/asignar`, { metodo: "POST", cuerpo: { usuario_id: asignado?.id ?? null, asignado_visto: yo } });
       return null;
     } catch (e) {
+      if (e instanceof ErrorBandeja && e.codigo === "CAMBIO_CONCURRENTE" && e.extra.asignado_a !== yo) return `Pero ahora la atiende ${e.extra.asignado_nombre ?? "otra persona"}.`;
       const destino = conBot ? "al bot" : quien ? `a ${quien}` : "a «Sin asignar»";
       return fallaDe(e) ? `No sabemos si volvió ${destino}: fijate quién la atiende.` : `Pero quedó a tu nombre: no se pudo devolver ${destino}.`;
     }

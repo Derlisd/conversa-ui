@@ -54,6 +54,7 @@ const RAFAGA_MS = 1_500;
 /** Reconoce lo que se venía escribiendo en un campo cuando el foco se fue solo: esas teclas no son atajos. Salir a propósito (Escape, Tab, el ratón) la corta. */
 export function crearRafaga() {
   let hasta = 0;
+  let anterior = "";
   return {
     cortar: () => void (hasta = 0),
     /** Con cada tecla. Devuelve si es la continuación de lo escrito, ya fuera del campo. */
@@ -62,6 +63,13 @@ export function crearRafaga() {
       const campo = e.target instanceof Element ? e.target.closest(SE_ESCRIBE) : null;
       const escribe = e.key.length === 1 || e.key === "Backspace" || e.key === "Dead" || e.isComposing || (e.key === "Enter" && (!campo || campo.matches("textarea")));
       const fuera = !campo && Date.now() < hasta;
+      // «jj» y «kk» no son de ninguna palabra: quien las repite se está moviendo por la lista.
+      const seMueve = fuera && (e.key === "j" || e.key === "k") && e.key === anterior;
+      anterior = campo ? "" : e.key;
+      if (seMueve) {
+        hasta = 0;
+        return false;
+      }
       if (!escribe) hasta = 0;
       else if (campo || fuera) hasta = Date.now() + RAFAGA_MS;
       return fuera && escribe;
