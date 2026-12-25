@@ -106,13 +106,36 @@ describe("renovar credenciales", () => {
   const datos = { tenant_id: TENANT, canal_id: CANAL, proveedor: "META_CLOUD", cred_access_token: TOKEN_INVENTADO, cred_app_secret: SECRETO_INVENTADO };
 
   it("PUT con las credenciales; el estado de éxito no repite nada de lo mandado", async () => {
-    mocks.apiFetch.mockResolvedValue(undefined); // 204 sin cuerpo
+    mocks.apiFetch.mockResolvedValue({ avisos: ["Vence mañana"] });
     const estado = await renovarCredenciales({}, formulario(datos));
     const [ruta, init] = mocks.apiFetch.mock.calls[0];
     expect(ruta).toBe(`/operador/empresas/${TENANT}/canales/${CANAL}/credenciales`);
     expect(init.method).toBe("PUT");
     expect(JSON.parse(init.body)).toEqual({ credenciales: { access_token: TOKEN_INVENTADO, app_secret: SECRETO_INVENTADO } });
-    expect(estado).toEqual({ hecho: true });
+    expect(estado).toEqual({ hecho: true, avisos: ["Vence mañana"] });
+  });
+
+  it("sin App secret manda solo el token: la API conserva el guardado", async () => {
+    mocks.apiFetch.mockResolvedValue({ avisos: [] });
+    expect((await renovarCredenciales({}, formulario({ ...datos, cred_app_secret: "" }))).hecho).toBe(true);
+    expect(JSON.parse(mocks.apiFetch.mock.calls[0][1].body)).toEqual({ credenciales: { access_token: TOKEN_INVENTADO } });
+  });
+
+  it("sin access token no llama a la API", async () => {
+    expect((await renovarCredenciales({}, formulario({ ...datos, cred_access_token: "" }))).error).toContain("Access token");
+    expect(mocks.apiFetch).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [422, "TOKEN_INVALIDO", "no es válido o ya venció"],
+    [422, "SECRETO_NO_COINCIDE", "Completá el App secret"],
+    [502, "META_NO_RESPONDE", "Probá de nuevo"],
+  ])("%s %s: dice que no guardó y qué hacer", async (status, codigo, texto) => {
+    mocks.apiFetch.mockRejectedValue(new ErrorApi(status, { codigo }, "/x"));
+    const { error, hecho } = await renovarCredenciales({}, formulario(datos));
+    expect(hecho).toBeUndefined();
+    expect(error).toContain("No se guardó nada.");
+    expect(error).toContain(texto);
   });
 
   it("un canal de otra empresa (404 de la API) dice que no existe: nunca 403 ni un cruce", async () => {

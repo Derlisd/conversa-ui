@@ -36,6 +36,7 @@ const canal = (extra: Record<string, unknown> = {}) => ({
   credencial_modo: "TENANT",
   renovable: true,
   credenciales_requeridas: ["access_token", "app_secret"],
+  credenciales_conservables: ["app_secret"],
   ...extra,
 });
 /** GET de la lista devuelve `canales`; el PATCH devuelve lo que diga `patch`. */
@@ -56,7 +57,7 @@ beforeEach(() => {
 describe("renovarCredencialesAction", () => {
   it("manda PATCH al canal con TODAS las claves que la API dice que pide", async () => {
     api([canal()]);
-    await expect(renovarCredencialesAction(YO, CANAL, {}, form(meta))).resolves.toEqual({ hecho: true });
+    await expect(renovarCredencialesAction(YO, CANAL, {}, form(meta))).resolves.toEqual({ hecho: true, avisos: [] });
     const [ruta, init] = patches()[0];
     expect(ruta).toBe(`/mi-empresa/canales/${CANAL}/credenciales`);
     expect(JSON.parse(init.body)).toEqual({ credenciales: { access_token: "token-inventado-AAAA", app_secret: "secreto-inventado-BBBB" } });
@@ -85,9 +86,15 @@ describe("renovarCredencialesAction", () => {
 
   it("con una clave sin llenar NO llama al PATCH y dice cuál falta, por su etiqueta", async () => {
     api([canal()]);
-    const r = await renovarCredencialesAction(YO, CANAL, {}, form({ cred_access_token: "token-inventado-AAAA", cred_app_secret: "   " }));
+    const r = await renovarCredencialesAction(YO, CANAL, {}, form({ cred_access_token: "  ", cred_app_secret: "secreto-inventado-BBBB" }));
     expect(patches()).toHaveLength(0);
-    expect(r.error).toContain("App secret");
+    expect(r.error).toContain("Access token");
+  });
+
+  it("sin App secret manda solo el token: la API conserva el guardado", async () => {
+    api([canal()]);
+    expect((await renovarCredencialesAction(YO, CANAL, {}, form({ cred_access_token: "token-inventado-AAAA", cred_app_secret: " " }))).hecho).toBe(true);
+    expect(JSON.parse(patches()[0][1].body)).toEqual({ credenciales: { access_token: "token-inventado-AAAA" } });
   });
 
   it("una clave sin etiqueta se nombra por la clave, no se esconde", async () => {
@@ -98,8 +105,9 @@ describe("renovarCredencialesAction", () => {
 
   it("el error de una clave faltante no repite ningún valor escrito", async () => {
     api([canal()]);
-    const r = await renovarCredencialesAction(YO, CANAL, {}, form({ cred_access_token: "token-inventado-AAAA" }));
-    expect(JSON.stringify(r).includes("token-inventado-AAAA")).toBe(false);
+    const r = await renovarCredencialesAction(YO, CANAL, {}, form({ cred_app_secret: "secreto-inventado-BBBB" }));
+    expect(r.error).toBeTruthy();
+    expect(JSON.stringify(r).includes("secreto-inventado-BBBB")).toBe(false);
   });
 
   it("el formulario vacío no llama al PATCH", async () => {

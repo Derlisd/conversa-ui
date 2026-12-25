@@ -90,7 +90,7 @@ describe("VerifyToken", () => {
   it("un canal sin verify token (null) lo dice en vez de mostrar un hueco", async () => {
     mocks.leerVerifyToken.mockResolvedValue({ token: null });
     await pedir();
-    expect(contenedor.textContent).toContain("Este canal no tiene verify token.");
+    expect(contenedor.textContent).toContain("Este canal no tiene uno propio");
     expect(contenedor.querySelector("code")).toBeNull();
   });
 });

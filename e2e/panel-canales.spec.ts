@@ -100,13 +100,14 @@ test("un canal en modo PLATAFORMA dice que sus credenciales las administra Novas
   await expect(f.getByText("Renovar credenciales")).toHaveCount(0);
 });
 
-test("el formulario de Meta pide las dos claves y dice que se reemplazan juntas", async ({ page }) => {
+test("el formulario de Meta pide las dos claves, dice que se comprueban con Meta y deja conservar el App secret", async ({ page }) => {
   await page.goto("/canales");
   const f = ficha(page, ident.sano);
   await f.getByText("Renovar credenciales").click();
   await expect(f.getByLabel("Access token")).toBeVisible();
   await expect(f.getByLabel("App secret")).toBeVisible();
-  await expect(f).toContainText("se reemplazan todas las credenciales");
+  await expect(f).toContainText("le preguntamos a Meta");
+  await expect(f).toContainText("Dejalo vacío para conservar el actual.");
 });
 
 test("el formulario de Twilio pide también el número de origen", async ({ page }) => {
@@ -123,21 +124,21 @@ test("renovar con el formulario vacío no renueva nada y la pantalla lo dice", a
   await page.goto("/canales");
   const f = ficha(page, ident.sano);
   await f.getByText("Renovar credenciales").click();
-  await f.getByRole("button", { name: "Reemplazar todas las credenciales" }).click();
+  await f.getByRole("button", { name: "Guardar credenciales nuevas" }).click();
   await expect(f.getByRole("alert")).toContainText("No se guardó nada");
   await expect(f.getByRole("alert")).toContainText("Access token");
   expect(cifrado(id.sano)).toBe(antes);
 });
 
-test("con una sola clave tampoco renueva: dice cuál falta y no deja el canal a medias", async ({ page }) => {
+test("sin el access token tampoco renueva: dice cuál falta y no deja el canal a medias", async ({ page }) => {
   const antes = cifrado(id.sano);
   try {
     await page.goto("/canales");
     const f = ficha(page, ident.sano);
     await f.getByText("Renovar credenciales").click();
-    await f.getByLabel("Access token").fill(TOKEN);
-    await f.getByRole("button", { name: "Reemplazar todas las credenciales" }).click();
-    await expect(f.getByRole("alert")).toContainText("App secret");
+    await f.getByLabel("App secret").fill(TOKEN);
+    await f.getByRole("button", { name: "Guardar credenciales nuevas" }).click();
+    await expect(f.getByRole("alert")).toContainText("Access token");
     expect(cifrado(id.sano)).toBe(antes);
   } finally {
     await page.goto("about:blank");
@@ -149,10 +150,10 @@ test("tras un error el formulario CONSERVA lo escrito: no hay que retipear el to
     await page.goto("/canales");
     const f = ficha(page, ident.sano);
     await f.getByText("Renovar credenciales").click();
-    await f.getByLabel("Access token").fill(TOKEN);
-    await f.getByRole("button", { name: "Reemplazar todas las credenciales" }).click();
+    await f.getByLabel("App secret").fill(TOKEN);
+    await f.getByRole("button", { name: "Guardar credenciales nuevas" }).click();
     await f.getByRole("alert").waitFor();
-    expect((await f.getByLabel("Access token").inputValue()) === TOKEN).toBe(true);
+    expect((await f.getByLabel("App secret").inputValue()) === TOKEN).toBe(true);
   } finally {
     await page.goto("about:blank");
   }
@@ -172,14 +173,14 @@ test("con los valores EN el formulario, la respuesta de la acción no los lleva 
     await page.goto("/canales");
     const f = ficha(page, ident.sano);
     await f.getByText("Renovar credenciales").click();
-    await f.getByLabel("Access token").fill(TOKEN);
+    await f.getByLabel("App secret").fill(TOKEN);
     const pedido = page.waitForResponse((r) => r.request().method() === "POST");
-    await f.getByRole("button", { name: "Reemplazar todas las credenciales" }).click();
+    await f.getByRole("button", { name: "Guardar credenciales nuevas" }).click();
     const respuesta = await pedido;
     const cuerpo = await respuesta.text();
     // Controles de que el testigo mira algo: el pedido SÍ llevó el token y la respuesta es la de la acción (el error).
     expect((respuesta.request().postData() ?? "").includes(TOKEN)).toBe(true);
-    expect(cuerpo.includes("Faltan: App secret")).toBe(true);
+    expect(cuerpo.includes("Faltan: Access token")).toBe(true);
     expect(cuerpo.includes(TOKEN)).toBe(false);
   } finally {
     await page.goto("about:blank");
@@ -191,8 +192,8 @@ test("el envío no pone las credenciales en la URL, ni siquiera con el valor a l
     await page.goto("/canales");
     const f = ficha(page, ident.sano);
     await f.getByText("Renovar credenciales").click();
-    await f.getByLabel("Access token").fill(TOKEN);
-    await f.getByRole("button", { name: "Reemplazar todas las credenciales" }).click();
+    await f.getByLabel("App secret").fill(TOKEN);
+    await f.getByRole("button", { name: "Guardar credenciales nuevas" }).click();
     await f.getByRole("alert").waitFor();
     expect(page.url().includes(TOKEN)).toBe(false);
   } finally {
@@ -208,8 +209,8 @@ test.describe("sin hidratar (lo que pasa si se intenta enviar antes de que cargu
       await page.goto("/canales");
       const f = ficha(page, ident.sano);
       await f.getByText("Renovar credenciales").click(); // <details> abre sin hidratar
-      await f.getByLabel("Access token").fill(TOKEN);
-      await noSeEnvia(page, envios, f.getByRole("button", { name: "Reemplazar todas las credenciales" }), f.getByLabel("Access token"));
+      await f.getByLabel("App secret").fill(TOKEN);
+      await noSeEnvia(page, envios, f.getByRole("button", { name: "Guardar credenciales nuevas" }), f.getByLabel("App secret"));
       expect(page.url().includes(TOKEN)).toBe(false);
       expect(cifrado(id.sano)).toBe(antes);
     } finally {
@@ -223,11 +224,11 @@ test("una renovación exitosa vacía el formulario", async ({ page }) => {
     await page.goto("/canales");
     const f = ficha(page, ident.sano);
     await f.getByText("Renovar credenciales").click();
-    await f.getByLabel("Access token").fill(TOKEN);
+    await f.getByLabel("App secret").fill(TOKEN);
     await f.getByLabel("App secret").fill(APP);
-    await f.getByRole("button", { name: "Reemplazar todas las credenciales" }).click();
+    await f.getByRole("button", { name: "Guardar credenciales nuevas" }).click();
     await f.getByRole("status").waitFor();
-    expect(await f.getByLabel("Access token").inputValue()).toBe("");
+    expect(await f.getByLabel("App secret").inputValue()).toBe("");
     expect(await f.getByLabel("App secret").inputValue()).toBe("");
   } finally {
     await page.goto("about:blank");
@@ -240,9 +241,9 @@ test("una renovación exitosa lo dice, sin prometer que anda, y el canal cambió
     await page.goto("/canales");
     const f = ficha(page, ident.sano);
     await f.getByText("Renovar credenciales").click();
-    await f.getByLabel("Access token").fill(TOKEN);
+    await f.getByLabel("App secret").fill(TOKEN);
     await f.getByLabel("App secret").fill(APP);
-    await f.getByRole("button", { name: "Reemplazar todas las credenciales" }).click();
+    await f.getByRole("button", { name: "Guardar credenciales nuevas" }).click();
     await f.getByRole("status").waitFor();
     const dicho = await f.getByRole("status").innerText();
     expect(dicho).toContain("Guardamos las credenciales nuevas");
@@ -266,7 +267,7 @@ test("Twilio se renueva con sus tres claves", async ({ page }) => {
     await f.getByLabel("Account SID").fill(SID);
     await f.getByLabel("Auth token").fill(AUTH);
     await f.getByLabel("Número de origen").fill(DESDE);
-    await f.getByRole("button", { name: "Reemplazar todas las credenciales" }).click();
+    await f.getByRole("button", { name: "Guardar credenciales nuevas" }).click();
     await f.getByRole("status").waitFor();
     expect(cifrado(id.sms)).not.toBe(antes);
   } finally {

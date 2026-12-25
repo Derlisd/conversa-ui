@@ -73,7 +73,7 @@ describe("un formulario conserva lo escrito", () => {
     ["una llave", <CrearLlave key="x" />, /^Nombre/, "Caja", "Crear llave"],
     ["un webhook", <CrearWebhook key="x" />, "URL", "https://x.co/h", "Registrar endpoint"],
     ["un host", <AgregarHost key="x" hosts={[]} />, "Host", "cdn.x.co", "Agregar host"],
-    ["las credenciales de un canal", <RenovarCredenciales key="x" canalId={ID} claves={["phone_number_id"]} />, /./, "123", "Reemplazar todas las credenciales"],
+    ["las credenciales de un canal", <RenovarCredenciales key="x" canalId={ID} claves={["phone_number_id"]} conservables={[]} proveedor="TWILIO_SMS" />, /./, "123", "Reemplazar todas las credenciales"],
     ["una invitación", <InvitarPersona key="x" />, /^Email/, "ana@x.co", "Invitar persona"],
     ["los topes de gasto", <Topes key="x" topes={{ al_agotar: "DERIVAR", puede_extra: true, tope_extra_empresa: null, tope_extra_maximo: null, tope_clave_propia_usd: null } as never} conClavePropia={false} />, /Máximo de respuestas extra/, "50", "Guardar topes"],
     ["la configuración del ruteo", <FormularioConfig key="x" {...ruteo} equipos={[]} guardar={accionDelServidor()} activar={vi.fn()} desactivar={vi.fn()} />, "Plazo (minutos)", "15", "Guardar"],

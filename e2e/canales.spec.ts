@@ -40,11 +40,10 @@ const IDENT_SMS = `e2e-sms-${SUFIJO}`; // NO contiene IDENT: `ficha(page, IDENT)
 const ACCESS = `EAAG-${randomUUID()}`;
 const APP = `app-${randomUUID()}`;
 const ACCESS_NUEVO = `EAAG-${randomUUID()}`;
-const APP_NUEVO = `app-${randomUUID()}`;
 const AJENO = `ajeno-${randomUUID()}`;
 
 const URL_LISTA = `/empresas/${A.id}/canales`;
-const secretos = [ACCESS, APP, ACCESS_NUEVO, APP_NUEVO, AJENO];
+const secretos = [ACCESS, APP, ACCESS_NUEVO, AJENO];
 const contieneAlgunSecreto = (texto: string) => secretos.some((s) => texto.includes(s));
 
 // Estado que pasa de un test al siguiente (serial).
@@ -208,21 +207,21 @@ test("un canal que no es de Meta no ofrece un verify token que no tiene", async 
   await expect(sms.getByLabel("Account SID")).toHaveAttribute("type", "text");
 });
 
+// Con el canal de SMS: el de Meta se comprueba contra Meta antes de guardar, y acá el token es inventado.
 test("renueva credenciales y la pantalla no muestra ningún secreto después", async ({ page }) => {
   await page.goto(URL_LISTA);
-  const antes = huellaDeCredenciales(canalId);
-  const hecha = ficha(page, IDENT);
+  const smsId = escalar(`SELECT id FROM canales WHERE tenant_id = '${A.id}' AND identificador = '${IDENT_SMS}';`);
+  const antes = huellaDeCredenciales(smsId);
+  const hecha = ficha(page, IDENT_SMS);
   await hecha.getByText("Renovar credenciales").click();
-  // Los secretos se escriben como contraseña (no se ven en pantalla ni los guarda el gestor del navegador); lo demás es texto.
-  await expect(hecha.getByLabel("Access token")).toHaveAttribute("type", "password");
-  await expect(hecha.getByLabel("App secret")).toHaveAttribute("type", "password");
   let aviso = "";
   let camposVacios = false;
   let cantidadDeCampos = 0;
   let html = "";
   try {
-    await hecha.getByLabel("Access token").fill(ACCESS_NUEVO);
-    await hecha.getByLabel("App secret").fill(APP_NUEVO);
+    await hecha.getByLabel("Account SID").fill("AC-e2e-2");
+    await hecha.getByLabel("Auth token").fill(ACCESS_NUEVO);
+    await hecha.getByLabel("Número de origen").fill("+595981000001");
     await hecha.getByRole("button", { name: "Guardar credenciales nuevas" }).click();
     const estado = hecha.getByRole("status").filter({ hasText: "Credenciales guardadas" });
     await estado.waitFor({ timeout: 10_000 });
@@ -237,12 +236,12 @@ test("renueva credenciales y la pantalla no muestra ningún secreto después", a
   } finally {
     await page.goto("about:blank");
   }
-  expect(aviso, "204 sin cuerpo: no hay nada que repetir de lo mandado").toBe("Credenciales guardadas. La consola no las probó contra el proveedor.");
+  expect(aviso, "no repite nada de lo mandado").toBe("Credenciales guardadas. La consola no las probó contra el proveedor.");
   // `every` sobre un array vacío es `true`: sin fijar CUÁNTOS campos esperaba, un selector que no casa con nada pasaría.
-  expect(cantidadDeCampos, "los dos campos de credenciales de Meta estaban en el formulario").toBe(2);
+  expect(cantidadDeCampos, "los tres campos de Twilio estaban en el formulario").toBe(3);
   expect(camposVacios, "los campos quedan vacíos: no se rellenan con lo mandado").toBe(true);
   expect(contieneAlgunSecreto(html), "el HTML tras renovar no lleva ningún secreto").toBe(false);
-  expect(huellaDeCredenciales(canalId) !== antes, "las credenciales cifradas cambiaron de verdad").toBe(true);
+  expect(huellaDeCredenciales(smsId) !== antes, "las credenciales cifradas cambiaron de verdad").toBe(true);
 });
 
 test("renovar credenciales de un canal de OTRA empresa da 404 y no toca nada", async ({ page }) => {

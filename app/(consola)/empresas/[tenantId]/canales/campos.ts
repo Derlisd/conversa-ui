@@ -31,13 +31,15 @@ export type Campo = {
   /** Un secreto se escribe como contraseña, nunca se rellena ni vuelve. */
   secreto: boolean;
   ayuda?: string;
+  /** Al renovar puede quedar vacío: la API conserva el guardado. */
+  conservable?: boolean;
 };
 
-/** Todos los campos son obligatorios: renovar REEMPLAZA las credenciales enteras, no las mezcla. */
+/** Todos los campos son obligatorios en el alta; al renovar, los `conservable` pueden quedar vacíos. */
 export const CAMPOS: Record<Proveedor, readonly Campo[]> = {
   META_CLOUD: [
     { clave: "access_token", etiqueta: "Access token", secreto: true },
-    { clave: "app_secret", etiqueta: "App secret", secreto: true },
+    { clave: "app_secret", etiqueta: "App secret", secreto: true, conservable: true },
   ],
   EVOLUTION_CLOUD: [
     { clave: "base_url", etiqueta: "URL base", secreto: false },

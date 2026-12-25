@@ -9,6 +9,7 @@ import { textoDe, type EstadoAccion } from "../../../accion";
 import { MOTIVO_MAX, MOTIVO_MIN, motivoValido } from "../webhooks/motivo";
 import type { PlantillaAviso } from "@/lib/operador";
 import { CAMPOS, PROVEEDORES_POR_TIPO, esProveedor, esTipo, type Proveedor } from "./campos";
+import { errorDeRenovacion, type RespuestaRenovar } from "@/lib/error-de-renovacion";
 
 /**
  * Las Server Actions de Canales: la pantalla más sensible de la consola, porque por acá
@@ -45,7 +46,7 @@ export type EstadoAltaWhatsapp = {
   hecho?: { telefono: string; nombre_verificado: string | null; resultado: "CREADO" | "ACTUALIZADO" | "REACTIVADO"; avisos: string[] };
 };
 
-export type EstadoRenovar = { error?: string; hecho?: boolean };
+export type EstadoRenovar = { error?: string; hecho?: boolean; avisos?: string[] };
 
 export type EstadoVerifyToken = {
   error?: string;
@@ -69,11 +70,12 @@ async function exigirSesion(): Promise<void> {
 type Credenciales = { credenciales: Record<string, string> } | { error: string };
 
 /** Todos los campos del proveedor, no vacíos. Un faltante se nombra por su etiqueta, nunca por su valor. */
-function leerCredenciales(formData: FormData, proveedor: Proveedor): Credenciales {
+function leerCredenciales(formData: FormData, proveedor: Proveedor, renovando = false): Credenciales {
   const credenciales: Record<string, string> = {};
   for (const campo of CAMPOS[proveedor]) {
     const valor = texto(formData, `cred_${campo.clave}`).trim();
-    if (!valor) return { error: `Completá «${campo.etiqueta}». Las credenciales se reemplazan enteras: no se conserva nada de lo anterior.` };
+    if (!valor && renovando && campo.conservable) continue;
+    if (!valor) return { error: `Completá «${campo.etiqueta}».` };
     credenciales[campo.clave] = valor;
   }
   if (proveedor === "SMTP") {
@@ -143,22 +145,23 @@ export async function renovarCredenciales(_previo: EstadoRenovar, formData: Form
   const proveedor = texto(formData, "proveedor");
   if (!UUID.test(tenantId) || !UUID.test(canalId)) return { error: "Ese canal no existe." };
   if (!esProveedor(proveedor)) return { error: "No sabemos qué credenciales lleva este canal." };
-  const leidas = leerCredenciales(formData, proveedor);
+  const leidas = leerCredenciales(formData, proveedor, true);
   if ("error" in leidas) return { error: leidas.error };
 
   try {
-    // 204 sin cuerpo: no hay nada que mostrar después, y el estado no repite lo que se mandó.
-    await apiFetch(`/operador/empresas/${tenantId}/canales/${canalId}/credenciales`, {
+    const r = await apiFetch<RespuestaRenovar>(`/operador/empresas/${tenantId}/canales/${canalId}/credenciales`, {
       method: "PUT",
       body: JSON.stringify({ credenciales: leidas.credenciales }),
     });
+    return { hecho: true, avisos: r?.avisos ?? [] };
   } catch (error) {
     return { error: mensajeDeRenovar(error) };
   }
-  return { hecho: true };
 }
 
 function mensajeDeRenovar(error: unknown): string {
+  const deMeta = errorDeRenovacion(error);
+  if (deMeta) return deMeta;
   if (error instanceof ErrorApi) {
     if (error.status === 404) return "Ese canal ya no existe en esta empresa.";
     if (error.status === 400) return "La API rechazó las credenciales: revisá que no falte ningún campo.";

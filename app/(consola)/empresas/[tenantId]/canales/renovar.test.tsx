@@ -25,16 +25,18 @@ afterEach(() => {
 
 const pintar = (proveedor: Proveedor) => act(() => raiz.render(<RenovarCredenciales tenantId="t" canalId="c" proveedor={proveedor} />));
 
-describe("RenovarCredenciales: ayuda del alta guiada", () => {
-  it("aparece para META_CLOUD y manda a repetir el alta guiada", () => {
+describe("RenovarCredenciales", () => {
+  it("Meta: dice que se comprueba antes de guardar y el App secret puede quedar vacío", () => {
     pintar("META_CLOUD");
-    const ayuda = contenedor.querySelector('[data-testid="ayuda-alta-guiada"]');
-    expect(ayuda?.textContent).toContain("repetí el alta guiada con los mismos ids");
-    expect(ayuda?.textContent).toContain("App secret");
+    expect(contenedor.textContent).toContain("le preguntamos a Meta");
+    expect(contenedor.querySelector<HTMLInputElement>("[name=cred_access_token]")!.required).toBe(true);
+    expect(contenedor.querySelector<HTMLInputElement>("[name=cred_app_secret]")!.required).toBe(false);
+    expect(contenedor.textContent).toContain("Dejalo vacío para conservar el actual.");
   });
 
-  it.each(Object.keys(CAMPOS).filter((p) => p !== "META_CLOUD") as Proveedor[])("no aparece para %s", (proveedor) => {
+  it.each(Object.keys(CAMPOS).filter((p) => p !== "META_CLOUD") as Proveedor[])("%s: pide todos los campos", (proveedor) => {
     pintar(proveedor);
-    expect(contenedor.querySelector('[data-testid="ayuda-alta-guiada"]')).toBeNull();
+    expect(contenedor.textContent).not.toContain("Meta");
+    expect([...contenedor.querySelectorAll<HTMLInputElement>("[name^=cred_]")].every((i) => i.required)).toBe(true);
   });
 });
