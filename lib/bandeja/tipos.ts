@@ -223,6 +223,8 @@ export interface MensajeEnviado {
   estado: EstadoMensaje;
   fecha: string;
   autor_usuario_id: string | null;
+  /** Solo si ya falló. La API de hoy no lo manda acá: sin el dato se toma como incierto. */
+  envio_incierto?: boolean;
 }
 
 export type TarjetaPanel = "cliente" | "carrito" | "descuento" | "pedidos" | "oportunidad" | "seguimientos" | "resumenes" | "ruteo" | "costo";

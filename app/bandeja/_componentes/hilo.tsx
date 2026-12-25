@@ -6,6 +6,7 @@ import { Button, cn, DialogoConfirmar, EmptyState, ErrorState, Skeleton } from "
 import { pedir } from "@/lib/bandeja/cliente";
 import { escucharEnvios } from "@/lib/bandeja/envio";
 import { idsDeEventos } from "@/lib/bandeja/frases";
+import { focoLibre } from "@/lib/bandeja/gestos";
 import { claveDeItem, primerNoLeido, tieneFecha, type Conversacion } from "@/lib/bandeja/hilo";
 import type { Nombres } from "@/lib/bandeja/nombres";
 import { notaLegible } from "@/lib/bandeja/nota-derivacion";
@@ -88,14 +89,14 @@ function useReintentos({ conversacion: { detalle, items, agregar, refrescar }, y
     if (!id) return;
     return escucharEnvios(llave, (s) => {
       if (s.tipo !== "reintento") return;
-      // Lo que hay en la API puede haber cambiado (también quién la atiende).
-      refrescar();
-      if (!s.mensaje) return;
+      // Lo que hay en la API puede haber cambiado (también quién la atiende). Después de agregar: lo que diga la relectura gana.
+      if (!s.mensaje) return refrescar();
       const { items: ahora, alLlegar: llegar } = actual.current;
-      const { id: nuevo, estado, fecha, autor_usuario_id } = s.mensaje;
+      const { id: nuevo, estado, fecha, autor_usuario_id, envio_incierto } = s.mensaje;
       const mensajes = ahora.filter((i) => i.clase === "mensaje");
       const original = mensajes.find((i) => i.id === s.de);
-      if (original && !mensajes.some((i) => i.id === nuevo)) agregar({ ...original, id: nuevo, estado, fecha, error_legible: null, envio_incierto: undefined, autor: { tipo: "persona", usuario_id: autor_usuario_id ?? yo } });
+      if (original && !mensajes.some((i) => i.id === nuevo)) agregar({ ...original, id: nuevo, estado, fecha, error_legible: null, envio_incierto: estado === "FALLIDO" ? envio_incierto !== false : undefined, autor: { tipo: "persona", usuario_id: autor_usuario_id ?? yo } });
+      refrescar();
       if (s.recien) llegar(`mensaje:${nuevo}`);
     });
   }, [id, llave, yo, agregar, refrescar]);
@@ -107,7 +108,7 @@ function useReintentos({ conversacion: { detalle, items, agregar, refrescar }, y
 /** El historial: de viejo a nuevo, sin mover nunca lo que se está leyendo. */
 export function Hilo({ conversacion, yo, nombres, pendiente, onVisto, onLeida, onCambio }: Props) {
   const { detalle, items, fase, error, sesionVencida, siguiente, leidoHasta, cargarAnteriores, refrescar, releer } = conversacion;
-  const enCaida = useContext(EnCaida);
+  const enCaida = useContext(EnCaida) && Boolean(conversacion.caida);
   const id = detalle?.id;
   const caja = useRef<HTMLDivElement>(null);
   const contenido = useRef<HTMLDivElement>(null);
@@ -237,7 +238,8 @@ export function Hilo({ conversacion, yo, nombres, pendiente, onVisto, onLeida, o
     destino.current = null;
     siguePregunta.current = false;
     nodo.scrollIntoView({ block: "center" });
-    nodo.focus({ preventScroll: true });
+    // Si ya está escribiendo en otro lado, el foco se queda ahí.
+    if (focoLibre(caja.current)) nodo.focus({ preventScroll: true });
     revisar();
   }
 
@@ -388,7 +390,8 @@ export function Hilo({ conversacion, yo, nombres, pendiente, onVisto, onLeida, o
         alCerrarFoco={foco.alCerrar}
         onConfirmar={() => {
           setPorConfirmar(null);
-          reintentar(dudoso!);
+          // El segundo clic llega mientras el diálogo se cierra.
+          if (dudoso) reintentar(dudoso);
         }}
         onCerrar={() => setPorConfirmar(null)}
       />

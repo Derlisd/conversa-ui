@@ -208,6 +208,30 @@ describe("un envío que falló y pudo haber llegado", () => {
     await waitFor(() => expect(item("mensaje:2")).toHaveTextContent("Enviando"));
   });
 
+  it.each([[{}, true], [{ envio_incierto: true }, true], [{ envio_incierto: false }, false]])("si el reemplazo ya viene fallado (%o), vuelve a preguntar salvo que se sepa que no llegó", async (dato, pregunta) => {
+    respuestas["mensajes/1/reintentar"] = { id: "2", estado: "FALLIDO", fecha: hace(0), autor_usuario_id: "p1", ...dato };
+    respuestas["mensajes/2/reintentar"] = { id: "3", estado: "ENCOLADO", fecha: hace(0), autor_usuario_id: "p1" };
+    await montar(incierto());
+    // La relectura no llega: con la red cortándose, lo único que hay es lo que contestó el reintento.
+    respuestas[`conversaciones/${C}/hilo`] = new ErrorBandeja(0, null, "");
+    fireEvent.click(within(item("mensaje:1")).getByRole("button", { name: "Reintentar" }));
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Enviar de nuevo" }));
+    await waitFor(() => expect(item("mensaje:2")).not.toBeNull());
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await act(async () => void fireEvent.click(within(item("mensaje:2")).getByRole("button", { name: "Reintentar" })));
+    expect(llamadas("mensajes/2/reintentar")).toHaveLength(pregunta ? 0 : 1);
+    expect(screen.queryByRole("dialog") !== null).toBe(pregunta);
+  });
+
+  it("lo que diga la relectura gana sobre lo que se supuso", async () => {
+    respuestas["mensajes/1/reintentar"] = { id: "2", estado: "FALLIDO", fecha: hace(0), autor_usuario_id: "p1" };
+    await montar(incierto());
+    items = [mio("2", 0, { estado: "FALLIDO", error_legible: "El número no existe.", envio_incierto: false }), incierto()];
+    fireEvent.click(within(item("mensaje:1")).getByRole("button", { name: "Reintentar" }));
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Enviar de nuevo" }));
+    await waitFor(() => expect(item("mensaje:2")).toHaveTextContent("Falló: El número no existe."));
+  });
+
   it("si mientras se decide se sabe que llegó, la pregunta se cierra", async () => {
     await montar(incierto());
     fireEvent.click(within(item("mensaje:1")).getByRole("button", { name: "Reintentar" }));
@@ -287,6 +311,18 @@ describe("Reintentar", () => {
     expect(boton("mensaje:1")).toBeNull();
     expect(boton("mensaje:2")).not.toBeNull();
     expect(document.querySelectorAll('[data-item="mensaje:2"]')).toHaveLength(1);
+  });
+
+  it("si mientras tanto se está escribiendo en otro lado, no le saca el foco", async () => {
+    let resolver: (v: unknown) => void = () => undefined;
+    respuestas["mensajes/1/reintentar"] = () => new Promise((ok) => (resolver = ok));
+    await montar(fallido("1", 5), fallido("2", 1));
+    fireEvent.click(boton("mensaje:1")!);
+    const campo = document.body.appendChild(document.createElement("textarea"));
+    campo.focus();
+    await act(async () => resolver({ id: "2", estado: "FALLIDO", fecha: hace(1), autor_usuario_id: "p1" }));
+    expect(campo).toHaveFocus();
+    campo.remove();
   });
 
   it("si no se puede reintentar lo dice, quita el botón y relee", async () => {
