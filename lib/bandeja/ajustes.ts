@@ -1,0 +1,67 @@
+import "server-only";
+import { redirect, unstable_rethrow } from "next/navigation";
+import { cache } from "react";
+import { errorDeEquipo } from "@/app/(panel)/equipo/errores";
+import { apiFetch, ErrorApi } from "@/lib/api";
+import { RUTA_DEL_PANEL } from "@/lib/panel";
+import { leerSesion } from "@/lib/sesion";
+import type { TarjetaPanel } from "./tipos";
+
+/** Los ajustes de la bandeja (`/bandeja/...` de la API, solo ADMIN). Los componentes de cliente importan solo los tipos. */
+
+export interface ConfigBandeja {
+  modo: "CHATWOOT" | "CONECTA";
+  visibilidad_agente: "PROPIAS" | "EQUIPO" | "TODAS";
+  agente_puede_tomar: boolean;
+  agente_puede_reasignar: boolean;
+  agente_puede_devolver: boolean;
+  resultado_obligatorio: boolean;
+  tarjetas: { clave: TarjetaPanel; activa: boolean }[];
+  ia_activa: boolean;
+}
+
+const ESTADOS_IA = ["DISPONIBLE", "SIN_TECHO", "FUERA_DEL_PLAN", "CLAVE_RECHAZADA", "NO_CONFIGURADA"] as const;
+export type EstadoIa = (typeof ESTADOS_IA)[number];
+
+/** Lee `/bandeja/<ruta>`. 403 → `/sin-acceso`; 401 (empresa suspendida o sesión sin membresía) → `/mi-empresa`. */
+export async function leerBandeja<T>(ruta: string): Promise<T> {
+  try {
+    return await apiFetch<T>(`/bandeja/${ruta}`);
+  } catch (error) {
+    if (error instanceof ErrorApi) {
+      if (error.status === 403) redirect("/sin-acceso");
+      if (error.status === 401) redirect(RUTA_DEL_PANEL);
+    }
+    throw error;
+  }
+}
+
+/**
+ * La puerta de las pantallas de ajustes, que son del ADMIN: `GET ajustes` contesta 403 a cualquier otro. La llaman el marco y CADA
+ * página (el marco no se vuelve a ejecutar al navegar entre pestañas), antes de leer nada: los catálogos sí se los deja leer un AGENTE.
+ */
+export const exigirAdmin = cache(() => leerBandeja<ConfigBandeja>("ajustes"));
+
+/** Es un aviso: si la API no lo tiene o falla, la pantalla sigue sin él. */
+export async function leerEstadoIa(): Promise<EstadoIa | null> {
+  try {
+    const r = await apiFetch<{ estado?: string }>("/bandeja/ajustes/ia");
+    return ESTADOS_IA.find((e) => e === r?.estado) ?? null;
+  } catch (error) {
+    unstable_rethrow(error);
+    return null;
+  }
+}
+
+export type Resultado<T> = { ok: true; datos: T } | { ok: false; error: string };
+
+/** El paso común de las acciones: sesión, una llamada a `/bandeja/<ruta>` y el rechazo de la API dicho con su texto. */
+export async function llamarBandeja<T = unknown>(metodo: "POST" | "PATCH" | "DELETE", ruta: string, cuerpo: unknown, fallo: string): Promise<Resultado<T>> {
+  if (!(await leerSesion())) redirect("/entrar");
+  try {
+    const datos = await apiFetch<T>(`/bandeja/${ruta}`, { method: metodo, ...(cuerpo === undefined ? {} : { body: JSON.stringify(cuerpo) }) });
+    return { ok: true, datos };
+  } catch (error) {
+    return { ok: false, error: errorDeEquipo(error, fallo).error ?? fallo };
+  }
+}

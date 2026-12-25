@@ -50,15 +50,16 @@ async function buscarEnPaginas<T>(ruta: string, ids: string[], aOpcion: (item: T
   return halladas;
 }
 
-/** El nombre de lo que la URL solo trae como id (al entrar por un enlace o una vista). */
-export function useNombres(f: FiltrosBandeja): Nombres {
+/** El nombre de lo que la URL solo trae como id (al entrar por un enlace o una vista). Con varios juegos de filtros se lee una sola vez. */
+export function useNombres(filtros: FiltrosBandeja | FiltrosBandeja[]): Nombres {
+  const todos = Array.isArray(filtros) ? filtros : [filtros];
   const [nombres, setNombres] = useState<ReadonlyMap<string, string>>(new Map());
   const recordar = useCallback((pares: Opcion[]) => setNombres((n) => new Map([...n, ...pares.map((p) => [p.id, p.nombre] as const)])), []);
   const falta = (ids: (string | undefined)[]) => ids.filter((id): id is string => Boolean(id) && !nombres.has(id!)).join();
-  const persona = falta([f.asignado === "yo" || f.asignado === "nadie" ? undefined : f.asignado]);
-  const equipo = falta([f.equipo_id]);
-  const canal = falta([f.canal_id]);
-  const etiquetas = falta(f.etiqueta_ids ?? []);
+  const persona = falta(todos.map((f) => (f.asignado === "yo" || f.asignado === "nadie" ? undefined : f.asignado)));
+  const equipo = falta(todos.map((f) => f.equipo_id));
+  const canal = falta(todos.map((f) => f.canal_id));
+  const etiquetas = falta(todos.flatMap((f) => f.etiqueta_ids ?? []));
   useEffect(() => {
     // Sin el nombre la pastilla se ve igual, con un texto genérico.
     const leer = (p: Promise<Opcion[]>) => void p.then(recordar, () => undefined);

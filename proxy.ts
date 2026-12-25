@@ -97,6 +97,8 @@ export const config = {
     "/seguimientos/:path*",
     "/ruteo",
     "/ruteo/:path*",
+    "/ajustes-bandeja",
+    "/ajustes-bandeja/:path*",
     "/costos",
     "/costos/:path*",
     "/costos-empresas",

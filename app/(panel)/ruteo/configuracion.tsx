@@ -81,6 +81,17 @@ function Interruptor({ activo, activar, desactivar, deshabilitado }: { activo: b
 
 const aFecha = diaEnParaguay;
 
+/** Con esto marcado y nadie conectado, las conversaciones se quedan sin asignar: se dice en el momento de marcarlo. */
+function SoloEnLinea({ defecto }: { defecto: boolean }) {
+  const [marcado, setMarcado] = useState(defecto);
+  return (
+    <div className="flex flex-col gap-2">
+      <Casilla nombre="exigir_en_linea" defecto={defecto} onCambio={setMarcado} etiqueta="Sólo a personas en línea" ayuda="No asigna a quien no tiene la bandeja abierta (la de Conecta o Chatwoot, según dónde atiendan)." />
+      {marcado && <Nota tono="warn">Ojo: si nadie tiene la bandeja abierta, ninguna conversación se asigna hasta que alguien entre.</Nota>}
+    </div>
+  );
+}
+
 export function FormularioConfig({
   config,
   estado,
@@ -167,7 +178,7 @@ export function FormularioConfig({
                 <option value="RESPALDO">Pasar a su respaldo</option>
               </Seleccion>
             </Campo>
-            <Casilla nombre="exigir_en_linea" defecto={config.exigir_en_linea} etiqueta="Sólo a personas en línea" ayuda="No asigna a quien no tiene Chatwoot abierto." />
+            <SoloEnLinea defecto={config.exigir_en_linea} />
             <Campo etiqueta="Tope de conversaciones abiertas por persona" ayuda="Vacío = sin tope (1 a 200).">
               <Input name="tope_abiertas_por_persona" type="number" inputMode="numeric" min={1} max={200} defaultValue={config.tope_abiertas_por_persona ?? ""} />
             </Campo>

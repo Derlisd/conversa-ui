@@ -79,6 +79,12 @@ const PANTALLAS: { ruta: string; identidad: string[] }[] = [
   { ruta: "/webhooks", identidad: ["A qué direcciones tuyas les avisamos"] },
   { ruta: "/bot", identidad: ["Un asistente que responde las consultas de tus clientes"] },
   { ruta: "/integracion-crm", identidad: ["Qué hace Novasis Conecta con los datos de tus conversaciones"] },
+  { ruta: "/ajustes-bandeja", identidad: ["Dónde se atienden las conversaciones"] },
+  { ruta: "/ajustes-bandeja/etiquetas", identidad: ["Etiquetas de la bandeja — Novasis Conecta"] },
+  { ruta: "/ajustes-bandeja/resultados", identidad: ["Resultados de cierre — Novasis Conecta"] },
+  { ruta: "/ajustes-bandeja/panel", identidad: ["Panel del cliente — Novasis Conecta"] },
+  { ruta: "/ajustes-bandeja/respuestas", identidad: ["Respuestas rápidas — Novasis Conecta"] },
+  { ruta: "/ajustes-bandeja/vistas", identidad: ["Vistas de la empresa — Novasis Conecta"] },
   { ruta: "/costos", identidad: ["Cuántas respuestas usaste de tu plan"] },
 ];
 
