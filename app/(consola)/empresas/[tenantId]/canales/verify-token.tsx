@@ -48,7 +48,7 @@ function Lector({ tenantId, canalId }: { tenantId: string; canalId: string }) {
           </BotonEnviar>
           <p className="text-xs text-muted-foreground">
             {estado.token === null
-              ? "Este canal no tiene verify token."
+              ? "Este canal no tiene uno propio: en Meta se usa el general de la plataforma (META_WEBHOOK_VERIFY_TOKEN, en el servidor)."
               : "Es lo que Meta pide pegar al verificar el webhook. Cada vez que se muestra queda registrado en la auditoría."}
           </p>
         </form>

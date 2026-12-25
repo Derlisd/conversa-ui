@@ -86,6 +86,8 @@ export type CanalDelPanel = CanalTablero & {
   renovable: boolean;
   /** Las claves que el proveedor necesita (también para un canal no renovable: es un hecho del conector). */
   credenciales_requeridas: string[];
+  /** De esas, las que al renovar pueden quedar vacías: la API conserva la guardada. */
+  credenciales_conservables: string[];
 };
 
 /** `GET /mi-empresa/canales`: los canales de la empresa de la sesión, con lo que midió la sonda. */

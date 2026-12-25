@@ -6,6 +6,7 @@ import { etiquetaDeClave } from "@/lib/credenciales";
 import { texto, UUID } from "@/lib/formulario";
 import { leerMisCanales } from "@/lib/panel";
 import { exigirPersona } from "@/lib/persona-del-panel";
+import { errorDeRenovacion, type RespuestaRenovar } from "@/lib/error-de-renovacion";
 
 /**
  * Renovar las credenciales de un canal de la propia empresa. Reglas del archivo:
@@ -23,7 +24,7 @@ import { exigirPersona } from "@/lib/persona-del-panel";
  * ventana de milisegundos entre la lectura y el PATCH: ahí el texto es genérico a propósito ("cambió"), porque
  * adivinar cuál de los dos motivos fue sería decir algo que no sabemos.
  */
-export type EstadoRenovar = { error?: string; recargar?: boolean; hecho?: boolean };
+export type EstadoRenovar = { error?: string; recargar?: boolean; hecho?: boolean; avisos?: string[] };
 
 export async function renovarCredencialesAction(persona: string, canalId: string, _previo: EstadoRenovar, formData: FormData): Promise<EstadoRenovar> {
   const rechazo = await exigirPersona(persona);
@@ -46,21 +47,22 @@ export async function renovarCredencialesAction(persona: string, canalId: string
   for (const clave of canal.credenciales_requeridas) {
     const valor = texto(formData, `cred_${clave}`).trim();
     if (valor) credenciales[clave] = valor;
-    else faltan.push(etiquetaDeClave(clave));
+    else if (!canal.credenciales_conservables.includes(clave)) faltan.push(etiquetaDeClave(clave));
   }
   if (faltan.length > 0) {
-    return { error: `No se guardó nada. Faltan: ${faltan.join(", ")}. Las credenciales se reemplazan todas juntas: completá todos los campos.` };
+    return { error: `No se guardó nada. Faltan: ${faltan.join(", ")}.` };
   }
 
+  let avisos: string[];
   try {
-    // 204 sin cuerpo.
-    await apiFetch(`/mi-empresa/canales/${canalId}/credenciales`, { method: "PATCH", body: JSON.stringify({ credenciales }) });
+    const r = await apiFetch<RespuestaRenovar>(`/mi-empresa/canales/${canalId}/credenciales`, { method: "PATCH", body: JSON.stringify({ credenciales }) });
+    avisos = r?.avisos ?? [];
   } catch (error) {
-    return { error: mensajeDeError(error) };
+    return { error: errorDeRenovacion(error) ?? mensajeDeError(error) };
   }
   // Re-lee la pantalla: el estado del canal es del servidor, no de lo que acabamos de mandar.
   revalidatePath("/canales");
-  return { hecho: true };
+  return { hecho: true, avisos };
 }
 
 function mensajeDeError(error: unknown): string {

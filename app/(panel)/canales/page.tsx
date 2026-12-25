@@ -24,7 +24,7 @@ function Renovacion({ canal }: { canal: CanalDelPanel }) {
       </p>
     );
   }
-  return <RenovarCredenciales canalId={canal.id} claves={canal.credenciales_requeridas} />;
+  return <RenovarCredenciales canalId={canal.id} claves={canal.credenciales_requeridas} conservables={canal.credenciales_conservables} proveedor={canal.proveedor} />;
 }
 
 function Dato({ etiqueta, children }: { etiqueta: string; children: React.ReactNode }) {
