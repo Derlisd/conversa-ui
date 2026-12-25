@@ -67,8 +67,8 @@ type Props = {
 };
 
 export function VistasGuardadas({ url, filtros, nombres, rol, estado, onElegir }: Props) {
-  const { vistas, error, recargar } = estado;
-  const enCaida = useContext(EnCaida);
+  const { vistas, error, caida, recargar } = estado;
+  const enCaida = useContext(EnCaida) && Boolean(caida);
   const [edicion, setEdicion] = useState<Edicion | null>(null);
   const cerrar = () => setEdicion(null);
   return (

@@ -3,36 +3,39 @@
 import { CloudOff } from "lucide-react";
 import { createContext, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui";
+import type { Falla } from "@/lib/bandeja/errores";
 
-/** La API no contesta y ya se dice arriba: cada parte espera, sin repetir el error. */
+/** La API no contesta y ya se dice arriba: la parte que falló por eso espera, sin repetirlo. Cualquier otro error se muestra igual. */
 export const EnCaida = createContext(false);
 
-export type ParteDeLaPantalla = { estado: "bien" | "cargando" | "caida"; reintentar(): void };
+export type ParteDeLaPantalla = { /** `caida`: la API no contestó. `fallo`: contestó con un error suyo. */ estado: "bien" | "cargando" | "caida" | "fallo"; reintentar(): void };
 
-export const estadoDe = (caida: boolean | undefined, cargando: boolean): ParteDeLaPantalla["estado"] => (caida ? "caida" : cargando ? "cargando" : "bien");
+export const estadoDe = (falla: Falla | undefined, cargando: boolean): ParteDeLaPantalla["estado"] => (falla === "sin_respuesta" ? "caida" : falla ? "fallo" : cargando ? "cargando" : "bien");
+
+const rota = (p: ParteDeLaPantalla) => p.estado === "caida" || p.estado === "fallo";
 
 /**
- * Si se cayeron dos partes o más no es de ninguna: se dice una vez, y así queda mientras se reintenta. La primera es la que vuelve
- * sola (la lista, con el tiempo real): cuando anda, se piden las demás.
+ * Si dos partes o más se quedaron sin respuesta, o fallaron junto con la lista, no es de ninguna: se dice una vez, y así queda
+ * mientras se reintenta. La primera es la lista, que vuelve sola (con el tiempo real): cuando anda, se piden las demás.
  */
 export function useCaida(partes: ParteDeLaPantalla[]) {
   const cargando = partes.some((p) => p.estado === "cargando");
   const [enCaida, setEnCaida] = useState(false);
-  const ahora = partes.filter((p) => p.estado === "caida").length > 1 || (enCaida && cargando);
+  const ahora = partes.filter((p) => p.estado === "caida").length > 1 || (rota(partes[0]) && partes.filter(rota).length > 1) || (enCaida && cargando);
   if (ahora !== enCaida) setEnCaida(ahora);
 
   const actuales = useRef(partes);
   useEffect(() => {
     actuales.current = partes;
   });
-  const reintentar = () => actuales.current.forEach((p) => p.estado === "caida" && p.reintentar());
+  const reintentar = () => actuales.current.forEach((p) => rota(p) && p.reintentar());
   const primera = partes[0].estado;
   const estuvoCaida = useRef(false);
   useEffect(() => {
-    if (primera === "caida") estuvoCaida.current = true;
+    if (primera === "caida" || primera === "fallo") estuvoCaida.current = true;
     if (primera !== "bien" || !estuvoCaida.current) return;
     estuvoCaida.current = false;
-    actuales.current.forEach((p) => p.estado === "caida" && p.reintentar());
+    actuales.current.forEach((p) => rota(p) && p.reintentar());
   }, [primera]);
   return { enCaida: ahora, cargando, reintentar };
 }

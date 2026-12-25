@@ -1,7 +1,7 @@
 /** El hilo de una conversación: orden y fusión de páginas (puro) y el hook que lo trae de la API. Lo usan componentes de cliente. */
 import { useCallback, useEffect, useReducer, useRef } from "react";
 import { pedir } from "./cliente";
-import { ErrorBandeja, esCaida, mensajeDeError } from "./errores";
+import { ErrorBandeja, fallaDe, mensajeDeError, type Falla } from "./errores";
 import type { DetalleConversacion, ItemHilo } from "./tipos";
 
 export type ItemConFecha = Exclude<ItemHilo, { clase: "ciclo" }>;
@@ -47,8 +47,8 @@ type Estado = {
   error?: string;
   codigo?: string | null;
   sesionVencida?: boolean;
-  /** Lo último falló porque la API no contesta. */
-  caida?: boolean;
+  /** Lo último falló del lado de la API. */
+  caida?: Falla;
   siguiente: string | null;
   /** Hasta dónde había leído esta persona al abrirla: leer ahora no mueve la marca «Nuevos». */
   leidoHasta: string | null;
@@ -118,7 +118,7 @@ function reducir(e: Estado, a: Accion): Estado {
     case "fallo": {
       const error = a.error instanceof ErrorBandeja ? a.error : null;
       if (error?.status === 404) return { ...vacio(e.id), fase: "listo", noDisponible: true };
-      return { ...e, fase: e.detalle ? "listo" : "error", error: mensajeDeError(a.error), codigo: error?.codigo, sesionVencida: error?.status === 401, caida: esCaida(a.error) };
+      return { ...e, fase: e.detalle ? "listo" : "error", error: mensajeDeError(a.error), codigo: error?.codigo, sesionVencida: error?.status === 401, caida: fallaDe(a.error) };
     }
   }
 }

@@ -126,7 +126,7 @@ export function PanelCliente({ detalle, soloLectura, panel }: Props) {
   const [error, setError] = useState<string | null>(null);
   const enVuelo = useRef(false);
   const { tarjetas } = panel;
-  const enCaida = useContext(EnCaida);
+  const enCaida = useContext(EnCaida) && Boolean(panel.caida);
   const puedeCancelar = !soloLectura && Boolean(detalle?.permisos.puede_escribir);
 
   const raiz = useRef<HTMLDivElement>(null);

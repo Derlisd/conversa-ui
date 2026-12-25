@@ -40,8 +40,13 @@ export class ErrorBandeja extends Error {
   }
 }
 
-/** La API no contesta (sin red o caída): no es un problema de lo que se pidió. */
-export const esCaida = (e: unknown): boolean => e instanceof ErrorBandeja && (e.status === 0 || e.status >= 500);
+/** `sin_respuesta`: la API no contesta (sin red, o lo dice el reenvío). `interna`: contestó, pero falló con eso que se pidió. */
+export type Falla = "sin_respuesta" | "interna";
+export function fallaDe(e: unknown): Falla | undefined {
+  if (!(e instanceof ErrorBandeja)) return undefined;
+  if ([0, 502, 503, 504].includes(e.status)) return "sin_respuesta";
+  return e.status >= 500 ? "interna" : undefined;
+}
 
 const GENERICO = "Algo salió mal. Probá de nuevo.";
 

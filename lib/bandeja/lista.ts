@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import { formatearFecha } from "../formato";
 import { pedir } from "./cliente";
-import { ErrorBandeja, esCaida, mensajeDeError } from "./errores";
+import { ErrorBandeja, fallaDe, mensajeDeError, type Falla } from "./errores";
 import type { Tono } from "@/components/ui/tonos";
 import type { ContadoresBandeja, FilaBandeja, MotivoPrioridad, PaginaBandeja } from "./tipos";
 import { consultaDeLista, type EstadoUrl } from "./url";
@@ -17,8 +17,8 @@ export type EstadoLista = {
   codigo?: string | null;
   /** Se muestra «Tu sesión venció», nunca una lista vacía. */
   sesionVencida?: boolean;
-  /** Lo último falló porque la API no contesta. */
-  caida?: boolean;
+  /** Lo último falló del lado de la API. */
+  caida?: Falla;
   seleccion: ReadonlySet<string>;
   /** Cada fila marcada tal como se veía al marcarla: es lo que viaja en `vistos`. */
   vistos: ReadonlyMap<string, FilaBandeja>;
@@ -143,7 +143,7 @@ export function reducirLista(e: EstadoLista, a: AccionLista): EstadoLista {
         error: mensajeDeError(a.error),
         codigo: error?.codigo,
         sesionVencida: error?.status === 401,
-        caida: esCaida(a.error),
+        caida: fallaDe(a.error),
       };
     }
     case "fila":
