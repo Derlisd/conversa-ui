@@ -94,6 +94,8 @@ describe("mensajeDeError", () => {
     [e(413), "El archivo es demasiado grande."],
     [e(502), GENERICO],
     [new Error("interno"), GENERICO],
+    [new ErrorBandeja(404, null, "Cannot POST /api/v1/bandeja/conversaciones/x/deshacer-cierre"), "Esto todavía no está disponible. Probá más tarde."],
+    [new ErrorBandeja(404, null, "Equipo no encontrado"), "Equipo no encontrado"],
   ])("%s -> %s", (error, texto) => expect(mensajeDeError(error)).toBe(texto));
 });
 

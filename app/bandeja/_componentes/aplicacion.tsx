@@ -460,7 +460,7 @@ function Aplicacion({ contexto }: { contexto: Contexto }) {
                 else if (urlActual().conversacion === id) conversacion.current?.refrescar();
                 trasCambio();
               }}
-              onFallo={setNoticia}
+              onNoticia={setNoticia}
               onCerrar={() => setResuelta(null)}
             />
           )}

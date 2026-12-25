@@ -247,6 +247,56 @@ describe("«Deshacer» que contesta tarde", () => {
   });
 });
 
+describe("«Deshacer» que se corta cuando ya se siguió con otra", () => {
+  /** Resuelve la uno, toca «Deshacer», resuelve la dos (su aviso reemplaza al primero) y se corta la red. */
+  async function cortarTarde(error: ErrorBandeja) {
+    const t = tarde();
+    alDeshacer = t.pedir;
+    await abrir(C1);
+    await resolver();
+    await titulo("Cliente dos");
+    await tocar("Deshacer");
+    await resolver();
+    await titulo("Cliente tres");
+    await t.rechazar(error);
+  }
+  const DUDA = "No sabemos si se deshizo el cierre de la conversación de Cliente uno.";
+
+  it("no afirma que falló, y se puede reintentar desde el aviso", async () => {
+    await cortarTarde(new ErrorBandeja(0, null, ""));
+    expect(screen.getByText(DUDA)).toBeInTheDocument();
+    expect(abierta()).toBe(C3);
+    const otra = tarde();
+    alDeshacer = otra.pedir;
+    await tocar("Reintentar deshacer el cierre de Cliente uno");
+    expect(screen.queryByText(DUDA)).toBeNull();
+    expect(screen.getByText("Deshaciendo el cierre de la conversación de Cliente uno…")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Reintentar deshacer/ })).toBeNull();
+    await otra.soltar();
+    expect(abierta()).toBe(C1);
+    expect(screen.queryByText(/Cliente uno…/)).toBeNull();
+    // El aviso de la otra que resolvió sigue ahí.
+    expect(screen.getByText(/Resolviste la conversación de Cliente dos/)).toBeInTheDocument();
+    expect(mocks.pedir.mock.calls.filter(([r]) => r === `conversaciones/${C1}/deshacer-cierre`)).toHaveLength(2);
+  });
+
+  it("si se vuelve a cortar, se ofrece de nuevo", async () => {
+    await cortarTarde(new ErrorBandeja(503, null, ""));
+    alDeshacer = async () => {
+      throw new ErrorBandeja(0, null, "");
+    };
+    await tocar("Reintentar deshacer el cierre de Cliente uno");
+    expect(screen.getByText(DUDA)).toBeInTheDocument();
+    expect(await boton("Reintentar deshacer el cierre de Cliente uno")).toBeEnabled();
+  });
+
+  it("si la API contestó que no, no se ofrece", async () => {
+    await cortarTarde(new ErrorBandeja(409, "NO_SE_PUEDE_DESHACER", "Ya no se puede."));
+    expect(screen.getByText(/No se pudo deshacer el cierre de la conversación de Cliente uno\. Ya no se puede\./)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Reintentar deshacer/ })).toBeNull();
+  });
+});
+
 describe("«Deshacer» la deja como estaba", () => {
   const LUIS = "9a1b2c3d-0000-4000-8000-000000000002";
   /** Lo que cambia quién la atiende o si está abierta, sin contar que se resolvió. */
@@ -273,14 +323,18 @@ describe("«Deshacer» la deja como estaba", () => {
   });
 
   it.each([
-    [["PERSONA"], /Quien la atendía ya no está: quedó sin asignar\./],
-    [["EQUIPO", "POSPUESTA"], /El equipo que la tenía ya no está activo\. Ya no queda pospuesta: pasó la fecha\./],
-    [["BOT"], /El bot está apagado: quedó sin asignar\./],
-  ])("si algo no volvió a como estaba, dice qué: %s", async (sin_restaurar, texto) => {
-    alDeshacer = async () => ({ sin_restaurar });
+    [{ sin_restaurar: ["PERSONA"] }, "Quien la atendía ya no está: quedó sin asignar."],
+    [{ sin_restaurar: ["PERSONA"], asignado_equipo_id: "e1", estado: "HUMANO" }, "Quien la atendía ya no está: quedó en el equipo, sin nadie a cargo."],
+    [{ sin_restaurar: ["PERSONA", "EQUIPO"] }, "Quien la atendía ya no está: quedó sin asignar. El equipo que la tenía ya no está activo."],
+    [{ sin_restaurar: ["EQUIPO"] }, "El equipo que la tenía ya no está activo: quedó sin asignar."],
+    [{ sin_restaurar: ["EQUIPO"], estado: "BOT" }, "El equipo que la tenía ya no está activo."],
+    [{ sin_restaurar: ["EQUIPO", "POSPUESTA"], asignado_a: LUIS, estado: "HUMANO" }, "El equipo que la tenía ya no está activo. Ya no queda pospuesta: pasó la fecha."],
+    [{ sin_restaurar: ["BOT"] }, "El bot está apagado: quedó sin asignar."],
+  ])("si algo no volvió a como estaba, dice qué: %j", async (respuesta, texto) => {
+    alDeshacer = async () => ({ estado: "ABIERTA", asignado_a: null, asignado_equipo_id: null, ...respuesta });
     await deshacer();
     expect(abierta()).toBe(C2);
-    expect(screen.getByText(texto)).toBeInTheDocument();
+    expect(screen.getByText(`Reabriste la conversación de Cliente dos. ${texto}`)).toBeInTheDocument();
   });
 
   it("si se cortó la red se puede reintentar, con el mismo pedido", async () => {
