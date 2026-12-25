@@ -3,12 +3,14 @@
 import { LayoutDashboard, LogOut, MessagesSquare } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { salir } from "@/app/entrar/acciones";
 import { Button, EmptyState } from "@/components/ui";
 import { useContadores, useListaBandeja } from "@/lib/bandeja/lista";
+import { crearNombres } from "@/lib/bandeja/nombres";
 import type { OrdenLista, Pestania, RolUsuario } from "@/lib/bandeja/tipos";
 import { escribirUrl, leerUrl, type EstadoUrl } from "@/lib/bandeja/url";
+import { Conversacion } from "./conversacion";
 import { nombreDeContacto } from "./fila";
 import { Lista } from "./lista";
 import { MarcoBandeja } from "./marco";
@@ -66,7 +68,8 @@ export function AplicacionBandeja({ contexto }: { contexto: Contexto }) {
   const router = useRouter();
   const lista = useListaBandeja(url);
   const { contadores, recargar: recargarContadores } = useContadores();
-  const { recargar: recargarLista, estado } = lista;
+  const { recargar: recargarLista, estado, despachar } = lista;
+  const [nombres] = useState(crearNombres);
 
   // La bandeja dejó de estar habilitada (o cambió de modo): lo decide de nuevo el servidor.
   const cambioDeModo = estado.codigo === "BANDEJA_SOLO_ADMIN" || estado.codigo === "BANDEJA_EN_MODO_CHATWOOT";
@@ -84,7 +87,18 @@ export function AplicacionBandeja({ contexto }: { contexto: Contexto }) {
 
   function alTomar(id: string) {
     abrir(id);
+    alCambiar();
+  }
+
+  function alCambiar() {
     recargarLista();
+    recargarContadores();
+  }
+
+  /** La fila deja de estar en negrita ya, sin recargar la lista. */
+  function alLeer(id: string) {
+    const leida = estado.items.find((f) => f.id === id);
+    if (leida) despachar({ tipo: "fila", fila: { ...leida, no_leidos: 0, menciones_sin_leer: 0 } });
     recargarContadores();
   }
 
@@ -122,10 +136,18 @@ export function AplicacionBandeja({ contexto }: { contexto: Contexto }) {
       }
       hilo={
         url.conversacion ? (
-          <div className="flex min-h-0 flex-1 flex-col">
-            {fila && <p className="shrink-0 border-b border-line bg-surface px-4 py-3 text-sm font-semibold">{nombreDeContacto(fila.contacto)}</p>}
-            <EmptyState icono={<MessagesSquare aria-hidden className="size-5" />} titulo="El historial todavía no está disponible" className="my-auto" />
-          </div>
+          <Conversacion
+            key={url.conversacion}
+            id={url.conversacion}
+            nombre={fila && nombreDeContacto(fila.contacto)}
+            contexto={contexto}
+            nombres={nombres}
+            onCambio={alCambiar}
+            onLeida={alLeer}
+            onNoDisponible={(id) => despachar({ tipo: "quitar", id })}
+            onModo={() => router.refresh()}
+            onVolver={volver}
+          />
         ) : (
           <EmptyState icono={<MessagesSquare aria-hidden className="size-5" />} titulo="Elegí una conversación" descripcion="Se abre acá, sin perder tu lugar en la lista." className="my-auto" />
         )

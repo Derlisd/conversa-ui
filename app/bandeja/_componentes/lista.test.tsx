@@ -9,6 +9,8 @@ import { AplicacionBandeja, type Contexto } from "./aplicacion";
 const mocks = vi.hoisted(() => ({ pedir: vi.fn(), refresh: vi.fn() }));
 vi.mock("@/lib/bandeja/cliente", () => ({ pedir: mocks.pedir }));
 vi.mock("@/app/entrar/acciones", () => ({ salir: vi.fn() }));
+/** El hilo tiene sus propias pruebas. */
+vi.mock("./conversacion", () => ({ Conversacion: () => null }));
 /** Como en Next: `pushState`/`replaceState` y Atrás actualizan `useSearchParams`. */
 vi.mock("next/navigation", async () => {
   const { useSyncExternalStore } = await import("react");
