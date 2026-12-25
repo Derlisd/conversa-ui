@@ -17,6 +17,9 @@ export function ElegirEmpresa({ tokenSeleccion, empresas, children }: { tokenSel
     <form action={elegirEmpresa} className="flex flex-col gap-4">
       <input type="hidden" name="token_seleccion" value={tokenSeleccion} />
       {children}
+      {empresas.map((empresa) => (
+        <input key={empresa.tenant_id} type="hidden" name={`rol_${empresa.tenant_id}`} value={empresa.rol} />
+      ))}
       <div>
         <h2 className="font-display text-base font-semibold text-ink">Elegí una empresa</h2>
         <p className="mt-1 text-sm text-muted-foreground">Tu cuenta está en más de una. Podés cambiar de empresa saliendo y entrando de nuevo.</p>

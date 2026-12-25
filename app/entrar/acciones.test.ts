@@ -130,3 +130,29 @@ describe("entrar: el selector con roles mezclados", () => {
     expect(estado.seleccion?.empresas.map((x) => x.tenant_id)).toEqual(["a1", "a2"]);
   });
 });
+
+describe("el destino según el rol: el AGENTE va a la bandeja", () => {
+  const sesionDe = (es_operador: boolean) => ({ access_token: "jwt", usuario: { es_operador } });
+  const login = (rol: string) => ({ token_seleccion: "ts", empresas: [{ tenant_id: "t1", nombre: "Uno", slug: "uno", rol }] });
+
+  it.each([
+    ["AGENTE", false, "/bandeja"],
+    ["ADMIN", false, "/mi-empresa"],
+    ["ADMIN", true, "/hoy"],
+    ["AGENTE", true, "/hoy"],
+  ])("una sola empresa como %s (operador: %s) va a %s", async (rol, operador, destino) => {
+    mocks.apiFetch.mockResolvedValueOnce(login(rol)).mockResolvedValueOnce(sesionDe(operador));
+    await expect(entrar({}, credenciales)).rejects.toThrow(`REDIRECT ${destino}`);
+  });
+
+  it("elegir una empresa con rol AGENTE va a /bandeja: el rol es el de la empresa elegida", async () => {
+    mocks.apiFetch.mockResolvedValue(sesionDe(false));
+    const campos = { token_seleccion: "ts", tenant_id: "t2", rol_t1: "ADMIN", rol_t2: "AGENTE" };
+    await expect(elegirEmpresa(formulario(campos))).rejects.toThrow("REDIRECT /bandeja");
+  });
+
+  it("un rol inventado en el formulario cae en /mi-empresa", async () => {
+    mocks.apiFetch.mockResolvedValue(sesionDe(false));
+    await expect(elegirEmpresa(formulario({ token_seleccion: "ts", tenant_id: "t1", rol_t1: "https://malo.example" }))).rejects.toThrow("REDIRECT /mi-empresa");
+  });
+});

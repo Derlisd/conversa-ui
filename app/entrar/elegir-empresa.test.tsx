@@ -15,6 +15,8 @@ describe("ElegirEmpresa", () => {
         ]}
       />,
     );
+    // El rol viaja para elegir destino (quien autoriza es la API).
+    expect(html).toContain('type="hidden" name="rol_a" value="ADMIN"');
     const botones = html.split("<button").slice(1);
     expect(botones).toHaveLength(2);
     expect(botones[0]).toContain("Activa SA");

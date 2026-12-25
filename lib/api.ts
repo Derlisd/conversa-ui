@@ -95,7 +95,8 @@ export async function apiFetch<T>(
     }
   }
 
-  if (resto.body !== undefined && !cabeceras.has("Content-Type")) {
+  // Con `FormData` (adjuntos) el `Content-Type` lo pone `fetch`, con el límite del multipart.
+  if (resto.body !== undefined && !(resto.body instanceof FormData) && !cabeceras.has("Content-Type")) {
     cabeceras.set("Content-Type", "application/json");
   }
 

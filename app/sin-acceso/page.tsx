@@ -1,11 +1,12 @@
+import Link from "next/link";
 import { salir } from "../entrar/acciones";
-import { LogOut, ShieldOff } from "lucide-react";
+import { Inbox, LogOut, ShieldOff } from "lucide-react";
 import { Button, PantallaMensaje } from "@/components/ui";
 
 export const metadata = { title: "Sin acceso — Novasis Conecta" };
 
 /**
- * La pantalla del `AGENTE`: entra (login válido), va al panel de su empresa y la API le responde 403 (`RolGuard`).
+ * La pantalla del `AGENTE` que llega al panel: la API le responde 403 (`RolGuard`). Su lugar es la bandeja.
  * Una pantalla en blanco se leería como un sistema roto; ésta dice qué le falta. El texto es cierto para él: no
  * le falta acceso a la consola del operador, le falta acceso al panel de su empresa.
  * Queda fuera de los grupos `(consola)` y `(panel)`: sin riel, porque no hay nada a dónde ir.
@@ -20,12 +21,20 @@ export default function SinAcceso() {
         titulo="Tu cuenta no tiene acceso al panel de tu empresa"
         descripcion="El panel es sólo para quien administra la empresa. Si creés que es un error, pedile a quien administra tu empresa que te dé ese rol."
       >
-        <form action={salir}>
-          <Button type="submit">
-            <LogOut aria-hidden />
-            Salir
+        <div className="flex flex-wrap justify-center gap-2">
+          <Button asChild>
+            <Link href="/bandeja">
+              <Inbox aria-hidden />
+              Abrir la bandeja
+            </Link>
           </Button>
-        </form>
+          <form action={salir}>
+            <Button type="submit" variant="outline">
+              <LogOut aria-hidden />
+              Salir
+            </Button>
+          </form>
+        </div>
       </PantallaMensaje>
     </main>
   );
