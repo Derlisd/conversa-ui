@@ -73,6 +73,8 @@ describe("acciones de los ajustes", () => {
     expect(await leerEstadoIa()).toBeNull();
     mocks.apiFetch.mockResolvedValue({ estado: "ALGO_NUEVO", sin_tope: true });
     expect(await leerEstadoIa()).toEqual({ estado: null, sinTope: true });
+    mocks.apiFetch.mockResolvedValue({ estado: "APAGADA_EN_SERVIDOR", sin_tope: false });
+    expect(await leerEstadoIa()).toEqual({ estado: "APAGADA_EN_SERVIDOR", sinTope: false });
     mocks.apiFetch.mockResolvedValue({ estado: "SIN_TECHO" });
     expect(await leerEstadoIa()).toEqual({ estado: "SIN_TECHO", sinTope: false });
   });

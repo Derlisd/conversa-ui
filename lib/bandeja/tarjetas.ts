@@ -38,7 +38,7 @@ type Datos = {
   cliente: Cliente;
   carrito: { items: { cantidad: number; nombre: string | null }[]; total: string | null; moneda: string | null; entrega_cargada: boolean; comprador_cargado: boolean; cant_cuotas: number | null };
   descuento: { estado: string; porcentaje: number | null; vence_en: string | null };
-  pedidos: { avisos: { codigo: string; evento: string; estado: string; creado_en: string }[] };
+  pedidos: { avisos: { codigo: string; evento: string; estado: string; creado_en: string; /** Falló, pero no se sabe si le llegó. Una API anterior no lo manda. */ envio_incierto?: boolean }[] };
   oportunidad: { hechos: { hecho: string; ocurrido_en: string }[] };
   seguimientos: { seguimientos: { id: string; motivo: string; proximo_en: string }[] };
   resumenes: { resumenes: { resumen: string; resultado: string | null; proximo_paso: string | null; atendio: string | null; creado_en: string }[] };
@@ -150,7 +150,7 @@ const ARMADORES: { [K in TarjetaPanel]: (datos: Datos[K]) => DatosTarjeta } = {
     estado: DESCUENTO[estado] ?? { texto: legible(estado), tono: "neutro" },
     lineas: [...(porcentaje !== null && porcentaje !== undefined ? [{ texto: "Descuento", valor: `${porcentaje} %` }] : []), ...(vence_en ? [{ texto: "Vence", valor: fechaYHora(vence_en) }] : [])],
   }),
-  pedidos: ({ avisos }) => ({ lineas: avisos.map((a) => ({ texto: `Pedido ${a.codigo} · ${de(EVENTO_PEDIDO, a.evento)} · ${formatearFecha(a.creado_en)}`, valor: de(AVISO_PEDIDO, a.estado) })) }),
+  pedidos: ({ avisos }) => ({ lineas: avisos.map((a) => ({ texto: `Pedido ${a.codigo} · ${de(EVENTO_PEDIDO, a.evento)} · ${formatearFecha(a.creado_en)}`, valor: a.envio_incierto === true ? "No sabemos si le llegó" : de(AVISO_PEDIDO, a.estado) })) }),
   oportunidad: ({ hechos }) => ({ lineas: hechos.map((h) => ({ texto: de(HECHO, h.hecho), valor: formatearFecha(h.ocurrido_en) })) }),
   seguimientos: ({ seguimientos }) => ({ lineas: seguimientos.map((s) => ({ id: s.id, texto: de(MOTIVO, s.motivo), valor: fechaYHora(s.proximo_en), cancelable: true })) }),
   resumenes: ({ resumenes }) => ({

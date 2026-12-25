@@ -149,3 +149,11 @@ describe("dos personas editando", () => {
     await waitFor(() => expect(acciones.guardarAjustesAction).toHaveBeenCalledWith("", { agente_puede_reasignar: true }));
   });
 });
+
+it("la IA apagada para toda la plataforma no es lo mismo que sin configurar", () => {
+  const { rerender } = render(<General config={config} estadoIa={{ estado: "APAGADA_EN_SERVIDOR", sinTope: false }} />);
+  expect(screen.getByText(/apagada para toda la plataforma.*Novasis/)).toBeTruthy();
+  expect(screen.queryByText(/no está configurado/)).toBeNull();
+  rerender(<General config={config} estadoIa={{ estado: "NO_CONFIGURADA", sinTope: false }} />);
+  expect(screen.getByText(/no está configurado/)).toBeTruthy();
+});

@@ -50,6 +50,7 @@ const AVISO_IA: Partial<Record<EstadoIa, string>> = {
   FUERA_DEL_PLAN: "Tu plan no incluye el copiloto: no se van a preparar resúmenes ni borradores.",
   CLAVE_RECHAZADA: "El proveedor de IA rechazó la clave: no se preparan resúmenes ni borradores hasta corregirla.",
   NO_CONFIGURADA: "El copiloto todavía no está configurado. Consultá con quien te da el servicio.",
+  APAGADA_EN_SERVIDOR: "La IA está apagada para toda la plataforma: no se preparan resúmenes ni borradores. La prende Novasis.",
 };
 
 function Tarjeta({ titulo, children }: { titulo: string; children: React.ReactNode }) {

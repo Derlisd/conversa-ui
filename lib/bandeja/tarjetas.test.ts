@@ -72,6 +72,10 @@ describe("aTarjeta", () => {
     expect(ruteo.lineas.map((l) => l.texto)).toEqual(["Asignada", "Reasignada por demora · Persona uno · Equipo uno"]);
   });
 
+  it.each([[true, "No sabemos si le llegó"], [false, "No se pudo avisar"], [undefined, "No se pudo avisar"]])("un aviso de pedido fallado con envio_incierto %s", (envio_incierto, valor) => {
+    expect(de("pedidos", { avisos: [{ codigo: "A1", evento: "PAGADO", estado: "FALLIDO", creado_en: F, envio_incierto }] })!.lineas[0].valor).toBe(valor);
+  });
+
   it("costo: sin importe no se muestra 0", () => {
     const t = de("costo", { costo: [{ importe: "0.0342", moneda: "USD", sin_dato: 1 }], venta: [{ importe: null, moneda: "USD", sin_dato: 2 }] })!;
     expect(t.lineas[0]).toEqual({ texto: "Pagado a proveedores", valor: "US$ 0,03 + 1 sin dato" });

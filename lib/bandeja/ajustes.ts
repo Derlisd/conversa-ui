@@ -23,7 +23,7 @@ export interface ConfigBandeja {
   puede_habilitar_conecta?: boolean;
 }
 
-const ESTADOS_IA = ["DISPONIBLE", "SIN_TECHO", "FUERA_DEL_PLAN", "CLAVE_RECHAZADA", "NO_CONFIGURADA"] as const;
+const ESTADOS_IA = ["DISPONIBLE", "SIN_TECHO", "FUERA_DEL_PLAN", "CLAVE_RECHAZADA", "NO_CONFIGURADA", "APAGADA_EN_SERVIDOR"] as const;
 export type EstadoIa = (typeof ESTADOS_IA)[number];
 
 /** Lee `/bandeja/<ruta>`. 403 → `/sin-acceso`; 401 (empresa suspendida o sesión sin membresía) → `/mi-empresa`. */
