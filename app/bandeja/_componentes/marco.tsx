@@ -4,6 +4,9 @@ import { ArrowLeft, Menu, UserRound } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Button, cn, Hoja } from "@/components/ui";
 
+/** Con el teclado del teléfono abierto queda media pantalla: mientras se escribe, es para el hilo. */
+const CEDE_AL_TECLADO = "[@media(max-height:30rem)]:group-has-[[data-redactor]_textarea:focus]/marco:hidden";
+
 type Props = {
   cabecera: ReactNode;
   /** Franja bajo la cabecera (solo lectura, por ejemplo). */
@@ -28,8 +31,8 @@ export function MarcoBandeja({ cabecera, aviso, navegacion, lista, hilo, panel, 
   const [cliente, setCliente] = useState(false);
   const hayPanel = abierta && Boolean(panel);
   return (
-    <div className="@container flex h-dvh flex-col overflow-hidden bg-canvas text-ink">
-      <header className="flex min-h-14 shrink-0 items-center gap-2 border-b border-line bg-surface px-3 py-2">
+    <div className="group/marco @container flex h-dvh flex-col overflow-hidden bg-canvas text-ink">
+      <header className={cn("flex min-h-14 shrink-0 items-center gap-2 border-b border-line bg-surface px-3 py-2", CEDE_AL_TECLADO)}>
         <Button type="button" variant="ghost" size="icon-sm" aria-label="Vistas" className="@5xl:hidden" onClick={() => setVistas(true)}>
           <Menu aria-hidden />
         </Button>
@@ -49,7 +52,7 @@ export function MarcoBandeja({ cabecera, aviso, navegacion, lista, hilo, panel, 
         </section>
         <main data-columna className={cn("min-h-0 min-w-0 flex-1 flex-col", abierta ? "flex" : "hidden @3xl:flex")}>
           {abierta && (
-            <div className={cn("flex shrink-0 items-center justify-between gap-2 border-b border-line bg-surface px-2 py-1.5 @7xl:hidden", !panel && "@3xl:hidden")}>
+            <div className={cn("flex shrink-0 items-center justify-between gap-2 border-b border-line bg-surface px-2 py-1.5 @7xl:hidden", !panel && "@3xl:hidden", CEDE_AL_TECLADO)}>
               <Button type="button" variant="ghost" size="sm" className="@3xl:hidden" onClick={onVolver}>
                 <ArrowLeft aria-hidden />
                 Volver a la lista

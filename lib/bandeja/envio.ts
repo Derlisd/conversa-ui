@@ -35,7 +35,7 @@ export type Envio = {
   onEnviado(m: MensajeEnviado | null): void;
 };
 
-export type Aviso = { texto: string; reintentar?: boolean; sesion?: boolean };
+export type Aviso = { texto: string; reintentar?: boolean; sesion?: boolean; /** Lo que no salió era una nota (o no). */ nota?: boolean };
 
 export type Suceso = { tipo: "listo"; item: ItemConFecha } | { tipo: "fallo"; error: unknown; nota: boolean };
 const escuchas = new Map<string, Set<(s: Suceso) => void>>();
@@ -130,7 +130,7 @@ async function mandar(e: Envio, confirmar = false): Promise<void> {
       const { autor_nombre, hace_s } = (error as ErrorBandeja).extra;
       cambiarEntrada(llave, { envio: { ...e, fase: "confirmar", otro: { nombre: autor_nombre ?? null, haceS: hace_s ?? 0 } } });
     } else {
-      devolver(e, avisoDe(error, nota), codigo === "CLAVE_REPETIDA" ? null : e.clave);
+      devolver(e, { ...avisoDe(error, nota), nota }, codigo === "CLAVE_REPETIDA" ? null : e.clave);
       if (codigo === "VENTANA_CERRADA") cambiarEntrada(llave, { cerradaCon: e.ultimoEntrante });
     }
     contar(llave, { tipo: "fallo", error, nota });

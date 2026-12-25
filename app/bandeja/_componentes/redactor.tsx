@@ -330,13 +330,15 @@ export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, 
   const sinNada = esNota ? !largo : !largo && !borrador.archivo;
   const elegidaDe = plantilla && plantillas.plantillas?.find((p) => p.nombre === plantilla.nombre && p.idioma === plantilla.idioma);
   function reintentar() {
-    if (fallo) reintentarEnvio(llave, vistoHasta);
-    else if (libre) enviarAhora();
+    if (fallo) return reintentarEnvio(llave, vistoHasta);
+    // Lo que falló está en el otro campo: se lo muestra, y nunca sale lo que hay en este.
+    if (aviso?.nota !== undefined && aviso.nota !== esNota) return enfocar(aviso.nota ? "nota" : "respuesta");
+    if (libre) enviarAhora();
     else if (elegidaDe && !leerEntrada(llave).envio) enviarPlantilla(elegidaDe, plantilla!.variables);
   }
 
   return (
-    <div ref={caja} className="shrink-0 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] @md:px-4 @md:pb-4">
+    <div ref={caja} data-redactor className="shrink-0 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] @md:px-4 @md:pb-4">
       {aviso?.sesion && (
         <div className="mb-2 overflow-hidden rounded-xl">
           <AvisoSesion onReintentar={reintentar} />
@@ -367,15 +369,15 @@ export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, 
       >
         {token && <Sugerencias id={idLista} tipo={token.tipo} fase={fase} items={items} activa={elegida} onElegir={(s) => void elegir(s, token)} />}
         <div role="group" aria-label="A quién le escribís" className="flex flex-wrap items-center gap-1 px-2 pt-2">
-          <Button type="button" variant="ghost" size="sm" aria-pressed={!esNota} disabled={!puedeResponder} onClick={() => enfocar("respuesta")} className={cn("font-semibold", !esNota && "bg-primary/10 text-primary")}>
+          <Button type="button" variant="ghost" size="sm" aria-pressed={!esNota} disabled={!puedeResponder} onClick={() => enfocar("respuesta")} className={cn("font-semibold", !esNota && "bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary")}>
             Responder
           </Button>
-          <Button type="button" variant="ghost" size="sm" aria-pressed={esNota} disabled={!puedeAnotar} onClick={() => enfocar("nota")} className={cn("font-semibold", esNota && "bg-warn/20 text-warn-ink")}>
+          <Button type="button" variant="ghost" size="sm" aria-pressed={esNota} disabled={!puedeAnotar} onClick={() => enfocar("nota")} className={cn("font-semibold", esNota && "bg-warn/20 text-warn-ink hover:bg-warn/25 hover:text-warn-ink")}>
             <Lock aria-hidden />
             Nota interna
           </Button>
           {indicador && (
-            <Etiqueta tono={indicador.tono} className="ml-auto">
+            <Etiqueta tono={indicador.tono} className={cn("ml-auto", indicador.tono === "neutro" && "[@media(max-height:30rem)]:hidden")}>
               {indicador.texto}
             </Etiqueta>
           )}
@@ -423,7 +425,7 @@ export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, 
               onSelect={(e) => setCursor(e.currentTarget.selectionStart)}
               onKeyDown={alTeclear}
               onPaste={alPegar}
-              className="field-sizing-content max-h-[min(14rem,35dvh)] min-h-16 w-full resize-none bg-transparent px-3 py-2 text-sm leading-relaxed outline-none placeholder:text-muted-foreground pointer-coarse:text-base"
+              className="field-sizing-content max-h-[min(14rem,35dvh)] min-h-16 pointer-coarse:min-h-11 w-full resize-none bg-transparent px-3 py-2 text-sm leading-relaxed outline-none placeholder:text-muted-foreground pointer-coarse:text-base"
             />
             <div className="flex items-center gap-1 px-2 pb-2">
               {!esNota && capacidades.adjuntos && (

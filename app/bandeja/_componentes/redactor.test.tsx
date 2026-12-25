@@ -197,6 +197,20 @@ describe("respuestas de la API", () => {
     expect(envios()).toHaveLength(1);
   });
 
+  it("Reintentar una nota nunca manda lo que se está escribiendo para el cliente: vuelve a la nota", async () => {
+    rutas["conversaciones/a/notas"] = () => new ErrorBandeja(401, null, "");
+    montar();
+    escribir(mensaje(), "Sin terminar");
+    fireEvent.click(boton("Nota interna"));
+    escribir(nota(), "Ojo con el precio");
+    enter(nota());
+    await screen.findByText("Tu sesión venció");
+    fireEvent.click(boton("Responder"));
+    fireEvent.click(boton("Reintentar"));
+    expect(envios()).toHaveLength(0);
+    expect(nota()).toHaveValue("Ojo con el precio");
+  });
+
   it("CLAVE_REPETIDA: otra clave, y se reenvía solo a mano", async () => {
     rutas["conversaciones/a/mensajes"] = () => error("CLAVE_REPETIDA");
     montar();

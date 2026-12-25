@@ -312,7 +312,7 @@ export function Hilo({ conversacion, yo, nombres, pendiente, onVisto, onLeida, o
       )}
       {/* `overflow-anchor: none`: del lugar se ocupa `acomodar`; con los dos, el navegador lo corregiría dos veces. */}
       <div ref={caja} role="log" aria-label="Mensajes" tabIndex={0} onScroll={revisar} className="relative flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain outline-none [overflow-anchor:none] focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-inset">
-        <div ref={contenido} className="flex min-h-full flex-col justify-end gap-2.5 p-4">
+        <div ref={contenido} className="flex min-h-full shrink-0 flex-col justify-end gap-2.5 p-4">
           {cuerpo()}
         </div>
       </div>
