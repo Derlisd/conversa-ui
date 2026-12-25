@@ -17,8 +17,8 @@ function anotar(ids: string[]) {
 }
 
 export function anotarPropias(ruta: string, cuerpo?: unknown): void {
-  // Preguntar qué pasó con un envío no cambia nada: no calla avisos.
-  const id = ruta.endsWith("/comprobar") ? undefined : /^conversaciones\/([^/]+)/.exec(ruta)?.[1];
+  // Preguntar qué pasó con un envío, o pedirle algo a la IA, no cambia nada: no calla avisos.
+  const id = /\/(?:comprobar|brief|borrador)$/.test(ruta) ? undefined : /^conversaciones\/([^/]+)/.exec(ruta)?.[1];
   const masivas = ruta === "masivo" ? (cuerpo as { ids?: string[] } | undefined)?.ids : undefined;
   const ids = id ? [id] : (masivas ?? []);
   if (!ids.length) return;

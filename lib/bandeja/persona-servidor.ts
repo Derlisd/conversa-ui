@@ -1,4 +1,5 @@
 import "server-only";
+import { esUuid } from "@/lib/copiloto-servidor";
 import { leerSesion } from "@/lib/sesion";
 
 /**
@@ -12,4 +13,11 @@ export async function rechazarSiEsDeOtra(req: Request): Promise<Response | null>
   if (sesion && (!persona || persona === sesion.usuarioId)) return null;
   if (sesion) headers.set("X-Bandeja-Otra-Persona", "1");
   return new Response(null, { status: 401, headers });
+}
+
+/** Lo que se mira antes de cualquier escritura con id: la marca que otro sitio no puede poner, el id y de quién es la pantalla. */
+export async function rechazarEscritura(req: Request, id: string): Promise<Response | null> {
+  if (req.headers.get("x-bandeja") !== "1") return new Response(null, { status: 403 });
+  if (!esUuid(id)) return new Response(null, { status: 400 });
+  return rechazarSiEsDeOtra(req);
 }

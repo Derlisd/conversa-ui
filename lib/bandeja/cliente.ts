@@ -1,4 +1,4 @@
-/** El único camino del navegador a los datos de la bandeja: el reenvío de `app/bandeja/api/datos`. */
+/** El único camino del navegador a los datos de la bandeja: las rutas de `app/bandeja/api` (casi todo, por el reenvío de `datos`). */
 import { CAMPOS_DE_ERROR, ErrorBandeja, type ExtraDeError } from "./errores";
 import { fetchDeLaPersona } from "./persona";
 import { anotarPropias } from "./propias";
@@ -9,6 +9,8 @@ export type OpcionesPedido = {
   cuerpo?: unknown | FormData;
   consulta?: URLSearchParams;
   signal?: AbortSignal;
+  /** Tiene su propia ruta en `app/bandeja/api`, fuera del reenvío general. */
+  propia?: boolean;
 };
 
 const esAborto = (e: unknown) => (e as { name?: unknown } | null)?.name === "AbortError";
@@ -31,7 +33,7 @@ async function errorDe(r: Response): Promise<ErrorBandeja> {
 }
 
 export async function pedir<T>(ruta: string, o: OpcionesPedido = {}): Promise<T> {
-  const { metodo = "GET", cuerpo, consulta, signal } = o;
+  const { metodo = "GET", cuerpo, consulta, signal, propia } = o;
   if (metodo !== "GET") anotarPropias(ruta, cuerpo);
   const headers = new Headers();
   // La marca que exige el reenvío: otro sitio no puede ponerla sin un permiso CORS que no existe.
@@ -45,7 +47,7 @@ export async function pedir<T>(ruta: string, o: OpcionesPedido = {}): Promise<T>
   const query = consulta?.toString();
   const pedido = Date.now();
   try {
-    const r = await fetchDeLaPersona(`/bandeja/api/datos/${ruta}${query ? `?${query}` : ""}`, { method: metodo, headers, body, signal, cache: "no-store" });
+    const r = await fetchDeLaPersona(`/bandeja/api/${propia ? "" : "datos/"}${ruta}${query ? `?${query}` : ""}`, { method: metodo, headers, body, signal, cache: "no-store" });
     sincronizarReloj(r.headers.get("date"), pedido, Date.now());
     // Una redirección o un 200 que no es JSON es la pantalla de entrar: la sesión venció.
     if (r.redirected) throw new ErrorBandeja(401, null, "");

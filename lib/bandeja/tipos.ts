@@ -101,6 +101,19 @@ export interface FilaBandeja {
   pospuesta_hasta_respuesta: boolean;
 }
 
+export interface BriefPublico {
+  estado: "PENDIENTE" | "LISTO" | "SIN_TECHO" | "FALLIDO" | "DESACTIVADO";
+  /** Por qué se derivó, ya en palabras. */
+  motivo: string;
+  nota: string | null;
+  /** Estos dos los escribe la IA: solo en `LISTO`. */
+  resumen: string | null;
+  proxima_accion: string | null;
+  generado_en: string | null;
+  /** El cliente escribió después de lo que leyó el resumen. */
+  desactualizado: boolean;
+}
+
 export interface PermisosDetalle {
   puede_tomar: boolean;
   puede_reasignar: boolean;
@@ -123,8 +136,8 @@ export interface DetalleConversacion extends Omit<FilaBandeja, "contacto" | "can
   /** Hasta dónde leyó la persona que mira. */
   leido_hasta: string | null;
   permisos: PermisosDetalle;
-  /** Todavía no se genera. */
-  brief: null;
+  /** Lo que hay que saber de la derivación; null si no viene de una o la tiene el bot. */
+  brief: BriefPublico | null;
 }
 
 export interface PaginaBandeja {

@@ -8,7 +8,7 @@ import { olvidarDudas } from "./dudas";
 import type { Aviso, Envio } from "./envio";
 import { olvidarConLaPersona, personaActual } from "./persona";
 import type { Reintento } from "./reintentos";
-import type { CapacidadesCanal, PersonaHilo, Ventana } from "./tipos";
+import type { CapacidadesCanal, DetalleConversacion, PersonaHilo, Ventana } from "./tipos";
 
 export const TOPES = { texto: 4096, pie: 1024, nota: 4000, menciones: 20 } as const;
 
@@ -42,6 +42,10 @@ export type Entrada = {
   falloEnHilo?: { nombre: string | null } | null;
   /** La API dijo que la ventana está cerrada con este como último mensaje del cliente; si escribe otro, deja de valer. */
   cerradaCon?: string | null;
+  /** El mensaje del cliente cuya sugerencia ya se usó o se descartó: no vuelve sola. */
+  sugerenciaVista?: string | null;
+  /** Los datos sin comprobar de la sugerencia que se aceptó: valen mientras el texto siga siendo ese. */
+  porRevisar?: { texto: string; datos: string[] } | null;
 };
 
 const VACIA: Entrada = { borrador: { modo: "respuesta", texto: "", nota: "", archivo: null, clave: null, menciones: [] }, plantilla: null, envio: null, aviso: null };
@@ -224,6 +228,13 @@ export function mencionesEn(texto: string, elegidas: PersonaHilo[]): PersonaHilo
 
 /** ¿Se le puede escribir libremente? Lo decide la API: el reloj de acá solo sirve para la cuenta regresiva. */
 export const ventanaAbierta = (v: Ventana): boolean => !v.aplica || v.abierta;
+
+/** La API dijo que está cerrada, y el cliente no volvió a escribir. */
+export const cerradaPorLaApi = ({ cerradaCon }: Entrada, ultimoEntrante: string | null): boolean => cerradaCon !== undefined && cerradaCon === ultimoEntrante;
+
+/** ¿Tiene sentido ofrecer una respuesta de la IA? Con la ventana cerrada solo sirve una plantilla. */
+export const sePuedeSugerir = ({ permisos, brief }: Pick<DetalleConversacion, "permisos" | "brief">, ventana: Ventana): boolean =>
+  permisos.puede_responder && permisos.puede_escribir && brief?.estado !== "DESACTIVADO" && ventanaAbierta(ventana);
 
 /** La cuenta llegó a cero y lo último que dijo la API es que estaba abierta: hay que volver a preguntarle. */
 export const hayQueConsultarVentana = (v: Ventana, ahora: Date): boolean => v.aplica && v.abierta && v.vence_en !== null && Date.parse(v.vence_en) <= ahora.getTime();
