@@ -112,6 +112,20 @@ describe("atajos", () => {
     expect(screen.getByRole("textbox", { name: "Nota interna" })).toHaveFocus();
   });
 
+  it("si el foco se va solo mientras se escribe, lo que se sigue tecleando no es un atajo", async () => {
+    await abrir();
+    await tecla("r");
+    await tecla("h");
+    act(() => document.querySelector<HTMLElement>("[data-conversacion] h2")!.focus());
+    for (const t of ["o", "r", "e", "j", "Enter"]) await tecla(t);
+    expect(document.querySelector("[data-conversacion] h2")).toHaveFocus();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    // Un gesto propio (o una pausa) y vuelven a andar.
+    fireEvent.pointerDown(document.body);
+    await tecla("j");
+    expect(enFila("Cliente dos")).toHaveFocus();
+  });
+
   it("/ abre el redactor con las respuestas rápidas, también desde la nota y con algo escrito", async () => {
     await abrir();
     await tecla("r");

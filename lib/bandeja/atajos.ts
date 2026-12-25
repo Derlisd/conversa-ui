@@ -48,6 +48,27 @@ export function atajoDe(e: KeyboardEvent): Atajo | null {
   return atajo;
 }
 
+/** Entre una tecla y la siguiente de quien viene escribiendo. */
+const RAFAGA_MS = 1_500;
+
+/** Reconoce lo que se venía escribiendo en un campo cuando el foco se fue solo: esas teclas no son atajos. Salir a propósito (Escape, Tab, el ratón) la corta. */
+export function crearRafaga() {
+  let hasta = 0;
+  return {
+    cortar: () => void (hasta = 0),
+    /** Con cada tecla. Devuelve si es la continuación de lo escrito, ya fuera del campo. */
+    sigue(e: KeyboardEvent): boolean {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.key === "Shift" || e.key === "CapsLock") return false;
+      const campo = e.target instanceof Element ? e.target.closest(SE_ESCRIBE) : null;
+      const escribe = e.key.length === 1 || e.key === "Backspace" || e.key === "Dead" || e.isComposing || (e.key === "Enter" && (!campo || campo.matches("textarea")));
+      const fuera = !campo && Date.now() < hasta;
+      if (!escribe) hasta = 0;
+      else if (campo || fuera) hasta = Date.now() + RAFAGA_MS;
+      return fuera && escribe;
+    },
+  };
+}
+
 /** Escucha en toda la página mientras el componente esté montado. */
 export function useAtajos(hacer: (atajo: Atajo) => void): void {
   const alTeclear = useEffectEvent((e: KeyboardEvent) => {
@@ -58,8 +79,16 @@ export function useAtajos(hacer: (atajo: Atajo) => void): void {
     hacer(atajo);
   });
   useEffect(() => {
-    const f = (e: KeyboardEvent) => alTeclear(e);
+    const rafaga = crearRafaga();
+    const f = (e: KeyboardEvent) => {
+      if (rafaga.sigue(e)) return e.preventDefault();
+      alTeclear(e);
+    };
     window.addEventListener("keydown", f);
-    return () => window.removeEventListener("keydown", f);
+    window.addEventListener("pointerdown", rafaga.cortar, true);
+    return () => {
+      window.removeEventListener("keydown", f);
+      window.removeEventListener("pointerdown", rafaga.cortar, true);
+    };
   }, []);
 }
