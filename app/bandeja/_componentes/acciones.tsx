@@ -1,6 +1,6 @@
 "use client";
 
-import { Bot, CircleCheck, Clock, Hand, RotateCcw, Tag, UserRoundPlus, X, type LucideIcon } from "lucide-react";
+import { Bot, CircleCheck, Clock, Hand, RotateCcw, Tag, UserRound, UserRoundPlus, X, type LucideIcon } from "lucide-react";
 import { useEffect, useImperativeHandle, useRef, useState, type MouseEvent, type ReactNode, type Ref } from "react";
 import { Button, cn, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input, Label, MenuAcciones, Nota, Skeleton } from "@/components/ui";
 import { pedir, type OpcionesPedido } from "@/lib/bandeja/cliente";
@@ -24,6 +24,8 @@ type Props = {
   onIr(id: string): void;
   /** El control que abrió un diálogo ya no está: el foco va al encabezado de la conversación. */
   alPerderFoco(): void;
+  /** Abre los datos del cliente. Con el panel fijo al costado (80rem) no se ofrece en ancho. */
+  onCliente?(): void;
   ref?: Ref<RefAcciones>;
 };
 
@@ -125,7 +127,7 @@ function ConTexto({ boton: { texto, Icono }, principal, ocupado, onClick }: { bo
 }
 
 /** Los botones de la conversación abierta. Se monta con ella: nada de acá pasa a otra. */
-export function AccionesConversacion({ detalle, yo, soloLectura, onCambio, onIr, alPerderFoco, ref }: Props) {
+export function AccionesConversacion({ detalle, yo, soloLectura, onCambio, onIr, alPerderFoco, onCliente, ref }: Props) {
   const foco = useVolverFoco(alPerderFoco);
   const [dialogo, setDialogo] = useState<Dialogo | null>(null);
   const [aviso, setAviso] = useState<Aviso | null>(() => alLlegar.get(detalle.id) ?? null);
@@ -209,8 +211,6 @@ export function AccionesConversacion({ detalle, yo, soloLectura, onCambio, onIr,
 
   const tomar = () => ejecutar({ ruta: "tomar", cuerpo: { asignado_visto: detalle.asignado?.usuario_id ?? null } });
 
-  if (soloLectura) return null;
-
   const botones = (
     [
       { id: "tomar", texto: "Tomar", Icono: Hand },
@@ -221,7 +221,7 @@ export function AccionesConversacion({ detalle, yo, soloLectura, onCambio, onIr,
       { id: "resolver", texto: "Resolver", Icono: CircleCheck },
       { id: "reabrir", texto: "Reabrir", Icono: RotateCcw },
     ] satisfies Boton[]
-  ).filter((b) => se[b.id]);
+  ).filter((b) => !soloLectura && se[b.id]);
 
   function elegir(id: IdAccion, desde: HTMLElement | null) {
     if (id === "tomar") void tomar();
@@ -231,12 +231,13 @@ export function AccionesConversacion({ detalle, yo, soloLectura, onCambio, onIr,
   }
 
   const principal = botones.find((b) => b.id === "resolver") ?? botones.find((b) => b.id === "reabrir");
-  const resto = botones.filter((b) => b !== principal);
+  const enMenu = botones.filter((b) => b !== principal).map((b): { id: string; etiqueta: string } => ({ id: b.id, etiqueta: b.texto }));
+  if (onCliente) enMenu.push({ id: "cliente", etiqueta: "Ver los datos del cliente" });
   const franja = aviso && <Franja aviso={aviso} ocupado={ocupado} onReintentar={() => void ejecutar(aviso.reintentar!)} onTomar={() => void tomar()} onCerrar={dialogo ? undefined : () => setAviso(null)} />;
 
   return (
     <>
-      {botones.length > 0 && (
+      {(botones.length > 0 || onCliente) && (
         <>
           <div data-ancho role="group" aria-label="Acciones de la conversación" className="hidden shrink-0 items-center gap-1 @lg:flex">
             {botones.map((b) =>
@@ -248,10 +249,16 @@ export function AccionesConversacion({ detalle, yo, soloLectura, onCambio, onIr,
                 </Button>
               ),
             )}
+            {onCliente && (
+              <Button type="button" variant="outline" size="sm" className="@7xl/marco:hidden" onClick={onCliente}>
+                <UserRound aria-hidden />
+                Cliente
+              </Button>
+            )}
           </div>
           <div data-angosto className="flex shrink-0 items-center gap-1 @lg:hidden">
             {principal && <ConTexto boton={principal} principal ocupado={ocupado} onClick={(e) => elegir(principal.id, e.currentTarget)} />}
-            {resto.length > 0 && <MenuAcciones etiqueta="Más" acciones={resto.map((b) => ({ id: b.id, etiqueta: b.texto }))} alElegir={(id, disparador) => elegir(id as IdAccion, disparador)} />}
+            {enMenu.length > 0 && <MenuAcciones etiqueta="Más" acciones={enMenu} alElegir={(id, disparador) => (id === "cliente" ? onCliente!() : elegir(id as IdAccion, disparador))} />}
           </div>
         </>
       )}

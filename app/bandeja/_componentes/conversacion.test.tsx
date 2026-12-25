@@ -62,6 +62,15 @@ describe("Conversacion", () => {
     await waitFor(() => expect(props.onNoDisponible).toHaveBeenCalledWith("a"));
   });
 
+  it("la flecha para volver está en la misma franja que el nombre, aunque todavía cargue", () => {
+    responder = () => new Promise(() => undefined);
+    render(<Conversacion key="a" id="a" {...props} nombre="Cliente uno" />);
+    const volver = screen.getByRole("button", { name: "Volver a la lista" });
+    expect(volver.parentElement).toContainElement(screen.getByRole("heading", { name: "Cliente uno" }));
+    fireEvent.click(volver);
+    expect(props.onVolver).toHaveBeenCalled();
+  });
+
   it("si la bandeja cambió de modo, lo decide de nuevo el servidor", async () => {
     responder = () => {
       throw new ErrorBandeja(409, "BANDEJA_EN_MODO_CHATWOOT", "");

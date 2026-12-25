@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { ComponentProps } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { MarcoBandeja } from "./marco";
 
 /** jsdom no evalúa consultas de contenedor: lo que se ve en cada ancho se afirma por las clases. */
@@ -17,7 +17,6 @@ const marco = (abierta: boolean, extra: Partial<ComponentProps<typeof MarcoBande
     hilo={<p>el hilo</p>}
     panel={<p>el panel</p>}
     abierta={abierta}
-    onVolver={() => undefined}
     {...extra}
   />
 );
@@ -28,30 +27,35 @@ describe("MarcoBandeja", () => {
     render(marco(false));
     expect(columna("la lista").className).not.toMatch(/(^| )hidden( |$)/);
     expect(columna("el hilo")).toHaveClass("hidden", "@3xl:flex");
-    expect(screen.queryByRole("button", { name: "Volver a la lista" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Cliente" })).not.toBeInTheDocument();
     expect(screen.queryByText("el panel")).not.toBeInTheDocument();
   });
 
-  it("abierta, se ve el hilo con botón «Volver a la lista»", () => {
-    const onVolver = vi.fn();
-    render(marco(true, { onVolver }));
+  it("abierta, en angosto se ve solo el hilo: la cabecera de la bandeja le deja el lugar", () => {
+    const { rerender } = render(marco(true));
     expect(columna("la lista")).toHaveClass("hidden", "@3xl:flex");
     expect(columna("el hilo").className).not.toMatch(/(^| )hidden( |$)/);
-    fireEvent.click(screen.getByRole("button", { name: "Volver a la lista" }));
-    expect(onVolver).toHaveBeenCalled();
+    expect(screen.getByRole("banner")).toHaveClass("hidden", "@3xl:flex");
+    rerender(marco(false));
+    expect(screen.getByRole("banner").className).not.toMatch(/(^| )hidden( |$)/);
   });
 
-  it("el panel va fijo en ancho y en un cajón con «Cliente» antes", () => {
-    render(marco(true));
+  const hilo = (verCliente?: () => void) => (verCliente ? <button onClick={verCliente}>Ver</button> : <p>sin panel</p>);
+
+  it("el panel va fijo en ancho y en un cajón que abre la conversación antes", () => {
+    render(marco(true, { hilo }));
     expect(columna("el panel")).toHaveClass("hidden", "@7xl:flex");
-    fireEvent.click(screen.getByRole("button", { name: "Cliente" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ver" }));
     expect(within(screen.getByRole("dialog", { name: "Cliente" })).getByText("el panel")).toBeInTheDocument();
   });
 
-  it("sin panel no se ofrece «Cliente»", () => {
-    render(marco(true, { panel: undefined }));
-    expect(screen.queryByRole("button", { name: "Cliente" })).not.toBeInTheDocument();
+  it("sin panel no hay qué abrir, y si se va con el cajón abierto no vuelve solo", () => {
+    const { rerender } = render(marco(true, { hilo }));
+    fireEvent.click(screen.getByRole("button", { name: "Ver" }));
+    rerender(marco(true, { hilo, panel: undefined }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByText("sin panel")).toBeInTheDocument();
+    rerender(marco(true, { hilo }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("las vistas se abren en un cajón que se cierra al elegir", () => {

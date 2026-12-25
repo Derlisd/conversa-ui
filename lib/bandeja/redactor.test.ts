@@ -103,13 +103,13 @@ describe("textoDeVentana", () => {
   const en = (min: number) => new Date(ahora.getTime() + min * 60_000).toISOString();
   it.each([
     ["el canal no tiene ventana", { aplica: false, abierta: true, vence_en: null }, null],
-    ["abierta", { aplica: true, abierta: true, vence_en: en(310) }, { texto: "Ventana de 24 h: quedan 5 h 10 min", tono: "neutro" }],
-    ["horas justas", { aplica: true, abierta: true, vence_en: en(180) }, { texto: "Ventana de 24 h: quedan 3 h", tono: "neutro" }],
-    ["menos de 2 h", { aplica: true, abierta: true, vence_en: en(119) }, { texto: "Ventana de 24 h: quedan 1 h 59 min", tono: "warn" }],
-    ["menos de 1 h", { aplica: true, abierta: true, vence_en: en(40) }, { texto: "Ventana de 24 h: quedan 40 min", tono: "warn" }],
-    ["el último minuto", { aplica: true, abierta: true, vence_en: en(0.5) }, { texto: "Ventana de 24 h: queda menos de 1 min", tono: "warn" }],
-    ["llegó a cero y la API todavía no dijo nada", { aplica: true, abierta: true, vence_en: en(-5) }, { texto: "Ventana de 24 h: queda menos de 1 min", tono: "warn" }],
-    ["el cliente nunca escribió", { aplica: true, abierta: false, vence_en: null }, { texto: "Ventana cerrada", tono: "bad" }],
+    ["abierta", { aplica: true, abierta: true, vence_en: en(310) }, { texto: "Ventana de 24 h: quedan 5 h 10 min", corto: "5 h 10 min", tono: "neutro" }],
+    ["horas justas", { aplica: true, abierta: true, vence_en: en(180) }, { texto: "Ventana de 24 h: quedan 3 h", corto: "3 h", tono: "neutro" }],
+    ["menos de 2 h", { aplica: true, abierta: true, vence_en: en(119) }, { texto: "Ventana de 24 h: quedan 1 h 59 min", corto: "1 h 59 min", tono: "warn" }],
+    ["menos de 1 h", { aplica: true, abierta: true, vence_en: en(40) }, { texto: "Ventana de 24 h: quedan 40 min", corto: "40 min", tono: "warn" }],
+    ["el último minuto", { aplica: true, abierta: true, vence_en: en(0.5) }, { texto: "Ventana de 24 h: queda menos de 1 min", corto: "< 1 min", tono: "warn" }],
+    ["llegó a cero y la API todavía no dijo nada", { aplica: true, abierta: true, vence_en: en(-5) }, { texto: "Ventana de 24 h: queda menos de 1 min", corto: "< 1 min", tono: "warn" }],
+    ["el cliente nunca escribió", { aplica: true, abierta: false, vence_en: null }, { texto: "Ventana cerrada", corto: "Cerrada", tono: "bad" }],
   ])("%s", (_, v, r) => expect(textoDeVentana(v, ahora)).toEqual(r));
 });
 

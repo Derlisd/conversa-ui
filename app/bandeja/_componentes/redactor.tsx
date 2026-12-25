@@ -1,6 +1,6 @@
 "use client";
 
-import { Lock, Paperclip, RotateCw, SendHorizontal, Zap } from "lucide-react";
+import { Clock, Lock, Paperclip, RotateCw, SendHorizontal, Zap } from "lucide-react";
 import { useCallback, useEffect, useEffectEvent, useId, useImperativeHandle, useRef, useState, type ClipboardEvent, type KeyboardEvent, type Ref } from "react";
 import { flushSync } from "react-dom";
 import { Button, cn, DialogoConfirmar, Etiqueta, Tecla } from "@/components/ui";
@@ -328,7 +328,7 @@ export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, 
         )}
       >
         {token && <Sugerencias id={idLista} tipo={token.tipo} fase={fase} items={items} activa={elegida} onElegir={(s) => void elegir(s, token)} />}
-        <div role="group" aria-label="A quién le escribís" className="flex flex-wrap items-center gap-1 px-2 pt-2">
+        <div role="group" aria-label="A quién le escribís" className="flex items-center gap-1 px-2 pt-2">
           <Button type="button" variant="ghost" size="sm" aria-pressed={!esNota} disabled={!puedeResponder} onClick={() => enfocar("respuesta")} className={cn("font-semibold", !esNota && "bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary")}>
             Responder
           </Button>
@@ -337,8 +337,12 @@ export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, 
             Nota interna
           </Button>
           {indicador && (
-            <Etiqueta tono={indicador.tono} className={cn("ml-auto", indicador.tono === "neutro" && "[@media(max-height:30rem)]:hidden")}>
-              {indicador.texto}
+            <Etiqueta tono={indicador.tono} className="ml-auto whitespace-nowrap">
+              <span className="sr-only @lg:not-sr-only">{indicador.texto}</span>
+              <span aria-hidden className="inline-flex items-center gap-1 @lg:hidden">
+                <Clock className="size-3" />
+                {indicador.corto}
+              </span>
             </Etiqueta>
           )}
         </div>

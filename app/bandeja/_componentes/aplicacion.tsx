@@ -215,7 +215,6 @@ export function AplicacionBandeja({ contexto }: { contexto: Contexto }) {
       <MarcoBandeja
         vistaElegida={url.vista}
         abierta={url.conversacion !== null}
-        onVolver={volver}
         cabecera={<Cabecera contexto={contexto} />}
         aviso={
           <>
@@ -252,7 +251,7 @@ export function AplicacionBandeja({ contexto }: { contexto: Contexto }) {
             <PanelCliente key={url.conversacion} detalle={detalle?.id === url.conversacion ? detalle : null} soloLectura={contexto.soloLectura} panel={panel} />
           ) : undefined
         }
-        hilo={
+        hilo={(verCliente) =>
           url.conversacion ? (
             <Conversacion
               key={url.conversacion}
@@ -271,6 +270,7 @@ export function AplicacionBandeja({ contexto }: { contexto: Contexto }) {
               onVolver={volver}
               onIr={abrir}
               onDetalle={alLlegarDetalle}
+              onCliente={verCliente}
             />
           ) : (
             <EmptyState icono={<MessagesSquare aria-hidden className="size-5" />} titulo="Elegí una conversación" descripcion="Se abre acá, sin perder tu lugar en la lista." className="my-auto" />

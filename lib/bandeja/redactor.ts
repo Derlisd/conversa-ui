@@ -223,14 +223,15 @@ export const ventanaAbierta = (v: Ventana): boolean => !v.aplica || v.abierta;
 /** La cuenta llegó a cero y lo último que dijo la API es que estaba abierta: hay que volver a preguntarle. */
 export const hayQueConsultarVentana = (v: Ventana, ahora: Date): boolean => v.aplica && v.abierta && v.vence_en !== null && Date.parse(v.vence_en) <= ahora.getTime();
 
-export function textoDeVentana(v: Ventana, ahora: Date): { texto: string; tono: Tono } | null {
+/** `corto`: donde no entra la frase, al lado de un reloj. */
+export function textoDeVentana(v: Ventana, ahora: Date): { texto: string; corto: string; tono: Tono } | null {
   if (!v.aplica) return null;
-  if (!ventanaAbierta(v)) return { texto: "Ventana cerrada", tono: "bad" };
+  if (!ventanaAbierta(v)) return { texto: "Ventana cerrada", corto: "Cerrada", tono: "bad" };
   if (v.vence_en === null) return null;
   const minutos = Math.floor((Date.parse(v.vence_en) - ahora.getTime()) / 60_000);
   const [h, m] = [Math.floor(minutos / 60), minutos % 60];
   const cuanto = minutos < 1 ? "menos de 1 min" : [h && `${h} h`, m && `${m} min`].filter(Boolean).join(" ");
-  return { texto: `Ventana de 24 h: ${minutos < 2 ? "queda" : "quedan"} ${cuanto}`, tono: minutos < 120 ? "warn" : "neutro" };
+  return { texto: `Ventana de 24 h: ${minutos < 2 ? "queda" : "quedan"} ${cuanto}`, corto: minutos < 1 ? "< 1 min" : cuanto, tono: minutos < 120 ? "warn" : "neutro" };
 }
 
 /**

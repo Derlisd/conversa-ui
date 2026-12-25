@@ -1,9 +1,9 @@
 "use client";
 
-import { MessageSquareOff } from "lucide-react";
+import { ArrowLeft, MessageSquareOff } from "lucide-react";
 import { useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
 import { flushSync } from "react-dom";
-import { Avatar, EmptyState } from "@/components/ui";
+import { Avatar, Button, EmptyState } from "@/components/ui";
 import { escucharEnvios, itemDeEnvio, type Envio } from "@/lib/bandeja/envio";
 import { ErrorBandeja } from "@/lib/bandeja/errores";
 import { useConversacion } from "@/lib/bandeja/hilo";
@@ -36,6 +36,8 @@ type Props = {
   /** La bandeja dejó de estar habilitada o cambió de modo. */
   onModo(): void;
   onVolver(): void;
+  /** Abre los datos del cliente, donde no están fijos al costado. */
+  onCliente?(): void;
   /** Abrir otra (al reabrir puede haber ya una abierta). */
   onIr(id: string): void;
   /** Lo que se sabe de la abierta, para lo que se dibuja al costado. */
@@ -59,7 +61,7 @@ function etiquetaDe({ fase, contenido }: Envio): string {
 }
 
 /** Una conversación abierta. Se monta con `key={id}`: nada de una (posición, avisos, pedidos en vuelo) pasa a otra. */
-export function Conversacion({ id, nombre, contexto, nombres, onCambio, onLeida, onNoDisponible, onModo, onVolver, onIr, onDetalle, ref }: Props) {
+export function Conversacion({ id, nombre, contexto, nombres, onCambio, onLeida, onNoDisponible, onModo, onVolver, onCliente, onIr, onDetalle, ref }: Props) {
   const { yo } = contexto;
   const conversacion = useConversacion(id);
   const { detalle, noDisponible, codigo, agregar, refrescar, ponerAlDia, ocultar } = conversacion;
@@ -133,8 +135,13 @@ export function Conversacion({ id, nombre, contexto, nombres, onCambio, onLeida,
   const titulo = detalle ? detalle.contacto.nombre?.trim() || detalle.contacto.telefono_e164 || "Sin nombre" : (nombre ?? "Conversación");
   return (
     <div data-conversacion={id} className="@container flex min-h-0 flex-1 flex-col">
-      <div className="flex shrink-0 flex-wrap items-center gap-x-2.5 gap-y-1.5 border-b border-line bg-surface px-4 py-2">
-        <Avatar nombre={detalle ? detalle.contacto.nombre : (nombre ?? null)} tamano="sm" aria-hidden />
+      <div className="flex shrink-0 flex-wrap items-center gap-x-2.5 gap-y-1.5 border-b border-line bg-surface py-2 pr-3 pl-1.5 @3xl/marco:px-4">
+        <Button type="button" variant="ghost" size="icon" aria-label="Volver a la lista" className="-mr-2 @3xl/marco:hidden" onClick={onVolver}>
+          <ArrowLeft aria-hidden />
+        </Button>
+        <span className="hidden @3xl/marco:contents">
+          <Avatar nombre={detalle ? detalle.contacto.nombre : (nombre ?? null)} tamano="sm" aria-hidden />
+        </span>
         <div className="min-w-0 flex-1">
           <h2 ref={encabezado} tabIndex={-1} className="truncate text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
             {titulo}
@@ -152,6 +159,7 @@ export function Conversacion({ id, nombre, contexto, nombres, onCambio, onLeida,
               onCambio();
             }}
             onIr={onIr}
+            onCliente={onCliente}
             alPerderFoco={() => encabezado.current?.focus()}
           />
         )}

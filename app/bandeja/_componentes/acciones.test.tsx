@@ -295,6 +295,17 @@ describe("foco al cerrar el diálogo", () => {
     await waitFor(() => expect(asignar).toHaveFocus());
   });
 
+  it("los datos del cliente: un botón en ancho y en «Más» en angosto, también en solo lectura", async () => {
+    const onCliente = vi.fn();
+    render(<AccionesConversacion detalle={detalle()} yo="yo" soloLectura onCambio={onCambio} onIr={onIr} alPerderFoco={alPerderFoco} onCliente={onCliente} />);
+    expect(nombres()).toEqual(["Cliente"]);
+    tocar("Cliente");
+    expect(angosto().getAllByRole("button")).toHaveLength(1);
+    await userEvent.click(angosto().getByRole("button", { name: "Más" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Ver los datos del cliente" }));
+    expect(onCliente).toHaveBeenCalledTimes(2);
+  });
+
   it("abierto desde el menú vuelve al botón «Más»", async () => {
     montar();
     const mas = angosto().getByRole("button", { name: "Más" });

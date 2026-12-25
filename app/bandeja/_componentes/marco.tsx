@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Menu, UserRound } from "lucide-react";
+import { Menu } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button, cn, Hoja } from "@/components/ui";
 
@@ -13,22 +13,23 @@ type Props = {
   aviso?: ReactNode;
   navegacion: ReactNode;
   lista: ReactNode;
-  hilo: ReactNode;
-  /** El panel del cliente; sin él no hay columna ni botón «Cliente». */
+  /** Puede recibir cómo abrir el cajón del panel (si hay panel). */
+  hilo: ReactNode | ((verCliente?: () => void) => ReactNode);
+  /** El panel del cliente; sin él no hay columna ni cajón. */
   panel?: ReactNode;
   /** Al cambiar (también tras guardar una nueva), el cajón de las vistas se cierra. */
   vistaElegida?: string | null;
   /** Hay una conversación abierta. */
   abierta: boolean;
-  onVolver(): void;
 };
 
 /**
  * La bandeja por el ancho de su contenedor: menos de 48rem, una columna (las vistas en un cajón); desde 48rem, lista e hilo;
- * desde 64rem, además la navegación; desde 80rem, además el panel fijo (antes va en un cajón con «Cliente»).
+ * desde 64rem, además la navegación; desde 80rem, además el panel fijo (antes va en un cajón).
+ * En una columna y con una conversación abierta no se ve la cabecera: queda una sola franja, la de la conversación.
  * Cada columna desliza por dentro: la página nunca.
  */
-export function MarcoBandeja({ cabecera, aviso, navegacion, lista, hilo, panel, vistaElegida, abierta, onVolver }: Props) {
+export function MarcoBandeja({ cabecera, aviso, navegacion, lista, hilo, panel, vistaElegida, abierta }: Props) {
   const [vistas, setVistas] = useState(false);
   const [vistaVista, setVistaVista] = useState(vistaElegida);
   if (vistaElegida !== vistaVista) {
@@ -55,8 +56,8 @@ export function MarcoBandeja({ cabecera, aviso, navegacion, lista, hilo, panel, 
     ultima.current = null;
   });
   return (
-    <div ref={raiz} className="group/marco @container flex h-dvh flex-col overflow-hidden bg-canvas text-ink">
-      <header className={cn("flex min-h-14 shrink-0 items-center gap-2 border-b border-line bg-surface px-3 py-2", CEDE_AL_TECLADO)}>
+    <div ref={raiz} className="group/marco @container/marco flex h-dvh flex-col overflow-hidden bg-canvas text-ink">
+      <header className={cn("flex min-h-14 shrink-0 items-center gap-2 border-b border-line bg-surface px-3 py-2", abierta && "hidden @3xl:flex", CEDE_AL_TECLADO)}>
         <Button type="button" variant="ghost" size="icon-sm" aria-label="Vistas" className="@5xl:hidden" onClick={() => setVistas(true)}>
           <Menu aria-hidden />
         </Button>
@@ -75,21 +76,7 @@ export function MarcoBandeja({ cabecera, aviso, navegacion, lista, hilo, panel, 
           {lista}
         </section>
         <main data-columna className={cn("min-h-0 min-w-0 flex-1 flex-col", abierta ? "flex" : "hidden @3xl:flex")}>
-          {abierta && (
-            <div className={cn("flex shrink-0 items-center justify-between gap-2 border-b border-line bg-surface px-2 py-1.5 @7xl:hidden", !panel && "@3xl:hidden", CEDE_AL_TECLADO)}>
-              <Button type="button" variant="ghost" size="sm" className="@3xl:hidden" onClick={onVolver}>
-                <ArrowLeft aria-hidden />
-                Volver a la lista
-              </Button>
-              {panel && (
-                <Button type="button" variant="outline" size="sm" className="ml-auto" onClick={() => setCliente(true)}>
-                  <UserRound aria-hidden />
-                  Cliente
-                </Button>
-              )}
-            </div>
-          )}
-          {hilo}
+          {typeof hilo === "function" ? hilo(hayPanel ? () => setCliente(true) : undefined) : hilo}
         </main>
         {hayPanel && (
           <aside data-columna aria-label="Cliente" className="hidden w-80 shrink-0 flex-col overflow-y-auto border-l border-line bg-surface p-3.5 @7xl:flex">
