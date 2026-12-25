@@ -14,7 +14,7 @@ import { Navegacion } from "@/components/shell/navegacion";
  * del panel que contenga "Secciones" dejaría esa prueba sin forma de fallar. Dos públicos distintos, dos landmarks
  * con nombres distintos.
  *
- * Son las doce pantallas que hay (Recordatorios solo si la API los tiene: `sinRecordatorios` la quita); cada una lleva su ícono de lucide. Una pantalla nueva del panel entra acá A MANO: no hay otra lista de las pantallas del panel
+ * Son las trece pantallas que hay (Recordatorios solo si la API los tiene: `sinRecordatorios` la quita); cada una lleva su ícono de lucide. Una pantalla nueva del panel entra acá A MANO: no hay otra lista de las pantallas del panel
  * que la gobierne (el matcher de `proxy.ts` sí está atado por test, pero no dice cómo se llama cada una).
  */
 export const SECCIONES_DEL_PANEL = [
@@ -25,6 +25,7 @@ export const SECCIONES_DEL_PANEL = [
   { href: "/seguimientos", nombre: "Recordatorios", icono: Bell },
   { href: "/integracion-crm", nombre: "Integración CRM", icono: Plug },
   { href: "/ruteo", nombre: "Ruteo", icono: Route },
+  { href: "/ajustes-bandeja", nombre: "Ajustes de la bandeja", icono: Inbox },
   { href: "/costos", nombre: "Costos", icono: Receipt },
   { href: "/equipo", nombre: "Equipo", icono: Users },
   { href: "/llaves", nombre: "Llaves de API", icono: KeyRound },

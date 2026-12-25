@@ -1,0 +1,196 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { Button, Card, CardContent, CardHeader, CardTitle, DialogoConfirmar, Etiqueta, Label, Nota, Switch } from "@/components/ui";
+import type { ConfigBandeja, EstadoIa } from "@/lib/bandeja/ajustes";
+import type { EstadoAccion } from "@/lib/formulario";
+import { Seleccion } from "../ruteo/campos";
+import { cambiarModoAction, guardarAjustesAction } from "./acciones";
+import { Aviso } from "./aviso";
+
+const CAMBIO = {
+  CONECTA: {
+    boton: "Atender desde Novasis Conecta",
+    titulo: "Atender desde Novasis Conecta",
+    confirmar: "Pasar a Conecta",
+    mensaje:
+      "Las conversaciones se van a atender en la bandeja de Conecta. Chatwoot deja de actualizarse y lo que alguien responda desde ahí no le llega al cliente. Las conversaciones abiertas siguen como están; el historial de notas de Chatwoot no se importa. Avisá a tu equipo antes de cambiar.",
+  },
+  CHATWOOT: {
+    boton: "Volver a atender en Chatwoot",
+    titulo: "Volver a atender en Chatwoot",
+    confirmar: "Volver a Chatwoot",
+    mensaje: "Las conversaciones vuelven a sincronizarse con Chatwoot. Las notas escritas en Conecta no se suben, y los agentes dejan de poder usar la bandeja de Conecta.",
+  },
+} as const;
+
+const EN_LINEA = "En el ruteo está activado «Sólo a personas en línea»: si nadie tiene la bandeja abierta, ninguna conversación se asigna.";
+
+const VISIBILIDAD: Record<ConfigBandeja["visibilidad_agente"], string> = {
+  PROPIAS: "Solo las suyas y las sin asignar de sus equipos",
+  EQUIPO: "También las de su equipo",
+  TODAS: "Todas",
+};
+
+const PERMISOS = [
+  ["agente_puede_tomar", "Tomar conversaciones sin asignar", undefined],
+  ["agente_puede_reasignar", "Reasignar conversaciones", undefined],
+  ["agente_puede_devolver", "Devolver conversaciones al bot", undefined],
+  ["resultado_obligatorio", "Exigir un resultado al resolver", "Sin ningún resultado activo se puede cerrar igual."],
+] as const;
+
+const AVISO_IA: Partial<Record<EstadoIa, string>> = {
+  SIN_TECHO: "Llegaste al tope de IA de este mes: por ahora no se preparan resúmenes ni borradores.",
+  FUERA_DEL_PLAN: "Tu plan no incluye el copiloto: no se van a preparar resúmenes ni borradores.",
+  CLAVE_RECHAZADA: "El proveedor de IA rechazó la clave: no se preparan resúmenes ni borradores hasta corregirla.",
+  NO_CONFIGURADA: "El copiloto todavía no está configurado. Consultá con quien te da el servicio.",
+};
+
+function Tarjeta({ titulo, children }: { titulo: string; children: React.ReactNode }) {
+  return (
+    <Card className="gap-4 py-5">
+      <CardHeader>
+        <CardTitle>
+          <h2 className="font-display text-base font-semibold">{titulo}</h2>
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4">{children}</CardContent>
+    </Card>
+  );
+}
+
+function Interruptor({ etiqueta, ayuda, valor, onCambio, disabled }: { etiqueta: string; ayuda?: string; valor: boolean; onCambio(v: boolean): void; disabled?: boolean }) {
+  return (
+    <div className="flex items-start justify-between gap-4">
+      <span className="flex min-w-0 flex-col gap-0.5 text-sm">
+        <span className="font-medium text-ink">{etiqueta}</span>
+        {ayuda && <span className="text-xs text-muted-foreground">{ayuda}</span>}
+      </span>
+      <Switch aria-label={etiqueta} checked={valor} onCheckedChange={onCambio} disabled={disabled} />
+    </div>
+  );
+}
+
+/** Dónde se atiende. Cambiarlo afecta a toda la empresa: siempre con confirmación. */
+function Modo({ modo, exigirEnLinea }: { modo: ConfigBandeja["modo"]; exigirEnLinea: boolean }) {
+  const destino = modo === "CONECTA" ? "CHATWOOT" : "CONECTA";
+  const cambio = CAMBIO[destino];
+  const [abierto, setAbierto] = useState(false);
+  const [aviso, setAviso] = useState<EstadoAccion>({});
+  const [enviando, iniciar] = useTransition();
+  const enLinea = exigirEnLinea ? EN_LINEA : null;
+  return (
+    <Tarjeta titulo="Dónde se atiende">
+      <p className="flex flex-wrap items-center gap-2 text-sm text-ink">
+        Hoy las conversaciones se atienden en <Etiqueta tono="info">{modo === "CONECTA" ? "Novasis Conecta" : "Chatwoot"}</Etiqueta>
+      </p>
+      {enLinea && modo === "CONECTA" && <Nota tono="warn">{enLinea}</Nota>}
+      <Aviso estado={{ hecho: aviso.hecho }} />
+      <div>
+        <Button type="button" variant="outline" onClick={() => { setAviso({}); setAbierto(true); }}>
+          {cambio.boton}
+        </Button>
+      </div>
+      {abierto && (
+        <DialogoConfirmar
+          abierto
+          titulo={cambio.titulo}
+          mensaje={
+            destino === "CONECTA" && enLinea ? (
+              <>
+                {cambio.mensaje} <strong className="text-warn-ink">{enLinea}</strong>
+              </>
+            ) : (
+              cambio.mensaje
+            )
+          }
+          textoConfirmar={cambio.confirmar}
+          textoEnviando="Cambiando…"
+          escribir={destino === "CONECTA" ? { valor: "CONECTA" } : undefined}
+          enviando={enviando}
+          error={aviso.error}
+          onCerrar={() => setAbierto(false)}
+          onConfirmar={() =>
+            iniciar(async () => {
+              const r = await cambiarModoAction(destino);
+              setAviso(r);
+              if (!r.error) setAbierto(false);
+            })
+          }
+        />
+      )}
+    </Tarjeta>
+  );
+}
+
+function Agentes({ config }: { config: ConfigBandeja }) {
+  const [valores, setValores] = useState({
+    visibilidad_agente: config.visibilidad_agente,
+    agente_puede_tomar: config.agente_puede_tomar,
+    agente_puede_reasignar: config.agente_puede_reasignar,
+    agente_puede_devolver: config.agente_puede_devolver,
+    resultado_obligatorio: config.resultado_obligatorio,
+  });
+  const [aviso, setAviso] = useState<EstadoAccion>({});
+  const [enviando, iniciar] = useTransition();
+  return (
+    <Tarjeta titulo="Qué ven y pueden los agentes">
+      <Label variante="opcion" className="flex flex-col items-stretch gap-1.5">
+        Conversaciones que ve cada agente
+        <Seleccion value={valores.visibilidad_agente} onChange={(e) => setValores({ ...valores, visibilidad_agente: e.target.value as ConfigBandeja["visibilidad_agente"] })}>
+          {Object.entries(VISIBILIDAD).map(([valor, texto]) => (
+            <option key={valor} value={valor}>
+              {texto}
+            </option>
+          ))}
+        </Seleccion>
+      </Label>
+      {PERMISOS.map(([campo, etiqueta, ayuda]) => (
+        <Interruptor key={campo} etiqueta={etiqueta} ayuda={ayuda} valor={valores[campo]} onCambio={(v) => setValores({ ...valores, [campo]: v })} />
+      ))}
+      <Aviso estado={aviso} />
+      <div>
+        <Button type="button" disabled={enviando} onClick={() => iniciar(async () => setAviso(await guardarAjustesAction(valores)))}>
+          {enviando ? "Guardando…" : "Guardar cambios"}
+        </Button>
+      </div>
+    </Tarjeta>
+  );
+}
+
+function Ia({ activa, estado }: { activa: boolean; estado: EstadoIa | null }) {
+  const [valor, setValor] = useState(activa);
+  const [aviso, setAviso] = useState<EstadoAccion>({});
+  const [enviando, iniciar] = useTransition();
+  const nota = estado && AVISO_IA[estado];
+  return (
+    <Tarjeta titulo="IA en la bandeja">
+      <Interruptor
+        etiqueta="Preparar resumen y borrador de respuesta"
+        ayuda="Cuenta como uso del copiloto y respeta el tope de IA del mes."
+        valor={valor}
+        disabled={enviando}
+        onCambio={(v) => {
+          setValor(v);
+          iniciar(async () => {
+            const r = await guardarAjustesAction({ ia_activa: v });
+            setAviso(r);
+            if (r.error) setValor(!v);
+          });
+        }}
+      />
+      {nota && <Nota tono="warn">{nota}</Nota>}
+      <Aviso estado={aviso} />
+    </Tarjeta>
+  );
+}
+
+export function General({ config, estadoIa, exigirEnLinea = false }: { config: ConfigBandeja; estadoIa: EstadoIa | null; exigirEnLinea?: boolean }) {
+  return (
+    <div className="flex max-w-3xl flex-col gap-4">
+      <Modo modo={config.modo} exigirEnLinea={exigirEnLinea} />
+      <Agentes config={config} />
+      <Ia activa={config.ia_activa} estado={estadoIa} />
+    </div>
+  );
+}

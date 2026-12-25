@@ -54,3 +54,12 @@ describe("configuración del ruteo", () => {
     expect(screen.getByText(/Te paso con el equipo de ventas/)).toBeTruthy();
   });
 });
+
+describe("«Solo a personas en línea»", () => {
+  it("al marcarlo avisa claro que sin nadie conectado no se asigna", async () => {
+    montar(estado({}));
+    expect(screen.queryByText(/ninguna conversación se asigna/)).toBeNull();
+    await userEvent.click(screen.getByRole("checkbox", { name: /Sólo a personas en línea/ }));
+    expect(screen.getByText(/ninguna conversación se asigna/)).toBeTruthy();
+  });
+});
