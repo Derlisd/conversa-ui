@@ -3,7 +3,7 @@
 import { LayoutDashboard, LogOut, MessagesSquare } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { salir } from "@/app/entrar/acciones";
 import { Button, EmptyState } from "@/components/ui";
 import { useContadores, useListaBandeja } from "@/lib/bandeja/lista";
@@ -33,6 +33,9 @@ function abrir(id: string) {
   if (antes.conversacion) window.history.replaceState(marca(), "", ruta);
   else window.history.pushState({ conversacionAbierta: true }, "", ruta);
 }
+
+/** Menos de 48rem: el hilo tapa la lista (el corte de `MarcoBandeja`, que ocupa toda la pantalla). */
+const enAngosto = () => window.matchMedia?.("(max-width: 47.99rem)").matches ?? false;
 
 function volver() {
   if (window.history.state?.conversacionAbierta) window.history.back();
@@ -74,16 +77,43 @@ export function AplicacionBandeja({ contexto }: { contexto: Contexto }) {
     if (cambioDeModo) router.refresh();
   }, [cambioDeModo, router]);
 
+  // Volver (el botón o el Atrás del teléfono) cierra la conversación, pero no deshace lo que se eligió con ella abierta: la
+  // entrada anterior del historial tiene la lista de antes, y se le escribe la de ahora.
+  const elegido = useRef(url);
+  useLayoutEffect(() => {
+    elegido.current = url;
+  });
+  useEffect(() => {
+    const alVolver = () => {
+      const antes = elegido.current;
+      if (!antes.conversacion || urlActual().conversacion) return;
+      // Después de que Next restaure la entrada a la que se volvió.
+      setTimeout(() => reemplazar({ ...antes, conversacion: null }));
+    };
+    window.addEventListener("popstate", alVolver, { capture: true });
+    return () => window.removeEventListener("popstate", alVolver, { capture: true });
+  }, []);
+
+  // Al cambiar de modo, lo cargado (y su error) es del modo anterior.
+  const modoVisto = useRef(contexto.soloLectura);
+  useEffect(() => {
+    if (modoVisto.current === contexto.soloLectura) return;
+    modoVisto.current = contexto.soloLectura;
+    recargarLista();
+  }, [contexto.soloLectura, recargarLista]);
+
   const alElegirPestania = useCallback(
     (p: Pestania) => {
       elegirPestania(p);
+      // En el celular la lista elegida quedaría tapada por la conversación.
+      if (urlActual().conversacion && enAngosto()) setTimeout(volver);
       recargarContadores();
     },
     [recargarContadores],
   );
 
-  function alTomar(id: string) {
-    abrir(id);
+  function alTomar(id: string, seguir: boolean) {
+    if (seguir) abrir(id);
     recargarLista();
     recargarContadores();
   }

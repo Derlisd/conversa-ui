@@ -4,7 +4,7 @@ import { AtSign, Clock, CornerUpLeft, Hand } from "lucide-react";
 import { memo } from "react";
 import { Avatar, Button, cn, Etiqueta } from "@/components/ui";
 import { formatearFecha, formatearHora } from "@/lib/formato";
-import { tiempoRelativo, tonoDePrioridad } from "@/lib/bandeja/lista";
+import { tonoDePrioridad } from "@/lib/bandeja/lista";
 import type { FilaBandeja } from "@/lib/bandeja/tipos";
 
 const ETIQUETAS_A_LA_VISTA = 3;
@@ -26,8 +26,8 @@ function pospuesta(f: FilaBandeja) {
 type Props = {
   fila: FilaBandeja;
   abierta: boolean;
-  /** El instante contra el que se cuenta el tiempo. */
-  ahora: number;
+  /** Hace cuánto fue el último mensaje, ya redactado: así el reloj no redibuja las filas que no cambian. */
+  hace: string;
   onAbrir(id: string): void;
   /** Solo en «Con el bot». */
   onTomar?(fila: FilaBandeja): void;
@@ -35,7 +35,7 @@ type Props = {
 };
 
 /** Memorizada: al recargar o abrir otra, las filas que no cambiaron no se vuelven a dibujar. */
-export const Fila = memo(function Fila({ fila, abierta, ahora, onAbrir, onTomar, tomando }: Props) {
+export const Fila = memo(function Fila({ fila, abierta, hace, onAbrir, onTomar, tomando }: Props) {
   const nombre = nombreDeContacto(fila.contacto);
   const u = fila.ultimo_mensaje;
   const sinLeer = Math.min(fila.no_leidos, 99);
@@ -54,7 +54,7 @@ export const Fila = memo(function Fila({ fila, abierta, ahora, onAbrir, onTomar,
           <span className="flex items-baseline justify-between gap-2">
             <span className={cn("truncate text-[13px]", sinLeer ? "font-bold" : "font-semibold")}>{nombre}</span>
             {fila.ultimo_mensaje_en && (
-              <span className={cn("shrink-0 text-[11px]", sinLeer ? "font-semibold text-primary" : "text-muted-foreground")}>{tiempoRelativo(fila.ultimo_mensaje_en, ahora)}</span>
+              <span className={cn("shrink-0 text-[11px]", sinLeer ? "font-semibold text-primary" : "text-muted-foreground")}>{hace}</span>
             )}
           </span>
           <span className="flex items-center gap-2">

@@ -93,6 +93,8 @@ export function useListaBandeja(url: EstadoUrl) {
   useEffect(() => {
     actual.current = estado;
   });
+  /** La consulta vigente. La leen los pedidos: un callback guardado de un dibujo anterior no puede pedir la consulta vieja. */
+  const vigente = useRef(clave);
   /** El pedido en curso. Uno nuevo aborta al anterior, y lo abortado nunca se despacha. */
   const enCurso = useRef<{ control: AbortController; fin: boolean } | null>(null);
 
@@ -112,25 +114,26 @@ export function useListaBandeja(url: EstadoUrl) {
 
   const traer = useCallback(
     async (signal: AbortSignal, cursor?: string) => {
-      const consulta = new URLSearchParams(clave);
+      const consulta = new URLSearchParams(vigente.current);
       if (cursor) consulta.set("cursor", cursor);
       const pagina = await pedir<PaginaBandeja>("conversaciones", { consulta, signal });
       // La respuesta vieja que llega tarde no entra, aunque el pedido no se haya cortado a tiempo.
       signal.throwIfAborted();
       return pagina;
     },
-    [clave],
+    [],
   );
 
   const desdeElPrincipio = useCallback(() => {
-    despachar({ tipo: "reiniciar", clave });
+    despachar({ tipo: "reiniciar", clave: vigente.current });
     lanzar(async (signal) => despachar({ tipo: "pagina", pagina: await traer(signal), reemplazar: true }));
-  }, [clave, lanzar, traer]);
+  }, [lanzar, traer]);
 
   useEffect(() => {
+    vigente.current = clave;
     desdeElPrincipio();
     return () => enCurso.current?.control.abort();
-  }, [desdeElPrincipio]);
+  }, [clave, desdeElPrincipio]);
 
   const cargarMas = useCallback(() => {
     const { siguiente, fase } = actual.current;

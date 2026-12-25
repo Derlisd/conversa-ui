@@ -16,7 +16,7 @@ import {
 } from "@/components/ui";
 import { pedir } from "@/lib/bandeja/cliente";
 import { ErrorBandeja, mensajeDeError } from "@/lib/bandeja/errores";
-import type { useListaBandeja } from "@/lib/bandeja/lista";
+import { tiempoRelativo, type useListaBandeja } from "@/lib/bandeja/lista";
 import type { FilaBandeja, OrdenLista, Pestania } from "@/lib/bandeja/tipos";
 import type { EstadoUrl } from "@/lib/bandeja/url";
 import { AvisoSesion } from "./aviso-sesion";
@@ -111,8 +111,8 @@ type Props = {
   onOrdenar(orden: OrdenLista): void;
   onLimpiar(): void;
   onAbrir(id: string): void;
-  /** Después de tomar una conversación. */
-  onTomada(id: string): void;
+  /** Después de tomar una conversación; `seguir`: la persona no se fue a otra cosa mientras tanto. */
+  onTomada(id: string, seguir: boolean): void;
   /** Los filtros activos y la barra de acciones masivas van entre la búsqueda y las filas. */
   children?: ReactNode;
 };
@@ -121,19 +121,21 @@ export function Lista({ url, lista, soloLectura, onBuscar, onOrdenar, onLimpiar,
   const { estado, despachar, cargarMas, recargar } = lista;
   const { items, fase } = estado;
   const ahora = useAhora(items);
-  const [tomando, setTomando] = useState<string | null>(null);
+  const [tomando, setTomando] = useState<ReadonlySet<string>>(new Set());
   const [aviso, setAviso] = useState<{ texto: string; clave?: string } | null>(null);
   const [sinSesion, setSinSesion] = useState(false);
   const hayFiltros = Boolean(url.vista) || Object.keys(url.filtros).length > 0;
   const puedeTomar = url.pestania === "bot" && !soloLectura;
 
   async function tomar(fila: FilaBandeja) {
-    setTomando(fila.id);
+    setTomando((t) => new Set(t).add(fila.id));
+    // Lo que se estaba mirando al pedirlo: si al contestar ya es otra cosa, no se arrastra a la persona de vuelta.
+    const desde = window.location.search;
     setAviso(null);
     setSinSesion(false);
     try {
       await pedir(`conversaciones/${fila.id}/tomar`, { metodo: "POST", cuerpo: { asignado_visto: fila.asignado?.usuario_id ?? null } });
-      onTomada(fila.id);
+      onTomada(fila.id, window.location.search === desde);
     } catch (error) {
       const e = error instanceof ErrorBandeja ? error : null;
       let texto = mensajeDeError(error);
@@ -145,9 +147,11 @@ export function Lista({ url, lista, soloLectura, onBuscar, onOrdenar, onLimpiar,
       else if (e?.codigo === "CAMBIO_CONCURRENTE") texto = `${e.extra.asignado_nombre ?? "Otra persona"} ya la está atendiendo.`;
       setAviso({ texto, clave: estado.clave });
       // Algo cambió del otro lado: la lista se pone al día.
-      if (e?.status === 409 && e.codigo !== "BOT_RESPONDIENDO") recargar();
+      // Sin habilitar o en otro modo, el error tiene que llegar a la lista: es la que vuelve a preguntar al servidor.
+      const deModo = e?.codigo === "BANDEJA_SOLO_ADMIN" || e?.codigo === "BANDEJA_EN_MODO_CHATWOOT";
+      if (deModo || (e?.status === 409 && e.codigo !== "BOT_RESPONDIENDO")) recargar();
     } finally {
-      setTomando(null);
+      setTomando((t) => new Set([...t].filter((id) => id !== fila.id)));
     }
   }
   // `Fila` está memorizada: recibe siempre la misma función.
@@ -184,7 +188,15 @@ export function Lista({ url, lista, soloLectura, onBuscar, onOrdenar, onLimpiar,
     if (fase === "error") {
       if (estado.sesionVencida) return null;
       const deFiltros = DE_FILTROS.includes(estado.codigo ?? "");
-      return <ErrorState error={estado.error} onReintentar={deFiltros ? onLimpiar : recargar} etiquetaReintentar={deFiltros ? "Limpiar filtros" : "Reintentar"} descripcion="No pudimos leer las conversaciones." />;
+      return <ErrorState error={estado.error} onReintentar={
+            deFiltros
+              ? () => {
+                  onLimpiar();
+                  // Sin nada que limpiar la consulta no cambia: se vuelve a pedir igual.
+                  recargar();
+                }
+              : recargar
+          } etiquetaReintentar={deFiltros ? "Limpiar filtros" : "Reintentar"} descripcion="No pudimos leer las conversaciones." />;
     }
     const [titulo, descripcion] = VACIOS[url.pestania];
     return (
@@ -199,7 +211,15 @@ export function Lista({ url, lista, soloLectura, onBuscar, onOrdenar, onLimpiar,
         {items.length > 0 && (
           <ul aria-label="Conversaciones">
             {items.map((f) => (
-              <Fila key={f.id} fila={f} abierta={f.id === url.conversacion} ahora={ahora} onAbrir={onAbrir} onTomar={puedeTomar ? alTomar : undefined} tomando={tomando === f.id} />
+              <Fila
+                key={f.id}
+                fila={f}
+                abierta={f.id === url.conversacion}
+                hace={f.ultimo_mensaje_en ? tiempoRelativo(f.ultimo_mensaje_en, ahora) : ""}
+                onAbrir={onAbrir}
+                onTomar={puedeTomar ? alTomar : undefined}
+                tomando={tomando.has(f.id)}
+              />
             ))}
           </ul>
         )}

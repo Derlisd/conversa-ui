@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowLeft, Menu, UserRound } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button, cn, Hoja } from "@/components/ui";
 
 type Props = {
@@ -27,8 +27,23 @@ export function MarcoBandeja({ cabecera, aviso, navegacion, lista, hilo, panel, 
   const [vistas, setVistas] = useState(false);
   const [cliente, setCliente] = useState(false);
   const hayPanel = abierta && Boolean(panel);
+  const raiz = useRef<HTMLDivElement>(null);
+  // Al cerrar la conversación el foco vuelve a su fila: si no, el teclado queda en el aire.
+  const ultima = useRef<string | null>(null);
+  useEffect(() => {
+    const actual = raiz.current?.querySelector<HTMLElement>("[data-fila][aria-current]")?.dataset.fila;
+    if (abierta) {
+      ultima.current = actual ?? ultima.current;
+      return;
+    }
+    const enfocado = document.activeElement;
+    if (ultima.current && (!enfocado || enfocado === document.body || !enfocado.isConnected)) {
+      raiz.current?.querySelector<HTMLElement>(`[data-fila="${ultima.current}"]`)?.focus();
+    }
+    ultima.current = null;
+  });
   return (
-    <div className="@container flex h-dvh flex-col overflow-hidden bg-canvas text-ink">
+    <div ref={raiz} className="@container flex h-dvh flex-col overflow-hidden bg-canvas text-ink">
       <header className="flex min-h-14 shrink-0 items-center gap-2 border-b border-line bg-surface px-3 py-2">
         <Button type="button" variant="ghost" size="icon-sm" aria-label="Vistas" className="@5xl:hidden" onClick={() => setVistas(true)}>
           <Menu aria-hidden />
