@@ -219,36 +219,39 @@ test.describe("sin hidratar (lo que pasa si se intenta enviar antes de que cargu
   });
 });
 
+// Con el canal de SMS: el de Meta se comprueba contra Meta antes de guardar, y acá los valores son inventados.
 test("una renovación exitosa vacía el formulario", async ({ page }) => {
   try {
     await page.goto("/canales");
-    const f = ficha(page, ident.sano);
+    const f = ficha(page, ident.sms);
     await f.getByText("Renovar credenciales").click();
-    await f.getByLabel("App secret").fill(TOKEN);
-    await f.getByLabel("App secret").fill(APP);
-    await f.getByRole("button", { name: "Guardar credenciales nuevas" }).click();
+    await f.getByLabel("Account SID").fill(SID);
+    await f.getByLabel("Auth token").fill(TOKEN);
+    await f.getByLabel("Número de origen").fill(DESDE);
+    await f.getByRole("button", { name: "Reemplazar todas las credenciales" }).click();
     await f.getByRole("status").waitFor();
-    expect(await f.getByLabel("App secret").inputValue()).toBe("");
-    expect(await f.getByLabel("App secret").inputValue()).toBe("");
+    expect(await f.getByLabel("Account SID").inputValue()).toBe("");
+    expect(await f.getByLabel("Auth token").inputValue()).toBe("");
   } finally {
     await page.goto("about:blank");
   }
 });
 
 test("una renovación exitosa lo dice, sin prometer que anda, y el canal cambió de verdad", async ({ page }) => {
-  const antes = cifrado(id.sano);
+  const antes = cifrado(id.sms);
   try {
     await page.goto("/canales");
-    const f = ficha(page, ident.sano);
+    const f = ficha(page, ident.sms);
     await f.getByText("Renovar credenciales").click();
-    await f.getByLabel("App secret").fill(TOKEN);
-    await f.getByLabel("App secret").fill(APP);
-    await f.getByRole("button", { name: "Guardar credenciales nuevas" }).click();
+    await f.getByLabel("Account SID").fill(SID);
+    await f.getByLabel("Auth token").fill(TOKEN);
+    await f.getByLabel("Número de origen").fill(DESDE);
+    await f.getByRole("button", { name: "Reemplazar todas las credenciales" }).click();
     await f.getByRole("status").waitFor();
     const dicho = await f.getByRole("status").innerText();
     expect(dicho).toContain("Guardamos las credenciales nuevas");
     expect(dicho).toContain("Todavía no sabemos si funcionan");
-    const despues = cifrado(id.sano);
+    const despues = cifrado(id.sms);
     expect(despues).not.toBe(antes);
     expect(despues).not.toContain(TOKEN);
     const html = await page.content();
@@ -267,7 +270,7 @@ test("Twilio se renueva con sus tres claves", async ({ page }) => {
     await f.getByLabel("Account SID").fill(SID);
     await f.getByLabel("Auth token").fill(AUTH);
     await f.getByLabel("Número de origen").fill(DESDE);
-    await f.getByRole("button", { name: "Guardar credenciales nuevas" }).click();
+    await f.getByRole("button", { name: "Reemplazar todas las credenciales" }).click();
     await f.getByRole("status").waitFor();
     expect(cifrado(id.sms)).not.toBe(antes);
   } finally {
