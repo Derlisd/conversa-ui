@@ -96,6 +96,8 @@ export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, 
   const elegirArchivo = useRef<HTMLInputElement>(null);
   const idLista = useId();
   const idPrevia = useId();
+  const idAviso = useId();
+  const idRevisar = useId();
   const [cursor, setCursor] = useState(0);
   const [activa, setActiva] = useState(0);
   /** El «/» o «@» que se descartó con Escape. */
@@ -469,7 +471,7 @@ export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, 
                 value={valor}
                 aria-label={esNota ? "Nota interna" : "Mensaje para el cliente"}
                 aria-autocomplete="list"
-                aria-describedby={sugerencia ? idPrevia : undefined}
+                aria-describedby={[sugerencia && `${idAviso} ${idPrevia}`, datosPorRevisar.length > 0 && idRevisar].filter(Boolean).join(" ") || undefined}
                 aria-controls={token ? idLista : undefined}
                 aria-activedescendant={token && items.length ? idDeOpcion(idLista, items[elegida]) : undefined}
                 placeholder={sugerencia ? undefined : esNota ? "Escribí una nota para tu equipo" : borrador.archivo ? "Agregá un texto, si querés" : "Escribí un mensaje"}
@@ -493,13 +495,16 @@ export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, 
                 </div>
               )}
             </div>
-            {datosPorRevisar.length > 0 && (
-              <p className="flex items-start gap-1.5 px-3 pb-2 text-xs font-medium text-warn-ink">
-                <TriangleAlert aria-hidden className="mt-px size-3.5 shrink-0" />
-                <span className="min-w-0 wrap-anywhere">Revisá antes de enviar: {datosPorRevisar.join(", ")}</span>
-              </p>
-            )}
-            <p role="status" className="sr-only">
+            {/* Siempre está, aunque vacía: así un lector de pantalla anuncia lo que aparece, y una sola vez. */}
+            <div role="status" id={idRevisar}>
+              {datosPorRevisar.length > 0 && (
+                <p className="flex items-start gap-1.5 px-3 pb-2 text-xs font-medium text-warn-ink">
+                  <TriangleAlert aria-hidden className="mt-px size-3.5 shrink-0" />
+                  <span className="min-w-0 wrap-anywhere">Revisá antes de enviar: {datosPorRevisar.join(", ")}</span>
+                </p>
+              )}
+            </div>
+            <p role="status" id={idAviso} className="sr-only">
               {sugerencia ? "Hay una respuesta sugerida por la IA. Tab la usa, Escape la descarta." : ia.pidiendo ? "Preparando una sugerencia" : ""}
             </p>
             <div className="flex flex-wrap items-center gap-1 px-2 pb-2 @lg:flex-nowrap">

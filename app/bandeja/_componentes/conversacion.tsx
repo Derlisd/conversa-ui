@@ -64,6 +64,8 @@ function etiquetaDe({ fase, contenido }: Envio): string {
 
 /** Lo que admite la API como indicación para una sugerencia. */
 const INDICACION_MAXIMA = 300;
+/** Sin dejar un emoji cortado por la mitad al final. */
+const comoIndicacion = (accion: string) => accion.slice(0, INDICACION_MAXIMA).replace(/[\uD800-\uDBFF]$/, "").trim();
 
 /** Una conversación abierta. Se monta con `key={id}`: nada de una (posición, avisos, pedidos en vuelo) pasa a otra. */
 export function Conversacion({ id, nombre, contexto, nombres, onCambio, onLeida, onNoDisponible, onModo, onVolver, onCliente, onIr, onDetalle, ref }: Props) {
@@ -177,7 +179,7 @@ export function Conversacion({ id, nombre, contexto, nombres, onCambio, onLeida,
           />
         )}
       </div>
-      <FranjaBrief brief={brief} preparando={preparando} onActualizar={puedeEscribir ? actualizar : undefined} onUsar={puedeUsar ? (accion) => redactor.current?.sugerir(accion.slice(0, INDICACION_MAXIMA).trim()) : undefined} />
+      <FranjaBrief brief={brief} preparando={preparando} onActualizar={puedeEscribir ? actualizar : undefined} onUsar={puedeUsar ? (accion) => redactor.current?.sugerir(comoIndicacion(accion)) : undefined} />
       <Hilo conversacion={conversacion} yo={yo} nombres={nombres} pendiente={pendiente} onVisto={(f) => setVistoHasta((v) => (v && Date.parse(v) >= Date.parse(f) ? v : f))} onLeida={() => onLeida(id)} onCambio={onCambio} />
       {!contexto.soloLectura && <PresenciaEnHilo id={id} />}
       {detalle && !contexto.soloLectura && <Redactor key={llave} llave={llave} yo={yo} detalle={detalle} ventana={ventana!} plantillas={plantillas} vistoHasta={vistoHasta} onEnviado={onCambio} ref={redactor} />}

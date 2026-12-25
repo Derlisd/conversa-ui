@@ -2,7 +2,8 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ErrorBandeja } from "./errores";
-import { leerEntrada, vaciarEntradas } from "./redactor";
+import type { Envio } from "./envio";
+import { cambiarEntrada, leerEntrada, vaciarEntradas } from "./redactor";
 import { useBorrador, type OpcionesBorrador } from "./useBorrador";
 
 const mocks = vi.hoisted(() => ({ pedir: vi.fn() }));
@@ -110,6 +111,100 @@ describe("el automático", () => {
   });
 });
 
+describe("lo que ya se contestó o se descartó", () => {
+  const envio = (fase: Envio["fase"], clase = "texto", clave = "k1") => ({ clave, fase, contenido: { clase, texto: "Va" } }) as Envio;
+  const poner = (e: Envio | null) => act(() => cambiarEntrada("yo:a", { envio: e }));
+  /** Con la conversación abierta llega otro mensaje del cliente: la automática sale a los 2,5 s. */
+  const conMensajeNuevo = async () => {
+    const h = montar();
+    await pasar();
+    mocks.pedir.mockClear();
+    h.cambiar({ ultimoEntrante: "e2", ultimoMensaje: "t2" });
+    await pasar(1000);
+    return h;
+  };
+
+  it("sin nada de eso, la automática sale una sola vez", async () => {
+    const { ia } = await conMensajeNuevo();
+    expect(pedidos()).toEqual([]);
+    await pasar(60_000);
+    expect(pedidos()).toEqual([{ automatico: true }]);
+    expect(ia().sugerencia?.texto).toBe("Hola");
+  });
+
+  it.each(["enviando", "confirmar", "incierto"] as const)("si se contesta antes de que salga, no se pide (envío «%s»)", async (fase) => {
+    const { ia } = await conMensajeNuevo();
+    poner(envio(fase));
+    await pasar();
+    expect(pedidos()).toEqual([]);
+    // Salió, y el detalle nuevo todavía no llegó.
+    poner(null);
+    await pasar();
+    expect([pedidos(), ia().sugerencia]).toEqual([[], null]);
+  });
+
+  it("al abrir con un envío en duda tampoco se pide sola, pero sí a mano", async () => {
+    poner(envio("incierto"));
+    const { ia } = montar();
+    await pasar();
+    expect(pedidos()).toEqual([]);
+    act(() => ia().pedir());
+    await pasar();
+    expect(ia().sugerencia?.texto).toBe("Hola");
+  });
+
+  it("reintentar un mensaje que había fallado también es contestar", async () => {
+    await conMensajeNuevo();
+    act(() => cambiarEntrada("yo:a", { reintentos: { m1: { clave: "k1", fase: "enviando" } } }));
+    await pasar();
+    expect(pedidos()).toEqual([]);
+  });
+
+  it("guardar una nota no es contestarle: se pide igual", async () => {
+    await conMensajeNuevo();
+    poner(envio("enviando", "nota"));
+    await pasar();
+    expect(pedidos()).toEqual([{ automatico: true }]);
+  });
+
+  it("la pedida a mano y descartada antes de que salga la automática no vuelve", async () => {
+    const { ia } = await conMensajeNuevo();
+    act(() => ia().pedir());
+    await pasar(500);
+    expect(ia().sugerencia?.texto).toBe("Hola");
+    act(() => ia().descartar());
+    await pasar();
+    expect(pedidos()).toEqual([{}]);
+    expect(ia().sugerencia).toBeNull();
+  });
+
+  it.each([
+    ["se contesta", () => cambiarEntrada("yo:a", { envio: envio("enviando") })],
+    ["se descarta", (h: ReturnType<typeof montar>) => h.ia().descartar()],
+  ])("si %s con el pedido en camino, lo que llega no se muestra", async (_, hacer) => {
+    const h = await conMensajeNuevo();
+    let listo!: (v: unknown) => void;
+    responder = () => new Promise((ok) => (listo = ok));
+    await pasar(2000);
+    act(() => hacer(h));
+    await act(async () => listo(b("Tarde")));
+    expect([h.ia().sugerencia, h.ia().pidiendo]).toEqual([null, false]);
+    poner(null);
+    await pasar();
+    expect(h.ia().sugerencia).toBeNull();
+    expect(pedidos()).toHaveLength(1);
+  });
+
+  it("una sugerencia a la vista se va al reintentar un envío, y no vuelve cuando sale", async () => {
+    const { ia } = montar();
+    await pasar();
+    poner(envio("enviando"));
+    expect(ia().sugerencia).toBeNull();
+    poner(null);
+    expect(ia().sugerencia).toBeNull();
+  });
+});
+
 describe("lo que llega tarde", () => {
   it("la sugerencia no pisa lo que ya escribí: no se muestra hasta que el campo quede vacío", async () => {
     const { ia, cambiar } = montar();
@@ -165,6 +260,22 @@ describe("a mano", () => {
     await pasar();
     expect(pedidos()).toEqual([{ automatico: true }, {}]);
     expect(ia().sugerencia?.texto).toBe("A mano");
+  });
+
+  it.each([
+    ["la atiende otra persona", { activo: false, mia: false }],
+    ["ya hay algo escrito", { vacio: false }],
+  ])("si la automática vuelve sin nada y %s, no paga la pedida a mano", async (_, cambio) => {
+    let listo!: (v: unknown) => void;
+    responder = () => new Promise((ok) => (listo = ok));
+    const { ia, cambiar } = montar();
+    await pasar(1000);
+    act(() => ia().pedir());
+    cambiar(cambio);
+    await act(async () => listo(sin("NO_ASIGNADA")));
+    await pasar();
+    expect(pedidos()).toEqual([{ automatico: true }]);
+    expect(ia().pidiendo).toBe(false);
   });
 
   it("si ya se está preparando en otra pestaña lo dice, sin pagar otra, y la muestra cuando está", async () => {

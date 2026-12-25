@@ -74,6 +74,28 @@ describe("la vista previa", () => {
     expect(screen.queryByText(/Revisá antes de enviar/)).toBeNull();
   });
 
+  it("lo que hay que revisar se anuncia una vez, no con cada tecla, y queda en la descripción del campo", async () => {
+    render(ui());
+    // La región ya existe antes de tener algo que decir: si no, no se anuncia.
+    const regiones = screen.getAllByRole("status");
+    await waitFor(() => expect(previa()).toBeInTheDocument(), { timeout: 3000 });
+    const region = screen.getByText(/Revisá antes de enviar/).closest("[role=status]")!;
+    expect(regiones).toContain(region);
+    expect(campo()).toHaveAccessibleDescription(/Tab la usa.*Te confirmo.*Revisá antes de enviar: 1.200/);
+    fireEvent.keyDown(campo(), { key: "Tab" });
+    expect(campo()).toHaveAccessibleDescription(/^Revisá antes de enviar: 1.200$/);
+    const cambios = vi.fn();
+    const mirar = new MutationObserver(cambios);
+    fireEvent.change(campo(), { target: { value: "Te confirmo: sale 1.300" } });
+    expect(region).toBeEmptyDOMElement();
+    expect(campo()).not.toHaveAccessibleDescription();
+    mirar.observe(region, { childList: true, characterData: true, subtree: true, attributes: true });
+    for (const value of ["Te confirmo: sale 1.30", "Te confirmo: sale 1.3", "Te confirmo: sale 1."]) fireEvent.change(campo(), { target: { value } });
+    await act(async () => undefined);
+    expect(cambios).not.toHaveBeenCalled();
+    mirar.disconnect();
+  });
+
   it("el aviso de revisar sigue al volver a la conversación, y se va al enviar", async () => {
     const { unmount } = await conSugerencia();
     fireEvent.keyDown(campo(), { key: "Tab" });

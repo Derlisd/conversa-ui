@@ -68,7 +68,7 @@ export function FranjaBrief({ brief, preparando, onActualizar, onUsar }: Props) 
         <button
           type="button"
           aria-expanded={!plegada}
-          aria-controls={id}
+          aria-controls={plegada ? undefined : id}
           onClick={() => plegar(!plegada)}
           className="flex min-h-9 min-w-0 flex-1 items-center gap-2 px-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-inset @3xl/marco:px-4 pointer-coarse:min-h-11"
         >

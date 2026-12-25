@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { pedir } from "./cliente";
 import { ErrorBandeja, mensajeDeError } from "./errores";
-import { cambiarEntrada, leerEntrada } from "./redactor";
+import { cambiarEntrada, leerEntrada, useEntrada, type Entrada } from "./redactor";
 
 export type BorradorIa = { uso_id: string; texto: string; /** Datos que la IA escribió y nadie comprobó. */ no_verificados: string[] };
 type Respuesta = { borrador: BorradorIa | null; motivo: string | null };
@@ -51,6 +51,15 @@ type Estado = { /** La conversación y los mensajes para los que vale. */ de: st
 /** `aMano` puede cambiar en vuelo: la persona pidió lo que ya venía en camino. */
 type Vuelo = { de: string; aMano: boolean; /** La prepara otra pestaña: se vuelve a preguntar. */ enCurso?: boolean };
 
+/** Las claves de lo que le está saliendo al cliente, también si espera una decisión o no se sabe si salió. Una nota no le contesta. */
+const saliendo = ({ envio, reintentos = {} }: Entrada): string[] => [
+  ...(envio && envio.fase !== "fallo" && envio.contenido.clase !== "nota" ? [envio.clave] : []),
+  ...Object.values(reintentos)
+    .filter((r) => r.fase === "enviando" || r.fase === "incierto")
+    .map((r) => r.clave),
+];
+const hayNueva = (claves: string, antes: string) => claves.split(" ").some((c) => c && !antes.split(" ").includes(c));
+
 export function useBorrador({ llave, conversacionId, vacio, activo, mia, ultimoEntrante, ultimoMensaje }: OpcionesBorrador) {
   const de = `${conversacionId} ${ultimoEntrante} ${ultimoMensaje}`;
   const nuevo: Estado = { de, conversacionId, sugerencia: null, pidiendo: false, error: null };
@@ -60,9 +69,17 @@ export function useBorrador({ llave, conversacionId, vacio, activo, mia, ultimoE
   const interrumpida = estado.conversacionId === conversacionId && estado.pidiendo === "a mano";
   const vigente = estado.de === de ? estado : { ...nuevo, error: interrumpida ? CAMBIO : null };
 
-  const actual = useRef({ nuevo, vacio, vigente });
+  // Se le está contestando: lo que se veía ya no sirve, y no vuelve cuando termine de salir.
+  const salidas = saliendo(useEntrada(llave)).join(" ");
+  const [salidasVistas, setSalidasVistas] = useState(salidas);
+  if (salidas !== salidasVistas) {
+    setSalidasVistas(salidas);
+    if (hayNueva(salidas, salidasVistas)) setEstado(nuevo);
+  }
+
+  const actual = useRef({ nuevo, vacio, activo, vigente });
   useEffect(() => {
-    actual.current = { nuevo, vacio, vigente };
+    actual.current = { nuevo, vacio, activo, vigente };
   });
   const vuelo = useRef<Vuelo | null>(null);
   const espera = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -110,8 +127,9 @@ export function useBorrador({ llave, conversacionId, vacio, activo, mia, ultimoE
         return;
       }
       if (aMano) return poner({ pidiendo: false, error });
-      // La pidió a mano mientras venía la automática, que volvió sin nada: ahora sí se pide, y si no se puede se explica.
-      if (este.aMano) return lanzar(true);
+      // La pidió a mano mientras venía la automática, que volvió sin nada: ahora sí se pide, y si no se puede se explica. Salvo que
+      // ya no se le pueda responder o se haya escrito algo: se pagaría por algo que nadie va a ver.
+      if (este.aMano && actual.current.activo && actual.current.vacio) return lanzar(true);
       poner({ pidiendo: false });
     },
     [conversacionId, soltar],
@@ -120,23 +138,39 @@ export function useBorrador({ llave, conversacionId, vacio, activo, mia, ultimoE
   // Una vez por mensaje del cliente. Si para entonces ya se está escribiendo, no se gasta en algo que nadie va a mirar.
   const para = activo && mia && !apagada ? ultimoEntrante : null;
   const pedida = useRef<string | null>(null);
+  const programada = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => {
     const clave = `${conversacionId} ${para}`;
     if (!para || pedida.current === clave || leerEntrada(llave).sugerenciaVista === para) return;
-    const t = setTimeout(
+    programada.current = setTimeout(
       () => {
         pedida.current = clave;
+        // En la espera se pudo contestar o descartar.
+        const entrada = leerEntrada(llave);
+        if (entrada.sugerenciaVista === para || saliendo(entrada).length) return;
         const { vacio: libre, vigente: v } = actual.current;
         if (libre && !v.sugerencia && !enVuelo()) void lanzar(false);
       },
       pedida.current ? TRAS_MENSAJE_MS : AL_ABRIR_MS,
     );
-    return () => clearTimeout(t);
+    return () => clearTimeout(programada.current);
   }, [conversacionId, llave, para, lanzar]);
+
+  /** Ni lo que está en camino ni lo programado: para este mensaje del cliente ya no se pide sola. */
+  const cancelar = useCallback(() => {
+    soltar();
+    clearTimeout(programada.current);
+    pedida.current = `${conversacionId} ${ultimoEntrante}`;
+  }, [conversacionId, ultimoEntrante, soltar]);
+  const salidasPrevias = useRef(salidas);
+  useEffect(() => {
+    if (hayNueva(salidas, salidasPrevias.current)) cancelar();
+    salidasPrevias.current = salidas;
+  }, [salidas, cancelar]);
 
   /** Ya se usó o se descartó: no vuelve sola para ese mensaje del cliente, tampoco al reabrir la conversación. */
   function cerrar() {
-    soltar();
+    cancelar();
     setEstado(nuevo);
     cambiarEntrada(llave, { sugerenciaVista: ultimoEntrante });
   }

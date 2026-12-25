@@ -213,6 +213,15 @@ describe("Conversacion", () => {
       expect(pedidos("conversaciones/i1/borrador")[0][1].cuerpo.indicacion).toBe(brief.proxima_accion.slice(0, 300).trim());
     });
 
+    it("al recortar la próxima acción no parte un emoji", async () => {
+      const larga = { ...brief, proxima_accion: `${"a".repeat(299)}😀 y más` };
+      responder = (r) => (r.endsWith("/brief") ? { brief: larga } : r.endsWith("/borrador") ? { borrador: null, motivo: null } : r.endsWith("/hilo") ? vacio : detalle("i5", { brief: larga, asignado: null }));
+      render(<Conversacion key="i5" id="i5" {...props} />);
+      fireEvent.click(await screen.findByRole("button", { name: "Usar en la respuesta" }));
+      await waitFor(() => expect(pedidos("conversaciones/i5/borrador")).toHaveLength(1));
+      expect(pedidos("conversaciones/i5/borrador")[0][1].cuerpo.indicacion).toBe("a".repeat(299));
+    });
+
     it("quien solo la lee, con la ventana cerrada o en solo lectura no puede usarla", async () => {
       const casos = [
         ["i2", { permisos: { ...permisos, puede_escribir: false, puede_responder: false } }, false],
