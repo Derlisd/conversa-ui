@@ -7,6 +7,7 @@ import { Migas } from "../../../migas";
 import { PestanasEmpresa } from "../pestanas";
 import { ListaAdministradores } from "./lista-administradores";
 import { ModoDeLaBandeja } from "./modo";
+import { ModoSinLeer } from "./modo-sin-leer";
 
 export const metadata = { title: "Bandeja de la empresa — Novasis Conecta" };
 
@@ -38,7 +39,7 @@ export default async function BandejaDeEmpresa({ params }: { params: Promise<{ t
 
       {modo && (
         <>
-          <ModoDeLaBandeja tenantId={empresa.id} empresa={empresa.nombre} actual={modo} />
+          {modo === "NO_SE_PUDO_LEER" ? <ModoSinLeer /> : <ModoDeLaBandeja tenantId={empresa.id} empresa={empresa.nombre} actual={modo} />}
           <h2 className="mt-2 font-display text-base font-semibold text-ink">Conexión con Chatwoot</h2>
         </>
       )}

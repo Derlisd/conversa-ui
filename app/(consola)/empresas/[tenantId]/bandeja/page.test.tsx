@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ leerEmpresa: vi.fn(), leerBandeja: vi.fn(), leerModoBandeja: vi.fn() }));
 vi.mock("@/lib/operador", () => mocks);
 vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: () => undefined }),
   notFound: () => {
     throw new Error("NOT_FOUND");
   },
@@ -32,6 +33,16 @@ describe("pantalla Bandeja", () => {
     expect(t).toContain("Dónde atiende CONECTA true");
     expect(t).toContain("Conexión con Chatwoot");
     expect(mocks.leerModoBandeja).toHaveBeenCalledWith(T);
+  });
+
+  it("si no se pudo leer dónde atiende, lo dice con cómo reintentar y el resto se ve igual", async () => {
+    mocks.leerBandeja.mockResolvedValue({ habilitada: true, cuenta_creada: true, administradores: [] });
+    mocks.leerModoBandeja.mockResolvedValue("NO_SE_PUDO_LEER");
+    const t = texto(await pantalla());
+    expect(t).toContain("No pudimos leer dónde atiende esta empresa");
+    expect(t).toContain("Reintentar");
+    expect(t).toContain("Conexión con Chatwoot");
+    expect(t).toContain("La cuenta de la bandeja de esta empresa existe.");
   });
 
   it("con una API que no lo tiene, la pantalla queda como antes", async () => {

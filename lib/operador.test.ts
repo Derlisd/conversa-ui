@@ -215,9 +215,13 @@ describe("leerModoBandeja", () => {
     await expect(leerModoBandeja("e1")).resolves.toBeNull();
   });
 
-  it("cualquier otro error se propaga; el 429 va a /limite", async () => {
+  it("cualquier otro error, también sin red, es que no se pudo leer; la sesión vencida se propaga y el 429 va a /limite", async () => {
     mocks.apiFetch.mockRejectedValue(new ErrorApi(500, null, "x"));
-    await expect(leerModoBandeja("e1")).rejects.toMatchObject({ status: 500 });
+    await expect(leerModoBandeja("e1")).resolves.toBe("NO_SE_PUDO_LEER");
+    mocks.apiFetch.mockRejectedValue(new TypeError("fetch failed"));
+    await expect(leerModoBandeja("e1")).resolves.toBe("NO_SE_PUDO_LEER");
+    mocks.apiFetch.mockRejectedValue(new ErrorApi(401, null, "x"));
+    await expect(leerModoBandeja("e1")).rejects.toMatchObject({ status: 401 });
     mocks.apiFetch.mockRejectedValue(new ErrorApi(429, null, "x"));
     await expect(leerModoBandeja("e1")).rejects.toThrow("REDIRECT /limite");
   });

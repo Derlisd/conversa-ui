@@ -351,15 +351,19 @@ export async function leerBandeja(tenantId: string): Promise<Bandeja> {
 /** Dónde atiende la empresa: Chatwoot o la bandeja propia. `sin_tope`: nada frena su gasto de IA del mes. */
 export type ModoBandeja = { modo: "CHATWOOT" | "CONECTA"; sin_tope?: boolean };
 
-/** `null` si la API todavía no lo tiene: la empresa ya se comprobó (`leerEmpresa`), así que un 404 es la ruta. */
-export async function leerModoBandeja(tenantId: string): Promise<ModoBandeja | null> {
+/**
+ * `null` si la API todavía no lo tiene: la empresa ya se comprobó (`leerEmpresa`), así que un 404 es la ruta. Es una parte de la
+ * pantalla: si no se pudo leer lo dice, y lo demás se ve igual.
+ */
+export async function leerModoBandeja(tenantId: string): Promise<ModoBandeja | "NO_SE_PUDO_LEER" | null> {
   try {
     const r = await apiFetch<ModoBandeja>(`/operador/empresas/${tenantId}/bandeja/modo`);
     return r?.modo === "CHATWOOT" || r?.modo === "CONECTA" ? r : null;
   } catch (error) {
     sinCupo(error);
     if (error instanceof ErrorApi && error.status === 404) return null;
-    throw error;
+    if (error instanceof ErrorApi && error.status === 401) throw error;
+    return "NO_SE_PUDO_LEER";
   }
 }
 
