@@ -5,7 +5,7 @@ import { BotonEnviar, Campo, Input, Nota, useRemontarAlOcultarse } from "@/compo
 import { TextoDeError } from "@/componentes/aviso-de-accion";
 import { conservarLoEscrito } from "@/componentes/conservar-lo-escrito";
 import { esClaveSecreta, etiquetaDeClave } from "@/lib/credenciales";
-import { confirmaAlGuardar } from "@/lib/confirma-al-guardar";
+import { confirmaAlGuardar, textoDeComprobacion } from "@/lib/confirma-al-guardar";
 import { useAccionDeLaPersona } from "../persona";
 import { renovarCredencialesAction, type EstadoRenovar } from "./acciones";
 
@@ -48,7 +48,7 @@ function Renovar({ canalId, claves, conservables, proveedor }: { canalId: string
       <form action={accion} {...conservarLoEscrito(estado.recargar)} className="mt-4 flex max-w-md flex-col gap-4">
         <p className="text-[12.5px] text-muted-foreground">
           {confirma ? (
-            "Pegá el access token nuevo. Antes de guardarlo le preguntamos a Meta si sirve para este número; si no sirve, queda el anterior."
+            textoDeComprobacion(proveedor)
           ) : (
             <>
               Al guardar se reemplazan <b>todas</b> las credenciales de este canal por las que escribas acá: completá todos los campos, porque lo

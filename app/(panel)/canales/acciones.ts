@@ -58,7 +58,7 @@ export async function renovarCredencialesAction(persona: string, canalId: string
     const r = await apiFetch<RespuestaRenovar>(`/mi-empresa/canales/${canalId}/credenciales`, { method: "PATCH", body: JSON.stringify({ credenciales }) });
     avisos = r?.avisos ?? [];
   } catch (error) {
-    return { error: errorDeRenovacion(error) ?? mensajeDeError(error) };
+    return { error: errorDeRenovacion(error, canal.proveedor) ?? mensajeDeError(error) };
   }
   // Re-lee la pantalla: el estado del canal es del servidor, no de lo que acabamos de mandar.
   revalidatePath("/canales");

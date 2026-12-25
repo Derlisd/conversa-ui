@@ -1,4 +1,6 @@
 import { ErrorApi } from "./api";
+import { esDeRedes } from "./confirma-al-guardar";
+import { errorDePagina } from "./errores-de-pagina";
 
 /** Por qué Meta no aceptó las credenciales nuevas de un canal. La API comprueba antes de guardar: con cualquiera de estos no guardó nada. */
 const TEXTOS: Record<string, string> = {
@@ -12,8 +14,12 @@ const TEXTOS: Record<string, string> = {
 };
 
 /** El texto para la persona, o `null` si el error no es de esa comprobación. Nunca muestra lo que mandó la API. */
-export function errorDeRenovacion(error: unknown): string | null {
+export function errorDeRenovacion(error: unknown, proveedor: string): string | null {
   if (!(error instanceof ErrorApi)) return null;
+  if (esDeRedes(proveedor)) {
+    const dePagina = errorDePagina(error);
+    return dePagina ? `No se guardó nada. ${dePagina}` : null;
+  }
   const { codigo } = (error.cuerpo ?? {}) as { codigo?: unknown };
   return typeof codigo === "string" && Object.hasOwn(TEXTOS, codigo) ? `No se guardó nada. ${TEXTOS[codigo]}` : null;
 }

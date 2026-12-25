@@ -34,7 +34,15 @@ describe("RenovarCredenciales", () => {
     expect(contenedor.textContent).toContain("Dejalo vacío para conservar el actual.");
   });
 
-  it.each(Object.keys(CAMPOS).filter((p) => p !== "META_CLOUD") as Proveedor[])("%s: pide todos los campos", (proveedor) => {
+  it.each(["META_INSTAGRAM", "META_MESSENGER"] as const)("%s: pide solo el token y avisa que cambia los dos canales de la página", (proveedor) => {
+    pintar(proveedor);
+    expect([...contenedor.querySelectorAll<HTMLInputElement>("[name^=cred_]")].map((i) => i.name)).toEqual(["cred_access_token"]);
+    expect(contenedor.textContent).toContain("para esta página");
+    expect(contenedor.textContent).toContain("Instagram y Messenger");
+    expect(contenedor.textContent).not.toContain("número");
+  });
+
+  it.each((Object.keys(CAMPOS) as Proveedor[]).filter((p) => !p.startsWith("META_")))("%s: pide todos los campos", (proveedor) => {
     pintar(proveedor);
     expect(contenedor.textContent).not.toContain("Meta");
     expect([...contenedor.querySelectorAll<HTMLInputElement>("[name^=cred_]")].every((i) => i.required)).toBe(true);

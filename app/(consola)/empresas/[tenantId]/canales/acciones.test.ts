@@ -17,7 +17,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { ErrorApi } from "@/lib/api";
-import { altaCanal, altaWhatsapp, bajaCanal, crearPlantillasAviso, leerVerifyToken, reactivarCanal, renovarCredenciales } from "./acciones";
+import { altaCanal, altaWhatsapp, bajaCanal, crearPlantillasAviso, leerVerifyToken, paginaDeRedes, reactivarCanal, renovarCredenciales } from "./acciones";
 
 const TENANT = "11111111-1111-4111-8111-111111111111";
 const CANAL = "22222222-2222-4222-8222-222222222222";
@@ -331,5 +331,83 @@ describe("bajaCanal y reactivarCanal", () => {
   it("ids que no son UUID no llegan a la API", async () => {
     await expect(bajaCanal("x", CANAL, {}, formulario({ motivo: "motivo valido" }))).resolves.toMatchObject({ error: expect.stringContaining("ya no existe") });
     expect(mocks.apiFetch).not.toHaveBeenCalled();
+  });
+});
+
+describe("Instagram y Messenger", () => {
+  const datos = { tenant_id: TENANT, pagina_id: "900000000000001", access_token: TOKEN_INVENTADO };
+  const comprobado = {
+    pagina: { id: "900000000000001", nombre: "Tienda Demo" },
+    instagram: { id: "178410000000001", usuario: "tienda.demo" },
+    permisos_faltan_instagram: [],
+    conectados: { messenger: false, instagram: false },
+    avisos: [],
+  };
+  const conectar = (extra: [string, string][] = [["canales", "MESSENGER"], ["canales", "INSTAGRAM"]]) => {
+    const f = formulario({ ...datos, paso: "conectar" });
+    for (const [k, v] of extra) f.append(k, v);
+    return f;
+  };
+  const errorApi = (status: number, cuerpo: unknown) => new ErrorApi(status, cuerpo, "/x");
+
+  it("el formulario manual no los admite", async () => {
+    const r = await altaCanal({}, formulario({ ...altaMeta, tipo: "INSTAGRAM", proveedor: "META_INSTAGRAM" }));
+    expect(r.error).toBeTruthy();
+    expect(mocks.apiFetch).not.toHaveBeenCalled();
+  });
+
+  it("comprobar muestra lo encontrado y no devuelve el token", async () => {
+    mocks.apiFetch.mockResolvedValue(comprobado);
+    const r = await paginaDeRedes({}, formulario({ ...datos, paso: "comprobar" }));
+    const [ruta, init] = mocks.apiFetch.mock.calls[0];
+    expect(ruta).toBe(`/operador/empresas/${TENANT}/canales/meta/comprobar`);
+    expect(JSON.parse(init.body)).toEqual({ pagina_id: "900000000000001", access_token: TOKEN_INVENTADO });
+    expect(r.encontrado).toMatchObject({ pagina: { nombre: "Tienda Demo" }, instagram: { usuario: "tienda.demo" } });
+    expect(JSON.stringify(r)).not.toContain(TOKEN_INVENTADO);
+  });
+
+  it("conectar manda los canales elegidos y devuelve lo conectado", async () => {
+    mocks.apiFetch.mockResolvedValue({ canales: [{ canal_id: CANAL, proveedor: "META_MESSENGER", identificador: "Tienda Demo", resultado: "CREADO" }], avisos: [] });
+    const r = await paginaDeRedes({}, conectar());
+    const [ruta, init] = mocks.apiFetch.mock.calls[0];
+    expect(ruta).toBe(`/operador/empresas/${TENANT}/canales/meta/conectar`);
+    expect(JSON.parse(init.body).canales).toEqual(["MESSENGER", "INSTAGRAM"]);
+    expect(r.hecho?.canales).toEqual([{ proveedor: "META_MESSENGER", identificador: "Tienda Demo", resultado: "CREADO" }]);
+    expect(JSON.stringify(r)).not.toContain(TOKEN_INVENTADO);
+  });
+
+  it("sin elegir ningún canal no llama a la API, y conserva lo encontrado", async () => {
+    const previo = { encontrado: comprobado };
+    const r = await paginaDeRedes(previo as never, conectar([]));
+    expect(r.error).toContain("Elegí");
+    expect(r.encontrado).toBe(previo.encontrado);
+    expect(mocks.apiFetch).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [409, { codigo: "PAGINA_DE_OTRA_EMPRESA" }, "ya está conectada a otra empresa"],
+    [422, { codigo: "TOKEN_SIN_PERMISOS", faltan: ["pages_messaging", "<script>"] }, "pages_messaging."],
+    [422, { codigo: "SIN_INSTAGRAM" }, "no tiene una cuenta de Instagram vinculada"],
+    [422, { codigo: "PAGINA_SIN_ACCESO" }, "no administra esa página"],
+    [500, { message: "detalle interno" }, "No pudimos"],
+  ])("el error %s se dice con un texto propio", async (status, cuerpo, texto) => {
+    mocks.apiFetch.mockRejectedValue(errorApi(status, cuerpo));
+    const r = await paginaDeRedes({}, formulario({ ...datos, paso: "comprobar" }));
+    expect(r.error).toContain(texto);
+    expect(r.error).not.toContain("script");
+    expect(r.error).not.toContain("detalle interno");
+  });
+
+  it("renovar manda solo el access token y explica el error de la página", async () => {
+    mocks.apiFetch.mockRejectedValue(errorApi(422, { codigo: "INSTAGRAM_CAMBIADO" }));
+    const r = await renovarCredenciales({}, formulario({ tenant_id: TENANT, canal_id: CANAL, proveedor: "META_INSTAGRAM", cred_access_token: TOKEN_INVENTADO }));
+    expect(JSON.parse(mocks.apiFetch.mock.calls[0][1].body)).toEqual({ credenciales: { access_token: TOKEN_INVENTADO } });
+    expect(r.error).toContain("No se guardó nada");
+    expect(r.error).toContain("otra cuenta de Instagram");
+  });
+
+  it("reactivar sin suscripción vuelve a la lista con el aviso", async () => {
+    mocks.apiFetch.mockResolvedValue({ avisos: ["texto de la API"] });
+    await expect(reactivarCanal(TENANT, CANAL, {}, new FormData())).rejects.toThrow(`REDIRECT /empresas/${TENANT}/canales?aviso=sin-suscripcion`);
   });
 });
