@@ -340,6 +340,7 @@ describe("Instagram y Messenger", () => {
     pagina: { id: "900000000000001", nombre: "Tienda Demo" },
     instagram: { id: "178410000000001", usuario: "tienda.demo" },
     permisos_faltan_instagram: [],
+    instagram_anterior: { identificador: "@vieja", credenciales: "no-tiene-que-pasar" },
     conectados: { messenger: false, instagram: false },
     avisos: [],
   };
@@ -363,6 +364,7 @@ describe("Instagram y Messenger", () => {
     expect(ruta).toBe(`/operador/empresas/${TENANT}/canales/meta/comprobar`);
     expect(JSON.parse(init.body)).toEqual({ pagina_id: "900000000000001", access_token: TOKEN_INVENTADO });
     expect(r.encontrado).toMatchObject({ pagina: { nombre: "Tienda Demo" }, instagram: { usuario: "tienda.demo" } });
+    expect(r.encontrado?.instagram_anterior).toEqual({ identificador: "@vieja" });
     expect(JSON.stringify(r)).not.toContain(TOKEN_INVENTADO);
   });
 
@@ -386,6 +388,8 @@ describe("Instagram y Messenger", () => {
 
   it.each([
     [409, { codigo: "PAGINA_DE_OTRA_EMPRESA" }, "ya está conectada a otra empresa"],
+    [409, { codigo: "PAGINA_EN_EMPRESA_DE_BAJA" }, "dada de baja en otra empresa"],
+    [409, { codigo: "PAGINA_EN_USO" }, "otra operación en curso"],
     [422, { codigo: "TOKEN_SIN_PERMISOS", faltan: ["pages_messaging", "<script>"] }, "pages_messaging."],
     [422, { codigo: "SIN_INSTAGRAM" }, "no tiene una cuenta de Instagram vinculada"],
     [422, { codigo: "PAGINA_SIN_ACCESO" }, "no administra esa página"],

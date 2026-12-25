@@ -31,10 +31,13 @@ function Conectar({ tenantId, nombreEmpresa, slug, ruc }: Props) {
   const [token, setToken] = useState("");
   // Lo encontrado vale para lo que se comprobó: si se cambia la página o el token, hay que comprobar de nuevo.
   const [cambiado, setCambiado] = useState(false);
+  // Lo escrito mientras se esperaba a Meta: la respuesta que llega es de lo anterior y no vale para lo que se ve.
+  const [cambiadoEsperando, setCambiadoEsperando] = useState(false);
   const [visto, setVisto] = useState(estado);
   if (estado !== visto) {
     setVisto(estado);
-    setCambiado(false);
+    setCambiado(cambiadoEsperando);
+    setCambiadoEsperando(false);
     if (estado.hecho) setToken("");
   }
   const encontrado = cambiado ? undefined : estado.encontrado;
@@ -42,6 +45,7 @@ function Conectar({ tenantId, nombreEmpresa, slug, ruc }: Props) {
   const escribir = (guardar: (v: string) => void) => (e: React.ChangeEvent<HTMLInputElement>) => {
     guardar(e.target.value);
     setCambiado(true);
+    if (pendiente) setCambiadoEsperando(true);
   };
 
   return (
@@ -110,7 +114,7 @@ function Conectar({ tenantId, nombreEmpresa, slug, ruc }: Props) {
 }
 
 function Eleccion({ encontrado }: { encontrado: PaginaEncontrada }) {
-  const { pagina, instagram, permisos_faltan_instagram: faltan, conectados, avisos } = encontrado;
+  const { pagina, instagram, permisos_faltan_instagram: faltan, instagram_anterior: anterior, conectados, avisos } = encontrado;
   const [messenger, setMessenger] = useState(true);
   const [conInstagram, setConInstagram] = useState(true);
   const hayInstagram = instagram !== null && faltan.length === 0;
@@ -133,6 +137,13 @@ function Eleccion({ encontrado }: { encontrado: PaginaEncontrada }) {
             La página no tiene una cuenta de Instagram vinculada. Para vincularla: la cuenta tiene que ser profesional (de empresa o de creador); en la
             configuración de la página de Facebook entrá a Cuentas vinculadas, Instagram, y conectala. Después, en la app de Instagram, permití el acceso a
             los mensajes (Configuración, Mensajes y respuestas a historias, Herramientas conectadas) y comprobá de nuevo.
+          </Nota>
+        ) : null}
+        {anterior ? (
+          <Nota tono="warn">
+            {instagram
+              ? `La página tenía conectada la cuenta ${anterior.identificador} y ahora tiene otra. Al conectar Instagram, el canal de ${anterior.identificador} se da de baja y se conecta el nuevo. Si conectás solo Messenger, el canal anterior queda sin renovar.`
+              : `El canal de ${anterior.identificador} queda sin renovar: la página ya no tiene vinculada esa cuenta.`}
           </Nota>
         ) : null}
         {avisos.map((a) => (

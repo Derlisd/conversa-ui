@@ -19,6 +19,7 @@ const ENCONTRADO = {
   pagina: { id: "900", nombre: "Tienda Demo" },
   instagram: { id: "178", usuario: "tienda.demo" },
   permisos_faltan_instagram: [] as string[],
+  instagram_anterior: null,
   conectados: { messenger: false, instagram: false },
   avisos: [],
 };
@@ -78,6 +79,32 @@ describe("ConectarRedes", () => {
     escribir("access_token", "otro");
     expect(casillas()).toEqual([]);
     expect(campo("paso").value).toBe("comprobar");
+  });
+
+  it("si se cambia la página mientras se comprueba, lo comprobado se descarta: no se conecta otra que la mostrada", async () => {
+    escribir("pagina_id", "900");
+    escribir("access_token", "token-inventado");
+    let responder!: (v: unknown) => void;
+    mocks.paginaDeRedes.mockReturnValue(new Promise((ok) => (responder = ok)));
+    await act(async () => contenedor.querySelector<HTMLButtonElement>("button[type=submit]")!.click());
+    escribir("pagina_id", "901");
+    await act(async () => responder({ encontrado: ENCONTRADO }));
+    expect(casillas()).toEqual([]);
+    expect(campo("paso").value).toBe("comprobar");
+    await enviar({ encontrado: { ...ENCONTRADO, pagina: { id: "901", nombre: "Otra" } } });
+    expect(campo("paso").value).toBe("conectar");
+  });
+
+  it("si la página cambió de Instagram, avisa antes de conectar que el canal viejo se da de baja", async () => {
+    await comprobar({ instagram_anterior: { identificador: "@vieja" } });
+    expect(contenedor.textContent).toContain("@vieja");
+    expect(contenedor.textContent).toContain("se da de baja");
+  });
+
+  it("si el Instagram solo se desvinculó, dice que su canal queda sin renovar", async () => {
+    await comprobar({ instagram: null, instagram_anterior: { identificador: "@vieja" } });
+    expect(contenedor.textContent).toContain("El canal de @vieja queda sin renovar");
+    expect(contenedor.textContent).not.toContain("se da de baja");
   });
 
   it("sin Instagram vinculado lo dice y explica cómo vincularlo", async () => {

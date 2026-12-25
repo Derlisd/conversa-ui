@@ -319,6 +319,8 @@ export type PaginaEncontrada = {
   pagina: { id: string; nombre: string };
   instagram: Instagram | null;
   permisos_faltan_instagram: string[];
+  /** El canal activo de una cuenta de Instagram que la página ya no tiene. */
+  instagram_anterior: { identificador: string } | null;
   conectados: { messenger: boolean; instagram: boolean };
   avisos: string[];
 };
@@ -362,6 +364,7 @@ export async function paginaDeRedes(previo: EstadoPagina, formData: FormData): P
           pagina: { id: r.pagina.id, nombre: r.pagina.nombre },
           instagram: r.instagram ? { id: r.instagram.id, usuario: r.instagram.usuario } : null,
           permisos_faltan_instagram: textos(r.permisos_faltan_instagram),
+          instagram_anterior: r.instagram_anterior ? { identificador: r.instagram_anterior.identificador } : null,
           conectados: { messenger: r.conectados.messenger === true, instagram: r.conectados.instagram === true },
           avisos: textos(r.avisos),
         },
