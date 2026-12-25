@@ -5,7 +5,7 @@ import { useAlOcultarse, BotonEnviar, Campo, CajaSecreto, Input, Nota, SeccionFo
 import { TextoDeError } from "@/componentes/aviso-de-accion";
 import { conservarLoEscrito } from "@/componentes/conservar-lo-escrito";
 import { GrupoCasillas } from "../casillas";
-import { usePersona } from "../persona";
+import { useAccionDeLaPersona } from "../persona";
 import { crearLlaveAction, type EstadoLlave } from "./acciones";
 import { PERMISOS, TIPOS_DE_CANAL } from "./catalogo";
 
@@ -29,7 +29,7 @@ function FormularioLlave({ alCerrar }: { alCerrar: () => void }) {
   const [nombre, setNombre] = useState("");
   const [scopes, setScopes] = useState<string[]>([]);
   const [tipos, setTipos] = useState<string[]>([]);
-  const [estado, accion] = useActionState<EstadoLlave, FormData>(crearLlaveAction.bind(null, usePersona()), {});
+  const [estado, accion] = useActionState<EstadoLlave, FormData>(useAccionDeLaPersona(crearLlaveAction), {});
   const [visto, setVisto] = useState(estado);
   if (estado !== visto) {
     setVisto(estado);

@@ -7,7 +7,7 @@ import { DIAS_DEL_BOT } from "@/lib/bot-constantes";
 import type { DiaDelBot } from "@/lib/panel";
 import { causaDePausa, textoDeHoras, type ConfigSeguimiento, type MotivoConfig } from "@/lib/seguimiento";
 import { Seccion } from "../costos/seccion";
-import { usePersona } from "../persona";
+import { useAccionDeLaPersona } from "../persona";
 import { reactivarMotivoAction, guardarConfigAction, type EstadoConfig } from "./acciones";
 
 const NOMBRE_DEL_DIA: Record<DiaDelBot, string> = { lun: "Lunes", mar: "Martes", mie: "Miércoles", jue: "Jueves", vie: "Viernes", sab: "Sábado", dom: "Domingo" };
@@ -15,7 +15,7 @@ const POR_DEFECTO = [{ desde: "09:00", hasta: "20:00" }];
 
 /** El aviso rojo de un recordatorio pausado por la calidad del número, con su causa y «Reactivar». */
 function AvisoDePausa({ motivo }: { motivo: MotivoConfig }) {
-  const [estado, enviar] = useActionState(reactivarMotivoAction.bind(null, usePersona(), motivo.clave), {});
+  const [estado, enviar] = useActionState(useAccionDeLaPersona(reactivarMotivoAction, motivo.clave), {});
   return (
     <form action={enviar} className="flex flex-col gap-2">
       <Nota tono="bad">
@@ -67,7 +67,7 @@ function Motivo({ m }: { m: MotivoConfig }) {
 
 /** La configuración de los recordatorios: por motivo (encendido y horas), horario y tope por cliente. */
 export function ConfigSeguimientoForm({ config }: { config: ConfigSeguimiento }) {
-  const [estado, enviar] = useActionState<EstadoConfig, FormData>(guardarConfigAction.bind(null, usePersona()), {});
+  const [estado, enviar] = useActionState<EstadoConfig, FormData>(useAccionDeLaPersona(guardarConfigAction), {});
   const [guardando, empezar] = useTransition();
   /**
    * El envío es manual (no `<form action>`): React vacía el formulario cuando termina una acción, y los controles de acá

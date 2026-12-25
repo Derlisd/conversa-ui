@@ -5,7 +5,7 @@ import { Button, Campo, Input, Nota, useRemontarAlOcultarse } from "@/components
 import { TextoDeError } from "@/componentes/aviso-de-accion";
 import { conservarLoEscrito } from "@/componentes/conservar-lo-escrito";
 import { esClaveSecreta, etiquetaDeClave } from "@/lib/credenciales";
-import { usePersona } from "../persona";
+import { useAccionDeLaPersona } from "../persona";
 import { renovarCredencialesAction, type EstadoRenovar } from "./acciones";
 
 /**
@@ -30,7 +30,7 @@ function Renovar({ canalId, claves }: { canalId: string; claves: readonly string
   const [valores, setValores] = useState<Record<string, string>>({});
   // La Server Action va DIRECTA (bind), no envuelta en una función del cliente: sólo así React la deja como destino real del
   // `<form>` antes de hidratar (progressive enhancement). Una función del cliente quedaría como "form inesperadamente enviado".
-  const [estado, accion, pendiente] = useActionState<EstadoRenovar, FormData>(renovarCredencialesAction.bind(null, usePersona(), canalId), {});
+  const [estado, accion, pendiente] = useActionState<EstadoRenovar, FormData>(useAccionDeLaPersona(renovarCredencialesAction, canalId), {});
   // Se vacía sólo cuando la acción dice que se guardó. Ajuste de estado durante el render (patrón de React), no un efecto.
   const [visto, setVisto] = useState(estado);
   if (estado !== visto) {

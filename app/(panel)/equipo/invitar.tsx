@@ -5,7 +5,7 @@ import { UserPlus } from "lucide-react";
 import { BotonEnviar, CajaSecreto, Campo, Input, Nota, SeccionFormulario, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, useRemontarAlOcultarse } from "@/components/ui";
 import { TextoDeError } from "@/componentes/aviso-de-accion";
 import { conservarLoEscrito } from "@/componentes/conservar-lo-escrito";
-import { usePersona } from "../persona";
+import { useAccionDeLaPersona } from "../persona";
 import { invitarPersonaAction, type EstadoInvitacion } from "./acciones";
 import { ROLES, etiquetaDeRol } from "./consulta";
 
@@ -21,7 +21,7 @@ export function InvitarPersona({ emailInicial = "" }: { emailInicial?: string })
 }
 
 function Formulario({ alCerrar, emailInicial }: { alCerrar: () => void; emailInicial: string }) {
-  const [estado, accion] = useActionState<EstadoInvitacion, FormData>(invitarPersonaAction.bind(null, usePersona()), {});
+  const [estado, accion] = useActionState<EstadoInvitacion, FormData>(useAccionDeLaPersona(invitarPersonaAction), {});
   const [rol, setRol] = useState("AGENTE");
   const invitada = estado.invitada;
   return (

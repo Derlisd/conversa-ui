@@ -32,7 +32,7 @@ import { TextoDeError } from "@/componentes/aviso-de-accion";
 import type { ConsultaDePersonas } from "@/lib/panel";
 import type { EstadoAccion } from "@/lib/formulario";
 import { ConfirmarSinJs } from "../confirmar-sin-js";
-import { usePersona } from "../persona";
+import { useAccionDeLaPersona, usePersona } from "../persona";
 import { useConfirmarFila } from "../useConfirmarFila";
 import { cambiarRolAction, quitarPersonaAction, restablecerContrasenaAction } from "./acciones";
 import { ROLES, TAMANIOS, etiquetaDeRol, urlDeEquipo } from "./consulta";
@@ -71,7 +71,7 @@ function Resultado({ region, resultado }: { region: (el: HTMLDivElement | null) 
 /** Cambiar el rol ANTES de hidratar: un POST real a la Server Action, con el rol de destino ya escrito en un campo oculto. */
 function CambiarRolSinJs({ fila }: { fila: FilaPersona }) {
   const destino = rolOpuesto(fila.rol);
-  const [estado, enviar] = useActionState<EstadoAccion, FormData>(cambiarRolAction.bind(null, usePersona(), fila.id), {});
+  const [estado, enviar] = useActionState<EstadoAccion, FormData>(useAccionDeLaPersona(cambiarRolAction, fila.id), {});
   return (
     <details className="text-left whitespace-normal">
       <summary className="cursor-pointer text-sm font-medium text-ink">Cambiar rol</summary>

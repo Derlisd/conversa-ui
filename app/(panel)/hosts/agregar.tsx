@@ -4,7 +4,7 @@ import { useActionState, useState } from "react";
 import { Button, Campo, Card, CardContent, CardHeader, CardTitle, Input, Nota } from "@/components/ui";
 import { TextoDeError } from "@/componentes/aviso-de-accion";
 import { conservarLoEscrito } from "@/componentes/conservar-lo-escrito";
-import { usePersona } from "../persona";
+import { useAccionDeLaPersona } from "../persona";
 import { agregarHostAction, type EstadoHost } from "./acciones";
 
 /**
@@ -19,7 +19,7 @@ import { agregarHostAction, type EstadoHost } from "./acciones";
  */
 export function AgregarHost({ hosts }: { hosts: string[] }) {
   const [host, setHost] = useState("");
-  const [estado, accion, pendiente] = useActionState<EstadoHost, FormData>(agregarHostAction.bind(null, usePersona()), {});
+  const [estado, accion, pendiente] = useActionState<EstadoHost, FormData>(useAccionDeLaPersona(agregarHostAction), {});
   const [visto, setVisto] = useState(estado);
   if (estado !== visto) {
     setVisto(estado);

@@ -11,7 +11,7 @@ import { useListado } from "@/componentes/usar-listado";
 import type { EstadoAccion } from "@/lib/formulario";
 import { hayBusqueda, type Consulta } from "@/lib/listado";
 import type { EstadoVinculo, FilaVendedor, PersonaOpcion, Vinculos } from "@/lib/ruteo-tipos";
-import { usePersona } from "../../persona";
+import { useAccionDeLaPersona, usePersona } from "../../persona";
 import { Seleccion } from "../campos";
 import { SelectorPersona } from "../selector-persona";
 import { confirmarSugeridasAction, darAccesoAction, desvincularAction, enviarAccesoAction, vincularAction, type EstadoConfirmar } from "./acciones";
@@ -29,7 +29,7 @@ export const personaInicial = (f: FilaVendedor): string => f.vinculo?.usuario_id
 
 /** Un formulario por fila: persona, respaldo y botón. Una fila con sugerencia llega con la persona sugerida preseleccionada. */
 export function FormularioVinculo({ fila, personas, totalPersonas = personas.length, accion = vincularAction }: { fila: FilaVendedor; personas: PersonaOpcion[]; totalPersonas?: number; accion?: typeof vincularAction }) {
-  const [estado, enviar] = useActionState<EstadoAccion, FormData>(accion.bind(null, usePersona(), fila.vendedor_ref), {});
+  const [estado, enviar] = useActionState<EstadoAccion, FormData>(useAccionDeLaPersona(accion, fila.vendedor_ref), {});
   const sugerido = fila.estado === "sugerido";
   const idPersona = `persona-${fila.vendedor_ref}`;
   return (

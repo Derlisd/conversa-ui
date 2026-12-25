@@ -7,7 +7,7 @@ import { formatearFecha } from "@/lib/formato";
 import type { EstadoAccion } from "@/lib/formulario";
 import type { EstadoClaveIa } from "@/lib/costos";
 import { ConfirmarSinJs } from "../confirmar-sin-js";
-import { usePersona } from "../persona";
+import { useAccionDeLaPersona, usePersona } from "../persona";
 import { borrarClaveAction, guardarClaveAction, probarClaveAction } from "./acciones";
 import { Seccion } from "./seccion";
 
@@ -46,7 +46,7 @@ function EstadoDeLaClave({ e }: { e: EstadoClaveIa }) {
 
 /** «Probar de nuevo» con su resultado. Se monta con `key` de la clave cargada: al borrarla (o cambiarla) el resultado viejo no queda. */
 function ProbarDeNuevo() {
-  const [probada, probar] = useActionState<EstadoAccion, FormData>(probarClaveAction.bind(null, usePersona()), {});
+  const [probada, probar] = useActionState<EstadoAccion, FormData>(useAccionDeLaPersona(probarClaveAction), {});
   return (
     <div className="flex min-w-0 flex-col items-start gap-2">
       <Resultado estado={probada} />
@@ -64,7 +64,7 @@ function ProbarDeNuevo() {
  */
 export function ClaveIa({ estado }: { estado: EstadoClaveIa }) {
   const persona = usePersona();
-  const [guardada, guardar] = useActionState<EstadoAccion, FormData>(guardarClaveAction.bind(null, persona), {});
+  const [guardada, guardar] = useActionState<EstadoAccion, FormData>(useAccionDeLaPersona(guardarClaveAction), {});
   return (
     <Seccion id="clave" titulo="Clave propia de IA" ayuda="Si querés pagar el consumo de IA en tu propia cuenta del proveedor (OpenRouter), cargá tu clave. Probamos que funcione antes de guardarla.">
       <div className="flex max-w-xl flex-col gap-4">

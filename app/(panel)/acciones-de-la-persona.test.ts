@@ -195,6 +195,12 @@ describe("las acciones del panel", () => {
     expect(mocks.apiFetch).not.toHaveBeenCalled();
   });
 
+  // Ligar ahí mismo cuelga la respuesta a un envío hecho antes de hidratar: ver `useAccionDeLaPersona` y `persona.test.tsx`.
+  it("ningún formulario liga la acción dentro de `useActionState`", () => {
+    const deCliente = [...delPanel, ...["componentes", "components"].flatMap((d) => archivos(join(process.cwd(), d)))];
+    expect(deCliente.filter((r) => /useActionState(<[^(]*>)?\(\s*\w+\.bind\(/.test(readFileSync(r, "utf8")))).toEqual([]);
+  });
+
   it("solo hablan con la API por `apiFetch`, que es lo que esta prueba mira", () => {
     expect(deAcciones.filter((r) => /\bfetch\(|apiStream/.test(readFileSync(r, "utf8")))).toEqual([]);
   });

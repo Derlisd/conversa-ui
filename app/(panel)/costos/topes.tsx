@@ -6,7 +6,7 @@ import { TextoDeError } from "@/componentes/aviso-de-accion";
 import { conservarLoEscrito } from "@/componentes/conservar-lo-escrito";
 import { textoTopeUsd, type EstadoTopes, type TopesCostos } from "@/lib/costos";
 import { formatearNumero } from "@/lib/formato";
-import { usePersona } from "../persona";
+import { useAccionDeLaPersona } from "../persona";
 import { guardarTopesAction } from "./acciones";
 import { Seccion } from "./seccion";
 
@@ -15,7 +15,7 @@ import { Seccion } from "./seccion";
  * respuestas extra, esa opción y su tope no se ofrecen; el tope de la clave propia solo aparece si la función está habilitada.
  */
 export function Topes({ topes, conClavePropia }: { topes: TopesCostos; conClavePropia: boolean }) {
-  const [estado, enviar] = useActionState<EstadoTopes, FormData>(guardarTopesAction.bind(null, usePersona()), {});
+  const [estado, enviar] = useActionState<EstadoTopes, FormData>(useAccionDeLaPersona(guardarTopesAction), {});
   const fallo = estado.error && estado.campo ? estado : null;
   const escrito = estado.error ? estado.valores : undefined;
   const alAgotar = escrito?.al_agotar || topes.al_agotar;

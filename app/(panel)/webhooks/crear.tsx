@@ -5,7 +5,7 @@ import { useAlOcultarse, BotonEnviar, Campo, CajaSecreto, Input, Nota, SeccionFo
 import { TextoDeError } from "@/componentes/aviso-de-accion";
 import { conservarLoEscrito } from "@/componentes/conservar-lo-escrito";
 import { GrupoCasillas } from "../casillas";
-import { usePersona } from "../persona";
+import { useAccionDeLaPersona } from "../persona";
 import { crearWebhookAction, type EstadoWebhook } from "./acciones";
 import { EVENTOS } from "./catalogo";
 
@@ -21,7 +21,7 @@ export function CrearWebhook() {
 function FormularioWebhook({ alCerrar }: { alCerrar: () => void }) {
   const [url, setUrl] = useState("");
   const [eventos, setEventos] = useState<string[]>([]);
-  const [estado, accion] = useActionState<EstadoWebhook, FormData>(crearWebhookAction.bind(null, usePersona()), {});
+  const [estado, accion] = useActionState<EstadoWebhook, FormData>(useAccionDeLaPersona(crearWebhookAction), {});
   const [visto, setVisto] = useState(estado);
   if (estado !== visto) {
     setVisto(estado);
