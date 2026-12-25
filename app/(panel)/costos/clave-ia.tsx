@@ -3,7 +3,6 @@
 import { useActionState } from "react";
 import { BotonEnviar, Campo, Input, Nota } from "@/components/ui";
 import { TextoDeError } from "@/componentes/aviso-de-accion";
-import { conservarLoEscrito } from "@/componentes/conservar-lo-escrito";
 import { formatearFecha } from "@/lib/formato";
 import type { EstadoAccion } from "@/lib/formulario";
 import type { EstadoClaveIa } from "@/lib/costos";
@@ -60,7 +59,7 @@ function ProbarDeNuevo() {
 
 /**
  * Clave propia de IA. **La clave entra y no vuelve**: el campo es `type="password"`, sin autocompletar, y se vacía después de cada
- * envío (React reinicia el formulario al terminar la acción), salvo que no se haya mandado por ser de otra empresa; la acción nunca la devuelve y la API solo informa los últimos 4
+ * envío (React reinicia el formulario al terminar la acción), también si la sesión ya es de otra empresa: es un secreto; la acción nunca la devuelve y la API solo informa los últimos 4
  * caracteres. Con el interruptor apagado la API da 404 y la página ni monta esta tarjeta.
  */
 export function ClaveIa({ estado }: { estado: EstadoClaveIa }) {
@@ -77,7 +76,7 @@ export function ClaveIa({ estado }: { estado: EstadoClaveIa }) {
           </div>
         ) : null}
 
-        <form action={guardar} {...conservarLoEscrito(guardada.recargar)} className="flex flex-col gap-3 border-t border-line/60 pt-4" autoComplete="off">
+        <form action={guardar} className="flex flex-col gap-3 border-t border-line/60 pt-4" autoComplete="off">
           <Resultado estado={guardada} />
           <Campo etiqueta={estado.usa_clave_propia ? "Reemplazar por una clave nueva" : "Tu clave"} ayuda="Pegala completa, sin espacios. Después de guardarla no se vuelve a mostrar.">
             <Input name="clave" type="password" autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} maxLength={200} required />

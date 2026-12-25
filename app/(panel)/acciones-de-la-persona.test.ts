@@ -7,9 +7,10 @@ import { dirname, join, relative } from "node:path";
 import ts from "typescript";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ apiFetch: vi.fn(), leerSesion: vi.fn(), revalidatePath: vi.fn() }));
+const mocks = vi.hoisted(() => ({ apiFetch: vi.fn(), leerSesion: vi.fn(), revalidatePath: vi.fn(), headers: new Headers() }));
 vi.mock("@/lib/api", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/api")>()), apiFetch: mocks.apiFetch }));
 vi.mock("@/lib/sesion", () => ({ leerSesion: mocks.leerSesion }));
+vi.mock("next/headers", () => ({ headers: async () => mocks.headers }));
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidatePath }));
 vi.mock("next/navigation", async (importOriginal) => ({
   ...(await importOriginal<typeof import("next/navigation")>()),
@@ -131,6 +132,7 @@ const RESPUESTA_API = { tarjetas: [], creados: [], existentes: [], confirmados: 
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.headers = new Headers({ "next-action": "x" });
   mocks.leerSesion.mockResolvedValue({ tenantId: "e", usuarioId: "u" });
   mocks.apiFetch.mockImplementation(async (ruta: string) => {
     if (ruta === "/mi-empresa/canales") return [{ id: ID, renovable: true, credenciales_requeridas: ["access_token"] }];
@@ -184,6 +186,27 @@ describe("las acciones del panel", () => {
     await accion(...args).catch(() => {});
     expect(mocks.apiFetch).not.toHaveBeenCalled();
     expect(mocks.revalidatePath).not.toHaveBeenCalled();
+  });
+
+  // Enviado antes de que la página termine de cargar no hay dónde mostrar el rechazo: React lo descarta y volvería, muda, la pantalla de la otra empresa.
+  it.each(acciones)("%s: antes de hidratar, el rechazo se dice en su propia página", async (nombre, accion) => {
+    mocks.headers = new Headers();
+    await expect(accion("otra:u", ...argsDe(nombre))).rejects.toThrow("REDIRECT /otra-empresa");
+    expect(mocks.apiFetch).not.toHaveBeenCalled();
+  });
+
+  it("solo hablan con la API por `apiFetch`, que es lo que esta prueba mira", () => {
+    expect(deAcciones.filter((r) => /\bfetch\(|apiStream/.test(readFileSync(r, "utf8")))).toEqual([]);
+  });
+
+  it("el panel no usa acciones de otra parte de la aplicación, salvo entrar y salir", () => {
+    const raiz = process.cwd();
+    const ajenas = archivos(join(raiz, "app")).filter((r) => !delPanel.includes(r) && directivas(r).archivo && !r.endsWith("app/entrar/acciones.ts"));
+    expect(ajenas.length).toBeGreaterThan(5);
+    const usadas = delPanel.flatMap((r) =>
+      ts.preProcessFile(readFileSync(r, "utf8")).importedFiles.map(({ fileName }) => (fileName.startsWith("@/") ? join(raiz, fileName.slice(2)) : join(dirname(r), fileName))),
+    );
+    expect(ajenas.filter((r) => usadas.includes(r.replace(/\.tsx?$/, "")))).toEqual([]);
   });
 
   it.each(acciones)("%s: la misma persona guarda como siempre", async (nombre, accion) => {

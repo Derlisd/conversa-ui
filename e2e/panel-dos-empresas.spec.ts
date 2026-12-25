@@ -62,3 +62,22 @@ test("guardar en una pestaña de otra empresa no escribe nada y conserva lo escr
     await contexto.close();
   }
 });
+
+test("enviado antes de que la página termine de cargar tampoco escribe, y lo dice", async ({ browser, baseURL }) => {
+  const contexto = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
+  try {
+    await contexto.addCookies([cookieDeSesion({ usuarioId, email: admin, tenantId: A.id })]);
+    const vieja = await contexto.newPage();
+    // Sin los archivos de JavaScript la página se ve pero no hidrata: el envío es un POST común.
+    await vieja.route(/\/_next\/static\/.*\.js/, (r) => r.abort());
+    await vieja.goto("/equipo", { timeout: 90_000 });
+    await vieja.getByLabel(/^Email/).fill(invitada);
+    await contexto.addCookies([cookieDeSesion({ usuarioId, email: admin, tenantId: B.id })]);
+    await vieja.getByRole("button", { name: "Invitar persona" }).click();
+    await expect(vieja).toHaveURL(/\/otra-empresa$/);
+    await expect(vieja.getByRole("heading", { name: "No guardamos nada" })).toBeVisible();
+    expect(psql(`SELECT count(*) FROM usuarios WHERE email = '${invitada}';`).trim()).toBe("0");
+  } finally {
+    await contexto.close();
+  }
+});

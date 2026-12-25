@@ -76,7 +76,6 @@ describe("un formulario conserva lo escrito", () => {
     ["las credenciales de un canal", <RenovarCredenciales key="x" canalId={ID} claves={["phone_number_id"]} />, /./, "123", "Reemplazar todas las credenciales"],
     ["una invitación", <InvitarPersona key="x" />, /^Email/, "ana@x.co", "Invitar persona"],
     ["los topes de gasto", <Topes key="x" topes={{ al_agotar: "DERIVAR", puede_extra: true, tope_extra_empresa: null, tope_extra_maximo: null, tope_clave_propia_usd: null } as never} conClavePropia={false} />, /Máximo de respuestas extra/, "50", "Guardar topes"],
-    ["la clave de IA", <ClaveIa key="x" estado={{ usa_clave_propia: false } as never} />, "Tu clave", "sk-inventada", "Probar y guardar"],
     ["la configuración del ruteo", <FormularioConfig key="x" {...ruteo} equipos={[]} guardar={accionDelServidor()} activar={vi.fn()} desactivar={vi.fn()} />, "Plazo (minutos)", "15", "Guardar"],
     ["mi atención", <FormularioAtencion key="x" persona={{ usuario_id: ID, email: "a@x.co", horario: {}, alias_publico: null, visible_para_clientes: true, ausente_hasta: null, con_chatwoot: true } as unknown as AtencionPersona} esAdmin guardar={accionDelServidor()} />, "Nombre que ve el cliente", "Anita", "Guardar"],
     ["la integración con el CRM", <FormularioIntegracionCrm key="x" datos={crm} guardar={accionDelServidor()} />, /Horas de inactividad/, "48", "Guardar cambios"],
@@ -127,6 +126,14 @@ describe("un formulario conserva lo escrito", () => {
     await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cargar ausencia" }));
     await diceQuePaso();
     expect(screen.getByRole("textbox", { name: "Motivo" })).toHaveValue("Vacaciones");
+  });
+
+  it("la clave de IA no: es un secreto, y se vacía siempre", async () => {
+    conPersona(<ClaveIa estado={{ usa_clave_propia: false } as never} />);
+    await userEvent.type(campo("Tu clave"), "sk-inventada");
+    await tocar("Probar y guardar");
+    await diceQuePaso();
+    expect(campo("Tu clave")).toHaveValue("");
   });
 
   it("si se guardó, el formulario se vacía como siempre", async () => {

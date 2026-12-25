@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({ apiFetch: vi.fn(), leerSesion: vi.fn(), revali
 
 vi.mock("@/lib/api", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/api")>()), apiFetch: mocks.apiFetch }));
 vi.mock("@/lib/sesion", () => ({ leerSesion: mocks.leerSesion }));
+vi.mock("next/headers", () => ({ headers: async () => new Headers({ "next-action": "x" }) }));
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidatePath }));
 vi.mock("next/navigation", () => ({
   redirect: (destino: string) => {
