@@ -204,6 +204,18 @@ describe("cambia el modo con la pantalla abierta", () => {
   });
 });
 
+it("si lo que mandé falló, la conversación vuelve a «sin responder» en la lista y en los contadores abiertos", async () => {
+  await abrir(`/bandeja?c=${C1}`);
+  filas = [fila(C1, "Cliente uno", { prioridad: { puntaje: 10_004, motivo: "ESPERANDO", texto: "Esperando hace 4 min" } }), filas[1]];
+  contadores = { ...contadores, mias: 7 };
+  // El mensaje falla y la API recalcula la conversación.
+  await emitir(evento("mensaje.estado", C1, { datos: { mensajeId: "m1", estado: "FALLIDO" } }));
+  await emitir(evento("conversacion.cambio", C1, { asignadoA: YO, datos: { cambio: "sin_responder" } }));
+  await pasar(1500);
+  expect(within(screen.getByRole("list", { name: "Conversaciones" })).getByText("Esperando hace 4 min")).toBeInTheDocument();
+  expect(within(screen.getAllByRole("navigation", { name: "Pestañas" })[0]).getByRole("button", { name: /Mías/ })).toHaveTextContent("7");
+});
+
 describe("la lista no se mueve sola", () => {
   const nuevoOrden = () => void (filas = [fila(C3, "Cliente tres"), fila(C2, "Cliente dos", { no_leidos: 4 }), fila(C1, "Cliente uno")]);
 
