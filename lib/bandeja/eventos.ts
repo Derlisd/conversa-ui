@@ -3,6 +3,8 @@
  * controlar la espera entre intentos y detectar conexiones muertas. Sin React ni `server-only`.
  */
 
+import { fetchDeLaPersona } from "./persona";
+
 export type EventoCliente = { tipo: string; conversacionId: string; datos?: Record<string, unknown>; asignadoA?: string | null };
 export type EstadoConexion = "conectando" | "conectado" | "reconectando" | "sin_sesion" | "sin_acceso" | "reemplazada";
 export type OpcionesEventos = {
@@ -56,7 +58,7 @@ function leerEvento(datos: string): EventoCliente | null {
 }
 
 export function conectarEventos(o: OpcionesEventos): () => void {
-  const pedir: typeof fetch = o.fetch ?? ((entrada, init) => fetch(entrada, init));
+  const pedir = o.fetch ?? fetchDeLaPersona;
   const azar = o.azar ?? Math.random;
 
   let cerrado = false;

@@ -83,6 +83,18 @@ describe("atajos", () => {
     expect(window.location.search).toBe(`?c=${C2}`);
   });
 
+  it("Enter leyendo el hilo no salta a la fila en la que se estuvo antes", async () => {
+    await abrir(null);
+    await tecla("j");
+    fireEvent.click(enFila("Cliente dos"));
+    await act(async () => undefined);
+    act(() => screen.getByRole("log").focus());
+    await tecla("Enter");
+    act(() => (document.activeElement as HTMLElement).blur());
+    await tecla("Enter");
+    expect(window.location.search).toBe(`?c=${C2}`);
+  });
+
   it("desde la abierta, j sigue por la de abajo", async () => {
     await abrir(C1);
     await tecla("j");

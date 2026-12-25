@@ -28,6 +28,16 @@ describe("GET /bandeja/api/eventos", () => {
     expect(fetchFalso).not.toHaveBeenCalled();
   });
 
+  it("con la sesión de otra persona no abre el flujo, y lo distingue de una vencida", async () => {
+    const abrir = (persona: string) => GET(new Request("http://localhost/bandeja/api/eventos", { headers: { "X-Bandeja-Persona": persona } }));
+    const r = await abrir("otra");
+    expect([r.status, r.headers.get("x-bandeja-otra-persona")]).toEqual([401, "1"]);
+    expect(fetchFalso).not.toHaveBeenCalled();
+    expect((await abrir("u")).status).toBe(200);
+    sesion.viva = false;
+    expect((await abrir("otra")).headers.get("x-bandeja-otra-persona")).toBeNull();
+  });
+
   it("devuelve el cuerpo de la API sin esperar a que termine", async () => {
     const cuerpo = new ReadableStream<Uint8Array>({ start: (c) => c.enqueue(new TextEncoder().encode("event: listo\ndata: {}\n\n")) });
     fetchFalso.mockResolvedValue(new Response(cuerpo));

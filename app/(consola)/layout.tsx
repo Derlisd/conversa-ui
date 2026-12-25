@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { Cargando } from "@/componentes/cargando";
+import { AnunciarPersona } from "@/app/entrar/salir";
 import { leerSesion } from "@/lib/sesion";
 import { MarcoApp } from "@/components/shell/marco-app";
 import { Riel, RielVacio } from "./riel";
@@ -15,8 +16,14 @@ import { Riel, RielVacio } from "./riel";
  * el riel y el marco quedan en la parte estática.
  */
 async function ExigirSesion({ children }: { children: React.ReactNode }) {
-  if (!(await leerSesion())) redirect("/entrar");
-  return children;
+  const sesion = await leerSesion();
+  if (!sesion) redirect("/entrar");
+  return (
+    <>
+      <AnunciarPersona yo={sesion.usuarioId} />
+      {children}
+    </>
+  );
 }
 
 export default function LayoutConsola({ children }: { children: React.ReactNode }) {

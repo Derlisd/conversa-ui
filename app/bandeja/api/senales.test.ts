@@ -71,6 +71,15 @@ describe("POST /bandeja/api/conversaciones/:id/:senal", () => {
   });
 });
 
+it("con la sesión de otra persona no se publica ni se lee ninguna señal", async () => {
+  const headers = { "X-Bandeja": "1", "X-Bandeja-Persona": "otra" };
+  for (const r of [await enviar("viendo", {}, ID, headers), await GET(new Request(`http://localhost/bandeja/api/senales?conversaciones=${ID}`, { headers }))]) {
+    expect([r.status, r.headers.get("x-bandeja-otra-persona")]).toEqual([401, "1"]);
+  }
+  expect(fetchFalso).not.toHaveBeenCalled();
+  expect((await enviar("viendo", {}, ID, { ...headers, "X-Bandeja-Persona": "u" })).status).toBe(204);
+});
+
 describe("GET /bandeja/api/senales", () => {
   it("reenvía los ids y devuelve el JSON de la API", async () => {
     const respuesta = { [ID]: { viendo: ["u"], escribiendo: [] } };

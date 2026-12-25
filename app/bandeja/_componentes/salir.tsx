@@ -4,7 +4,8 @@ import { LogOut } from "lucide-react";
 import { useState, useTransition } from "react";
 import { salir } from "@/app/entrar/acciones";
 import { Button, DialogoConfirmar } from "@/components/ui";
-import { hayAlgoSinEnviar, vaciarEntradas } from "@/lib/bandeja/redactor";
+import { salirDeTodas } from "@/lib/bandeja/persona";
+import { hayAlgoSinEnviar } from "@/lib/bandeja/redactor";
 
 /** Los borradores viven en la memoria de esta pestaña: salir los borra, y antes se avisa. */
 export function BotonSalir({ className }: { className?: string }) {
@@ -13,7 +14,7 @@ export function BotonSalir({ className }: { className?: string }) {
   return (
     <>
       <form
-        action={salir}
+        action={() => salirDeTodas(salir)}
         onSubmit={(e) => {
           if (!hayAlgoSinEnviar()) return;
           e.preventDefault();
@@ -32,16 +33,7 @@ export function BotonSalir({ className }: { className?: string }) {
         textoConfirmar="Salir igual"
         destructivo
         enviando={saliendo}
-        onConfirmar={() =>
-          iniciar(async () => {
-            try {
-              await salir();
-            } finally {
-              // Al salir la acción redirige, y eso acá llega como un rechazo.
-              vaciarEntradas();
-            }
-          })
-        }
+        onConfirmar={() => iniciar(() => salirDeTodas(salir))}
         onCerrar={() => setPreguntar(false)}
       />
     </>

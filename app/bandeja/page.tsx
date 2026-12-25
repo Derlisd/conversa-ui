@@ -1,7 +1,7 @@
 import { LogOut, MessagesSquare } from "lucide-react";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
-import { salir } from "@/app/entrar/acciones";
+import { FormularioSalir } from "@/app/entrar/salir";
 import { Button, PantallaMensaje } from "@/components/ui";
 import { apiFetch, ErrorApi } from "@/lib/api";
 import { leerSesion } from "@/lib/sesion";
@@ -53,12 +53,12 @@ export default async function Bandeja() {
           titulo="La bandeja todavía no está habilitada"
           descripcion="Pedile a quien administra tu empresa que la habilite. Cuando lo haga, recargá esta página."
         >
-          <form action={salir}>
+          <FormularioSalir>
             <Button type="submit" variant="outline">
               <LogOut aria-hidden />
               Salir
             </Button>
-          </form>
+          </FormularioSalir>
         </PantallaMensaje>
       </main>
     );

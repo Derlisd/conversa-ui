@@ -13,6 +13,10 @@ export type Recargas<P> = {
   fallo(parte: P, error: unknown): void;
   /** Viene fallando y todavía no toca insistir: hay que pedirla acá, no por afuera. */
   enEspera(parte: P): boolean;
+  /** Se trajo bien por afuera: lo de esa ruta ya no espera. */
+  anduvo(ruta: unknown): void;
+  /** Lo de esa ruta no hace más falta. */
+  olvidar(ruta: unknown): void;
   /** Volvió la conexión: lo que esperaba por las dudas puede salir ya (lo que pidió esperar la API, no). */
   reanudar(): void;
   parar(): void;
@@ -102,6 +106,14 @@ export function agruparRecargas<P>(hacer: (partes: ReadonlySet<P>) => Promise<Fa
       programar();
     },
     enEspera: (parte) => noAntesDe(parte) > Date.now(),
+    anduvo(r) {
+      if (esperas.delete(r)) programar();
+    },
+    olvidar(r) {
+      esperas.delete(r);
+      for (const p of pendientes.keys()) if (ruta(p) === r) pendientes.delete(p);
+      programar();
+    },
     reanudar() {
       for (const e of esperas.values()) e.noAntesDe = e.pedidaPorLaApi;
       programar();

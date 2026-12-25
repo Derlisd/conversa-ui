@@ -63,6 +63,8 @@ export function MarcoBandeja({ cabecera, aviso, navegacion, lista, hilo, panel, 
         </Button>
         <div className="flex min-w-0 flex-1 items-center gap-3">{cabecera}</div>
       </header>
+      {/* En el teléfono, con una conversación abierta, la cabecera (y su título) no están. */}
+      {abierta && <h1 className="sr-only @3xl:hidden">Bandeja</h1>}
       {aviso}
       <div className="flex min-h-0 flex-1">
         <div data-columna className="hidden w-52 shrink-0 overflow-y-auto border-r border-line bg-surface @5xl:block">

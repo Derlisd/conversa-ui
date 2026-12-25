@@ -1,5 +1,6 @@
 import { apiFetch, ErrorApi } from "@/lib/api";
 import { ARCHIVO_DEMASIADO_GRANDE, CAMPOS_DE_ERROR } from "@/lib/bandeja/errores";
+import { rechazarSiEsDeOtra } from "@/lib/bandeja/persona-servidor";
 import { leerSesion } from "@/lib/sesion";
 
 /**
@@ -71,10 +72,8 @@ async function leerConTope(req: Request): Promise<Buffer<ArrayBuffer> | null> {
 }
 
 async function manejar(req: Request): Promise<Response> {
-  const sesion = await leerSesion();
-  // La pantalla puede ser de quien estaba antes: con la sesión de otra persona no se lee ni se manda nada.
-  const persona = req.headers.get("x-bandeja-persona");
-  if (!sesion || (persona && persona !== sesion.usuarioId)) return vacia(401);
+  const rechazo = await rechazarSiEsDeOtra(req);
+  if (rechazo) return rechazo;
 
   // Se compara el `pathname` ya normalizado y sin decodificar: con `%` o segmentos de más no calza con nada.
   const { pathname, search } = new URL(req.url);

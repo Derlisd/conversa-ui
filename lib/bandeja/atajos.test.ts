@@ -46,6 +46,11 @@ describe("atajoDe", () => {
     expect(tecla("K", { [modificador]: true }, html)).toBe("paleta");
   });
 
+  it("Ctrl+K también con un teclado de otro alfabeto, sin confundir una letra corrida de lugar", () => {
+    expect(tecla("л", { ctrlKey: true, code: "KeyK" })).toBe("paleta");
+    expect(tecla("t", { ctrlKey: true, code: "KeyK" })).toBeNull();
+  });
+
   it.each([
     "<input data-foco>",
     "<textarea data-foco></textarea>",

@@ -9,7 +9,7 @@ import { recuperarEnvios } from "@/lib/bandeja/envio";
 import { useContadores, useListaBandeja } from "@/lib/bandeja/lista";
 import { crearNombres } from "@/lib/bandeja/nombres";
 import { usePanel } from "@/lib/bandeja/panel";
-import { usarPersona } from "@/lib/bandeja/persona";
+import { compartirPersona, usarPersona, usePantallaDejada } from "@/lib/bandeja/persona";
 import { ContextoPresencia, crearPresencia } from "@/lib/bandeja/presencia";
 import { useAvisoAlSalir } from "@/lib/bandeja/redactor";
 import { useTiempoReal } from "@/lib/bandeja/tiempo-real";
@@ -97,13 +97,18 @@ function elegirVista(vista: Vista | null) {
 const seVe = (e: HTMLElement) => e.checkVisibility?.() ?? true;
 
 /** Lleva el foco por las filas a la vista. Sin foco en ninguna sigue desde la abierta o, si no, desde la última en la que se estuvo. */
-function useFocoEnLista() {
+function useFocoEnLista(abierta: string | null) {
   const ultima = useRef<string | null>(null);
+  useEffect(() => {
+    if (abierta) ultima.current = abierta;
+  }, [abierta]);
   return (paso: -1 | 0 | 1): HTMLElement | undefined => {
     const filas = [...document.querySelectorAll<HTMLElement>("[data-fila]")].filter(seVe);
     const enfocada = filas.findIndex((f) => f === document.activeElement);
-    const abierta = paso ? filas.findIndex((f) => f.hasAttribute("aria-current")) : -1;
-    const desde = [enfocada, abierta, filas.findIndex((f) => f.dataset.fila === ultima.current)].find((i) => i >= 0);
+    // Enter es para la lista: leyendo el hilo no abre otra.
+    if (!paso && enfocada < 0 && document.activeElement !== document.body) return undefined;
+    const actual = paso ? filas.findIndex((f) => f.hasAttribute("aria-current")) : -1;
+    const desde = [enfocada, actual, filas.findIndex((f) => f.dataset.fila === ultima.current)].find((i) => i >= 0);
     const destino = desde === undefined ? (paso ? filas[0] : undefined) : filas[Math.min(Math.max(desde + paso, 0), filas.length - 1)];
     if (!destino) return undefined;
     ultima.current = destino.dataset.fila!;
@@ -113,7 +118,14 @@ function useFocoEnLista() {
 }
 
 export function AplicacionBandeja({ contexto }: { contexto: Contexto }) {
-  useState(() => usarPersona(contexto.yo));
+  const { yo } = contexto;
+  useState(() => usarPersona(yo));
+  const dejada = usePantallaDejada();
+  useEffect(() => compartirPersona(yo), [yo]);
+  return dejada ? null : <Aplicacion contexto={contexto} />;
+}
+
+function Aplicacion({ contexto }: { contexto: Contexto }) {
   const parametros = useSearchParams();
   const url = leerUrl(new URLSearchParams(parametros.toString()));
   const router = useRouter();
@@ -210,6 +222,7 @@ export function AplicacionBandeja({ contexto }: { contexto: Contexto }) {
   const vivo = useTiempoReal({
     ...contexto,
     abierta: url.conversacion,
+    detalle,
     lista,
     noLeidas: contadores?.no_leidas_mias ?? 0,
     recargarContadores,
@@ -235,7 +248,7 @@ export function AplicacionBandeja({ contexto }: { contexto: Contexto }) {
 
   const [paleta, setPaleta] = useState(false);
   const [ayuda, setAyuda] = useState(false);
-  const moverFoco = useFocoEnLista();
+  const moverFoco = useFocoEnLista(url.conversacion);
   const deLaAbierta = detalle?.id === url.conversacion ? detalle : null;
   function alAtajo(atajo: Atajo) {
     const { puede_responder = false, puede_escribir = false } = deLaAbierta?.permisos ?? {};

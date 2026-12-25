@@ -105,7 +105,7 @@ export const usePreferencias = (): Preferencias => useSyncExternalStore(suscribi
 /** Solo desde el botón: el navegador pide permiso una única vez. */
 export async function activarAvisos(): Promise<void> {
   prepararSonido();
-  cambiarPreferencia({ ...APAGADOS, activos: true });
+  cambiarPreferencia({ activos: true });
   if (typeof Notification === "undefined" || Notification.permission !== "default") return;
   await Notification.requestPermission();
   oyentes.forEach((f) => f());

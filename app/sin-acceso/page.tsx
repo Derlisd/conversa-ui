@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { salir } from "../entrar/acciones";
+import { FormularioSalir } from "../entrar/salir";
 import { Inbox, LogOut, ShieldOff } from "lucide-react";
 import { Button, PantallaMensaje } from "@/components/ui";
 import { RUTA_DE_LA_BANDEJA } from "@/lib/panel";
@@ -29,12 +29,12 @@ export default function SinAcceso() {
               Abrir la bandeja
             </Link>
           </Button>
-          <form action={salir}>
+          <FormularioSalir>
             <Button type="submit" variant="outline">
               <LogOut aria-hidden />
               Salir
             </Button>
-          </form>
+          </FormularioSalir>
         </div>
       </PantallaMensaje>
     </main>

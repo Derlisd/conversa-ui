@@ -1,5 +1,5 @@
 import { apiStream } from "@/lib/api";
-import { leerSesion } from "@/lib/sesion";
+import { rechazarSiEsDeOtra } from "@/lib/bandeja/persona-servidor";
 
 /** `<época>.<seq>.<firma del alcance>`: lo único que se deja pasar a la API. */
 const CURSOR = /^[a-z0-9]{8}\.\d{1,15}\.[0-9a-f]{8}$/;
@@ -9,7 +9,8 @@ const vacia = (status: number, headers?: HeadersInit) => new Response(null, { st
 
 /** `GET /bandeja/api/eventos?desde=` → `GET /bandeja/eventos`: retransmite el flujo SSE de la API sin acumularlo. */
 export async function GET(req: Request) {
-  if (!(await leerSesion())) return vacia(401);
+  const rechazo = await rechazarSiEsDeOtra(req);
+  if (rechazo) return rechazo;
   const desde = new URL(req.url).searchParams.get("desde");
   try {
     const r = await apiStream(`/bandeja/eventos${consulta(desde)}`, { signal: req.signal });

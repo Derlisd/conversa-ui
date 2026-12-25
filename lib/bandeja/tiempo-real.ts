@@ -9,13 +9,16 @@ import type { Presencia } from "./presencia";
 import { accionesPropias, compartirPropias } from "./propias";
 import { agruparRecargas, type Fallas, type Recargas } from "./recargas";
 import { TAMANIO } from "./url";
+import type { DetalleConversacion } from "./tipos";
 import { useEventosBandeja } from "./useEventosBandeja";
 
 type Lista = ReturnType<typeof useListaBandeja>;
-/** `mensaje <conversación> <id>`: uno solo, que puede no estar en la última página. */
-type Parte = "lista" | "contadores" | "hilo" | "presencia" | `mensaje ${string} ${string}`;
+/** El hilo de cada conversación espera por su lado. `mensaje <conversación> <id>`: uno solo, que puede no estar en la última página. */
+type Parte = "lista" | "contadores" | "presencia" | `hilo ${string}` | `mensaje ${string} ${string}`;
 /** Lo que el tiempo real le pide a la conversación abierta. */
 export type ConversacionViva = { /** Termina con el error, si falló. */ ponerAlDia(mensajeId?: string): Promise<unknown>; ocultar(): void };
+
+const rutaDe = (p: Parte) => (p.startsWith("mensaje ") ? `hilo ${p.split(" ")[1]}` : p);
 
 const TIEMPOS = { quieto: 500, maximo: 1500 };
 /** La API admite 120 lecturas por minuto y por ruta: con muchas filas cargadas, cada recarga son varias. */
@@ -26,6 +29,8 @@ type Opciones = {
   soloLectura: boolean;
   /** La conversación abierta. */
   abierta: string | null;
+  /** Lo último que cargó de ella. */
+  detalle: DetalleConversacion | null;
   lista: Lista;
   noLeidas: number;
   recargarContadores(): Promise<unknown>;
@@ -77,7 +82,6 @@ export function useTiempoReal(o: Opciones): TiempoReal {
         const traer = (parte: Parte): Promise<unknown> | undefined => {
           if (parte === "lista") return l.ponerAlDia(() => encima.current || actual.current.lista.estado.seleccion.size > 0);
           if (parte === "contadores") return recargarContadores();
-          if (parte === "hilo") return conversacion.current?.ponerAlDia();
           if (parte === "presencia") return void presencia.reiniciar();
           const [, conv, mensaje] = parte.split(" ");
           return conv === abierta ? conversacion.current?.ponerAlDia(mensaje) : undefined;
@@ -85,7 +89,7 @@ export function useTiempoReal(o: Opciones): TiempoReal {
         const fallas: Fallas<Parte> = await Promise.all([...partes].map(async (p) => [p, await traer(p)] as const));
         return fallas.filter(([, error]) => error);
       },
-      { ...TIEMPOS, pausa: () => Math.ceil(actual.current.lista.estado.items.length / TAMANIO) * PAUSA_POR_PAGINA_MS, ruta: (p) => (p.startsWith("mensaje ") ? "hilo" : p) },
+      { ...TIEMPOS, pausa: () => Math.ceil(actual.current.lista.estado.items.length / TAMANIO) * PAUSA_POR_PAGINA_MS, ruta: rutaDe },
     );
     const avisador = crearAvisador({ abrir: (id) => actual.current.onAbrir(id), abierta: () => actual.current.abierta });
     motor.current = { recargas, avisador };
@@ -98,6 +102,15 @@ export function useTiempoReal(o: Opciones): TiempoReal {
       actual.current.presencia.parar();
     };
   }, []);
+
+  // Cargó bien, la haya pedido quien la haya pedido: lo que falló antes no demora más. Y la que se cerró no espera nada.
+  const { abierta, detalle } = o;
+  useEffect(() => {
+    if (detalle) motor.current?.recargas.anduvo(`hilo ${detalle.id}`);
+  }, [detalle]);
+  useEffect(() => {
+    if (abierta) return () => motor.current?.recargas.olvidar(`hilo ${abierta}`);
+  }, [abierta]);
 
   /** Si cada conversación es mía, según su último evento. */
   const sabidas = useRef(new Map<string, boolean>());
@@ -126,7 +139,7 @@ export function useTiempoReal(o: Opciones): TiempoReal {
       if (recargas.enEspera(parte)) return recargas.pedir(parte);
       void conversacion.current?.ponerAlDia(mensajeId).then((error) => error && recargas.fallo(parte, error));
     };
-    if (plan.refrescarHilo) leer("hilo");
+    if (plan.refrescarHilo) leer(`hilo ${e.conversacionId}`);
     if (plan.releerMensaje) leer(`mensaje ${e.conversacionId} ${plan.releerMensaje}`, plan.releerMensaje);
     if (plan.refrescarLista) recargas.pedir("lista");
     if (plan.refrescarContadores) recargas.pedir("contadores");
@@ -136,7 +149,9 @@ export function useTiempoReal(o: Opciones): TiempoReal {
     // Pudieron perderse eventos: vale lo que traiga la lista.
     sabidas.current.clear();
     motor.current?.recargas.reanudar();
-    motor.current?.recargas.pedir("lista", "contadores", "hilo", "presencia");
+    motor.current?.recargas.pedir("lista", "contadores", "presencia");
+    const { abierta } = actual.current;
+    if (abierta) motor.current?.recargas.pedir(`hilo ${abierta}`);
   }, []);
   const { estado, reconectar } = useEventosBandeja({ onEvento, onRecargar });
 

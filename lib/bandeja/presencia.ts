@@ -2,6 +2,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import type { EventoCliente } from "./eventos";
 import type { Nombres } from "./nombres";
+import { fetchDeLaPersona } from "./persona";
 import { useEntrada } from "./redactor";
 
 export type Senal = "viendo" | "escribiendo";
@@ -10,7 +11,7 @@ export type SenalesDeConversacion = Record<Senal, string[]>;
 /** «Estoy viendo» / «estoy escribiendo». Si se pierde no pasa nada: vence sola y se vuelve a mandar. */
 export async function avisarSenal(conversacionId: string, senal: Senal, activo?: boolean): Promise<void> {
   const headers = { "Content-Type": "application/json", "X-Bandeja": "1" };
-  await fetch(`/bandeja/api/conversaciones/${conversacionId}/${senal}`, { method: "POST", headers, body: JSON.stringify({ activo }), keepalive: true }).catch(() => undefined);
+  await fetchDeLaPersona(`/bandeja/api/conversaciones/${conversacionId}/${senal}`, { method: "POST", headers, body: JSON.stringify({ activo }), keepalive: true }).catch(() => undefined);
 }
 
 /** Lo que vive cada señal en la API, para las que llegan por lectura (sin `ttlSegundos`). */
@@ -56,7 +57,7 @@ export function crearPresencia(yo: string): Presencia {
   async function preguntar(ids: string[]) {
     const pedida = ++orden;
     try {
-      const r = await fetch(`/bandeja/api/senales?conversaciones=${ids.join(",")}`, { cache: "no-store" });
+      const r = await fetchDeLaPersona(`/bandeja/api/senales?conversaciones=${ids.join(",")}`, { cache: "no-store" });
       if (!r.ok) throw new Error(String(r.status));
       const leidas = (await r.json()) as Record<string, SenalesDeConversacion>;
       for (const [id, porSenal] of Object.entries(leidas)) {

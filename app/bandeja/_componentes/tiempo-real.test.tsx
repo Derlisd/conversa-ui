@@ -7,7 +7,8 @@ import type { FilaBandeja } from "@/lib/bandeja/tipos";
 import { AplicacionBandeja, type Contexto } from "./aplicacion";
 import { C1, C2, C3, fila, U1 } from "./pruebas-comunes";
 
-const mocks = vi.hoisted(() => ({ refresh: vi.fn() }));
+const mocks = vi.hoisted(() => ({ refresh: vi.fn(), irA: vi.fn() }));
+vi.mock("@/lib/bandeja/navegar", () => ({ irA: mocks.irA }));
 vi.mock("@/app/entrar/acciones", () => ({ salir: vi.fn() }));
 vi.mock("next/navigation", async () => {
   const falsa = await (await import("./pruebas-comunes")).navegacionFalsa();
@@ -23,6 +24,10 @@ type Pedido = { metodo: string; ruta: string; cuerpo?: unknown };
 let pedidos: Pedido[];
 let flujos: { emitir(t: string): void; cortar(): void; signal: AbortSignal; url: string }[];
 let estadoFlujo: number;
+/** La sesión del navegador ya es de otra persona. */
+let otraSesion: boolean;
+/** De quién dijo ser la pantalla en cada pedido. */
+let personas: (string | null)[];
 let filas: FilaBandeja[];
 let contadores: Record<string, number>;
 let mensajes: Record<string, unknown>[];
@@ -39,6 +44,8 @@ const json = (c: unknown, status = 200) => Response.json(c, { status });
 async function fetchFalso(entrada: string, init: RequestInit = {}): Promise<Response> {
   const url = new URL(entrada, "http://localhost");
   const metodo = init.method ?? "GET";
+  personas.push(new Headers(init.headers).get("x-bandeja-persona"));
+  if (otraSesion) return new Response(null, { status: 401, headers: { "X-Bandeja-Otra-Persona": "1" } });
   if (url.pathname === "/bandeja/api/eventos") {
     if (estadoFlujo !== 200) return new Response(null, { status: estadoFlujo });
     let control!: ReadableStreamDefaultController<Uint8Array>;
@@ -94,6 +101,9 @@ beforeEach(() => {
   localStorage.clear();
   vaciarEntradas();
   mocks.refresh.mockReset();
+  mocks.irA.mockReset();
+  otraSesion = false;
+  personas = [];
   pedidos = [];
   flujos = [];
   estadoFlujo = 200;
@@ -320,6 +330,74 @@ describe("la conexión", () => {
   });
 });
 
+describe("la persona de esta pantalla", () => {
+  const escribir = () => fireEvent.change(screen.getByRole("textbox", { name: "Mensaje para el cliente" }), { target: { value: "Ya te lo preparo" } });
+  const limpia = () => {
+    expect(document.body).not.toHaveTextContent("Cliente uno");
+    expect(document.body).not.toHaveTextContent("Hola");
+    expect(leerEntrada(`${YO}:${C1}`).borrador.texto).toBe("");
+  };
+  /** Los mensajes entre pestañas llegan por fuera de los relojes falsos. */
+  const desdeOtra = async (aviso: object) => {
+    const otra = new BroadcastChannel("bandeja-persona");
+    otra.postMessage(aviso);
+    vi.useRealTimers();
+    await act(() => new Promise((r) => setTimeout(r, 50)));
+    vi.useFakeTimers();
+    otra.close();
+  };
+
+  it.each([
+    ["se cierra la sesión", { salio: true }, "/entrar"],
+    ["entra otra persona", { entro: "otra" }, "/bandeja"],
+  ])("si en otra pestaña %s, se limpia y vuelve a empezar", async (_, aviso, destino) => {
+    await abrir(`/bandeja?c=${C1}`);
+    escribir();
+    await desdeOtra(aviso);
+    limpia();
+    expect(mocks.irA).toHaveBeenCalledExactlyOnceWith(destino);
+  });
+
+  it("si en otra pestaña vuelve a entrar la misma, no se pierde nada", async () => {
+    await abrir(`/bandeja?c=${C1}`);
+    escribir();
+    await desdeOtra({ entro: YO });
+    expect(screen.getByDisplayValue("Ya te lo preparo")).toBeInTheDocument();
+    expect(mocks.irA).not.toHaveBeenCalled();
+  });
+
+  it("datos, señales y eventos dicen de quién es la pantalla", async () => {
+    await abrir(`/bandeja?c=${C1}`);
+    escribir();
+    await pasar(100);
+    expect(new Set(personas)).toEqual(new Set([YO]));
+  });
+
+  it.each([
+    ["las señales", () => pasar(21_000)],
+    ["los eventos", () => (act(() => flujos[0].cortar()), pasar(2_000))],
+    ["los datos", () => (act(() => void fireEvent.click(screen.getByRole("switch", { name: "Disponible" }))), pasar(0))],
+  ])("si nadie avisó, se entera por %s", async (_, provocar) => {
+    await abrir(`/bandeja?c=${C1}`);
+    escribir();
+    otraSesion = true;
+    await provocar();
+    limpia();
+    expect(mocks.irA).toHaveBeenCalledExactlyOnceWith("/bandeja");
+  });
+
+  it("con la sesión vencida de la misma persona, el texto se conserva", async () => {
+    await abrir(`/bandeja?c=${C1}`);
+    escribir();
+    estadoFlujo = 401;
+    act(() => flujos[0].cortar());
+    await pasar(2_000);
+    expect(screen.getByText("Tu sesión venció")).toBeInTheDocument();
+    expect(screen.getByDisplayValue("Ya te lo preparo")).toBeInTheDocument();
+    expect(mocks.irA).not.toHaveBeenCalled();
+  });
+});
+
 describe("presencia", () => {
   const senal = (tipo: string, usuarioId: string, ttlSegundos: number) => evento(`presencia.${tipo}`, C1, { datos: { usuarioId, activo: true, ttlSegundos } });
 
@@ -503,6 +581,42 @@ describe("una recarga en vivo que falla se recupera sola, sin otro evento", () =
     fallas.clear();
     await pasar(8000);
     expect(screen.getByText("¿Siguen ahí?")).toBeInTheDocument();
+  });
+
+  it("lo que falla en una conversación no demora a otra", async () => {
+    await abrir(`/bandeja?c=${C1}`);
+    fallas.set(`conversaciones/${C1}/hilo`, error(429, { "Retry-After": "120" }));
+    await novedad();
+    await pasar(1000);
+    fireEvent.click(screen.getAllByRole("button", { name: /Cliente dos/ }).find((b) => b.dataset.fila)!);
+    await pasar(1000);
+    const antes = cuantos(`conversaciones/${C2}/hilo`);
+    await emitir(evento("mensaje.nuevo", C2, { datos: { mensajeId: "m3", direccion: "ENTRANTE" } }));
+    await pasar(500);
+    expect(cuantos(`conversaciones/${C2}/hilo`)).toBe(antes + 1);
+    // Al volver se carga de nuevo, y lo que esperaba la que se cerró no sigue contando.
+    fallas.clear();
+    fireEvent.click(screen.getAllByRole("button", { name: /Cliente uno/ }).find((b) => b.dataset.fila)!);
+    await pasar(1000);
+    const previas = cuantos(`conversaciones/${C1}/hilo`);
+    await emitir(evento("mensaje.nuevo", C1, { datos: { mensajeId: "m4", direccion: "ENTRANTE" } }));
+    await pasar(500);
+    expect(cuantos(`conversaciones/${C1}/hilo`)).toBe(previas + 1);
+  });
+
+  it("si la persona la carga bien a mano, deja de esperar", async () => {
+    await abrir(`/bandeja?c=${C1}`);
+    fallas.set(`conversaciones/${C1}/hilo`, error(429, { "Retry-After": "120" }));
+    await novedad();
+    await pasar(1000);
+    fallas.clear();
+    fireEvent.click(within(document.querySelector<HTMLElement>("[data-conversacion]")!).getByRole("button", { name: "Actualizar" }));
+    await pasar(0);
+    await pasar(3000);
+    const antes = cuantos(`conversaciones/${C1}/hilo`);
+    await emitir(evento("mensaje.nuevo", C1, { datos: { mensajeId: "m4", direccion: "ENTRANTE" } }));
+    await pasar(500);
+    expect(cuantos(`conversaciones/${C1}/hilo`)).toBe(antes + 1);
   });
 
   it("también el estado de un mensaje", async () => {

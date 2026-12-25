@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, expect, it, vi } from "vitest";
-import { cambiarPreferencia, leerPreferencias } from "./avisos";
+import { activarAvisos, cambiarPreferencia, leerPreferencias } from "./avisos";
 import { pedir } from "./cliente";
 import { usarPersona } from "./persona";
 import { accionesPropias, anotarPropias } from "./propias";
@@ -39,4 +39,11 @@ it("cada pedido dice de quién es la pantalla", async () => {
   await pedir("contadores");
   expect(new Headers(f.mock.calls[0][1].headers).get("x-bandeja-persona")).toBe("ana");
   vi.unstubAllGlobals();
+});
+
+it("volver a activar los avisos no prende lo que la persona había apagado", async () => {
+  cambiarPreferencia({ activos: true, sonido: false, mensajes: false });
+  cambiarPreferencia({ activos: false });
+  await activarAvisos();
+  expect(leerPreferencias()).toEqual({ activos: true, sonido: false, asignaciones: true, mensajes: false });
 });

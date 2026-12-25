@@ -29,7 +29,9 @@ export function atajoDe(e: KeyboardEvent): Atajo | null {
   if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return null;
   const tecla = e.key.toLowerCase();
   // Con un modificador no se escribe nada: vale en cualquier lado, también en un campo o sobre un diálogo.
-  if (tecla === "k" && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey) return "paleta";
+  // En un teclado de otro alfabeto la tecla K no da una «k»: vale por su lugar.
+  const esK = tecla === "k" || (e.code === "KeyK" && !/^[a-z]$/.test(tecla));
+  if (esK && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey) return "paleta";
   if (e.ctrlKey || e.metaKey || e.altKey) return null;
 
   const atajo = POR_TECLA.get(tecla) ?? null;

@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { Cargando } from "@/componentes/cargando";
-import { salir } from "@/app/entrar/acciones";
+import { AnunciarPersona, FormularioSalir } from "@/app/entrar/salir";
 import { leerSesion } from "@/lib/sesion";
 import { hayRecordatorios } from "@/lib/seguimiento-servidor";
 import { MarcoApp } from "@/components/shell/marco-app";
@@ -18,8 +18,14 @@ import { RielDelPanel, RielDelPanelVacio } from "./riel";
  * `leerMiEmpresa` lleva a `/sin-acceso`. El JWT no lleva el rol a propósito (ruling P2-G).
  */
 async function ExigirSesion({ children }: { children: React.ReactNode }) {
-  if (!(await leerSesion())) redirect("/entrar");
-  return children;
+  const sesion = await leerSesion();
+  if (!sesion) redirect("/entrar");
+  return (
+    <>
+      <AnunciarPersona yo={sesion.usuarioId} />
+      {children}
+    </>
+  );
 }
 
 /** Lo que dice la pestaña y quien comparte el enlace: el panel de la empresa, no la consola del operador del layout raíz (cada pantalla pone su `title`). */
@@ -45,12 +51,12 @@ export default function LayoutPanel({ children }: { children: React.ReactNode })
         </Suspense>
       }
       acciones={
-        <form action={salir}>
+        <FormularioSalir>
           <Button type="submit" variant="outline" size="sm">
             <LogOut aria-hidden />
             Salir
           </Button>
-        </form>
+        </FormularioSalir>
       }
     >
       <Suspense fallback={<Cargando sinJs="Este panel necesita JavaScript para mostrar tus datos. Activalo en el navegador y recargá la página." />}>

@@ -1,6 +1,6 @@
 /** El único camino del navegador a los datos de la bandeja: el reenvío de `app/bandeja/api/datos`. */
 import { CAMPOS_DE_ERROR, ErrorBandeja, type ExtraDeError } from "./errores";
-import { personaActual } from "./persona";
+import { fetchDeLaPersona } from "./persona";
 import { anotarPropias } from "./propias";
 import { sincronizarReloj } from "./reloj";
 
@@ -34,9 +34,6 @@ export async function pedir<T>(ruta: string, o: OpcionesPedido = {}): Promise<T>
   const { metodo = "GET", cuerpo, consulta, signal } = o;
   if (metodo !== "GET") anotarPropias(ruta, cuerpo);
   const headers = new Headers();
-  // Si en otra pestaña entró otra persona, el reenvío no deja usar su sesión desde esta pantalla.
-  const persona = personaActual();
-  if (persona) headers.set("X-Bandeja-Persona", persona);
   // La marca que exige el reenvío: otro sitio no puede ponerla sin un permiso CORS que no existe.
   if (metodo !== "GET") headers.set("X-Bandeja", "1");
   let body: BodyInit | undefined;
@@ -48,7 +45,7 @@ export async function pedir<T>(ruta: string, o: OpcionesPedido = {}): Promise<T>
   const query = consulta?.toString();
   const pedido = Date.now();
   try {
-    const r = await fetch(`/bandeja/api/datos/${ruta}${query ? `?${query}` : ""}`, { method: metodo, headers, body, signal, cache: "no-store" });
+    const r = await fetchDeLaPersona(`/bandeja/api/datos/${ruta}${query ? `?${query}` : ""}`, { method: metodo, headers, body, signal, cache: "no-store" });
     sincronizarReloj(r.headers.get("date"), pedido, Date.now());
     // Una redirección o un 200 que no es JSON es la pantalla de entrar: la sesión venció.
     if (r.redirected) throw new ErrorBandeja(401, null, "");
