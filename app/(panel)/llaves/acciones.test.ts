@@ -12,6 +12,9 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { ErrorApi } from "@/lib/api";
+/** Para quién se dibujó la pantalla: la persona de la sesión. */
+const YO = "e:u";
+
 const form = (campos: [string, string][]) => {
   const f = new FormData();
   for (const [k, v] of campos) f.append(k, v);
@@ -20,7 +23,7 @@ const form = (campos: [string, string][]) => {
 const ID = "33333333-3333-4333-8333-333333333333";
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.leerSesion.mockResolvedValue({ exp: 1 });
+  mocks.leerSesion.mockResolvedValue({ tenantId: "e", usuarioId: "u" });
 });
 
 import { crearLlaveAction, revocarLlaveAction } from "./acciones";
@@ -31,7 +34,7 @@ const PLAIN = "convk_inventado-0000";
 describe("crearLlaveAction", () => {
   it("manda nombre, permisos y tipos, sólo los permitidos y sin repetir, y devuelve el secreto UNA vez", async () => {
     mocks.apiFetch.mockResolvedValue({ id: ID, plaintext: PLAIN });
-    const r = await crearLlaveAction({}, form([["nombre", "  ERP  "], ["scopes", "MENSAJES_ENVIAR"], ["scopes", "ROOT"], ["scopes", "MENSAJES_ENVIAR"], ["tipos_canal", "WHATSAPP"], ["tipos_canal", "FAX"]]));
+    const r = await crearLlaveAction(YO, {}, form([["nombre", "  ERP  "], ["scopes", "MENSAJES_ENVIAR"], ["scopes", "ROOT"], ["scopes", "MENSAJES_ENVIAR"], ["tipos_canal", "WHATSAPP"], ["tipos_canal", "FAX"]]));
     expect(r).toEqual({ creada: { nombre: "ERP", plaintext: PLAIN } });
     const [ruta, init] = mocks.apiFetch.mock.calls[0];
     expect(ruta).toBe("/api-keys");
@@ -40,14 +43,14 @@ describe("crearLlaveAction", () => {
   });
 
   it("sin nombre o sin permisos no llama a la API", async () => {
-    expect((await crearLlaveAction({}, form([["nombre", "   "], ["scopes", "MENSAJES_ENVIAR"]]))).error).toContain("nombre");
-    expect((await crearLlaveAction({}, form([["nombre", "x"]]))).error).toContain("permiso");
+    expect((await crearLlaveAction(YO, {}, form([["nombre", "   "], ["scopes", "MENSAJES_ENVIAR"]]))).error).toContain("nombre");
+    expect((await crearLlaveAction(YO, {}, form([["nombre", "x"]]))).error).toContain("permiso");
     expect(mocks.apiFetch).not.toHaveBeenCalled();
   });
 
   it("un 400 da un texto propio, sin el cuerpo de la API", async () => {
     mocks.apiFetch.mockRejectedValue(new ErrorApi(400, { message: ["tipos_canal inventado-detalle"] }, "/api-keys"));
-    const r = await crearLlaveAction({}, form([["nombre", "x"], ["scopes", "MENSAJES_ENVIAR"]]));
+    const r = await crearLlaveAction(YO, {}, form([["nombre", "x"], ["scopes", "MENSAJES_ENVIAR"]]));
     expect(r.error).toContain("tipo de canal");
     expect(JSON.stringify(r)).not.toContain("inventado-detalle");
     expect(r.creada).toBeUndefined();
@@ -55,7 +58,7 @@ describe("crearLlaveAction", () => {
 
   it("una respuesta sin secreto no se presenta como creada", async () => {
     mocks.apiFetch.mockResolvedValue({ id: ID });
-    const r = await crearLlaveAction({}, form([["nombre", "x"], ["scopes", "WEBHOOKS_ADMIN"]]));
+    const r = await crearLlaveAction(YO, {}, form([["nombre", "x"], ["scopes", "WEBHOOKS_ADMIN"]]));
     expect(r.creada).toBeUndefined();
     expect(r.error).toBeDefined();
   });
@@ -63,19 +66,19 @@ describe("crearLlaveAction", () => {
   it("no escribe el secreto en ningún log", async () => {
     const espias = (["log", "info", "warn", "error", "debug"] as const).map((m) => vi.spyOn(console, m).mockImplementation(() => {}));
     mocks.apiFetch.mockResolvedValue({ id: ID, plaintext: PLAIN });
-    await crearLlaveAction({}, form([["nombre", "x"], ["scopes", "WEBHOOKS_ADMIN"]]));
+    await crearLlaveAction(YO, {}, form([["nombre", "x"], ["scopes", "WEBHOOKS_ADMIN"]]));
     expect(espias.flatMap((e) => e.mock.calls).flat().join(" ")).not.toContain(PLAIN);
     espias.forEach((e) => e.mockRestore());
   });
 
   it("sin sesión va a /entrar", async () => {
     mocks.leerSesion.mockResolvedValue(null);
-    await expect(crearLlaveAction({}, form([["nombre", "x"]]))).rejects.toThrow("REDIRECT /entrar");
+    await expect(crearLlaveAction(YO, {}, form([["nombre", "x"]]))).rejects.toThrow("REDIRECT /entrar");
   });
 });
 
 describe("revocarLlaveAction", () => {
-  const revocar = (id: string) => revocarLlaveAction(id);
+  const revocar = (id: string) => revocarLlaveAction(YO, id);
   it("manda DELETE a la llave, relee la lista y dice que revocó", async () => {
     mocks.apiFetch.mockResolvedValue(undefined);
     const r = await revocar(ID);

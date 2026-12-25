@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useActionState, useState, useTransition } from "react";
 import { BotonEnviar, Button, Campo, Card, CardContent, CardHeader, CardTitle, DialogoConfirmar, Etiqueta, Input, Nota } from "@/components/ui";
+import { TextoDeError } from "@/componentes/aviso-de-accion";
+import { conservarLoEscrito } from "@/componentes/conservar-lo-escrito";
 import type { EstadoAccion } from "@/lib/formulario";
 import { diaEnParaguay } from "@/lib/ruteo-fechas";
 import { ejemplosDeTraspaso, textoRequisito, type ConfigRuteo, type EstadoRuteo } from "@/lib/ruteo-tipos";
@@ -53,7 +55,7 @@ function Interruptor({ activo, activar, desactivar, deshabilitado }: { activo: b
     });
   return (
     <div className="flex flex-col gap-2">
-      {resultado.error ? <Nota tono="bad">{resultado.error}</Nota> : null}
+      {resultado.error ? <Nota tono="bad"><TextoDeError estado={resultado} /></Nota> : null}
       {resultado.hecho ? (
         <div role="status">
           <Nota tono="ok">{resultado.hecho}</Nota>
@@ -142,8 +144,8 @@ export function FormularioConfig({
         </CardContent>
       </Card>
 
-      <form action={accion} className="flex flex-col gap-5">
-        {resultado.error ? <Nota tono="bad">{resultado.error}</Nota> : null}
+      <form action={accion} {...conservarLoEscrito(resultado.recargar)} className="flex flex-col gap-5">
+        {resultado.error ? <Nota tono="bad"><TextoDeError estado={resultado} /></Nota> : null}
         {resultado.hecho ? (
           <div role="status">
             <Nota tono="ok">{resultado.hecho}</Nota>

@@ -3,6 +3,9 @@
 import { useActionState, useState } from "react";
 import { UserPlus } from "lucide-react";
 import { BotonEnviar, CajaSecreto, Campo, Input, Nota, SeccionFormulario, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, useRemontarAlOcultarse } from "@/components/ui";
+import { TextoDeError } from "@/componentes/aviso-de-accion";
+import { conservarLoEscrito } from "@/componentes/conservar-lo-escrito";
+import { usePersona } from "../persona";
 import { invitarPersonaAction, type EstadoInvitacion } from "./acciones";
 import { ROLES, etiquetaDeRol } from "./consulta";
 
@@ -18,7 +21,7 @@ export function InvitarPersona({ emailInicial = "" }: { emailInicial?: string })
 }
 
 function Formulario({ alCerrar, emailInicial }: { alCerrar: () => void; emailInicial: string }) {
-  const [estado, accion] = useActionState<EstadoInvitacion, FormData>(invitarPersonaAction, {});
+  const [estado, accion] = useActionState<EstadoInvitacion, FormData>(invitarPersonaAction.bind(null, usePersona()), {});
   const [rol, setRol] = useState("AGENTE");
   const invitada = estado.invitada;
   return (
@@ -39,11 +42,11 @@ function Formulario({ alCerrar, emailInicial }: { alCerrar: () => void; emailIni
           </Nota>
         </div>
       ) : null}
-      <form action={accion} className="flex flex-col gap-4">
+      <form action={accion} {...conservarLoEscrito(estado.recargar)} className="flex flex-col gap-4">
         <SeccionFormulario titulo="Invitar persona" icono={<UserPlus aria-hidden />} descripcion="Le damos acceso a tu empresa con el rol que elijas.">
           {estado.error ? (
             <div className="col-span-full">
-              <Nota tono="bad">{estado.error}</Nota>
+              <Nota tono="bad"><TextoDeError estado={estado} /></Nota>
             </div>
           ) : null}
           <Campo etiqueta="Email" id="equipo-email" requerido>

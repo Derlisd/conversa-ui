@@ -3,6 +3,7 @@
 import { KeyRound } from "lucide-react";
 import { Button, CLASES_TONO, DataTable, DialogoConfirmar, EmptyState, Etiqueta, cn, type Columna } from "@/components/ui";
 import { ConfirmarSinJs, useHidratado } from "../confirmar-sin-js";
+import { usePersona } from "../persona";
 import { useConfirmarFila } from "../useConfirmarFila";
 import { revocarLlaveAction } from "./acciones";
 
@@ -27,6 +28,7 @@ export type FilaLlave = {
  * hidratar, cada fila ofrece `ConfirmarSinJs` (un POST real). Si la acción falla, el motivo se queda DENTRO del diálogo, que sigue abierto.
  */
 export function TablaLlaves({ filas, estado = "activas" }: { filas: FilaLlave[]; estado?: "activas" | "revocadas" | "todas" }) {
+  const persona = usePersona();
   const { region, ...c } = useConfirmarFila<FilaLlave>(revocarLlaveAction, "Revocaste la llave.");
   const hidratado = useHidratado();
 
@@ -54,7 +56,7 @@ export function TablaLlaves({ filas, estado = "activas" }: { filas: FilaLlave[];
             Revocar
           </Button>
         ) : (
-          <ConfirmarSinJs etiqueta="Revocar" consecuencia={CONSECUENCIA} confirmar="Sí, revocar" enCurso="Revocando…" accion={revocarLlaveAction.bind(null, f.id)} />
+          <ConfirmarSinJs etiqueta="Revocar" consecuencia={CONSECUENCIA} confirmar="Sí, revocar" enCurso="Revocando…" accion={revocarLlaveAction.bind(null, persona, f.id)} />
         ),
     },
   ];
@@ -100,6 +102,7 @@ export function TablaLlaves({ filas, estado = "activas" }: { filas: FilaLlave[];
           textoEnviando="Revocando…"
           enviando={c.enviando}
           error={c.error}
+          confirmarBloqueado={c.bloqueado}
           onConfirmar={c.confirmar}
           onCerrar={c.cerrar}
           alCerrarFoco={c.alCerrarFoco}

@@ -2,6 +2,8 @@
 
 import { useActionState } from "react";
 import { BotonEnviar, Campo, Input, Nota } from "@/components/ui";
+import { TextoDeError } from "@/componentes/aviso-de-accion";
+import { conservarLoEscrito } from "@/componentes/conservar-lo-escrito";
 import type { EstadoAccion } from "@/lib/formulario";
 import type { Ausencia, PersonaOpcion } from "@/lib/ruteo-tipos";
 import { diaEnParaguay } from "@/lib/ruteo-fechas";
@@ -22,8 +24,8 @@ export function FormularioAusencia({ ausencia, personas, totalPersonas = persona
     return r;
   }, {});
   return (
-    <form action={enviar} className="flex flex-col gap-4">
-      {estado.error ? <Nota tono="bad">{estado.error}</Nota> : null}
+    <form action={enviar} {...conservarLoEscrito(estado.recargar)} className="flex flex-col gap-4">
+      {estado.error ? <Nota tono="bad"><TextoDeError estado={estado} /></Nota> : null}
       {personas && !ausencia ? (
         <Campo etiqueta="Persona" requerido>
           <SelectorPersona name="usuario_id" valor="" personas={personas} total={totalPersonas} vacio="Elegir persona…" />

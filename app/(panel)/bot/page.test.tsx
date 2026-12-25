@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -7,6 +8,9 @@ vi.mock("next/server", () => ({ connection: async () => {} }));
 vi.mock("next/navigation", () => ({ unstable_rethrow: () => {}, redirect: vi.fn() }));
 vi.mock("@/lib/panel", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/panel")>()), leerMiBot: mocks.leerMiBot, leerPlantillasDelBot: mocks.leerPlantillasDelBot, leerPagosDelBot: mocks.leerPagosDelBot }));
 vi.mock("./acciones", () => ({ guardarBotAction: vi.fn() }));
+vi.mock("@/lib/sesion", () => ({ leerSesion: async () => ({ tenantId: "e", usuarioId: "u" }) }));
+// Es asíncrona, y `renderToStaticMarkup` no espera: acá importa el formulario.
+vi.mock("../pantalla-de-la-persona", () => ({ PantallaDeLaPersona: ({ children }: { children: ReactNode }) => children }));
 
 import { ErrorApi } from "@/lib/api";
 import Bot from "./page";

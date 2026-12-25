@@ -1,12 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect, unstable_rethrow } from "next/navigation";
+import { unstable_rethrow } from "next/navigation";
 import { ErrorApi, apiFetch } from "@/lib/api";
 import { borrarDelPanel } from "@/lib/accion-destructiva";
 import { elegidos, texto, UUID, type EstadoAccion } from "@/lib/formulario";
 import { leerMisWebhooks } from "@/lib/panel";
-import { leerSesion } from "@/lib/sesion";
+import { exigirPersona } from "@/lib/persona-del-panel";
 import { EVENTOS } from "./catalogo";
 
 /**
@@ -16,10 +16,11 @@ import { EVENTOS } from "./catalogo";
  * - Los textos de error son propios, por status: ni el cuerpo de la API ni lo escrito vuelven al navegador.
  * - La sesión se juzga por la cookie antes de llamar a la API (R8). La empresa la pone la sesión, no la URL.
  */
-export type EstadoWebhook = { error?: string; creado?: { url: string; secreto: string } };
+export type EstadoWebhook = { error?: string; recargar?: boolean; creado?: { url: string; secreto: string } };
 
-export async function crearWebhookAction(_previo: EstadoWebhook, formData: FormData): Promise<EstadoWebhook> {
-  if (!(await leerSesion())) redirect("/entrar");
+export async function crearWebhookAction(persona: string, _previo: EstadoWebhook, formData: FormData): Promise<EstadoWebhook> {
+  const rechazo = await exigirPersona(persona);
+  if (rechazo) return rechazo;
 
   const url = texto(formData, "url").trim();
   if (!url) return { error: "Escribí la URL de tu endpoint, por ejemplo https://tuservicio.com/hook." };
@@ -42,8 +43,9 @@ export async function crearWebhookAction(_previo: EstadoWebhook, formData: FormD
 }
 
 /** Quita un endpoint (se borra, con sus entregas). Uno que ya no está (404) no es un error: la lista se relee y se dice. */
-export async function quitarWebhookAction(webhookId: string): Promise<EstadoAccion> {
-  if (!(await leerSesion())) redirect("/entrar");
+export async function quitarWebhookAction(persona: string, webhookId: string): Promise<EstadoAccion> {
+  const rechazo = await exigirPersona(persona);
+  if (rechazo) return rechazo;
   if (!UUID.test(webhookId)) return { error: "Ese endpoint no es válido." };
   return borrarDelPanel({
     ruta: `/mi-empresa/webhooks-salientes/${webhookId}`,

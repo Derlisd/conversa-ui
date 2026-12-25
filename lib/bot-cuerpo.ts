@@ -14,7 +14,7 @@ import { FACTURAS_DEL_BOT, MAX_INFORMACION, METODOS_ONLINE_DEL_BOT, MAX_INSTRUCC
  * - Las habilidades (`hab_<clave>_libertad` y `hab_<clave>_activa`) viajan completas sólo si el formulario las trae: una API vieja no manda `habilidades_disponibles` y entonces no se envían.
  * - El pago sugerido (`pago_medio`/`pago_metodo`, vacío = ninguno) viaja completo sólo si el formulario lo trae.
  */
-export type EstadoBot = { error?: string; guardado?: boolean; /** Dónde mostrar el error: `habilidades` lo pone dentro de esa tarjeta. */ campo?: "habilidades"; /** Adónde lleva el enlace del error (p. ej. la pantalla de Recordatorios). */ enlace?: string };
+export type EstadoBot = { error?: string; recargar?: boolean; guardado?: boolean; /** Dónde mostrar el error: `habilidades` lo pone dentro de esa tarjeta. */ campo?: "habilidades"; /** Adónde lleva el enlace del error (p. ej. la pantalla de Recordatorios). */ enlace?: string };
 
 /** Solo para una API anterior al código `HABILIDADES` en sus 400: se reconoce por el texto. */
 const ERROR_DE_HABILIDADES = /habilidad|condiciones comerciales|«cuotas»|las cuotas|lo que puede hacer/i;

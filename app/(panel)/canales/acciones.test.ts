@@ -18,6 +18,9 @@ vi.mock("next/navigation", () => ({
 import { ErrorApi } from "@/lib/api";
 import { renovarCredencialesAction } from "./acciones";
 
+/** Para quién se dibujó la pantalla: la persona de la sesión. */
+const YO = "e:u";
+
 const CANAL = "22222222-2222-4222-8222-222222222222";
 const form = (campos: Record<string, string>) => {
   const f = new FormData();
@@ -47,13 +50,13 @@ const patches = () => mocks.apiFetch.mock.calls.filter(([, init]) => init?.metho
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.leerSesion.mockResolvedValue({ exp: 1 });
+  mocks.leerSesion.mockResolvedValue({ tenantId: "e", usuarioId: "u" });
 });
 
 describe("renovarCredencialesAction", () => {
   it("manda PATCH al canal con TODAS las claves que la API dice que pide", async () => {
     api([canal()]);
-    await expect(renovarCredencialesAction(CANAL, {}, form(meta))).resolves.toEqual({ hecho: true });
+    await expect(renovarCredencialesAction(YO, CANAL, {}, form(meta))).resolves.toEqual({ hecho: true });
     const [ruta, init] = patches()[0];
     expect(ruta).toBe(`/mi-empresa/canales/${CANAL}/credenciales`);
     expect(JSON.parse(init.body)).toEqual({ credenciales: { access_token: "token-inventado-AAAA", app_secret: "secreto-inventado-BBBB" } });
@@ -61,80 +64,80 @@ describe("renovarCredencialesAction", () => {
 
   it("Twilio manda sus tres claves, `from` incluido", async () => {
     api([canal({ proveedor: "TWILIO_SMS", credenciales_requeridas: ["account_sid", "auth_token", "from"] })]);
-    await renovarCredencialesAction(CANAL, {}, form(twilio));
+    await renovarCredencialesAction(YO, CANAL, {}, form(twilio));
     expect(JSON.parse(patches()[0][1].body)).toEqual({ credenciales: { account_sid: "AC-inventado", auth_token: "auth-inventado", from: "+15550001111" } });
   });
 
   it("una clave nueva que la API agrega se pide y se manda, sin tocar la consola", async () => {
     api([canal({ credenciales_requeridas: ["access_token", "app_secret", "clave_nueva"] })]);
-    const sin = await renovarCredencialesAction(CANAL, {}, form(meta));
+    const sin = await renovarCredencialesAction(YO, CANAL, {}, form(meta));
     expect(sin.error).toContain("clave_nueva");
     expect(patches()).toHaveLength(0);
-    await renovarCredencialesAction(CANAL, {}, form({ ...meta, cred_clave_nueva: "valor-inventado" }));
+    await renovarCredencialesAction(YO, CANAL, {}, form({ ...meta, cred_clave_nueva: "valor-inventado" }));
     expect(JSON.parse(patches()[0][1].body).credenciales.clave_nueva).toBe("valor-inventado");
   });
 
   it("el `proveedor` del formulario no manda: las claves salen del canal", async () => {
     api([canal()]);
-    await renovarCredencialesAction(CANAL, {}, form({ ...meta, proveedor: "SMTP", cred_smtp_host: "evil.example" }));
+    await renovarCredencialesAction(YO, CANAL, {}, form({ ...meta, proveedor: "SMTP", cred_smtp_host: "evil.example" }));
     expect(Object.keys(JSON.parse(patches()[0][1].body).credenciales)).toEqual(["access_token", "app_secret"]);
   });
 
   it("con una clave sin llenar NO llama al PATCH y dice cuál falta, por su etiqueta", async () => {
     api([canal()]);
-    const r = await renovarCredencialesAction(CANAL, {}, form({ cred_access_token: "token-inventado-AAAA", cred_app_secret: "   " }));
+    const r = await renovarCredencialesAction(YO, CANAL, {}, form({ cred_access_token: "token-inventado-AAAA", cred_app_secret: "   " }));
     expect(patches()).toHaveLength(0);
     expect(r.error).toContain("App secret");
   });
 
   it("una clave sin etiqueta se nombra por la clave, no se esconde", async () => {
     api([canal({ credenciales_requeridas: ["access_token", "clave_nueva"] })]);
-    const r = await renovarCredencialesAction(CANAL, {}, form({ cred_access_token: "x" }));
+    const r = await renovarCredencialesAction(YO, CANAL, {}, form({ cred_access_token: "x" }));
     expect(r.error).toContain("clave_nueva");
   });
 
   it("el error de una clave faltante no repite ningún valor escrito", async () => {
     api([canal()]);
-    const r = await renovarCredencialesAction(CANAL, {}, form({ cred_access_token: "token-inventado-AAAA" }));
+    const r = await renovarCredencialesAction(YO, CANAL, {}, form({ cred_access_token: "token-inventado-AAAA" }));
     expect(JSON.stringify(r).includes("token-inventado-AAAA")).toBe(false);
   });
 
   it("el formulario vacío no llama al PATCH", async () => {
     api([canal()]);
-    const r = await renovarCredencialesAction(CANAL, {}, form({}));
+    const r = await renovarCredencialesAction(YO, CANAL, {}, form({}));
     expect(patches()).toHaveLength(0);
     expect(r.error).toBeTruthy();
   });
 
   it("un proveedor que no se renueva desde el panel no llama al PATCH y dice a quién escribir", async () => {
     api([canal({ proveedor: "SMTP", renovable: false, credenciales_requeridas: ["smtp_host"] })]);
-    const r = await renovarCredencialesAction(CANAL, {}, form({ cred_smtp_host: "x" }));
+    const r = await renovarCredencialesAction(YO, CANAL, {}, form({ cred_smtp_host: "x" }));
     expect(patches()).toHaveLength(0);
     expect(r.error).toContain("equipo de Novasis Conecta");
   });
 
   it("un canal en modo PLATAFORMA no llama al PATCH y dice que lo administra Novasis Conecta", async () => {
     api([canal({ renovable: false, credencial_modo: "PLATAFORMA" })]);
-    const r = await renovarCredencialesAction(CANAL, {}, form(meta));
+    const r = await renovarCredencialesAction(YO, CANAL, {}, form(meta));
     expect(patches()).toHaveLength(0);
     expect(r.error).toContain("administra Novasis Conecta");
   });
 
   it("un canal que no está en la lista de la empresa no llama al PATCH", async () => {
     api([canal({ id: "33333333-3333-4333-8333-333333333333" })]);
-    const r = await renovarCredencialesAction(CANAL, {}, form(meta));
+    const r = await renovarCredencialesAction(YO, CANAL, {}, form(meta));
     expect(patches()).toHaveLength(0);
     expect(r.error).toContain("ya no existe");
   });
 
   it("un id que no es UUID no llama a la API", async () => {
-    await renovarCredencialesAction("../../operador", {}, form(meta));
+    await renovarCredencialesAction(YO, "../../operador", {}, form(meta));
     expect(mocks.apiFetch).not.toHaveBeenCalled();
   });
 
   it("sin sesión va a /entrar y no llama a la API", async () => {
     mocks.leerSesion.mockResolvedValue(null);
-    await expect(renovarCredencialesAction(CANAL, {}, form(meta))).rejects.toThrow("REDIRECT /entrar");
+    await expect(renovarCredencialesAction(YO, CANAL, {}, form(meta))).rejects.toThrow("REDIRECT /entrar");
     expect(mocks.apiFetch).not.toHaveBeenCalled();
   });
 
@@ -147,7 +150,7 @@ describe("renovarCredencialesAction", () => {
     api([canal()], () => {
       throw new ErrorApi(status, { message: "cuerpo-ajeno-ZZZ" }, `/mi-empresa/canales/${CANAL}/credenciales`);
     });
-    const r = await renovarCredencialesAction(CANAL, {}, form(meta));
+    const r = await renovarCredencialesAction(YO, CANAL, {}, form(meta));
     expect(r.error).toContain(fragmento);
     expect(r.hecho).toBeUndefined();
     expect(JSON.stringify(r).includes("cuerpo-ajeno-ZZZ")).toBe(false);

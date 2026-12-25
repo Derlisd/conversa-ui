@@ -12,6 +12,9 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { ErrorApi } from "@/lib/api";
+/** Para quién se dibujó la pantalla: la persona de la sesión. */
+const YO = "e:u";
+
 const form = (campos: [string, string][]) => {
   const f = new FormData();
   for (const [k, v] of campos) f.append(k, v);
@@ -20,7 +23,7 @@ const form = (campos: [string, string][]) => {
 const ID = "33333333-3333-4333-8333-333333333333";
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.leerSesion.mockResolvedValue({ exp: 1 });
+  mocks.leerSesion.mockResolvedValue({ tenantId: "e", usuarioId: "u" });
 });
 
 import { agregarHostAction, quitarHostAction } from "./acciones";
@@ -28,26 +31,26 @@ import { agregarHostAction, quitarHostAction } from "./acciones";
 describe("agregarHostAction", () => {
   it("manda el host y dice cuál quedó (el que normalizó la API)", async () => {
     mocks.apiFetch.mockResolvedValue({ id: ID, host: "cdn.ejemplo.com" });
-    expect(await agregarHostAction({}, form([["host", "  CDN.Ejemplo.com "]]))).toEqual({ agregado: "cdn.ejemplo.com" });
+    expect(await agregarHostAction(YO, {}, form([["host", "  CDN.Ejemplo.com "]]))).toEqual({ agregado: "cdn.ejemplo.com" });
     const [ruta, init] = mocks.apiFetch.mock.calls[0];
     expect(ruta).toBe("/hosts-permitidos");
     expect(JSON.parse(init.body)).toEqual({ host: "CDN.Ejemplo.com" });
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/hosts");
   });
   it("un host vacío no llama a la API", async () => {
-    expect((await agregarHostAction({}, form([["host", " "]]))).error).toContain("host");
+    expect((await agregarHostAction(YO, {}, form([["host", " "]]))).error).toContain("host");
     expect(mocks.apiFetch).not.toHaveBeenCalled();
   });
   it("un 400 explica el formato sin repetir el cuerpo de la API", async () => {
     mocks.apiFetch.mockRejectedValue(new ErrorApi(400, { message: "detalle-inventado" }, "/hosts-permitidos"));
-    const r = await agregarHostAction({}, form([["host", "https://x.com"]]));
+    const r = await agregarHostAction(YO, {}, form([["host", "https://x.com"]]));
     expect(r.error).toContain("sin https://");
     expect(JSON.stringify(r)).not.toContain("detalle-inventado");
   });
 });
 
 describe("quitarHostAction", () => {
-  const quitar = (id: string) => quitarHostAction(id, false);
+  const quitar = (id: string) => quitarHostAction(YO, id, false);
   it("manda DELETE, relee y dice que quitó", async () => {
     mocks.apiFetch.mockResolvedValue(undefined);
     const r = await quitar(ID);
@@ -59,14 +62,19 @@ describe("quitarHostAction", () => {
   describe("el último host (deuda 31)", () => {
     it("ligado en true, manda la confirmación a la API", async () => {
       mocks.apiFetch.mockResolvedValue(undefined);
-      await quitarHostAction(ID, true);
+      await quitarHostAction(YO, ID, true);
       expect(mocks.apiFetch).toHaveBeenCalledWith(`/hosts-permitidos/${ID}?confirmo_apertura=true`, { method: "DELETE" });
     });
-    it("ligado sólo con el id, NO confirma: el estado previo que React pasa después (`{}`, truthy) no cuenta como sí", async () => {
-      // Lo que pasaría con `quitarHostAction.bind(null, h.id)`: `ConfirmarAccion` llama con (estadoPrevio, formData).
+    it("sin la persona adelante se rechaza, aunque el resto esté bien ligado", async () => {
+      const corrida = quitarHostAction as unknown as (id: string, confirmo: boolean, previo: object, datos: FormData) => Promise<unknown>;
+      expect(await corrida(ID, true, {}, new FormData())).toMatchObject({ recargar: true });
+      expect(mocks.apiFetch).not.toHaveBeenCalled();
+    });
+    it("ligado sólo con la persona y el id, NO confirma: el estado previo que React pasa después (`{}`, truthy) no cuenta como sí", async () => {
+      // Lo que pasaría con `quitarHostAction.bind(null, persona, h.id)`: `ConfirmarAccion` llama con (estadoPrevio, formData).
       mocks.apiFetch.mockResolvedValue(undefined);
-      const comoLaLlamaReact = quitarHostAction as unknown as (id: string, previo: object, datos: FormData) => Promise<unknown>;
-      await comoLaLlamaReact(ID, {}, new FormData());
+      const comoLaLlamaReact = quitarHostAction as unknown as (persona: string, id: string, previo: object, datos: FormData) => Promise<unknown>;
+      await comoLaLlamaReact(YO, ID, {}, new FormData());
       expect(mocks.apiFetch).toHaveBeenCalledWith(`/hosts-permitidos/${ID}`, { method: "DELETE" });
     });
     it("un 409 (era el último y la página estaba vieja) dice la consecuencia, no 'probá de nuevo', y relee", async () => {

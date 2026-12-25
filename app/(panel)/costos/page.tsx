@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { PageHeader } from "@/components/ui";
 import { leerConsultaCostos, mesActual, urlDeCostos } from "@/lib/costos";
 import { leerAvisosCostos, leerClaveIa, leerConversacionesCostos, leerResumenCostos, leerTopesCostos } from "@/lib/costos-servidor";
+import { PantallaDeLaPersona } from "../pantalla-de-la-persona";
 import { AvisosDeGasto } from "./avisos";
 import { ClaveIa } from "./clave-ia";
 import { Resumen, SelectorDeMes, esVacio } from "./resumen";
@@ -33,18 +34,20 @@ export default async function Costos({ searchParams }: { searchParams: Promise<R
   if (consulta.pagina > ultima) redirect(urlDeCostos({ ...consulta, pagina: ultima }, actual));
   const vacio = esVacio(resumen, conversaciones.total > 0 || consulta.q !== "" || consulta.habilidad !== "");
   return (
-    <div className="flex flex-col gap-6">
-      <PageHeader
-        eyebrow="Configuración"
-        titulo="Costos"
-        descripcion="Cuántas respuestas usaste de tu plan, qué debés a cada proveedor y en qué conversaciones se gastó."
-        acciones={<SelectorDeMes mes={consulta.mes} actual={actual} />}
-      />
-      <AvisosDeGasto avisos={avisos} />
-      <Resumen r={resumen} vacio={vacio} />
-      {!vacio ? <TablaConversaciones filas={conversaciones.items} total={conversaciones.total} consulta={consulta} mesActual={actual} /> : null}
-      <Topes topes={topes} conClavePropia={clave !== null} />
-      {clave ? <ClaveIa estado={clave} /> : null}
-    </div>
+    <PantallaDeLaPersona>
+      <div className="flex flex-col gap-6">
+        <PageHeader
+          eyebrow="Configuración"
+          titulo="Costos"
+          descripcion="Cuántas respuestas usaste de tu plan, qué debés a cada proveedor y en qué conversaciones se gastó."
+          acciones={<SelectorDeMes mes={consulta.mes} actual={actual} />}
+        />
+        <AvisosDeGasto avisos={avisos} />
+        <Resumen r={resumen} vacio={vacio} />
+        {!vacio ? <TablaConversaciones filas={conversaciones.items} total={conversaciones.total} consulta={consulta} mesActual={actual} /> : null}
+        <Topes topes={topes} conClavePropia={clave !== null} />
+        {clave ? <ClaveIa estado={clave} /> : null}
+      </div>
+    </PantallaDeLaPersona>
   );
 }

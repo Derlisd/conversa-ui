@@ -1,12 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { ErrorApi, apiFetch } from "@/lib/api";
 import type { EstadoTopes } from "@/lib/costos";
 import { formatearNumero } from "@/lib/formato";
 import { texto, type EstadoAccion } from "@/lib/formulario";
-import { leerSesion } from "@/lib/sesion";
+import { exigirPersona } from "@/lib/persona-del-panel";
 import { errorDeCostos } from "./errores";
 
 /**
@@ -26,14 +25,15 @@ function decimalDeEntrada(v: string): string {
   return /^\d{1,3}(\.\d{3})+$/.test(v) ? v.replace(/\./g, "") : v;
 }
 
-export async function guardarTopesAction(_previo: EstadoTopes, formData: FormData): Promise<EstadoTopes> {
-  if (!(await leerSesion())) redirect("/entrar");
+export async function guardarTopesAction(persona: string, _previo: EstadoTopes, formData: FormData): Promise<EstadoTopes> {
+  const rechazo = await exigirPersona(persona);
   const campos = texto(formData, "campos").split(",");
   const alAgotar = texto(formData, "al_agotar");
   const crudoExtra = texto(formData, "tope_extra_empresa");
   const crudoClave = texto(formData, "tope_clave_propia_usd");
   // Lo escrito vuelve con el error: la persona no pierde lo que tipeó ni vuelve a «Sin tope».
   const valores = { al_agotar: alAgotar, tope_extra_empresa: crudoExtra, tope_clave_propia_usd: crudoClave };
+  if (rechazo) return { ...rechazo, valores };
   const cuerpo: { al_agotar?: "DERIVAR" | "EXTRA"; tope_extra_empresa?: number | null; tope_clave_propia_usd?: string | null } = {};
 
   if (alAgotar) {
@@ -72,8 +72,9 @@ export async function guardarTopesAction(_previo: EstadoTopes, formData: FormDat
 /** La forma que acepta la API (`GuardarClaveIaDto`): hasta 200 caracteres y ningún espacio. */
 const FORMA_CLAVE = /^\S{1,200}$/;
 
-export async function guardarClaveAction(_previo: EstadoAccion, formData: FormData): Promise<EstadoAccion> {
-  if (!(await leerSesion())) redirect("/entrar");
+export async function guardarClaveAction(persona: string, _previo: EstadoAccion, formData: FormData): Promise<EstadoAccion> {
+  const rechazo = await exigirPersona(persona);
+  if (rechazo) return rechazo;
   const clave = texto(formData, "clave").trim();
   if (!FORMA_CLAVE.test(clave)) return { error: "Pegá la clave completa: hasta 200 caracteres y sin espacios." };
   try {
@@ -85,8 +86,9 @@ export async function guardarClaveAction(_previo: EstadoAccion, formData: FormDa
   return { hecho: "Probamos la clave y la guardamos. Desde ahora, las respuestas de IA usan tu cuenta del proveedor." };
 }
 
-export async function probarClaveAction(): Promise<EstadoAccion> {
-  if (!(await leerSesion())) redirect("/entrar");
+export async function probarClaveAction(persona: string): Promise<EstadoAccion> {
+  const rechazo = await exigirPersona(persona);
+  if (rechazo) return rechazo;
   let estado: { estado?: unknown; motivo?: unknown } | undefined;
   try {
     estado = await apiFetch("/panel/costos/clave-ia/probar", { method: "POST" });
@@ -100,8 +102,9 @@ export async function probarClaveAction(): Promise<EstadoAccion> {
   return { hecho: "La clave funciona." };
 }
 
-export async function borrarClaveAction(): Promise<EstadoAccion> {
-  if (!(await leerSesion())) redirect("/entrar");
+export async function borrarClaveAction(persona: string): Promise<EstadoAccion> {
+  const rechazo = await exigirPersona(persona);
+  if (rechazo) return rechazo;
   try {
     await apiFetch("/panel/costos/clave-ia", { method: "DELETE" });
   } catch (error) {

@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { exigirPersona } from "@/lib/persona-del-panel";
 import { esDia, finDelDia, inicioDelDia } from "@/lib/ruteo-fechas";
 import { texto, UUID, type EstadoAccion } from "@/lib/formulario";
 import { llamar } from "../llamar";
@@ -22,7 +23,9 @@ function leerCampos(formData: FormData): { error: string } | { desde: string; ha
   return { desde, hasta, motivo, respaldo, persona };
 }
 
-export async function crearAusenciaAction(_previo: EstadoAccion, formData: FormData): Promise<EstadoAccion> {
+export async function crearAusenciaAction(persona: string, _previo: EstadoAccion, formData: FormData): Promise<EstadoAccion> {
+  const rechazo = await exigirPersona(persona);
+  if (rechazo) return rechazo;
   const c = leerCampos(formData);
   if ("error" in c) return { error: c.error };
   const cuerpo = { ...(c.persona ? { usuario_id: c.persona } : {}), desde: inicioDelDia(c.desde), hasta: finDelDia(c.hasta), ...(c.motivo ? { motivo: c.motivo } : {}), respaldo_usuario_id: c.respaldo || null };
@@ -32,7 +35,9 @@ export async function crearAusenciaAction(_previo: EstadoAccion, formData: FormD
   return { hecho: "Cargamos la ausencia." };
 }
 
-export async function editarAusenciaAction(id: string, _previo: EstadoAccion, formData: FormData): Promise<EstadoAccion> {
+export async function editarAusenciaAction(persona: string, id: string, _previo: EstadoAccion, formData: FormData): Promise<EstadoAccion> {
+  const rechazo = await exigirPersona(persona);
+  if (rechazo) return rechazo;
   if (!UUID.test(id)) return { error: "Esa ausencia no es válida." };
   const c = leerCampos(formData);
   if ("error" in c) return { error: c.error };
@@ -42,7 +47,9 @@ export async function editarAusenciaAction(id: string, _previo: EstadoAccion, fo
   return { hecho: "Guardamos la ausencia." };
 }
 
-export async function eliminarAusenciaAction(id: string): Promise<EstadoAccion> {
+export async function eliminarAusenciaAction(persona: string, id: string): Promise<EstadoAccion> {
+  const rechazo = await exigirPersona(persona);
+  if (rechazo) return rechazo;
   if (!UUID.test(id)) return { error: "Esa ausencia no es válida." };
   const r = await llamar("DELETE", `ausencias/${id}`, undefined, "No pudimos borrar la ausencia ahora. Probá de nuevo en un momento.");
   if (!r.ok) return { error: r.error };

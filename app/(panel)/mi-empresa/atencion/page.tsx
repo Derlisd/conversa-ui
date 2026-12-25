@@ -5,6 +5,8 @@ import { leerOpcional, leerRol, leerRuteo } from "@/lib/ruteo";
 import type { AtencionPersona, Pagina } from "@/lib/ruteo-tipos";
 import { UUID } from "@/lib/formulario";
 import { leerSesion } from "@/lib/sesion";
+import { leerPersona } from "@/lib/persona-del-panel";
+import { PantallaDeLaPersona } from "../../pantalla-de-la-persona";
 import { guardarAtencionAction } from "./acciones";
 import { FormularioAtencion } from "./formulario";
 
@@ -24,7 +26,7 @@ export default async function Atencion({ searchParams }: { searchParams: Promise
   const persona = await leerRuteo<AtencionPersona>(`personas/${personas ? pedida : yo}/atencion`);
   const esAdmin = personas !== null;
   return (
-    <>
+    <PantallaDeLaPersona>
       <PageHeader eyebrow="Atención" titulo={esAdmin && persona.usuario_id !== yo ? `Atención de ${persona.email}` : "Mi atención"} descripcion="Tu horario y el nombre con el que te presenta el bot cuando te pasa una conversación." />
       {personas ? (
         <form method="get" action="/mi-empresa/atencion" className="flex flex-wrap items-end gap-2">
@@ -43,10 +45,10 @@ export default async function Atencion({ searchParams }: { searchParams: Promise
           {personas.total > personas.items.length ? <p className="w-full text-xs text-muted-foreground">{`Se listan las primeras ${personas.items.length} de ${personas.total} personas. Para otra, agregá «?persona=<id>» o pedí el enlace desde Equipos.`}</p> : null}
         </form>
       ) : null}
-      <FormularioAtencion key={persona.usuario_id} persona={persona} esAdmin={esAdmin} guardar={guardarAtencionAction.bind(null, persona.usuario_id, esAdmin)} />
+      <FormularioAtencion key={persona.usuario_id} persona={persona} esAdmin={esAdmin} guardar={guardarAtencionAction.bind(null, await leerPersona(), persona.usuario_id, esAdmin)} />
       <p className="text-sm text-muted-foreground">
         <Link href="/ruteo/ausencias" className="font-medium text-primary underline-offset-4 hover:underline">Cargar una ausencia</Link>
       </p>
-    </>
+    </PantallaDeLaPersona>
   );
 }

@@ -2,7 +2,10 @@
 
 import { useActionState, useState } from "react";
 import { Button, Campo, Input, Nota, useRemontarAlOcultarse } from "@/components/ui";
+import { TextoDeError } from "@/componentes/aviso-de-accion";
+import { conservarLoEscrito } from "@/componentes/conservar-lo-escrito";
 import { esClaveSecreta, etiquetaDeClave } from "@/lib/credenciales";
+import { usePersona } from "../persona";
 import { renovarCredencialesAction, type EstadoRenovar } from "./acciones";
 
 /**
@@ -27,7 +30,7 @@ function Renovar({ canalId, claves }: { canalId: string; claves: readonly string
   const [valores, setValores] = useState<Record<string, string>>({});
   // La Server Action va DIRECTA (bind), no envuelta en una función del cliente: sólo así React la deja como destino real del
   // `<form>` antes de hidratar (progressive enhancement). Una función del cliente quedaría como "form inesperadamente enviado".
-  const [estado, accion, pendiente] = useActionState<EstadoRenovar, FormData>(renovarCredencialesAction.bind(null, canalId), {});
+  const [estado, accion, pendiente] = useActionState<EstadoRenovar, FormData>(renovarCredencialesAction.bind(null, usePersona(), canalId), {});
   // Se vacía sólo cuando la acción dice que se guardó. Ajuste de estado durante el render (patrón de React), no un efecto.
   const [visto, setVisto] = useState(estado);
   if (estado !== visto) {
@@ -40,12 +43,12 @@ function Renovar({ canalId, claves }: { canalId: string; claves: readonly string
       <summary className="w-fit cursor-pointer rounded text-[13.5px] font-semibold text-primary outline-none focus-visible:ring-2 focus-visible:ring-primary/30">
         Renovar credenciales
       </summary>
-      <form action={accion} className="mt-4 flex max-w-md flex-col gap-4">
+      <form action={accion} {...conservarLoEscrito(estado.recargar)} className="mt-4 flex max-w-md flex-col gap-4">
         <p className="text-[12.5px] text-muted-foreground">
           Al guardar se reemplazan <b>todas</b> las credenciales de este canal por las que escribas acá: completá todos los campos, porque lo
           anterior no se conserva. No las probamos contra el proveedor; el estado de arriba se actualiza cuando lo vuelva a medir.
         </p>
-        {estado.error ? <Nota tono="bad">{estado.error}</Nota> : null}
+        {estado.error ? <Nota tono="bad"><TextoDeError estado={{ error: estado.error, recargar: estado.recargar }} /></Nota> : null}
         {estado.hecho ? (
           <div role="status">
             <Nota tono="ok">Guardamos las credenciales nuevas. Todavía no sabemos si funcionan: lo vas a ver arriba cuando se mida de nuevo.</Nota>

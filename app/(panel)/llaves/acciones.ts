@@ -1,11 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { ErrorApi, apiFetch } from "@/lib/api";
 import { borrarDelPanel } from "@/lib/accion-destructiva";
 import { elegidos, texto, UUID, type EstadoAccion } from "@/lib/formulario";
-import { leerSesion } from "@/lib/sesion";
+import { exigirPersona } from "@/lib/persona-del-panel";
 import { PERMISOS, TIPOS_DE_CANAL } from "./catalogo";
 
 /**
@@ -16,10 +15,11 @@ import { PERMISOS, TIPOS_DE_CANAL } from "./catalogo";
  * - Los textos de error son propios, elegidos por el status: ni el cuerpo de la API ni lo escrito vuelven al navegador.
  * - La sesión se juzga por la cookie antes de llamar a la API (R8). La empresa la pone la sesión, no la URL.
  */
-export type EstadoLlave = { error?: string; creada?: { nombre: string; plaintext: string } };
+export type EstadoLlave = { error?: string; recargar?: boolean; creada?: { nombre: string; plaintext: string } };
 
-export async function crearLlaveAction(_previo: EstadoLlave, formData: FormData): Promise<EstadoLlave> {
-  if (!(await leerSesion())) redirect("/entrar");
+export async function crearLlaveAction(persona: string, _previo: EstadoLlave, formData: FormData): Promise<EstadoLlave> {
+  const rechazo = await exigirPersona(persona);
+  if (rechazo) return rechazo;
 
   const nombre = texto(formData, "nombre").trim();
   if (!nombre) return { error: "Ponele un nombre a la llave: sirve para reconocerla después en la lista." };
@@ -40,8 +40,9 @@ export async function crearLlaveAction(_previo: EstadoLlave, formData: FormData)
 }
 
 /** Revoca una llave de la empresa. Una llave que ya no está (404) no es un error: la lista se relee y deja de mostrarla activa. */
-export async function revocarLlaveAction(llaveId: string): Promise<EstadoAccion> {
-  if (!(await leerSesion())) redirect("/entrar");
+export async function revocarLlaveAction(persona: string, llaveId: string): Promise<EstadoAccion> {
+  const rechazo = await exigirPersona(persona);
+  if (rechazo) return rechazo;
   if (!UUID.test(llaveId)) return { error: "Esa llave no es válida." };
   return borrarDelPanel({
     ruta: `/api-keys/${llaveId}`,

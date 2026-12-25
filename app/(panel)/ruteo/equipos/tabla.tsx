@@ -4,10 +4,12 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Users } from "lucide-react";
 import { BarraListado, Button, DataTable, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogoConfirmar, EmptyState, Etiqueta, Nota, type Columna } from "@/components/ui";
+import { TextoDeError } from "@/componentes/aviso-de-accion";
 import { useListado } from "@/componentes/usar-listado";
 import type { EstadoAccion } from "@/lib/formulario";
 import { hayBusqueda, type Consulta } from "@/lib/listado";
 import type { Equipo, PersonaOpcion, Pagina } from "@/lib/ruteo-tipos";
+import { usePersona } from "../../persona";
 import { Seleccion } from "../campos";
 import { crearDesdePlantillaAction, crearEquipoAction, editarEquipoAction, eliminarEquipoAction } from "./acciones";
 import { CONFIG_EQUIPOS, RUTA_EQUIPOS } from "./consulta";
@@ -15,10 +17,11 @@ import { FormularioEquipo } from "./formulario";
 
 export function TablaEquipos({ lectura, consulta, personas, totalPersonas = personas.length }: { lectura: Pagina<Equipo>; consulta: Consulta; personas: PersonaOpcion[]; totalPersonas?: number }) {
   const router = useRouter();
+  const persona = usePersona();
   const lista = useListado({ ruta: RUTA_EQUIPOS, consulta, total: lectura.total, config: CONFIG_EQUIPOS });
   const [editando, setEditando] = useState<Equipo | "nuevo" | null>(null);
   const [borrando, setBorrando] = useState<Equipo | null>(null);
-  const [errorBorrar, setErrorBorrar] = useState<string | undefined>();
+  const [errorBorrar, setErrorBorrar] = useState<EstadoAccion>({});
   const [aviso, setAviso] = useState<EstadoAccion>({});
   const [enviando, iniciar] = useTransition();
 
@@ -75,7 +78,7 @@ export function TablaEquipos({ lectura, consulta, personas, totalPersonas = pers
           <Button type="button" variant="outline" size="sm" aria-label={`Editar ${e.nombre}`} onClick={() => setEditando(e)}>
             Editar
           </Button>
-          <Button type="button" variant="outline" size="sm" aria-label={`Eliminar ${e.nombre}`} onClick={() => { setErrorBorrar(undefined); setBorrando(e); }}>
+          <Button type="button" variant="outline" size="sm" aria-label={`Eliminar ${e.nombre}`} onClick={() => { setErrorBorrar({}); setBorrando(e); }}>
             Eliminar
           </Button>
         </div>
@@ -85,7 +88,7 @@ export function TablaEquipos({ lectura, consulta, personas, totalPersonas = pers
 
   return (
     <div className="flex flex-col gap-4">
-      {aviso.error ? <Nota tono="bad">{aviso.error}</Nota> : null}
+      {aviso.error ? <Nota tono="bad"><TextoDeError estado={aviso} /></Nota> : null}
       {aviso.hecho ? (
         <div role="status">
           <Nota tono="ok">{aviso.hecho}</Nota>
@@ -95,7 +98,7 @@ export function TablaEquipos({ lectura, consulta, personas, totalPersonas = pers
         <Button type="button" onClick={() => setEditando("nuevo")}>
           Nuevo equipo
         </Button>
-        <Button type="button" variant="outline" disabled={enviando} onClick={() => iniciar(async () => setAviso(await crearDesdePlantillaAction()))}>
+        <Button type="button" variant="outline" disabled={enviando} onClick={() => iniciar(async () => setAviso(await crearDesdePlantillaAction(persona)))}>
           {enviando ? "Creando…" : "Crear los equipos de mi rubro"}
         </Button>
       </div>
@@ -145,7 +148,7 @@ export function TablaEquipos({ lectura, consulta, personas, totalPersonas = pers
               equipo={editando === "nuevo" ? undefined : editando}
               personas={personas}
               totalPersonas={totalPersonas}
-              accion={editando === "nuevo" ? crearEquipoAction : editarEquipoAction.bind(null, editando.id)}
+              accion={editando === "nuevo" ? crearEquipoAction.bind(null, persona) : editarEquipoAction.bind(null, persona, editando.id)}
               alTerminar={() => setEditando(null)}
             />
           ) : null}
@@ -159,14 +162,15 @@ export function TablaEquipos({ lectura, consulta, personas, totalPersonas = pers
         textoEnviando="Eliminando…"
         destructivo
         enviando={enviando}
-        error={errorBorrar}
+        error={errorBorrar.error && <TextoDeError estado={errorBorrar} />}
+        confirmarBloqueado={errorBorrar.recargar}
         onCerrar={() => setBorrando(null)}
         onConfirmar={() => {
           if (!borrando) return;
           const id = borrando.id;
           iniciar(async () => {
-            const r = await eliminarEquipoAction(id);
-            if (r.error) setErrorBorrar(r.error);
+            const r = await eliminarEquipoAction(persona, id);
+            if (r.error) setErrorBorrar(r);
             else {
               setBorrando(null);
               setAviso(r);

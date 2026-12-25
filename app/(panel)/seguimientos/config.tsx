@@ -2,10 +2,12 @@
 
 import { useActionState, useState, useTransition, type FormEvent } from "react";
 import { BotonEnviar, Button, Campo, Input, Label, Nota, Switch } from "@/components/ui";
+import { TextoDeError } from "@/componentes/aviso-de-accion";
 import { DIAS_DEL_BOT } from "@/lib/bot-constantes";
 import type { DiaDelBot } from "@/lib/panel";
 import { causaDePausa, textoDeHoras, type ConfigSeguimiento, type MotivoConfig } from "@/lib/seguimiento";
 import { Seccion } from "../costos/seccion";
+import { usePersona } from "../persona";
 import { reactivarMotivoAction, guardarConfigAction, type EstadoConfig } from "./acciones";
 
 const NOMBRE_DEL_DIA: Record<DiaDelBot, string> = { lun: "Lunes", mar: "Martes", mie: "Miércoles", jue: "Jueves", vie: "Viernes", sab: "Sábado", dom: "Domingo" };
@@ -13,13 +15,13 @@ const POR_DEFECTO = [{ desde: "09:00", hasta: "20:00" }];
 
 /** El aviso rojo de un recordatorio pausado por la calidad del número, con su causa y «Reactivar». */
 function AvisoDePausa({ motivo }: { motivo: MotivoConfig }) {
-  const [estado, enviar] = useActionState(reactivarMotivoAction.bind(null, motivo.clave), {});
+  const [estado, enviar] = useActionState(reactivarMotivoAction.bind(null, usePersona(), motivo.clave), {});
   return (
     <form action={enviar} className="flex flex-col gap-2">
       <Nota tono="bad">
         <b>«{motivo.nombre}» está pausado.</b> {causaDePausa(motivo.pausado?.causa ?? "")} Si las bajas siguen altas, lo volvemos a pausar solos.
       </Nota>
-      {estado.error ? <Nota tono="bad">{estado.error}</Nota> : null}
+      {estado.error ? <Nota tono="bad"><TextoDeError estado={estado} /></Nota> : null}
       {estado.hecho ? (
         <div role="status" className="rounded-xl bg-ok-soft px-3 py-2.5 text-[13px] text-ok-ink">
           {estado.hecho}
@@ -65,7 +67,7 @@ function Motivo({ m }: { m: MotivoConfig }) {
 
 /** La configuración de los recordatorios: por motivo (encendido y horas), horario y tope por cliente. */
 export function ConfigSeguimientoForm({ config }: { config: ConfigSeguimiento }) {
-  const [estado, enviar] = useActionState<EstadoConfig, FormData>(guardarConfigAction, {});
+  const [estado, enviar] = useActionState<EstadoConfig, FormData>(guardarConfigAction.bind(null, usePersona()), {});
   const [guardando, empezar] = useTransition();
   /**
    * El envío es manual (no `<form action>`): React vacía el formulario cuando termina una acción, y los controles de acá
@@ -87,7 +89,7 @@ export function ConfigSeguimientoForm({ config }: { config: ConfigSeguimiento })
         <AvisoDePausa key={m.clave} motivo={m} />
       ))}
       <form onSubmit={alEnviar} className="flex max-w-3xl flex-col gap-5">
-        {estado.error ? <Nota tono="bad">{estado.error}</Nota> : null}
+        {estado.error ? <Nota tono="bad"><TextoDeError estado={estado} /></Nota> : null}
         {estado.hecho ? (
           <div role="status" className="rounded-xl bg-ok-soft px-3 py-2.5 text-[13px] text-ok-ink">
             {estado.hecho}

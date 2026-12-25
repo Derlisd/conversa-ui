@@ -9,6 +9,7 @@ import { formatearFecha, formatearHora } from "@/lib/formato";
 import { hayBusqueda, type Consulta } from "@/lib/listado";
 import { CONFIG_SEGUIMIENTOS, MOTIVOS_FILTRO, NOMBRE_RESULTADOS, RESULTADOS, nombreDeMotivo, nombreDeResultado, tonoDeResultado, type FilaSeguimiento } from "@/lib/seguimiento";
 import { ConfirmarSinJs, useHidratado } from "../confirmar-sin-js";
+import { usePersona } from "../persona";
 import { useConfirmarFila } from "../useConfirmarFila";
 import { cancelarSeguimientoAction } from "./acciones";
 import { DialogoDePermiso, PermisoSinJs } from "./marketing";
@@ -27,6 +28,7 @@ export function TablaSeguimientos({ filas, total, consulta, soloLectura = false 
   const router = useRouter();
   const hidratado = useHidratado();
   const lista = useListado({ ruta: "/seguimientos", consulta, total, config: CONFIG_SEGUIMIENTOS });
+  const persona = usePersona();
   const { region, ...c } = useConfirmarFila<FilaSeguimiento>(cancelarSeguimientoAction, "Cancelamos el recordatorio.");
   const [permiso, setPermiso] = useState<{ id: string; nombre: string } | null>(null);
   const [permisoAbierto, setPermisoAbierto] = useState(false);
@@ -80,7 +82,7 @@ export function TablaSeguimientos({ filas, total, consulta, soloLectura = false 
               if (!hidratado) {
                 return (
                   <div className="flex flex-col items-end gap-2">
-                    {f.estado === "ACTIVO" ? <ConfirmarSinJs etiqueta="Cancelar" consecuencia={CONSECUENCIA} confirmar="Sí, cancelar" enCurso="Cancelando…" accion={cancelarSeguimientoAction.bind(null, f.id)} /> : null}
+                    {f.estado === "ACTIVO" ? <ConfirmarSinJs etiqueta="Cancelar" consecuencia={CONSECUENCIA} confirmar="Sí, cancelar" enCurso="Cancelando…" accion={cancelarSeguimientoAction.bind(null, persona, f.id)} /> : null}
                     {f.contacto_id ? <PermisoSinJs contactoId={f.contacto_id} /> : null}
                   </div>
                 );
@@ -196,6 +198,7 @@ export function TablaSeguimientos({ filas, total, consulta, soloLectura = false 
           textoEnviando="Cancelando…"
           enviando={c.enviando}
           error={c.error}
+          confirmarBloqueado={c.bloqueado}
           onConfirmar={c.confirmar}
           onCerrar={c.cerrar}
           alCerrarFoco={(e) => {

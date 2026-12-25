@@ -1,17 +1,14 @@
 import "server-only";
-import { redirect } from "next/navigation";
 import { apiFetch } from "@/lib/api";
-import { leerSesion } from "@/lib/sesion";
 import { errorDeEquipo } from "../equipo/errores";
 
 export type Resultado<T> = { ok: true; datos: T } | { ok: false; error: string };
 
 /**
- * El paso común de las acciones del panel de ruteo: sesión por la cookie (R8), una llamada a `/mi-empresa/ruteo/<ruta>` y el rechazo
+ * El paso común de las acciones del panel de ruteo, después de `exigirPersona`: una llamada a `/mi-empresa/ruteo/<ruta>` y el rechazo
  * de la API dicho con su texto (400/403/404/409 traen el mensaje en castellano; el resto, el `fallo`). Un 403 del guard va a `/sin-acceso`.
  */
 export async function llamar<T = unknown>(metodo: "POST" | "PUT" | "PATCH" | "DELETE", ruta: string, cuerpo: unknown, fallo: string): Promise<Resultado<T>> {
-  if (!(await leerSesion())) redirect("/entrar");
   try {
     const datos = await apiFetch<T>(`/mi-empresa/ruteo/${ruta}`, { method: metodo, ...(cuerpo === undefined ? {} : { body: JSON.stringify(cuerpo) }) });
     return { ok: true, datos };

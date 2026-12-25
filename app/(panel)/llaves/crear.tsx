@@ -2,7 +2,10 @@
 
 import { useActionState, useState } from "react";
 import { useAlOcultarse, BotonEnviar, Campo, CajaSecreto, Input, Nota, SeccionFormulario } from "@/components/ui";
+import { TextoDeError } from "@/componentes/aviso-de-accion";
+import { conservarLoEscrito } from "@/componentes/conservar-lo-escrito";
 import { GrupoCasillas } from "../casillas";
+import { usePersona } from "../persona";
 import { crearLlaveAction, type EstadoLlave } from "./acciones";
 import { PERMISOS, TIPOS_DE_CANAL } from "./catalogo";
 
@@ -26,7 +29,7 @@ function FormularioLlave({ alCerrar }: { alCerrar: () => void }) {
   const [nombre, setNombre] = useState("");
   const [scopes, setScopes] = useState<string[]>([]);
   const [tipos, setTipos] = useState<string[]>([]);
-  const [estado, accion] = useActionState<EstadoLlave, FormData>(crearLlaveAction, {});
+  const [estado, accion] = useActionState<EstadoLlave, FormData>(crearLlaveAction.bind(null, usePersona()), {});
   const [visto, setVisto] = useState(estado);
   if (estado !== visto) {
     setVisto(estado);
@@ -48,11 +51,11 @@ function FormularioLlave({ alCerrar }: { alCerrar: () => void }) {
           alCerrar={alCerrar}
         />
       ) : null}
-      <form action={accion} className="flex flex-col gap-4">
+      <form action={accion} {...conservarLoEscrito(estado.recargar)} className="flex flex-col gap-4">
         <SeccionFormulario titulo="Crear una llave" descripcion="Elegí qué puede hacer y con qué tipos de canal.">
           {estado.error ? (
             <div className="col-span-full">
-              <Nota tono="bad">{estado.error}</Nota>
+              <Nota tono="bad"><TextoDeError estado={estado} /></Nota>
             </div>
           ) : null}
           <Campo etiqueta="Nombre" id="llave-nombre" ayuda="Sirve para reconocerla después en la lista.">

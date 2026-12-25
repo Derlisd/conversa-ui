@@ -21,13 +21,13 @@ describe("SelectorPersona", () => {
     expect(screen.queryByRole("button", { name: "Buscar" })).toBeNull();
   });
   it("con más de las cargadas busca en el servidor, y la persona ya elegida (no cargada) sigue como opción", async () => {
-    buscar.mockResolvedValue([Z]);
+    buscar.mockResolvedValue({ personas: [Z] });
     render(<SelectorPersona name="p" valor={B.usuario_id} nombreActual="beto@x.co" personas={[A]} total={250} vacio="Elegir…" etiqueta="Persona" />);
     const sel = screen.getByRole("combobox", { name: "Persona" }) as HTMLSelectElement;
     expect(sel.value).toBe(B.usuario_id);
     await userEvent.type(screen.getByRole("textbox"), "zeta");
     await userEvent.click(screen.getByRole("button", { name: "Buscar" }));
-    await waitFor(() => expect(buscar).toHaveBeenCalledWith("zeta"));
+    await waitFor(() => expect(buscar).toHaveBeenCalledWith("", "zeta"));
     expect(await screen.findByRole("option", { name: "zeta@x.co" })).toBeTruthy();
     expect(sel.value).toBe(B.usuario_id);
     expect(screen.getByRole("option", { name: "beto@x.co" })).toBeTruthy();
