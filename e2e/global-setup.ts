@@ -35,11 +35,12 @@ import { denunciarThrottle } from "./throttle";
 /**
  * ## Cuántos logins cuesta la suite (LÍMITE: 10 por minuto por IP, `@Throttle` de `POST /auth/login`)
  *
- * Una corrida completa gasta **9**: 2 de este archivo (el operador y el ADMIN de empresa) + 6 de
+ * Una corrida completa gasta **10**, o sea todo el cupo: 2 de este archivo (el operador y el ADMIN de empresa) + 6 de
  * `e2e/entrar.spec.ts` (el único que entra por la pantalla a propósito) + 1 de `e2e/panel-suspendida.spec.ts` (una
  * empresa suspendida tiene que entrar por la pantalla: es lo que se prueba, y la del `admin.json` no se puede
- * suspender sin tirar a los specs que corren a la vez con esa sesión). Un login más en cualquier spec acerca la
- * suite al 429, que no se parece en nada a su causa. **No agregues logins: reusá los estados de sesión de acá.**
+ * suspender sin tirar a los specs que corren a la vez con esa sesión) + 1 de `e2e/lo-escrito-antes.spec.ts` (ingresar
+ * escribiendo antes de cargar). Un login más pone a la suite en el 429, que no se parece en nada a su causa.
+ * **No agregues logins: reusá los estados de sesión de acá.**
  *   - operador: `e2e/.auth/operador.json` (es el `storageState` por defecto).
  *   - ADMIN de una empresa: `e2e/.auth/admin.json`; sus datos (empresa, email) en `e2e/.auth/admin-datos.json`.
  *     Usalo con `test.use({ storageState: "e2e/.auth/admin.json" })`. Su empresa tiene techo 100 y 86 mensajes

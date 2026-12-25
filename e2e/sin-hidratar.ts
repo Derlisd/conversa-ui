@@ -25,3 +25,17 @@ export async function noSeEnvia(page: Page, envios: string[], boton: Locator, ca
   expect(envios, "no salió ningún POST").toEqual([]);
   expect(page.url(), "la URL no cambió").toBe(url);
 }
+
+/** Los archivos de JavaScript llegan tarde: la página se ve y se puede completar antes de hidratar. Ir con `waitUntil: "commit"`. */
+export async function javascriptLento(page: Page) {
+  await page.route("**/_next/static/**/*.js", async (ruta) => {
+    await new Promise((r) => setTimeout(r, 2_500));
+    await ruta.continue().catch(() => {});
+  });
+}
+
+/** Afirma que todo lo escrito hasta acá fue antes de hidratar y espera a que el botón se habilite solo. */
+export async function esperarHidratacion(boton: Locator) {
+  await expect(boton, "todo esto se escribió antes de hidratar").toBeDisabled();
+  await expect(boton).toBeEnabled({ timeout: 60_000 });
+}
