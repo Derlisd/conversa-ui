@@ -66,7 +66,7 @@ export function FranjaBrief({ brief, preparando, onActualizar, onUsar }: Props) 
   const recorte = detalle ? undefined : "line-clamp-2";
   const enUnaLinea = accion ?? resumen ?? motivo;
   const usar = accion && onUsar && (
-    <Button type="button" size="sm" variant={plegada ? "ghost" : "default"} className={cn("h-7", plegada && "hidden text-primary hover:text-primary @2xl:inline-flex")} onClick={() => onUsar(accion)}>
+    <Button type="button" size="sm" variant={plegada ? "ghost" : "default"} className={cn("h-7", plegada && "hidden text-brand-dark hover:text-brand-dark dark:text-brand-light dark:hover:text-brand-light @2xl:inline-flex")} onClick={() => onUsar(accion)}>
       Usar en la respuesta
     </Button>
   );
@@ -113,7 +113,7 @@ export function FranjaBrief({ brief, preparando, onActualizar, onUsar }: Props) 
         </button>
         {plegada && usar}
         {!plegada && hayDetalle && (
-          <Button type="button" variant="ghost" size="sm" aria-expanded={detalle} aria-controls={id} className="mr-1 h-7 shrink-0 text-xs text-primary hover:text-primary @3xl/marco:mr-0 pointer-coarse:h-11" onClick={() => setDetalle(!detalle)}>
+          <Button type="button" variant="ghost" size="sm" aria-expanded={detalle} aria-controls={id} className="mr-1 h-7 shrink-0 text-xs text-brand-dark hover:text-brand-dark dark:text-brand-light dark:hover:text-brand-light @3xl/marco:mr-0 pointer-coarse:h-11" onClick={() => setDetalle(!detalle)}>
             {detalle ? "Ocultar detalle" : "Ver detalle"}
           </Button>
         )}
@@ -141,7 +141,7 @@ export function FranjaBrief({ brief, preparando, onActualizar, onUsar }: Props) 
             <p role="status" className="flex flex-wrap items-center gap-x-2 text-xs text-ink/75">
               {preparando ? "Hay mensajes nuevos: actualizando…" : "Hay mensajes nuevos que este resumen no leyó."}
               {!preparando && onActualizar && (
-                <Button type="button" variant="ghost" size="xs" className="text-primary hover:text-primary pointer-coarse:h-9" onClick={onActualizar}>
+                <Button type="button" variant="ghost" size="xs" className="text-brand-dark hover:text-brand-dark dark:text-brand-light dark:hover:text-brand-light pointer-coarse:h-9" onClick={onActualizar}>
                   <RotateCw aria-hidden />
                   Actualizar
                 </Button>

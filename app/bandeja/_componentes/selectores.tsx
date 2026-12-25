@@ -95,7 +95,7 @@ function ListaElegible({ que, q, onBuscar, opciones, elegidas, onElegir, lectura
               data-opcion
               aria-pressed={elegida}
               onClick={() => onElegir({ id: o.id, nombre: o.nombre })}
-              className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm outline-none hover:bg-accent focus-visible:bg-accent aria-pressed:font-semibold aria-pressed:text-primary pointer-coarse:py-2.5"
+              className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm outline-none hover:bg-accent focus-visible:bg-accent aria-pressed:font-semibold aria-pressed:text-brand-dark dark:aria-pressed:text-brand-light pointer-coarse:py-2.5"
             >
               <span className="min-w-0 flex-1 truncate">{o.nombre}</span>
               {o.detalle && <span className="shrink-0 text-xs font-normal text-muted-foreground">{o.detalle}</span>}

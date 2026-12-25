@@ -47,7 +47,7 @@ export function BandaCaida({ cargando, onReintentar }: { cargando: boolean; onRe
           <span className="hidden @3xl/marco:inline">. Lo que escribiste no se pierde.</span>
         </span>
       </p>
-      <Button type="button" variant="outline" size="sm" disabled={cargando} onClick={onReintentar}>
+      <Button type="button" variant="outline" size="sm" className="text-ink" disabled={cargando} onClick={onReintentar}>
         {cargando ? "Reintentando…" : "Reintentar"}
       </Button>
     </div>

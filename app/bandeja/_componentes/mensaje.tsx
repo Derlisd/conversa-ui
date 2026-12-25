@@ -226,7 +226,7 @@ function Nota({ n, yo, local }: { n: NotaHilo; yo: string; local?: string }) {
 }
 
 const Centrado = ({ children, fuerte }: { children: ReactNode; fuerte?: boolean }) => (
-  <p className={cn("max-w-[90%] self-center rounded-full px-3 py-1 text-center text-[11px] text-balance text-muted-foreground", fuerte ? "bg-accent font-medium" : "bg-muted")}>{children}</p>
+  <p className={cn("max-w-[90%] self-center rounded-full px-3 py-1 text-center text-[11px] text-balance", fuerte ? "bg-accent font-medium text-ink/75" : "bg-muted text-muted-foreground")}>{children}</p>
 );
 
 export type Reintento = { ofrecer: boolean; corriendo: boolean; aviso?: string; hecho?: boolean };
