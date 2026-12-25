@@ -22,18 +22,30 @@ let caida: boolean;
 let alResolver: () => Promise<unknown>;
 let alReabrir: () => Promise<unknown>;
 let angosto: boolean;
+/** Rutas que contestan con ese status. */
+let fallas: [RegExp, number][];
+/** Quién atiende la que se resuelve. */
+let duenio: { estado?: string; asignado: { usuario_id: string; nombre: string } | null };
+let deLaPersona: { puede_tomar: boolean; puede_reasignar: boolean };
+let alAsignar: () => Promise<unknown>;
 
 beforeEach(() => {
   localStorage.clear();
   vaciarEntradas();
   angosto = false;
   caida = false;
+  fallas = [];
+  duenio = { asignado: { usuario_id: YO, nombre: "Persona uno" } };
+  deLaPersona = { puede_tomar: true, puede_reasignar: true };
+  alAsignar = async () => ({});
   vi.stubGlobal("matchMedia", (q: string) => ({ matches: angosto && q.includes("47.99"), media: q, addEventListener: () => undefined, removeEventListener: () => undefined }));
   filas = [fila(C1, "Cliente uno"), fila(C2, "Cliente dos"), fila(C3, "Cliente tres")];
   alResolver = async () => ({});
   alReabrir = async () => ({});
   mocks.pedir.mockReset().mockImplementation(async (ruta: string) => {
     if (caida) throw new ErrorBandeja(0, null, "");
+    const falla = fallas.find(([r]) => r.test(ruta));
+    if (falla) throw new ErrorBandeja(falla[1], null, "");
     const [, id, sub] = /^conversaciones\/([^/]+)(?:\/(.*))?$/.exec(ruta) ?? [];
     if (sub === "resolver") {
       const r = await alResolver();
@@ -45,15 +57,16 @@ beforeEach(() => {
       filas = [fila(id!, "Cliente dos"), ...filas];
       return r;
     }
+    if (sub === "asignar") return alAsignar();
     if (ruta === "conversaciones") return { items: filas, siguiente: null, parcial: false };
-    if (ruta === "contadores") return { mias: 1, sin_asignar: 0, equipo: 0, todas: 2, bot: 0, pospuestas: 0, no_leidas_mias: 0 };
+    if (ruta === "contadores") return { mias: 1, sin_asignar: 0, equipo: 0, todas: 2, bot: 0, pospuestas: 0, no_leidas_mias: 0, permisos: deLaPersona };
     if (ruta === "presencia") return { estado: "DISPONIBLE" };
     if (["resultados", "personas", "respuestas"].includes(ruta)) return paginado([]);
     if (sub === "panel") return { tarjetas: [] };
     if (sub === "hilo") return { items: [], siguiente: null, leido_hasta: null };
     if (id && !sub) {
       const f = fila(id, { [C1]: "Cliente uno", [C2]: "Cliente dos", [C3]: "Cliente tres" }[id]!);
-      return { ...f, asignado: { usuario_id: YO, nombre: "Persona uno" }, canal: { ...f.canal, capacidades: { plantillas: false, adjuntos: false, imagenes_salientes: [], ventana_24h: false } }, contacto: { id: "p", nombre: f.contacto.nombre, telefono_e164: null }, permisos };
+      return { ...f, ...duenio, canal: { ...f.canal, capacidades: { plantillas: false, adjuntos: false, imagenes_salientes: [], ventana_24h: false } }, contacto: { id: "p", nombre: f.contacto.nombre, telefono_e164: null }, permisos };
     }
     return [];
   });
@@ -169,6 +182,211 @@ describe("después de resolver", () => {
     expect(abierta()).toBe(C2);
     expect(localStorage.getItem(`bandeja:avisos:${YO}`)).toContain('"siguiente":false');
     cambiarPreferencia({ siguiente: true });
+  });
+});
+
+const boton = (name: string | RegExp) => screen.findByRole("button", { name });
+const tocar = async (name: string | RegExp) => act(async () => void fireEvent.click((await boton(name)) as HTMLElement));
+/** Una respuesta que llega cuando la prueba quiere. */
+function tarde() {
+  let soltar: (v: unknown) => void = () => undefined;
+  let rechazar: (e: unknown) => void = () => undefined;
+  const promesa = new Promise((ok, mal) => ((soltar = ok), (rechazar = mal)));
+  return { pedir: () => promesa, soltar: () => act(async () => soltar({})), rechazar: (e: unknown) => act(async () => rechazar(e)) };
+}
+const campo = () => screen.findByRole<HTMLTextAreaElement>("textbox", { name: "Mensaje para el cliente" });
+
+describe("«Deshacer» que contesta tarde", () => {
+  it("si mientras tanto se escribe en la abierta no la mueve: avisa, y desde el aviso se va", async () => {
+    const t = tarde();
+    alReabrir = t.pedir;
+    await abrir();
+    await resolver();
+    await titulo("Cliente tres");
+    await tocar("Deshacer");
+    const c = await campo();
+    act(() => c.focus());
+    fireEvent.keyDown(c, { key: "h" });
+    fireEvent.change(c, { target: { value: "h" } });
+    await t.soltar();
+    expect(abierta()).toBe(C3);
+    expect(c).toHaveFocus();
+    expect(screen.getByText(/Reabriste la conversación de Cliente dos/)).toBeInTheDocument();
+    await tocar("Ir a la conversación con Cliente dos");
+    expect(abierta()).toBe(C2);
+    expect(await titulo("Cliente dos")).toHaveFocus();
+    expect(screen.queryByText(/Reabriste la conversación/)).toBeNull();
+  });
+
+  it("si se fue a otra, tampoco; ni cuando el cliente ya tenía otra abierta", async () => {
+    const t = tarde();
+    alReabrir = t.pedir;
+    await abrir();
+    await resolver();
+    await tocar("Deshacer");
+    act(() => window.history.replaceState(null, "", `/bandeja?c=${C1}`));
+    await titulo("Cliente uno");
+    await t.rechazar(new ErrorBandeja(409, "HAY_OTRA_ABIERTA", "", { conversacion_id: C3 }));
+    expect(abierta()).toBe(C1);
+    expect(screen.getByText(/Ya hay otra conversación abierta con Cliente dos/)).toBeInTheDocument();
+    await tocar("Ir a la conversación con Cliente dos");
+    expect(abierta()).toBe(C3);
+  });
+
+  it.each([true, false])("si mientras tanto se resolvió otra, su aviso queda y no la mueve (sale bien: %s)", async (bien) => {
+    const t = tarde();
+    alReabrir = t.pedir;
+    await abrir(C1);
+    await resolver();
+    await titulo("Cliente dos");
+    await tocar("Deshacer");
+    await resolver();
+    await titulo("Cliente tres");
+    if (bien) await t.soltar();
+    else await t.rechazar(new ErrorBandeja(409, "OTRO", "No se puede reabrir ahora."));
+    expect(abierta()).toBe(C3);
+    expect(screen.getByText(/Resolviste la conversación de Cliente dos/)).toBeInTheDocument();
+    expect(screen.getByText(bien ? /Reabriste la conversación de Cliente uno/ : /No se pudo reabrir la conversación de Cliente uno.*No se puede reabrir ahora/)).toBeInTheDocument();
+  });
+});
+
+describe("«Deshacer» la deja con quien la tenía", () => {
+  const LUIS = "9a1b2c3d-0000-4000-8000-000000000002";
+  const cuerpos = (sub: string) => mocks.pedir.mock.calls.filter(([r]) => r === `conversaciones/${C2}/${sub}`).map(([, o]) => o.cuerpo);
+  const deshacer = async () => {
+    await abrir();
+    await resolver();
+    await tocar("Deshacer");
+  };
+
+  it("era mía: solo se reabre", async () => {
+    await deshacer();
+    expect(cuerpos("reabrir")).toHaveLength(1);
+    expect(cuerpos("asignar")).toHaveLength(0);
+  });
+
+  it("era de otra persona, o de nadie: vuelve a como estaba", async () => {
+    duenio = { asignado: { usuario_id: LUIS, nombre: "Luis" } };
+    await deshacer();
+    expect(cuerpos("asignar")).toEqual([{ usuario_id: LUIS, asignado_visto: YO }]);
+    expect(abierta()).toBe(C2);
+    expect(screen.queryByText(/quedó a tu nombre/)).toBeNull();
+  });
+
+  it("no la tenía nadie", async () => {
+    duenio = { asignado: null };
+    await deshacer();
+    expect(cuerpos("asignar")).toEqual([{ usuario_id: null, asignado_visto: YO }]);
+  });
+
+  it("la tenía el bot: vuelve al bot", async () => {
+    duenio = { estado: "BOT", asignado: null };
+    await deshacer();
+    expect(cuerpos("devolver-al-bot")).toHaveLength(1);
+    expect(cuerpos("asignar")).toHaveLength(0);
+  });
+
+  it.each([
+    [new ErrorBandeja(409, "OTRO", "No."), /quedó a tu nombre: no se pudo devolver a Luis/],
+    [new ErrorBandeja(0, null, ""), /No sabemos si volvió a Luis/],
+  ])("si no se la pudo devolver, lo dice", async (error, texto) => {
+    duenio = { asignado: { usuario_id: LUIS, nombre: "Luis" } };
+    alAsignar = async () => {
+      throw error;
+    };
+    await deshacer();
+    expect(abierta()).toBe(C2);
+    expect(screen.getByText(texto)).toBeInTheDocument();
+  });
+
+  it("sin permiso para reasignar, el aviso dice antes que queda a su nombre", async () => {
+    duenio = { asignado: { usuario_id: LUIS, nombre: "Luis" } };
+    deLaPersona = { puede_tomar: true, puede_reasignar: false };
+    await abrir();
+    await resolver();
+    expect(await screen.findByText(/Si deshacés, queda a tu nombre: la tenía Luis/)).toBeInTheDocument();
+    await tocar("Deshacer");
+    expect(cuerpos("asignar")).toHaveLength(0);
+    expect(cuerpos("reabrir")).toHaveLength(1);
+  });
+
+  it("sin permiso para tomarla no se ofrece", async () => {
+    duenio = { asignado: { usuario_id: LUIS, nombre: "Luis" } };
+    deLaPersona = { puede_tomar: false, puede_reasignar: false };
+    await abrir();
+    await resolver();
+    expect(await screen.findByText(/No tenés permiso para reabrirla/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Deshacer" })).toBeNull();
+  });
+
+  it("dice si quedó algo escrito sin enviar", async () => {
+    await abrir();
+    fireEvent.change(await campo(), { target: { value: "Te aviso" } });
+    await resolver();
+    expect(await screen.findByText(/Quedó un mensaje sin enviar/)).toBeInTheDocument();
+  });
+});
+
+describe("la siguiente", () => {
+  it("se elige con la lista de cuando termina de resolver", async () => {
+    const t = tarde();
+    alResolver = t.pedir;
+    await abrir();
+    await resolver();
+    // Mientras tanto salieron de la lista la que se resuelve y la que seguía.
+    filas = [fila(C1, "Cliente uno")];
+    act(() => window.history.replaceState(null, "", `/bandeja?c=${C2}&orden=recientes`));
+    await waitFor(() => expect(document.querySelectorAll("[data-fila]")).toHaveLength(1));
+    await t.soltar();
+    await waitFor(() => expect(abierta()).toBe(C1));
+  });
+
+  it("si no queda ninguna, el foco va al título de la lista", async () => {
+    filas = [fila(C2, "Cliente dos")];
+    await abrir();
+    await resolver();
+    await waitFor(() => expect(abierta()).toBeNull());
+    await waitFor(() => expect(document.querySelector("[data-titulo-lista]")).toHaveFocus());
+  });
+});
+
+describe("una falla que no es de toda la API", () => {
+  const SOLO_ESTA = new RegExp(`^conversaciones/${C2}`);
+  const banda = () => screen.queryByText("No hay conexión con el servidor");
+
+  it("un 500 de una conversación muestra su error en el hilo y en el panel, y se puede reintentar", async () => {
+    fallas = [[SOLO_ESTA, 500]];
+    await abrir();
+    expect(await screen.findByText("No pudimos traer los mensajes.")).toBeInTheDocument();
+    expect(banda()).toBeNull();
+    expect(screen.queryByRole("status", { name: "Cargando datos del cliente" })).toBeNull();
+    expect(screen.queryByText("Cargando…")).toBeNull();
+    const reintentar = screen.getAllByRole("button", { name: "Reintentar" });
+    expect(reintentar.length).toBeGreaterThanOrEqual(2);
+    fallas = [];
+    await act(async () => reintentar.forEach((b) => fireEvent.click(b)));
+    await titulo("Cliente dos");
+    expect(screen.queryByText("No pudimos traer los mensajes.")).toBeNull();
+  });
+
+  it.each([502, 503, 504, 0])("con %i es que la API no contesta: un solo aviso", async (status) => {
+    fallas = [[SOLO_ESTA, status]];
+    await abrir();
+    await waitFor(() => expect(banda()).toBeInTheDocument());
+    expect(screen.getAllByRole("button", { name: "Reintentar" })).toHaveLength(1);
+  });
+
+  it("un 500 también en la lista es de toda la API", async () => {
+    fallas = [[SOLO_ESTA, 500], [/^conversaciones$/, 500]];
+    await abrir();
+    await waitFor(() => expect(banda()).toBeInTheDocument());
+  });
+
+  it("con la API caída, un error que no es de la caída se sigue viendo", async () => {
+    fallas = [[SOLO_ESTA, 503], [/^conversaciones$/, 400]];
+    await abrir();
+    await waitFor(() => expect(banda()).toBeInTheDocument());
+    expect(screen.getByText("No pudimos leer las conversaciones.")).toBeInTheDocument();
   });
 });
 

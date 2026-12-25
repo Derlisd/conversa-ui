@@ -16,6 +16,7 @@ import {
 } from "@/components/ui";
 import { pedir } from "@/lib/bandeja/cliente";
 import { ErrorBandeja, mensajeDeError } from "@/lib/bandeja/errores";
+import { desdeAca } from "@/lib/bandeja/gestos";
 import { tiempoRelativo, type useListaBandeja } from "@/lib/bandeja/lista";
 import type { TiempoReal } from "@/lib/bandeja/tiempo-real";
 import type { ContadoresBandeja, FilaBandeja, OrdenLista, Pestania } from "@/lib/bandeja/tipos";
@@ -118,8 +119,8 @@ type Props = {
   onOrdenar(orden: OrdenLista): void;
   onLimpiar(): void;
   onAbrir(id: string): void;
-  /** Después de tomar una conversación; `seguir`: la persona no se fue a otra cosa mientras tanto. */
-  onTomada(id: string, seguir: boolean): void;
+  /** Después de tomar una conversación; `seguir`: la persona no hizo otra cosa mientras tanto. */
+  onTomada(fila: FilaBandeja, seguir: boolean): void;
   /** El nombre de la vista aplicada, en lugar del de la pestaña. */
   titulo?: string;
   /** Botones del encabezado (filtros). */
@@ -133,7 +134,7 @@ type Props = {
 export function Lista({ url, lista, quietud, soloLectura, permisos, onBuscar, onOrdenar, onLimpiar, onAbrir, onTomada, titulo, acciones, children, onHecho }: Props) {
   const { estado, despachar, cargarMas, recargar } = lista;
   const { items, fase } = estado;
-  const enCaida = useContext(EnCaida);
+  const enCaida = useContext(EnCaida) && Boolean(estado.caida);
   const ahora = useAhora(items);
   const [tomando, setTomando] = useState<ReadonlySet<string>>(new Set());
   const [aviso, setAviso] = useState<{ texto: string; clave?: string } | null>(null);
@@ -143,13 +144,13 @@ export function Lista({ url, lista, quietud, soloLectura, permisos, onBuscar, on
 
   async function tomar(fila: FilaBandeja) {
     setTomando((t) => new Set(t).add(fila.id));
-    // Lo que se estaba mirando al pedirlo: si al contestar ya es otra cosa, no se arrastra a la persona de vuelta.
-    const desde = window.location.search;
+    // Si al contestar ya está en otra cosa, no se arrastra a la persona de vuelta.
+    const sigue = desdeAca();
     setAviso(null);
     setSinSesion(false);
     try {
       await pedir(`conversaciones/${fila.id}/tomar`, { metodo: "POST", cuerpo: { asignado_visto: fila.asignado?.usuario_id ?? null } });
-      onTomada(fila.id, window.location.search === desde);
+      onTomada(fila, sigue());
     } catch (error) {
       const e = error instanceof ErrorBandeja ? error : null;
       let texto = mensajeDeError(error);
@@ -307,7 +308,7 @@ export function Lista({ url, lista, quietud, soloLectura, permisos, onBuscar, on
     <>
       <div className="flex shrink-0 flex-col gap-2 border-b border-line px-3 pt-2 pb-3">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="min-w-0 flex-1 truncate text-sm font-semibold">{titulo ?? PESTANIAS[url.pestania].nombre}</h2>
+          <h2 data-titulo-lista tabIndex={-1} className="min-w-0 flex-1 truncate text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-primary/40">{titulo ?? PESTANIAS[url.pestania].nombre}</h2>
           <div className="flex shrink-0 items-center">
             {!soloLectura && (
               <Button

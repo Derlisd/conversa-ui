@@ -295,6 +295,19 @@ describe("resolver", () => {
   });
 });
 
+it("si ya hay otra abierta y mientras tanto se siguió escribiendo, no la mueve: ofrece ir", async () => {
+  let rechazar: (e: unknown) => void = () => undefined;
+  responder = () => new Promise((_, mal) => (rechazar = mal));
+  montar(detalle({ estado: "CERRADA", permisos: { ...permisos, puede_tomar: false, puede_resolver: false, puede_reabrir: true } }));
+  tocar("Reabrir");
+  fireEvent.keyDown(document.body, { key: "h" });
+  await act(async () => rechazar(fallo("HAY_OTRA_ABIERTA", { conversacion_id: "c9" })));
+  expect(onIr).not.toHaveBeenCalled();
+  expect(screen.getByRole("alert")).toHaveTextContent("Ya hay otra conversación abierta con este cliente");
+  fireEvent.click(screen.getByRole("button", { name: "Ir" }));
+  expect(onIr).toHaveBeenCalledWith("c9");
+});
+
 describe("foco al cerrar el diálogo", () => {
   it("vuelve al botón que lo abrió", async () => {
     montar();

@@ -13,7 +13,7 @@ import { crearNombres } from "@/lib/bandeja/nombres";
 import { usePanel } from "@/lib/bandeja/panel";
 import { compartirPersona, usarPersona, usePantallaDejada } from "@/lib/bandeja/persona";
 import { ContextoPresencia, crearPresencia } from "@/lib/bandeja/presencia";
-import { useAvisoAlSalir } from "@/lib/bandeja/redactor";
+import { hayTextoSinEnviar, useAvisoAlSalir } from "@/lib/bandeja/redactor";
 import { useTiempoReal } from "@/lib/bandeja/tiempo-real";
 import type { DetalleConversacion, FilaBandeja, FiltrosBandeja, OrdenLista, Pestania, RolUsuario, Vista } from "@/lib/bandeja/tipos";
 import { escribirUrl, leerUrl, type EstadoUrl } from "@/lib/bandeja/url";
@@ -22,6 +22,7 @@ import { AyudaAtajos } from "./ayuda-atajos";
 import { BandaCaida, EnCaida, estadoDe, useCaida, type ParteDeLaPantalla } from "./caida";
 import { Cabecera } from "./cabecera";
 import { AvisoConexion } from "./conexion";
+import type { Antes } from "./acciones";
 import { Conversacion, type RefConversacion } from "./conversacion";
 import { nombreDeContacto } from "./fila";
 import { FiltrosActivos, PanelFiltros, useNombres } from "./filtros";
@@ -30,7 +31,7 @@ import { MarcoBandeja } from "./marco";
 import { NavegacionBandeja } from "./navegacion-bandeja";
 import { Paleta } from "./paleta";
 import { PanelCliente } from "./panel-cliente";
-import { Resuelta } from "./resuelta";
+import { NoticiaDe, Resuelta, type Noticia } from "./resuelta";
 import { filtrosDe, pestaniaDe, useVistas, VistasGuardadas } from "./vistas";
 
 export type Contexto = { yo: string; rol: RolUsuario; soloLectura: boolean };
@@ -98,6 +99,9 @@ function elegirVista(vista: Vista | null) {
   reemplazar({ ...e, pestania, orden, vista: vista.id, filtros: {} });
 }
 
+/** En `porEnfocar`, cuando no se abre ninguna. */
+const LA_LISTA = "lista";
+
 const seVe = (e: HTMLElement) => e.checkVisibility?.() ?? true;
 
 /** Lleva el foco por las filas a la vista. Sin foco en ninguna sigue desde la abierta o, si no, desde la última en la que se estuvo. */
@@ -125,13 +129,13 @@ function useFocoEnLista(abierta: string | null) {
  * Después de resolver, la que sigue en el orden que se veía (o la primera que queda). El orden se recuerda con la abierta adentro:
  * la recarga en vivo puede sacarla de la lista antes de que conteste la API.
  */
-function useSiguiente(items: FilaBandeja[], abierta: string | null) {
+function useSiguiente({ items, enEspera }: { items: FilaBandeja[]; /** Lo último que trajo la API, si todavía no se acomodó. */ enEspera?: FilaBandeja[] }, abierta: string | null) {
   const orden = useRef<string[]>([]);
   useEffect(() => {
     if (items.some((f) => f.id === abierta)) orden.current = items.map((f) => f.id);
   }, [items, abierta]);
   return (resuelta: string): string | null => {
-    const quedan = new Set(items.filter((f) => f.id !== resuelta && f.estado !== "CERRADA").map((f) => f.id));
+    const quedan = new Set((enEspera ?? items).filter((f) => f.id !== resuelta && f.estado !== "CERRADA").map((f) => f.id));
     const lugar = orden.current.indexOf(resuelta);
     return orden.current.slice(lugar + 1).find((id) => quedan.has(id)) ?? [...quedan][0] ?? null;
   };
@@ -217,8 +221,10 @@ function Aplicacion({ contexto }: { contexto: Contexto }) {
     [recargarContadores],
   );
 
-  function alTomar(id: string, seguir: boolean) {
+  const [noticia, setNoticia] = useState<Noticia | null>(null);
+  function alTomar({ id, contacto }: FilaBandeja, seguir: boolean) {
     if (seguir) abrir(id);
+    else setNoticia({ id, nombre: nombreDeContacto(contacto), texto: `Tomaste la conversación de ${nombreDeContacto(contacto)}.` });
     alCambiar();
   }
 
@@ -235,13 +241,14 @@ function Aplicacion({ contexto }: { contexto: Contexto }) {
   }
 
   // Un envío puede terminar cuando ya se cambió de conversación o de pestaña: actúa sobre la lista de ese momento.
-  const actuales = useRef({ alCambiar, alLeer });
+  const actuales = useRef({ alCambiar, alLeer, alResolver });
   useEffect(() => {
-    actuales.current = { alCambiar, alLeer };
+    actuales.current = { alCambiar, alLeer, alResolver };
   });
   const trasCambio = useCallback(() => actuales.current.alCambiar(), []);
   useEffect(() => recuperarEnvios(contexto.yo, trasCambio), [contexto.yo, trasCambio]);
   const trasLeer = useCallback((id: string) => actuales.current.alLeer(id), []);
+  const trasResolver = useCallback((id: string, nombre: string, antes: Antes) => actuales.current.alResolver(id, nombre, antes), []);
 
   const conversacion = useRef<RefConversacion>(null);
   const [presencia] = useState(() => crearPresencia(contexto.yo));
@@ -282,23 +289,27 @@ function Aplicacion({ contexto }: { contexto: Contexto }) {
     { estado: estadoDe(vistas.caida, vistas.cargando), reintentar: vistas.recargar },
   ]);
 
-  const [resuelta, setResuelta] = useState<{ id: string; nombre: string } | null>(null);
-  const siguienteDe = useSiguiente(estado.items, url.conversacion);
-  /** La que se abrió sola: el foco va a su nombre, porque el botón que lo tenía ya no está. */
+  const [resuelta, setResuelta] = useState<{ id: string; nombre: string; antes: Antes; sinEnviar: boolean } | null>(null);
+  const siguienteDe = useSiguiente(estado, url.conversacion);
+  /** La que se abrió sola (o la lista, si no quedó ninguna): el foco va a su título, porque el botón que lo tenía ya no está. */
   const porEnfocar = useRef<string | null>(null);
   useEffect(() => {
-    if (!url.conversacion || porEnfocar.current !== url.conversacion) return;
+    if (porEnfocar.current !== (url.conversacion ?? LA_LISTA)) return;
     porEnfocar.current = null;
-    document.querySelector<HTMLElement>("[data-conversacion] h2")?.focus();
+    document.querySelector<HTMLElement>(url.conversacion ? "[data-conversacion] h2" : "[data-titulo-lista]")?.focus();
   }, [url.conversacion]);
-  function alResolver(id: string, nombre: string) {
+  function irA(id: string) {
+    porEnfocar.current = urlActual().conversacion === id ? null : id;
+    abrir(id);
+  }
+  function alResolver(id: string, nombre: string, antes: Antes) {
     if (!leerPreferencias().siguiente || urlActual().conversacion !== id) return;
     const siguiente = enAngosto() ? null : siguienteDe(id);
     despachar({ tipo: "quitar", id });
-    setResuelta({ id, nombre });
-    if (!siguiente) return volver();
-    porEnfocar.current = siguiente;
-    abrir(siguiente);
+    setResuelta({ id, nombre, antes, sinEnviar: hayTextoSinEnviar(`${contexto.yo}:${id}`) });
+    if (siguiente) return irA(siguiente);
+    porEnfocar.current = LA_LISTA;
+    volver();
   }
   const sinNinguna = resuelta !== null && estado.fase === "listo" && !estado.items.length;
 
@@ -398,7 +409,7 @@ function Aplicacion({ contexto }: { contexto: Contexto }) {
                 onIr={abrir}
                 onDetalle={alLlegarDetalle}
                 onEstado={alEstadoDelHilo}
-                onResuelta={alResolver}
+                onResuelta={trasResolver}
                 onCliente={verCliente}
               />
             ) : sinNinguna ? (
@@ -423,17 +434,36 @@ function Aplicacion({ contexto }: { contexto: Contexto }) {
         />
         <AyudaAtajos abierta={ayuda} onCambio={setAyuda} />
         {/* Sobre la lista, no sobre lo que se está por escribir. */}
-        <div role="status" className="pointer-events-none fixed inset-x-3 bottom-3 z-40 min-[48rem]:right-auto min-[48rem]:w-96">
+        <div role="status" className="pointer-events-none fixed inset-x-3 bottom-3 z-40 flex flex-col gap-2 min-[48rem]:right-auto min-[48rem]:w-96">
+          {noticia && (
+            <NoticiaDe
+              {...noticia}
+              onIr={
+                noticia.id === url.conversacion
+                  ? undefined
+                  : () => {
+                      setNoticia(null);
+                      irA(noticia.id);
+                    }
+              }
+              onCerrar={() => setNoticia(null)}
+            />
+          )}
           {resuelta && (
             <Resuelta
               key={resuelta.id}
               {...resuelta}
-              onReabierta={(id) => {
-                setResuelta(null);
-                porEnfocar.current = id;
-                abrir(id);
-                alCambiar();
+              yo={contexto.yo}
+              permisos={contadores?.permisos}
+              onReabierta={(id, seguir, contar) => {
+                setResuelta((r) => (r?.id === resuelta.id ? null : r));
+                setNoticia(contar);
+                if (seguir) irA(id);
+                // La pudo haber abierto por su cuenta.
+                else if (urlActual().conversacion === id) conversacion.current?.refrescar();
+                trasCambio();
               }}
+              onFallo={setNoticia}
               onCerrar={() => setResuelta(null)}
             />
           )}

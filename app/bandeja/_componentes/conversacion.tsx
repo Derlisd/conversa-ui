@@ -6,7 +6,7 @@ import { flushSync } from "react-dom";
 import { Avatar, Button, EmptyState } from "@/components/ui";
 import { escucharEnvios, itemDeEnvio, type Envio } from "@/lib/bandeja/envio";
 import { ErrorBandeja } from "@/lib/bandeja/errores";
-import { useConversacion } from "@/lib/bandeja/hilo";
+import { useConversacion, type ItemConFecha } from "@/lib/bandeja/hilo";
 import type { Nombres } from "@/lib/bandeja/nombres";
 import { usePlantillas } from "@/lib/bandeja/plantillas";
 import { useSenalEscribiendo, useSenalViendo } from "@/lib/bandeja/presencia";
@@ -14,7 +14,7 @@ import { cambiarEntrada, cerradaPorLaApi, sePuedeSugerir, useEntrada, ventanaVig
 import type { ConversacionViva } from "@/lib/bandeja/tiempo-real";
 import type { DetalleConversacion } from "@/lib/bandeja/tipos";
 import { useBrief } from "@/lib/bandeja/useBrief";
-import { AccionesConversacion, laAtendesVos, type IdAccion, type RefAcciones } from "./acciones";
+import { AccionesConversacion, laAtendesVos, type Antes, type IdAccion, type RefAcciones } from "./acciones";
 import type { Contexto } from "./aplicacion";
 import { FranjaBrief } from "./franja-brief";
 import { estadoDe, type ParteDeLaPantalla } from "./caida";
@@ -48,7 +48,7 @@ type Props = {
   /** Cómo va la lectura del hilo. */
   onEstado?(id: string, estado: ParteDeLaPantalla["estado"]): void;
   /** Se resolvió con éxito y esta sigue siendo la abierta. */
-  onResuelta?(id: string, nombre: string): void;
+  onResuelta?(id: string, nombre: string, antes: Antes): void;
   ref?: Ref<RefConversacion>;
 };
 
@@ -66,6 +66,9 @@ function etiquetaDe({ fase, contenido }: Envio): string {
   if (fase === "fallo") return nota ? "No se guardó" : "No salió";
   return nota ? "Guardando" : "Enviando";
 }
+
+/** Si ya volvió fallado, sin la relectura no se sabe si le llegó al cliente: se toma como incierto. */
+const conDuda = <T extends ItemConFecha>(i: T): T => (i.clase === "mensaje" && i.estado === "FALLIDO" && i.envio_incierto === undefined ? { ...i, envio_incierto: true } : i);
 
 /** Lo que admite la API como indicación para una sugerencia. */
 const INDICACION_MAXIMA = 300;
@@ -117,7 +120,7 @@ export function Conversacion({ id, nombre, contexto, nombres, onCambio, onLeida,
       // De los reintentos se ocupa el hilo.
       if (s.tipo === "reintento") return;
       // Se dibuja ya: el que decía «Enviando» se saca en el mismo cuadro.
-      if (s.tipo === "listo") flushSync(() => agregar(s.item));
+      if (s.tipo === "listo") flushSync(() => agregar(conDuda(s.item)));
       // Lo que rechazó la API suele decir que algo cambió (quién la atiende, si está abierta): se relee. Sin red o sin sesión, no.
       const { status } = s.tipo === "fallo" && s.error instanceof ErrorBandeja ? s.error : { status: null };
       if (status !== 401 && status !== 0) refrescar();
@@ -168,7 +171,7 @@ export function Conversacion({ id, nombre, contexto, nombres, onCambio, onLeida,
           <h2 ref={encabezado} tabIndex={-1} className="truncate text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
             {titulo}
           </h2>
-          <p className="truncate text-xs text-muted-foreground">{detalle ? `${quienAtiende(detalle, yo)} · por ${detalle.canal.nombre}` : "Cargando…"}</p>
+          <p className="truncate text-xs text-muted-foreground">{detalle ? `${quienAtiende(detalle, yo)} · por ${detalle.canal.nombre}` : conversacion.fase === "error" ? "No se pudo cargar" : "Cargando…"}</p>
         </div>
         {detalle && (
           <AccionesConversacion
@@ -182,7 +185,7 @@ export function Conversacion({ id, nombre, contexto, nombres, onCambio, onLeida,
             }}
             onIr={onIr}
             onCliente={onCliente}
-            onResuelta={onResuelta && (() => onResuelta(id, titulo))}
+            onResuelta={onResuelta && ((antes) => onResuelta(id, titulo, antes))}
             alPerderFoco={() => encabezado.current?.focus()}
           />
         )}

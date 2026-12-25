@@ -528,6 +528,21 @@ describe("menores de la revisión", () => {
     await waitFor(() => expect(mocks.refresh).toHaveBeenCalled());
   });
 
+  it("si «Tomar» contesta cuando ya se está escribiendo, no la abre: avisa con cómo ir", async () => {
+    window.history.replaceState(null, "", "/bandeja?p=bot");
+    lista = () => pagina([fila(C1, "Cliente uno", { estado: "BOT" })]);
+    let listo!: (v: unknown) => void;
+    escribir = () => new Promise((ok) => (listo = ok));
+    app();
+    fireEvent.click(await screen.findByRole("button", { name: /Tomar la conversación/ }));
+    fireEvent.keyDown(screen.getByRole("searchbox"), { key: "h" });
+    await act(async () => listo({}));
+    expect(window.location.search).not.toContain(C1);
+    expect(screen.getByText("Tomaste la conversación de Cliente uno.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Ir a la conversación con Cliente uno" }));
+    expect(window.location.search).toContain(C1);
+  });
+
   it("dos «Tomar» en vuelo quedan los dos deshabilitados", async () => {
     window.history.replaceState(null, "", "/bandeja?p=bot");
     lista = () => pagina([fila(C1, "Cliente uno", { estado: "BOT" }), fila(C2, "Cliente dos", { estado: "BOT" })]);

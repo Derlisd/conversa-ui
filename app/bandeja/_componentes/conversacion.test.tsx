@@ -104,6 +104,22 @@ describe("Conversacion", () => {
     expect(props.onCambio).toHaveBeenCalled();
   });
 
+  it("si vuelve ya fallado y la relectura no llega, no se sabe si le llegó: reintentar pregunta", async () => {
+    let cortada = false;
+    responder = (r) => {
+      if (r.endsWith("/mensajes")) {
+        cortada = true;
+        return { id: "m8", estado: "FALLIDO", fecha: new Date().toISOString(), autor_usuario_id: "yo" };
+      }
+      if (cortada) throw new ErrorBandeja(0, null, "");
+      return r.endsWith("/hilo") ? vacio : detalle("a8");
+    };
+    render(<Conversacion key="a8" id="a8" {...props} />);
+    await screen.findByRole("textbox");
+    redactar("Hola");
+    await waitFor(() => expect(screen.getByRole("log")).toHaveTextContent("Pudo haberle llegado al cliente"));
+  });
+
   it("si se cambia de conversación con el envío en vuelo, no aparece en la otra", async () => {
     let listo!: (v: unknown) => void;
     responder = (r) => (r.endsWith("/mensajes") ? new Promise((ok) => (listo = ok)) : r.endsWith("/hilo") ? vacio : detalle(r.includes("b3") ? "b3" : "a3"));

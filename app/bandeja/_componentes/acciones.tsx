@@ -6,6 +6,7 @@ import { Button, Checkbox, cn, Dialog, DialogContent, DialogDescription, DialogF
 import { cambiarPreferencia, usePreferencias } from "@/lib/bandeja/avisos";
 import { pedir, type OpcionesPedido } from "@/lib/bandeja/cliente";
 import { ErrorBandeja, mensajeDeError } from "@/lib/bandeja/errores";
+import { desdeAca } from "@/lib/bandeja/gestos";
 import { olvidarConLaPersona } from "@/lib/bandeja/persona";
 import type { DetalleConversacion, Paginado, ResultadoCierre } from "@/lib/bandeja/tipos";
 import { formatearFecha, formatearHora } from "@/lib/formato";
@@ -29,16 +30,19 @@ type Props = {
   /** Abre los datos del cliente. Con el panel fijo al costado (80rem) no se ofrece en ancho. */
   onCliente?(): void;
   /** Se resolvió con éxito. */
-  onResuelta?(): void;
+  onResuelta?(antes: Antes): void;
   ref?: Ref<RefAcciones>;
 };
+
+/** Cómo estaba una conversación antes de resolverla, para poder deshacerlo. */
+export type Antes = { conBot: boolean; asignado: { id: string; /** `null`: no se sabe. */ nombre: string | null } | null; pospuesta: boolean };
 
 /** Lo que la persona tenía a la vista cuando decidió. */
 type Visto = { asignado: string | null; ultimo: string | null };
 type Dialogo = { tipo: "asignar" | "posponer" | "devolver" | "resolver" | "etiquetar"; visto: Visto };
 type CambioEtiquetas = { quitar: Opcion[]; agregar: Opcion[] };
 type Peticion = { ruta: string; metodo?: OpcionesPedido["metodo"]; cuerpo?: unknown } | { etiquetas: CambioEtiquetas };
-type Aviso = { texto: string; sesion?: boolean; reintentar?: Peticion; tomar?: boolean; resultado?: boolean };
+type Aviso = { texto: string; sesion?: boolean; reintentar?: Peticion; tomar?: boolean; resultado?: boolean; /** La conversación a la que se ofrece ir. */ ir?: string };
 
 const vistoDe = (d: DetalleConversacion): Visto => ({ asignado: d.asignado?.usuario_id ?? null, ultimo: d.ultimo_entrante_id });
 
@@ -92,10 +96,11 @@ function avisoDe(error: unknown, yo: string): Aviso {
     return { texto: `${quien} Revisá y confirmá de nuevo si corresponde.` };
   }
   if (e.codigo === "BOT_RESPONDIENDO") return { texto: "El bot está terminando de responder." };
+  if (e.codigo === "HAY_OTRA_ABIERTA" && e.extra.conversacion_id) return { texto: "Ya hay otra conversación abierta con este cliente.", ir: e.extra.conversacion_id };
   return { texto: mensajeDeError(e) };
 }
 
-function Franja({ aviso, ocupado, onReintentar, onTomar, onCerrar }: { aviso: Aviso; ocupado: boolean; onReintentar(): void; onTomar(): void; onCerrar?: () => void }) {
+function Franja({ aviso, ocupado, onReintentar, onTomar, onIr, onCerrar }: { aviso: Aviso; ocupado: boolean; onReintentar(): void; onTomar(): void; onIr(id: string): void; onCerrar?: () => void }) {
   if (aviso.sesion) return <AvisoSesion />;
   return (
     <div role="alert">
@@ -110,6 +115,11 @@ function Franja({ aviso, ocupado, onReintentar, onTomar, onCerrar }: { aviso: Av
           {aviso.tomar && (
             <Button type="button" variant="outline" size="sm" disabled={ocupado} onClick={onTomar}>
               Tomar
+            </Button>
+          )}
+          {aviso.ir && (
+            <Button type="button" variant="outline" size="sm" onClick={() => onIr(aviso.ir!)}>
+              Ir
             </Button>
           )}
           {onCerrar && (
@@ -190,6 +200,7 @@ export function AccionesConversacion({ detalle, yo, soloLectura, onCambio, onIr,
   async function ejecutar(p: Peticion) {
     if (enVuelo.current) return;
     enVuelo.current = true;
+    const sigue = desdeAca();
     setOcupado(true);
     setAviso(null);
     try {
@@ -197,10 +208,10 @@ export function AccionesConversacion({ detalle, yo, soloLectura, onCambio, onIr,
       else await pedir(`conversaciones/${detalle.id}/${p.ruta}`, { metodo: p.metodo ?? "POST", cuerpo: p.cuerpo });
       onCambio();
       setDialogo(null);
-      if (vivo.current && "ruta" in p && p.ruta === "resolver") onResuelta?.();
+      if (vivo.current && "ruta" in p && p.ruta === "resolver") onResuelta?.(antesDe(p.cuerpo));
     } catch (error) {
       // Ya se está mirando otra: lo que respondió esta no mueve nada allá, y se cuenta al volver.
-      if (vivo.current) tratar(error, p);
+      if (vivo.current) tratar(error, p, sigue());
       else alLlegar.set(detalle.id, avisoDe(error, yo));
     } finally {
       enVuelo.current = false;
@@ -208,9 +219,17 @@ export function AccionesConversacion({ detalle, yo, soloLectura, onCambio, onIr,
     }
   }
 
-  function tratar(error: unknown, p: Peticion) {
+  /** Quién la tenía según lo que se confirmó: el detalle puede ser de antes. */
+  function antesDe(cuerpo: unknown): Antes {
+    const { asignado_visto: id } = cuerpo as { asignado_visto: string | null };
+    const { estado, asignado, pospuesta_hasta, pospuesta_hasta_respuesta } = detalle;
+    return { conBot: estado === "BOT", asignado: id ? { id, nombre: asignado?.usuario_id === id ? asignado.nombre : null } : null, pospuesta: Boolean(pospuesta_hasta || pospuesta_hasta_respuesta) };
+  }
+
+  /** `sigue`: la persona no hizo otra cosa desde que lo pidió. */
+  function tratar(error: unknown, p: Peticion, sigue: boolean) {
     const e = error instanceof ErrorBandeja ? error : null;
-    if (e?.codigo === "HAY_OTRA_ABIERTA" && e.extra.conversacion_id) {
+    if (sigue && e?.codigo === "HAY_OTRA_ABIERTA" && e.extra.conversacion_id) {
       contarOtraAbierta(e.extra.conversacion_id);
       setDialogo(null);
       return onIr(e.extra.conversacion_id);
@@ -245,7 +264,7 @@ export function AccionesConversacion({ detalle, yo, soloLectura, onCambio, onIr,
   const principal = botones.find((b) => b.id === "resolver") ?? botones.find((b) => b.id === "reabrir");
   const enMenu = botones.filter((b) => b !== principal).map((b): { id: string; etiqueta: string } => ({ id: b.id, etiqueta: b.texto }));
   if (onCliente) enMenu.push({ id: "cliente", etiqueta: "Ver los datos del cliente" });
-  const franja = aviso && <Franja aviso={aviso} ocupado={ocupado} onReintentar={() => void ejecutar(aviso.reintentar!)} onTomar={() => void tomar()} onCerrar={dialogo ? undefined : () => setAviso(null)} />;
+  const franja = aviso && <Franja aviso={aviso} ocupado={ocupado} onReintentar={() => void ejecutar(aviso.reintentar!)} onTomar={() => void tomar()} onIr={onIr} onCerrar={dialogo ? undefined : () => setAviso(null)} />;
 
   return (
     <>
