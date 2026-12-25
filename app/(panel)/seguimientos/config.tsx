@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState, useTransition, type FormEvent } from "react";
-import { BotonEnviar, Button, Campo, Input, Label, Nota, Switch } from "@/components/ui";
+import { BotonEnviar, Campo, Input, Label, Nota, Switch } from "@/components/ui";
 import { TextoDeError } from "@/componentes/aviso-de-accion";
 import { DIAS_DEL_BOT } from "@/lib/bot-constantes";
 import type { DiaDelBot } from "@/lib/panel";
@@ -159,9 +159,9 @@ export function ConfigSeguimientoForm({ config }: { config: ConfigSeguimiento })
         </fieldset>
 
         <div>
-          <Button type="submit" disabled={guardando}>
+          <BotonEnviar disabled={guardando}>
             {guardando ? "Guardando…" : "Guardar cambios"}
-          </Button>
+          </BotonEnviar>
         </div>
       </form>
     </Seccion>

@@ -4,7 +4,7 @@ import { IdentidadEmpresa } from "@/componentes/identidad-empresa";
 import { useRouter } from "next/navigation";
 import { useActionState, useState } from "react";
 import { UserPlus } from "lucide-react";
-import { Button, Campo, useRemontarAlOcultarse, Input, Nota, PaginaFormulario, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, SeccionFormulario } from "@/components/ui";
+import { BotonEnviar, Button, Campo, Input, Nota, PaginaFormulario, SeccionFormulario, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, useRemontarAlOcultarse } from "@/components/ui";
 import { altaPersona, type EstadoPersona } from "../../acciones";
 import { Resultado } from "./resultado";
 
@@ -43,9 +43,9 @@ function Formulario({ tenantId, nombreEmpresa, slug, ruc, empresaNueva }: Props)
             <Button type="button" variant="outline" onClick={volver}>
               Cancelar
             </Button>
-            <Button type="submit" disabled={pendiente}>
+            <BotonEnviar disabled={pendiente}>
               {pendiente ? "Dando de alta…" : "Dar de alta a la persona"}
-            </Button>
+            </BotonEnviar>
           </>
         }
       >

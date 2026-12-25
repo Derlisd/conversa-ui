@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useActionState } from "react";
 import { Building2 } from "lucide-react";
-import { Button, Campo, Input, Nota, PaginaFormulario, SeccionFormulario } from "@/components/ui";
+import { BotonEnviar, Button, Campo, Input, Nota, PaginaFormulario, SeccionFormulario } from "@/components/ui";
 import { editarEmpresa, type EstadoEditarEmpresa } from "../acciones";
 
 type Props = { tenantId: string; nombre: string; slug: string; ruc: string | null };
@@ -27,9 +27,9 @@ export function FormularioEditar({ tenantId, nombre, slug, ruc }: Props) {
             <Button type="button" variant="outline" onClick={volver}>
               Cancelar
             </Button>
-            <Button type="submit" disabled={pendiente}>
+            <BotonEnviar disabled={pendiente}>
               {pendiente ? "Guardando…" : "Guardar cambios"}
-            </Button>
+            </BotonEnviar>
           </>
         }
       >

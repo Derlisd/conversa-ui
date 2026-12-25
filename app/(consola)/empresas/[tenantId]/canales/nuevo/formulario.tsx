@@ -4,7 +4,7 @@ import { IdentidadEmpresa } from "@/componentes/identidad-empresa";
 import { useRouter } from "next/navigation";
 import { useActionState, useState } from "react";
 import { Radio } from "lucide-react";
-import { Button, Campo, Input, Nota, PaginaFormulario, Select, SelectContent, useRemontarAlOcultarse, SelectItem, SelectTrigger, SelectValue, SeccionFormulario } from "@/components/ui";
+import { BotonEnviar, Button, Campo, Input, Nota, PaginaFormulario, SeccionFormulario, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, useRemontarAlOcultarse } from "@/components/ui";
 import { nombreDeCanal } from "@/lib/alertas";
 import { AltaWhatsapp } from "./alta-whatsapp";
 import { altaCanal, type EstadoAlta } from "../acciones";
@@ -124,9 +124,9 @@ export function FormularioCanal({ tenantId, nombreEmpresa, slug, ruc }: { tenant
             <Button type="button" variant="outline" onClick={volver}>
               Cancelar
             </Button>
-            <Button type="submit" disabled={pendiente}>
+            <BotonEnviar disabled={pendiente}>
               {pendiente ? "Dando de alta…" : "Dar de alta el canal"}
-            </Button>
+            </BotonEnviar>
           </div>
         </form>
       )}

@@ -3,7 +3,7 @@
 import { LogOut } from "lucide-react";
 import { useState, useTransition } from "react";
 import { salir } from "@/app/entrar/acciones";
-import { Button, DialogoConfirmar } from "@/components/ui";
+import { BotonEnviar, DialogoConfirmar } from "@/components/ui";
 import { salirDeTodas } from "@/lib/bandeja/persona";
 import { hayAlgoSinEnviar } from "@/lib/bandeja/redactor";
 
@@ -22,10 +22,10 @@ export function BotonSalir({ className, conTexto = false }: { className?: string
           setPreguntar(true);
         }}
       >
-        <Button type="submit" variant={conTexto ? "outline" : "ghost"} size={conTexto ? "default" : "sm"} aria-label="Salir" className={className}>
+        <BotonEnviar variant={conTexto ? "outline" : "ghost"} size={conTexto ? "default" : "sm"} aria-label="Salir" className={className}>
           <LogOut aria-hidden />
           <span className={conTexto ? undefined : "hidden @3xl:inline"}>Salir</span>
-        </Button>
+        </BotonEnviar>
       </form>
       <DialogoConfirmar
         abierto={preguntar}

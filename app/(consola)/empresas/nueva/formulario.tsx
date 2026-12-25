@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useActionState } from "react";
 import { Building2 } from "lucide-react";
-import { Button, Campo, Input, Nota, PaginaFormulario, SeccionFormulario } from "@/components/ui";
+import { BotonEnviar, Button, Campo, Input, Nota, PaginaFormulario, SeccionFormulario } from "@/components/ui";
 import { crearEmpresa, type EstadoEmpresa } from "../acciones";
 
 /** `<form action>` con `useActionState`: sin JavaScript el formulario igual se envía. */
@@ -24,9 +24,9 @@ export function FormularioEmpresa() {
             <Button type="button" variant="outline" onClick={() => router.push("/empresas")}>
               Cancelar
             </Button>
-            <Button type="submit" disabled={pendiente}>
+            <BotonEnviar disabled={pendiente}>
               {pendiente ? "Dando de alta…" : "Dar de alta la empresa"}
-            </Button>
+            </BotonEnviar>
           </>
         }
       >

@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { Button, Campo, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger, Input, Nota, useHidratado } from "@/components/ui";
+import { BotonEnviar, Button, Campo, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger, Input, Nota, useHidratado } from "@/components/ui";
 import { darDeBajaAction, type EstadoBaja } from "./acciones";
 import { MOTIVO_MAX, MOTIVO_MIN } from "./motivo";
 
@@ -56,9 +56,9 @@ export function DarDeBaja({
           <Campo id={id} etiqueta="Motivo (obligatorio)" requerido>
             <Input name="motivo" type="text" required minLength={MOTIVO_MIN} maxLength={MOTIVO_MAX} autoComplete="off" />
           </Campo>
-          <Button type="submit" variant={activo ? "destructive" : "default"} className="w-fit">
+          <BotonEnviar variant={activo ? "destructive" : "default"} className="w-fit">
             Confirmar
-          </Button>
+          </BotonEnviar>
         </form>
       </details>
     );
@@ -99,10 +99,10 @@ export function DarDeBaja({
             <Button type="button" variant="outline" onClick={() => setAbierto(false)}>
               Cancelar
             </Button>
-            <Button type="submit" variant={activo ? "destructive" : "default"} disabled={pendiente}>
+            <BotonEnviar variant={activo ? "destructive" : "default"} disabled={pendiente}>
               {pendiente ? "Dando de baja…" : activo ? "Dar de baja y cancelar sus entregas" : "Cancelar sus entregas"}
               <span className="sr-only"> ({destino})</span>
-            </Button>
+            </BotonEnviar>
           </DialogFooter>
         </form>
       </DialogContent>
