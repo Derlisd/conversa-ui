@@ -45,6 +45,13 @@ Los colores salen de clases de token (`bg-surface`, `text-ink`, `text-muted-fore
    pero no puede pasarles funciones. Las server actions siguen yendo en `<form action>` o `useActionState`.
 8. Un componente nuevo que falte se agrega a `components/ui/` (con su test) y al barrel; no se arma ad hoc en la pantalla.
 
+Piezas de trabajo continuo:
+
+- `Avatar` (`nombre`, `tamano="sm"|"md"`): iniciales de una persona; sin nombre, un ícono.
+- `Tecla`: un atajo escrito como `<kbd>`.
+- `Hoja` (`abierta`, `onCambio`, `titulo`, `lado`): cajón lateral para lo que en el celular no entra al costado.
+- `PaletaComandos` (`abierta`, `onCambio`, `comandos`, `onBuscar`): paleta con comandos fijos y búsqueda remota; el atajo que la abre lo pone la pantalla.
+
 Fuera del barrel (se importan por ruta relativa dentro del kit): `Badge`, `Popover`, `BotonIcono`, `tonoDeColorMui`,
 `useMostrarCarga`, `usePortalUiNueva`. Sin uso hoy en `app/` pero documentados como API: `Tabs`, `MetricStrip`, `BarraListado`,
 `StatusBadge` (los pide la anatomía de arriba); `DropdownMenu` y `Checkbox` los usa `DataTable` (menú de columnas, selección).

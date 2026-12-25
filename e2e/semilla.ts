@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { createCipheriv, createHash, randomBytes, randomUUID } from "node:crypto";
+import { createCipheriv, createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { NOMBRE_COOKIE_SESION } from "../lib/nombre-cookie.ts";
@@ -57,7 +57,7 @@ let claveEnMemoria: Buffer | null = null;
 
 function claveDeCifrado(): Buffer {
   if (claveEnMemoria) return claveEnMemoria;
-  const hex = process.env.CIFRADO_KEY ?? delEnvDeLaApi();
+  const hex = process.env.CIFRADO_KEY ?? delEnvDeLaApi("CIFRADO_KEY");
   if (!/^[0-9a-f]{64}$/i.test(hex)) {
     throw new Error("CIFRADO_KEY no son 64 hex: la semilla no puede cifrar credenciales válidas (el valor no se imprime).");
   }
@@ -66,20 +66,20 @@ function claveDeCifrado(): Buffer {
 }
 
 /**
- * El `.env` de la API, al lado de este repo. Una sola fuente de verdad para la clave: copiarla acá sería un secreto más
+ * Una clave del `.env` de la API, al lado de este repo. Una sola fuente de verdad: copiarla acá sería un secreto más
  * que mantener. La ruta sale de `process.cwd()` y no de `import.meta.url` porque este módulo lo cargan los dos mundos:
  * Playwright lo transpila a CommonJS (donde `import.meta` es un error de sintaxis) y Node lo corre como ESM.
  */
-function delEnvDeLaApi(): string {
+function delEnvDeLaApi(nombre: "CIFRADO_KEY" | "JWT_SECRET"): string {
   const ruta = process.env.CONVERSA_API_ENV ?? resolve(process.cwd(), "../conversa/.env");
   let contenido: string;
   try {
     contenido = readFileSync(ruta, "utf8");
   } catch {
-    throw new Error(`No se pudo leer el .env de la API (${ruta}). Pasá CIFRADO_KEY o CONVERSA_API_ENV al correr los e2e.`);
+    throw new Error(`No se pudo leer el .env de la API (${ruta}). Pasá ${nombre} o CONVERSA_API_ENV al correr los e2e.`);
   }
-  const linea = /^CIFRADO_KEY=(.+)$/m.exec(contenido);
-  if (!linea) throw new Error("El .env de la API no tiene CIFRADO_KEY.");
+  const linea = new RegExp(`^${nombre}=(.+)$`, "m").exec(contenido);
+  if (!linea) throw new Error(`El .env de la API no tiene ${nombre}.`);
   return linea[1].trim().replace(/^["']|["']$/g, "");
 }
 
@@ -342,4 +342,60 @@ export async function crearCanalMetaPorApi(tenantId: string, c: { identificador:
   const { id } = (await r.json()) as { id: string };
   if (!UUID.test(id)) throw new Error("la API devolvió un id de canal que no es un UUID");
   return id;
+}
+
+/**
+ * La cookie de sesión de una persona sembrada, firmada como lo hace la API y válida por una hora: entrar por la pantalla gastaría
+ * un login de los diez por minuto, y ya se usan nueve. El token no se imprime.
+ */
+export function cookieDeSesion({ usuarioId, email, tenantId }: { usuarioId: string; email: string; tenantId: string }) {
+  const ahora = Math.floor(Date.now() / 1000);
+  const parte = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");
+  const datos = `${parte({ alg: "HS256", typ: "JWT" })}.${parte({ sub: usuarioId, email, tenant_id: tenantId, tipo: "sesion", iat: ahora, exp: ahora + 3600 })}`;
+  const firma = createHmac("sha256", process.env.JWT_SECRET ?? delEnvDeLaApi("JWT_SECRET")).update(datos).digest("base64url");
+  return { name: NOMBRE_COOKIE_SESION, value: `${datos}.${firma}`, domain: "localhost", path: "/", httpOnly: true, secure: true, sameSite: "Lax" as const, expires: ahora + 3600 };
+}
+
+export type PersonaSembrada = { usuarioId: string; email: string; nombre: string };
+type ConversacionSembrada = { nombre: string; /** Hace cuánto escribió el cliente por última vez. */ hace: string; monto?: number };
+
+/**
+ * Una empresa con la bandeja propia prendida: un ADMIN, un AGENTE, un canal con credenciales de mentira y las conversaciones pedidas,
+ * sin asignar. La borran `limpiar` y `limpiarPersonas`.
+ */
+export function sembrarBandeja(creadas: string[], emails: string[], e: EmpresaSembrada, conversaciones: ConversacionSembrada[]) {
+  sembrarEmpresa(creadas, e, 0, 0);
+  // La que trae `sembrarEmpresa`, sin mensajes, sobra acá.
+  psql(`DELETE FROM conversaciones WHERE tenant_id = '${e.id}'; DELETE FROM contactos WHERE tenant_id = '${e.id}';
+        INSERT INTO bandeja_config (tenant_id, modo) VALUES ('${e.id}', 'CONECTA');`);
+  const persona = (nombre: string, rol: "ADMIN" | "AGENTE"): PersonaSembrada => {
+    const email = `${e.slug}-${rol.toLowerCase()}@example.com`;
+    sembrarPersona(emails, email, e.id, rol);
+    psql(`UPDATE membresias SET alias_publico = '${nombre}' WHERE tenant_id = '${e.id}' AND usuario_id = (SELECT id FROM usuarios WHERE email = '${email}');`);
+    return { usuarioId: psql(`SELECT id FROM usuarios WHERE email = '${email}';`).trim(), email, nombre };
+  };
+  const personas = { admin: persona("Persona uno", "ADMIN"), agente: persona("Persona dos", "AGENTE") };
+  const ids = conversaciones.map((c, i) => {
+    const [contacto, id] = [randomUUID(), randomUUID()];
+    psql(`
+      BEGIN;
+      INSERT INTO contactos (id, tenant_id, telefono_e164, nombre) VALUES ('${contacto}', '${e.id}', '59598100000${i}', '${c.nombre}');
+      INSERT INTO conversaciones (id, tenant_id, canal_id, contacto_id, estado, ultimo_mensaje_en, ultimo_entrante_en, monto_en_juego, monto_en_juego_moneda)
+        SELECT '${id}', '${e.id}', id, '${contacto}', 'HUMANO', now() - interval '${c.hace}', now() - interval '${c.hace}', ${c.monto ?? "NULL"}, ${c.monto ? "'PYG'" : "NULL"}
+        FROM canales WHERE tenant_id = '${e.id}';
+      COMMIT;`);
+    sembrarEntrante(e.id, id, `Consulta de ${c.nombre}`, c.hace);
+    return id;
+  });
+  return { ...personas, ids };
+}
+
+/** Un mensaje del cliente escrito directo en la base: la API no se entera, y no publica nada. */
+export function sembrarEntrante(tenantId: string, conversacionId: string, texto: string, hace = "0 seconds") {
+  psql(`
+    BEGIN;
+    INSERT INTO mensajes (tenant_id, conversacion_id, direccion, tipo, texto, estado, fecha)
+      VALUES ('${tenantId}', '${conversacionId}', 'ENTRANTE', 'TEXTO', '${texto}', 'ENTREGADO', now() - interval '${hace}');
+    UPDATE conversaciones SET ultimo_mensaje_en = now() - interval '${hace}', ultimo_entrante_en = now() - interval '${hace}' WHERE id = '${conversacionId}';
+    COMMIT;`);
 }

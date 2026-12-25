@@ -87,10 +87,11 @@ export const TEXTOS = {
   topeDiario: "Llegaste al máximo de sugerencias de hoy.",
   envioEnCurso: "Ya se está enviando…",
   envioFallido: "No se pudo enviar, probá de nuevo",
-  envioIncierto: "No sabemos si salió: revisá la conversación antes de reintentar",
+  envioIncierto: "Pudo haberle llegado al cliente: revisá la conversación antes de repetirlo.",
   espera: "Hiciste muchos pedidos seguidos. Esperá un minuto y probá de nuevo.",
   noEncontrada: "No encontramos esa conversación. Recargá la página.",
   falloLlm: "No pudimos generar la sugerencia.",
+  sinMensajes: "No hay mensajes recientes para preparar una respuesta.",
   confirmarEnvio: "¿Enviar este mensaje al cliente?",
   fueraDeVentana: "Pasaron más de 24 horas desde el último mensaje del cliente, o la conversación está cerrada: ya no se puede responder desde acá.",
 } as const;
@@ -107,6 +108,7 @@ export function textoDeErrorCopiloto(status: number, codigo: string | null, porD
   if (status === 502 && codigo === "ENVIO_FALLIDO") return TEXTOS.envioFallido;
   if (status === 409 && codigo === "SIN_TECHO") return TEXTOS.sinTecho;
   if (status === 409 && codigo === "CLAVE_IA_RECHAZADA") return TEXTOS.claveRechazada;
+  if (status === 409 && codigo === "MENSAJES_NO_DISPONIBLES") return TEXTOS.sinMensajes;
   if (status === 409 && codigo === "FUERA_DE_VENTANA") return TEXTOS.fueraDeVentana;
   return porDefecto;
 }

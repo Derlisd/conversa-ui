@@ -3,9 +3,8 @@
 import { redirect } from "next/navigation";
 import { ErrorApi, apiFetch } from "@/lib/api";
 import { borrarSesion, guardarSesion } from "@/lib/sesion";
-import { RUTA_DEL_PANEL } from "@/lib/panel";
+import { RUTA_DE_LA_BANDEJA, RUTA_DEL_PANEL } from "@/lib/panel";
 import { AVISOS, type CodigoAviso } from "./avisos";
-import { empresasParaElegir } from "./empresas";
 
 /**
  * Las dos Server Actions de la pantalla de entrar.
@@ -74,9 +73,10 @@ export async function entrar(_previo: EstadoEntrar, formData: FormData): Promise
 
   // §11.2: con una sola membresía la persona entra directo. El backend
   // siempre hace dos pasos (decisión del Proyecto 1); encadenarlos es de acá.
-  const empresas = empresasParaElegir(respuesta.empresas);
+  // Se ofrecen TODAS, también donde es AGENTE: ahí trabaja en la bandeja.
+  const { empresas } = respuesta;
   if (empresas.length === 1) {
-    return finalizar(respuesta.token_seleccion, empresas[0].tenant_id, email, destinoDeVuelta(formData));
+    return finalizar(respuesta.token_seleccion, empresas[0].tenant_id, empresas[0].rol, email, destinoDeVuelta(formData));
   }
 
   return { email, seleccion: { tokenSeleccion: respuesta.token_seleccion, empresas } };
@@ -98,7 +98,8 @@ function mensajeDeLogin(error: unknown): string {
  * aviso.
  */
 export async function elegirEmpresa(formData: FormData): Promise<void> {
-  const resultado = await finalizar(texto(formData, "token_seleccion"), texto(formData, "tenant_id"), "", destinoDeVuelta(formData));
+  const tenantId = texto(formData, "tenant_id");
+  const resultado = await finalizar(texto(formData, "token_seleccion"), tenantId, texto(formData, `rol_${tenantId}`), "", destinoDeVuelta(formData));
   // `finalizar` sólo vuelve si algo falló; si salió bien ya redirigió.
   redirect(`/entrar?aviso=${resultado.aviso}`);
 }
@@ -107,8 +108,10 @@ export async function elegirEmpresa(formData: FormData): Promise<void> {
  * Pide la sesión para `tenantId`, la guarda y redirige. Si falla devuelve el
  * código de aviso (o, para el primer paso, el estado con el mensaje).
  * `redirect` lanza, así que va fuera de cualquier `try`.
+ *
+ * `rol` solo elige la pantalla de llegada (puede venir del formulario): quién puede ver qué lo decide la API en cada pedido.
  */
-async function finalizar(tokenSeleccion: string, tenantId: string, email: string, volver: string | null = null): Promise<EstadoEntrar & { aviso: CodigoAviso }> {
+async function finalizar(tokenSeleccion: string, tenantId: string, rol: string, email: string, volver: string | null = null): Promise<EstadoEntrar & { aviso: CodigoAviso }> {
   let respuesta: RespuestaEmpresa;
   try {
     respuesta = await apiFetch<RespuestaEmpresa>("/auth/empresa", {
@@ -129,10 +132,10 @@ async function finalizar(tokenSeleccion: string, tenantId: string, email: string
   }
 
   // El login ya bifurca con el dato de la respuesta (el JWT no lleva `es_operador`, ruling P2-G): el operador va
-  // a la consola; quien no lo es, al panel de su empresa. Si resulta ser `AGENTE`, el panel le responde 403 y
-  // `leerMiEmpresa` lo manda a `/sin-acceso`.
+  // a la consola; el `AGENTE`, a la bandeja; el resto, al panel de su empresa (si no tiene el rol, el panel le
+  // responde 403 y `leerMiEmpresa` lo manda a `/sin-acceso`).
   if (volver) redirect(volver);
-  redirect(respuesta.usuario.es_operador ? "/hoy" : RUTA_DEL_PANEL);
+  redirect(respuesta.usuario.es_operador ? "/hoy" : rol === "AGENTE" ? RUTA_DE_LA_BANDEJA : RUTA_DEL_PANEL);
 }
 
 /** Salir: tira la cookie de este navegador (el JWT no tiene revocación, ver `borrarSesion`). */

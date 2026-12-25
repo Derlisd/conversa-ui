@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { Button, Campo, PageHeader, SeccionFormulario } from "@/components/ui";
 import { leerSesion } from "@/lib/sesion";
+import { FormularioSalir } from "@/app/entrar/salir";
 import { salir } from "./acciones";
 
 export const metadata = { title: "Tu cuenta — Novasis Conecta" };
@@ -19,12 +20,12 @@ export default async function Cuenta() {
         <Campo etiqueta="Email">
           <p className="font-mono text-[15px] text-ink">{sesion.email}</p>
         </Campo>
-        <form action={salir} className="flex flex-col items-start gap-1.5">
+        <FormularioSalir salir={salir} className="flex flex-col items-start gap-1.5">
           <Button type="submit" variant="outline">
             Salir
           </Button>
           <p className="text-xs text-muted-foreground">Salir cierra la sesión en este navegador.</p>
-        </form>
+        </FormularioSalir>
       </SeccionFormulario>
     </div>
   );

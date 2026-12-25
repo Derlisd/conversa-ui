@@ -68,6 +68,10 @@ describe("textoDeErrorCopiloto", () => {
     expect(TEXTOS.claveRechazada).toMatch(/clave propia de IA/);
     expect(TEXTOS.claveRechazada).not.toMatch(/token|inferencia/i);
   });
+  it("sin mensajes para contestar (suprimidos o vencidos) lo dice, y no bloquea", () => {
+    expect(textoDeErrorCopiloto(409, "MENSAJES_NO_DISPONIBLES", "x")).toBe("No hay mensajes recientes para preparar una respuesta.");
+    expect(esBloqueoCopiloto(409, "MENSAJES_NO_DISPONIBLES")).toBe(false);
+  });
   it("esBloqueoCopiloto: solo lo que no se arregla reintentando", () => {
     expect(esBloqueoCopiloto(404, "COPILOTO_FUERA_DEL_PLAN")).toBe(true);
     expect(esBloqueoCopiloto(409, "CLAVE_IA_RECHAZADA")).toBe(true);
@@ -78,6 +82,6 @@ describe("textoDeErrorCopiloto", () => {
   it("errores de «Enviar»: en curso, fallido e incierto", () => {
     expect(textoDeErrorCopiloto(409, "ENVIO_EN_CURSO", "x", "enviar")).toBe("Ya se está enviando…");
     expect(textoDeErrorCopiloto(502, "ENVIO_FALLIDO", "x", "enviar")).toBe("No se pudo enviar, probá de nuevo");
-    expect(textoDeErrorCopiloto(409, "ENVIO_INCIERTO", "x", "enviar")).toBe("No sabemos si salió: revisá la conversación antes de reintentar");
+    expect(textoDeErrorCopiloto(409, "ENVIO_INCIERTO", "x", "enviar")).toBe("Pudo haberle llegado al cliente: revisá la conversación antes de repetirlo.");
   });
 });

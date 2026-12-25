@@ -31,6 +31,8 @@ export class ErrorApi extends Error {
     readonly status: number,
     readonly cuerpo: unknown,
     ruta: string,
+    /** La cabecera `Retry-After`, si vino. */
+    readonly reintentarEn: string | null = null,
   ) {
     super(`La API respondió ${status} en ${ruta.split("?")[0]}`);
     this.name = "ErrorApi";
@@ -95,7 +97,8 @@ export async function apiFetch<T>(
     }
   }
 
-  if (resto.body !== undefined && !cabeceras.has("Content-Type")) {
+  // Con `FormData` (adjuntos) el `Content-Type` lo pone `fetch`, con el límite del multipart.
+  if (resto.body !== undefined && !(resto.body instanceof FormData) && !cabeceras.has("Content-Type")) {
     cabeceras.set("Content-Type", "application/json");
   }
 
@@ -111,11 +114,21 @@ export async function apiFetch<T>(
   const sinCuerpo = respuesta.status === 204 || respuesta.status === 205 || respuesta.status === 304;
 
   if (!respuesta.ok) {
-    throw new ErrorApi(respuesta.status, sinCuerpo ? null : await leerCuerpo(respuesta), ruta);
+    throw new ErrorApi(respuesta.status, sinCuerpo ? null : await leerCuerpo(respuesta), ruta, respuesta.headers.get("retry-after"));
   }
 
   if (sinCuerpo) return undefined as T;
   return (await leerCuerpo(respuesta)) as T;
+}
+
+/**
+ * Como `apiFetch`, pero devuelve la `Response` sin leer el cuerpo: para los flujos (SSE) que se retransmiten tal cual.
+ * `null` = sin sesión utilizable (y no se llama a la API). `signal` corta el pedido cuando el navegador se va.
+ */
+export async function apiStream(ruta: string, init: { signal: AbortSignal }): Promise<Response | null> {
+  const cabeceras = new Headers({ Accept: "text/event-stream" });
+  if (!(await adjuntarCredencial(cabeceras))) return null;
+  return fetch(`${urlBase()}${ruta}`, { cache: "no-store", headers: cabeceras, signal: init.signal });
 }
 
 /** El cuerpo como JSON si la API lo mandó como JSON; si no, el texto crudo. Nunca lanza. */

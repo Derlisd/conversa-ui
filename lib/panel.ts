@@ -7,6 +7,9 @@ import { DIAS_DEL_BOT, RUBROS_DEL_BOT } from "./bot-constantes";
 /** Donde vive el panel del tenant. Una sola fuente: el login y el 404 de la consola de operador mandan acá. */
 export const RUTA_DEL_PANEL = "/mi-empresa";
 
+/** Donde trabaja el AGENTE (y a donde entra): no tiene acceso al panel. */
+export const RUTA_DE_LA_BANDEJA = "/bandeja";
+
 /**
  * Respuesta de `GET /mi-empresa`. `techo_mensual` viene TAL CUAL de la columna: `null` o `0` son ilimitado
  * (`esIlimitado` en la API). La API no calcula porcentajes: los interpreta la pantalla (`BarraDeTecho`).

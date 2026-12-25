@@ -22,10 +22,10 @@ export function Seleccion({ className, children, ...crudo }: SelectHTMLAttribute
 }
 
 /** Una casilla con su explicación debajo. */
-export function Casilla({ nombre, etiqueta, ayuda, defecto, deshabilitada }: { nombre: string; etiqueta: ReactNode; ayuda?: ReactNode; defecto: boolean; deshabilitada?: boolean }) {
+export function Casilla({ nombre, etiqueta, ayuda, defecto, deshabilitada, onCambio }: { nombre: string; etiqueta: ReactNode; ayuda?: ReactNode; defecto: boolean; deshabilitada?: boolean; onCambio?: (marcada: boolean) => void }) {
   return (
     <label className="flex items-start gap-3 text-sm">
-      <input type="checkbox" name={nombre} defaultChecked={defecto} disabled={deshabilitada} className="mt-1 size-4 accent-[var(--primary)]" />
+      <input type="checkbox" name={nombre} defaultChecked={defecto} disabled={deshabilitada} onChange={onCambio && ((e) => onCambio(e.target.checked))} className="mt-1 size-4 accent-[var(--primary)]" />
       <span className="flex min-w-0 flex-col gap-0.5">
         <span className="font-medium text-ink">{etiqueta}</span>
         {ayuda ? <span className="text-xs text-muted-foreground">{ayuda}</span> : null}

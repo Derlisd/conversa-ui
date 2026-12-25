@@ -86,11 +86,11 @@ test.beforeAll(async () => {
     await alta(dosEmpresas.email, dosEmpresas.password, empresaA.id);
     await alta(dosEmpresas.email, dosEmpresas.password, empresaB.id);
 
-    // El AGENTE: entra, va al panel y la API le responde 403; es el público de /sin-acceso.
+    // El AGENTE: entra a la bandeja; el panel le responde 403 (/sin-acceso).
     const agente = { email: `e2e-agente-${SUFIJO}@example.com`, password: randomBytes(12).toString("hex") };
     await alta(agente.email, agente.password, empresaA.id, "AGENTE");
 
-    // ADMIN en A y B, AGENTE en C: el selector ofrece sólo A y B.
+    // ADMIN en A y B, AGENTE en C: el selector ofrece las tres.
     const empresaC = await crearEmpresa("C");
     const mezclada = { email: `e2e-mezcla-${SUFIJO}@example.com`, password: randomBytes(12).toString("hex") };
     await alta(mezclada.email, mezclada.password, empresaA.id);
@@ -157,12 +157,12 @@ test("con email y contraseña del operador entra y llega a Hoy", async ({ page }
   await expect(page).toHaveURL(/\/hoy$/);
   await expect(page.getByRole("heading", { name: "Hoy", level: 1 })).toBeVisible();
 
-  // El riel: cinco secciones; ni Plantillas ni Canales (anti-objetivo §5, ruling P2-K).
+  // El riel: seis secciones; ni Plantillas ni Canales (anti-objetivo §5, ruling P2-K).
   const riel = page.getByRole("navigation", { name: "Secciones" });
-  for (const nombre of ["Hoy", "Empresas", "Consumo", "Operadores", "Tu cuenta"]) {
+  for (const nombre of ["Hoy", "Empresas", "Consumo", "Costos", "Operadores", "Tu cuenta"]) {
     await expect(riel.getByRole("link", { name: nombre })).toBeVisible();
   }
-  await expect(riel.getByRole("link")).toHaveCount(5);
+  await expect(riel.getByRole("link")).toHaveCount(6);
   await expect(riel.getByRole("link", { name: "Hoy" })).toHaveAttribute("aria-current", "page");
 });
 
@@ -219,9 +219,13 @@ test.describe("una ADMIN sin es_operador, con la sesión del global-setup (que y
   });
 });
 
-test("un AGENTE entra, el panel le dice que no y /sin-acceso lo explica con palabras", async ({ page, context }) => {
+test("un AGENTE entra a la bandeja, el panel le dice que no y /sin-acceso lo explica con palabras", async ({ page, context }) => {
   await llenar(page, datos.agente.email, datos.agente.password);
 
+  await expect(page).toHaveURL(/\/bandeja$/);
+
+  // El panel no es suyo: escribirlo a mano lleva a la explicación.
+  await page.goto("/mi-empresa");
   await expect(page).toHaveURL(/\/sin-acceso$/);
   await expect(page.getByRole("heading", { name: "Tu cuenta no tiene acceso al panel de tu empresa" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Secciones" })).toHaveCount(0);
@@ -238,14 +242,14 @@ test("un AGENTE entra, el panel le dice que no y /sin-acceso lo explica con pala
   expect((await context.cookies()).some((c) => c.name === NOMBRE_COOKIE_SESION)).toBe(false);
 });
 
-test("el selector del login NO ofrece las empresas donde la persona es AGENTE", async ({ page }) => {
+test("el selector del login ofrece también las empresas donde la persona es AGENTE", async ({ page }) => {
   await llenar(page, datos.mezclada.email, datos.mezclada.password);
 
   await expect(page.getByRole("heading", { name: "Elegí una empresa" })).toBeVisible();
   await expect(page.getByRole("button", { name: new RegExp(datos.empresaA.nombre) })).toBeVisible();
   await expect(page.getByRole("button", { name: new RegExp(datos.empresaB.nombre) })).toBeVisible();
-  // Sin esto, elegirla lleva al panel y el panel la rechaza con 403 justo después de elegir.
-  await expect(page.getByRole("button", { name: new RegExp(datos.empresaC.nombre) })).toHaveCount(0);
+  // La de AGENTE lleva a la bandeja de esa empresa.
+  await expect(page.getByRole("button", { name: new RegExp(datos.empresaC.nombre) })).toBeVisible();
 });
 
 test("el token de selección vencido manda de vuelta al primer paso", async ({ page }) => {

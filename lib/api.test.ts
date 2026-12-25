@@ -68,6 +68,13 @@ afterEach(() => {
 });
 
 describe("apiFetch", () => {
+  it("con FormData no fija Content-Type: el límite del multipart lo pone fetch", async () => {
+    mocks.almacen.set(NOMBRE_COOKIE_SESION, TOKEN);
+    fetchFalso.mockResolvedValue(respuesta(200, {}));
+    await apiFetch("/bandeja/x", { method: "POST", body: new FormData() });
+    expect((fetchFalso.mock.calls.at(-1)![1].headers as Headers).has("Content-Type")).toBe(false);
+  });
+
   it("adjunta Authorization Bearer con el token de la cookie", async () => {
     mocks.almacen.set(NOMBRE_COOKIE_SESION, TOKEN);
     fetchFalso.mockResolvedValue(respuesta(200, { total: 3 }));

@@ -138,7 +138,6 @@ export function levantarApiOperador(estado: { actual: EstadoOperador }, puerto: 
       const q = url.searchParams;
       e.consultas.push(`${req.method} ${ruta}${url.search}`);
       if (e.forzar) return responder(res, e.forzar, { statusCode: e.forzar, message: "Not Found" });
-      let m0: RegExpExecArray | null;
       const pagina = (items: unknown[]) => {
         const p = Math.max(1, Number(q.get("pagina") ?? 1));
         const t = Number(q.get("tamanio") ?? 20);
@@ -160,7 +159,7 @@ export function levantarApiOperador(estado: { actual: EstadoOperador }, puerto: 
         const ids = (q.get("tenant_ids") ?? "").split(",");
         return responder(res, 200, { empresas: e.avisosHolding.filter((x) => ids.includes(x.tenant_id)) });
       }
-      m0 = /^\/operador\/empresas\/([0-9a-f-]{36})\/costos\/avisos$/.exec(ruta);
+      const m0 = /^\/operador\/empresas\/([0-9a-f-]{36})\/costos\/avisos$/.exec(ruta);
       if (req.method === "GET" && m0) return m0[1] === EMPRESA ? responder(res, 200, { avisos: e.avisosEmpresa }) : responder(res, 404, { statusCode: 404, message: "Not Found" });
       if (req.method === "GET" && ruta === "/operador/costos/exportar.csv") {
         res.writeHead(200, { "content-type": "text/csv; charset=utf-8" });

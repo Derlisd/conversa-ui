@@ -41,3 +41,8 @@ export { useHidratado } from "./useHidratado";
 export { useAlOcultarse, useRemontarAlOcultarse } from "./useAlOcultarse";
 export { BotonEnviar } from "./BotonEnviar";
 export { MenuAcciones, type AccionMenu } from "./MenuAcciones";
+export { Avatar } from "./Avatar";
+export { Tecla } from "./Tecla";
+export { useDevolverFoco } from "./useDevolverFoco";
+export { Hoja } from "./Hoja";
+export { PaletaComandos, type Comando } from "./PaletaComandos";
