@@ -186,4 +186,78 @@ describe("PaletaComandos", () => {
     expect(screen.getByRole("combobox")).toHaveValue("resol");
     expect(opciones()).toEqual(["Resolver", "Encontrado"]);
   });
+
+  it("un comando que no llegó a correr (se reabre durante la salida) no corre después, ni con Escape", async () => {
+    let animando = true;
+    const real = window.getComputedStyle.bind(window);
+    // jsdom no anima: sin esto Radix desmonta en el acto y no existe «durante la salida».
+    const espia = vi.spyOn(window, "getComputedStyle").mockImplementation((el, pseudo) => {
+      const estilo = real(el, pseudo);
+      return new Proxy(estilo, {
+        get: (objeto, clave) => {
+          if (clave === "animationName") return animando ? ((el as HTMLElement).dataset.state ?? "none") : "none";
+          const valor = Reflect.get(objeto, clave);
+          return typeof valor === "function" ? valor.bind(objeto) : valor;
+        },
+      });
+    });
+    const ejecutar = vi.fn();
+    const onCambio = vi.fn();
+    const comandos = [comando("1", "Uno", "Acciones", ejecutar)];
+    const paleta = (abierta: boolean) => (
+      <PaletaComandos abierta={abierta} onCambio={onCambio} comandos={comandos} onBuscar={sinBusqueda} />
+    );
+    const { rerender } = render(paleta(true));
+    fireEvent.click(screen.getByRole("option", { name: "Uno" }));
+    rerender(paleta(false));
+    expect(screen.getByRole("dialog")).toHaveAttribute("data-state", "closed");
+    rerender(paleta(true));
+    animando = false;
+    fireEvent.keyDown(screen.getByRole("combobox"), { key: "Escape" });
+    expect(onCambio).toHaveBeenLastCalledWith(false);
+    rerender(paleta(false));
+    await act(() => new Promise((r) => setTimeout(r, 10)));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(ejecutar).not.toHaveBeenCalled();
+    espia.mockRestore();
+  });
+
+  it("Enter mantenido no vuelve a ejecutar ni reabre desde el botón que recupera el foco", async () => {
+    const user = userEvent.setup();
+    const ejecutar = vi.fn();
+    render(<Prueba comandos={[comando("1", "Uno", "Acciones", ejecutar)]} />);
+    const boton = screen.getByRole("button", { name: "Abrir" });
+    await user.click(boton);
+    const caja = screen.getByRole("combobox");
+    fireEvent.keyDown(caja, { key: "Enter", repeat: true });
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(ejecutar).not.toHaveBeenCalled();
+    fireEvent.keyDown(caja, { key: "Enter" });
+    await waitFor(() => expect(boton).toHaveFocus());
+    // `false` = preventDefault: el navegador no convierte la repetición en un clic.
+    expect(fireEvent.keyDown(boton, { key: "Enter", repeat: true })).toBe(false);
+    fireEvent.keyUp(boton, { key: "Enter" });
+    expect(fireEvent.keyDown(boton, { key: "Enter", repeat: true })).toBe(true);
+    expect(ejecutar).toHaveBeenCalledOnce();
+  });
+
+  it("no anuncia dos veces «Sin resultados» ni «0 resultados» junto al error, y omite ids repetidos", async () => {
+    vi.useFakeTimers();
+    const onBuscar = vi
+      .fn<(q: string) => Promise<Comando[]>>()
+      .mockRejectedValueOnce(new Error())
+      .mockResolvedValueOnce([comando("x", "Repetido"), comando("x", "Repetido")])
+      .mockResolvedValue([]);
+    render(<Prueba comandos={[]} onBuscar={onBuscar} />);
+    abrir();
+    escribir("uno");
+    await pasar(200);
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    escribir("dos");
+    await pasar(200);
+    expect(opciones()).toEqual(["Repetido"]);
+    escribir("tres");
+    await pasar(200);
+    expect(screen.getByText("Probá con otras palabras.").closest('[aria-hidden="true"]')).not.toBeNull();
+  });
 });

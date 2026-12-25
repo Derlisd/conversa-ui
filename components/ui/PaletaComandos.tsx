@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { SearchIcon, XIcon } from "lucide-react";
 import { Button } from "./button";
 import { cn } from "./cn";
@@ -39,6 +39,30 @@ function agrupar(comandos: Comando[]) {
   const grupos = new Map<string, Comando[]>();
   for (const c of comandos) grupos.set(c.grupo, [...(grupos.get(c.grupo) ?? []), c]);
   return [...grupos];
+}
+
+/** Quita ids repetidos (y los que ya están en `vistos`): son la clave de cada opción. */
+function sinRepetir(comandos: Comando[], vistos: Set<string>) {
+  return comandos.filter((c) => !vistos.has(c.id) && !!vistos.add(c.id));
+}
+
+/**
+ * Elegir con Enter devuelve el foco al botón que abrió la paleta: si la tecla sigue apretada, su repetición lo
+ * «clickearía» y la reabriría. Se anulan las repeticiones hasta que se suelte.
+ */
+function frenarEnterMantenido() {
+  const frenar = (e: globalThis.KeyboardEvent) => {
+    if (e.key === "Enter" && e.repeat) e.preventDefault();
+  };
+  const soltar = (e?: Event) => {
+    if (e instanceof globalThis.KeyboardEvent && e.key !== "Enter") return;
+    window.removeEventListener("keydown", frenar, true);
+    window.removeEventListener("keyup", soltar, true);
+    window.removeEventListener("blur", soltar);
+  };
+  window.addEventListener("keydown", frenar, true);
+  window.addEventListener("keyup", soltar, true);
+  window.addEventListener("blur", soltar);
 }
 
 /** Resultados remotos de UNA consulta: los de otra (una respuesta vieja) nunca se muestran. */
@@ -89,8 +113,7 @@ function Buscador({ comandos, onBuscar, onElegir }: Pick<Props, "comandos" | "on
   const q = texto.trim();
   const { items, buscando, error, reintentar } = useBusqueda(q, onBuscar);
   const fijos = filtrar(comandos, q);
-  const vistos = new Set(fijos.map((c) => c.id));
-  const grupos = agrupar([...fijos, ...items.filter((c) => !vistos.has(c.id))]);
+  const grupos = agrupar(sinRepetir([...fijos, ...items], new Set()));
   const orden = grupos.flatMap(([, lista]) => lista);
   const activo = Math.max(0, orden.findIndex((c) => c.id === elegido));
   const idActivo = orden.length ? idOpcion(activo) : undefined;
@@ -104,7 +127,9 @@ function Buscador({ comandos, onBuscar, onElegir }: Pick<Props, "comandos" | "on
     if (e.nativeEvent.isComposing) return;
     if (e.key === "Enter") {
       e.preventDefault();
-      if (orden.length) onElegir(orden[activo]);
+      if (e.repeat || !orden.length) return;
+      frenarEnterMantenido();
+      onElegir(orden[activo]);
     } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       const paso = e.key === "ArrowDown" ? 1 : -1;
@@ -143,8 +168,8 @@ function Buscador({ comandos, onBuscar, onElegir }: Pick<Props, "comandos" | "on
         </DialogClose>
       </div>
 
-      {/* Alto fijo: la caja no salta mientras se filtra o llegan resultados. */}
-      <div className="h-[min(22rem,50dvh)] overflow-y-auto overscroll-contain p-2">
+      {/* Alto fijo: la caja no salta mientras se filtra o llegan resultados. Táctil: `dvh` no descuenta el teclado. */}
+      <div className="h-[min(22rem,50dvh)] overflow-y-auto overscroll-contain p-2 pointer-coarse:h-[min(22rem,40dvh)]">
         <div role="listbox" id={idLista} aria-label="Resultados">
           {grupos.map(([grupo, lista], g) => (
             <div key={grupo} role="group" aria-labelledby={`${base}-grupo-${g}`}>
@@ -182,9 +207,22 @@ function Buscador({ comandos, onBuscar, onElegir }: Pick<Props, "comandos" | "on
         </div>
 
         <p role="status" className={cn(buscando ? "animate-pulse px-2 py-3 text-sm text-muted-foreground" : "sr-only")}>
-          {buscando ? "Buscando…" : sinResultados ? "Sin resultados" : orden.length === 1 ? "1 resultado" : `${orden.length} resultados`}
+          {buscando
+            ? "Buscando…"
+            : sinResultados
+              ? "Sin resultados"
+              : orden.length === 1
+                ? "1 resultado"
+                : orden.length
+                  ? `${orden.length} resultados`
+                  : null /* con error y nada que listar, habla la alerta */}
         </p>
-        {sinResultados && <EmptyState titulo="Sin resultados" descripcion="Probá con otras palabras." className="py-8" />}
+        {sinResultados && (
+          // Ya lo anunció el estado de arriba.
+          <div aria-hidden>
+            <EmptyState titulo="Sin resultados" descripcion="Probá con otras palabras." className="py-8" />
+          </div>
+        )}
         {error && (
           <ErrorState
             error={null}
@@ -218,9 +256,19 @@ function Buscador({ comandos, onBuscar, onElegir }: Pick<Props, "comandos" | "on
 export function PaletaComandos({ abierta, onCambio, comandos, onBuscar }: Props) {
   const devolverFoco = useDevolverFoco(abierta);
   // El comando corre ya cerrada la paleta y devuelto el foco: así puede mover el foco o abrir otro diálogo.
+  // Si el cierre no llega a completarse (se reabre) o es otro (Escape, «Cerrar»), lo elegido se descarta.
   const pendiente = useRef<Comando | null>(null);
+  useLayoutEffect(() => {
+    if (abierta) pendiente.current = null;
+  }, [abierta]);
   return (
-    <Dialog open={abierta} onOpenChange={onCambio}>
+    <Dialog
+      open={abierta}
+      onOpenChange={(a) => {
+        pendiente.current = null;
+        onCambio(a);
+      }}
+    >
       <DialogContent
         aria-describedby={undefined}
         showCloseButton={false}
