@@ -1,12 +1,13 @@
 "use client";
 
 import { Clock, Lock, Paperclip, RotateCw, SendHorizontal, Sparkles, TriangleAlert, X, Zap } from "lucide-react";
-import { useCallback, useEffect, useEffectEvent, useId, useImperativeHandle, useRef, useState, type ClipboardEvent, type KeyboardEvent, type Ref } from "react";
+import { Fragment, useCallback, useEffect, useEffectEvent, useId, useImperativeHandle, useRef, useState, type ClipboardEvent, type KeyboardEvent, type Ref } from "react";
 import { flushSync } from "react-dom";
 import { Button, cn, DialogoConfirmar, Etiqueta, Tecla } from "@/components/ui";
 import { pedir } from "@/lib/bandeja/cliente";
 import { cancelarEnvio, confirmarEnvio, descartarEnvio, enviar, reintentarEnvio, textoDeEnvio, type Contenido } from "@/lib/bandeja/envio";
 import { mensajeDeError } from "@/lib/bandeja/errores";
+import { avisoDeHuecos, huecosDe, queFalta, type Hueco } from "@/lib/bandeja/huecos";
 import { completar, useAhora, type LecturaPlantillas } from "@/lib/bandeja/plantillas";
 import { buscarToken, cambiarBorrador, cambiarEntrada, cambiarPlantilla, cerradaPorLaApi, hayQueConsultarVentana, leerEntrada, mencionesEn, normalizarArchivo, sePuedeSugerir, soltarArchivo, textoDeVentana, tiposAdmitidos, TOPES, useEntrada, validarArchivo, ventanaAbierta, type Borrador, type Token } from "@/lib/bandeja/redactor";
 import type { DetalleConversacion, MensajeEnviado, Plantilla, Ventana } from "@/lib/bandeja/tipos";
@@ -43,6 +44,29 @@ const esTactil = () => typeof window.matchMedia === "function" && window.matchMe
 function hace(s: number) {
   if (s < 60) return `${s} s`;
   return s < 3600 ? `${Math.floor(s / 60)} min` : `${Math.floor(s / 3600)} h`;
+}
+
+/** Deja el hueco elegido y a la vista: lo que se escriba lo reemplaza. */
+function elegirHueco(a: HTMLTextAreaElement | HTMLInputElement, { inicio, fin }: Hueco) {
+  a.focus();
+  a.setSelectionRange(inicio, fin);
+  if (a.scrollHeight > a.clientHeight) a.scrollTop = (a.scrollHeight * inicio) / a.value.length - a.clientHeight / 2;
+}
+
+/** El texto con sus huecos resaltados. */
+function ConHuecos({ texto }: { texto: string }) {
+  const huecos = huecosDe(texto);
+  return (
+    <>
+      {huecos.map((h, i) => (
+        <Fragment key={h.inicio}>
+          {texto.slice(huecos[i - 1]?.fin ?? 0, h.inicio)}
+          <mark className="rounded bg-warn-soft font-medium text-warn-ink">{texto.slice(h.inicio, h.fin)}</mark>
+        </Fragment>
+      ))}
+      {texto.slice(huecos.at(-1)?.fin ?? 0)}
+    </>
+  );
 }
 
 /** Por qué no se le puede escribir al cliente. */
@@ -85,6 +109,7 @@ export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, 
     activo: conIa && modo === "respuesta",
     mia: laAtendesVos(detalle, yo) && esperaRespuesta(detalle),
     ultimoEntrante: detalle.ultimo_entrante_id,
+    ultimoEntranteEn: detalle.ultimo_mensaje?.direccion === "ENTRANTE" ? detalle.ultimo_mensaje.fecha : null,
     ultimaRespuesta: detalle.ultima_respuesta_humana_en === undefined ? detalle.ultimo_mensaje_en : detalle.ultima_respuesta_humana_en,
   });
   const { sugerencia } = ia;
@@ -168,6 +193,12 @@ export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, 
     escribir({ texto: con + despues }, con.length);
   }
 
+  function irAlHueco(hueco: Hueco) {
+    if (!area.current) return;
+    elegirHueco(area.current, hueco);
+    setCursor(hueco.fin);
+  }
+
   function sugerir(indicacion?: string) {
     if (!puedeResponder || !puedeAnotar) return;
     if (cerrada) return avisar("Pasaron más de 24 horas desde el último mensaje del cliente: la IA no puede sugerir una respuesta, solo se puede mandar una plantilla.");
@@ -181,6 +212,12 @@ export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, 
   function aceptarSugerencia() {
     const texto = ia.aceptar();
     if (!texto) return;
+    const [hueco] = huecosDe(texto);
+    // También en un teléfono: hay algo para completar.
+    if (hueco) {
+      flushSync(() => cambiarBorrador(llave, { texto }));
+      return irAlHueco(hueco);
+    }
     if (!esTactil()) return escribir({ texto }, texto.length);
     cambiarBorrador(llave, { texto });
     setCursor(texto.length);
@@ -224,6 +261,13 @@ export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, 
   }
 
   function enviarPlantilla(p: Plantilla, variables: string[], clave = plantilla?.clave ?? null) {
+    const huecos = variables.flatMap(huecosDe);
+    if (huecos.length) {
+      avisar(avisoDeHuecos(huecos));
+      const dato = [...(caja.current?.querySelectorAll<HTMLInputElement>("form input") ?? [])].find((i) => huecosDe(i.value).length);
+      if (dato) elegirHueco(dato, huecosDe(dato.value)[0]);
+      return;
+    }
     const contenido: Contenido = { clase: "plantilla", nombre: p.nombre, idioma: p.idioma, variables, texto: completar(p.cuerpo, variables) };
     // Una sin datos no tiene borrador propio hasta acá: si falla, tiene que volver a esta.
     cambiarEntrada(llave, { plantilla: { nombre: p.nombre, idioma: p.idioma, variables, clave } });
@@ -244,6 +288,11 @@ export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, 
       contenido = { clase: "nota", texto: b.nota, menciones, elegidas: b.menciones };
     } else {
       if (!b.texto.trim() && !b.archivo) return;
+      const huecos = huecosDe(b.texto);
+      if (huecos.length) {
+        avisar(avisoDeHuecos(huecos));
+        return irAlHueco(huecos[0]);
+      }
       const tope = b.archivo ? TOPES.pie : TOPES.texto;
       if (b.texto.trim().length > tope) return avisar(`${b.archivo ? "El texto que acompaña a un archivo" : "El mensaje"} admite hasta ${formatearNumero(tope)} caracteres.`);
       contenido = b.archivo ? { clase: "adjunto", archivo: b.archivo, texto: b.texto } : { clase: "texto", texto: b.texto };
@@ -350,6 +399,8 @@ export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, 
   const enviando = envio?.fase === "enviando";
   const sinNada = esNota ? !largo : !largo && !borrador.archivo;
   const datosPorRevisar = esNota ? [] : (sugerencia?.no_verificados ?? (porRevisar && porRevisar.texto === borrador.texto ? porRevisar.datos : []));
+  // En la sugerencia ya se ven resaltados.
+  const huecos = esNota || sugerencia ? [] : huecosDe(borrador.texto);
   const enRevision = envio?.fase === "incierto";
   // Lo que falló puede no estar a la vista (otro campo, o la ventana cambió): se dice qué es.
   const fallido = envio ? (fallo ? envio : undefined) : aviso?.fallido;
@@ -471,7 +522,7 @@ export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, 
                 value={valor}
                 aria-label={esNota ? "Nota interna" : "Mensaje para el cliente"}
                 aria-autocomplete="list"
-                aria-describedby={[sugerencia && `${idAviso} ${idPrevia}`, datosPorRevisar.length > 0 && idRevisar].filter(Boolean).join(" ") || undefined}
+                aria-describedby={[sugerencia && `${idAviso} ${idPrevia}`, (datosPorRevisar.length > 0 || huecos.length > 0) && idRevisar].filter(Boolean).join(" ") || undefined}
                 aria-controls={token ? idLista : undefined}
                 aria-activedescendant={token && items.length ? idDeOpcion(idLista, items[elegida]) : undefined}
                 placeholder={sugerencia ? undefined : esNota ? "Escribí una nota para tu equipo" : borrador.archivo ? "Agregá un texto, si querés" : "Escribí un mensaje"}
@@ -486,17 +537,23 @@ export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, 
                 onSelect={(e) => setCursor(e.currentTarget.selectionStart)}
                 onKeyDown={alTeclear}
                 onPaste={alPegar}
-                className="col-start-1 row-start-1 field-sizing-content max-h-[min(14rem,35dvh)] min-h-16 pointer-coarse:min-h-11 w-full resize-none bg-transparent px-3 py-2 text-sm leading-relaxed outline-none placeholder:text-muted-foreground pointer-coarse:text-base"
+                className="col-start-1 row-start-1 field-sizing-content max-h-[clamp(4.75rem,16dvh,14rem)] min-h-16 pointer-coarse:min-h-11 w-full resize-none bg-transparent px-3 py-2 text-sm leading-relaxed outline-none placeholder:text-muted-foreground pointer-coarse:text-base"
               />
               {sugerencia && (
                 // Encima del campo, no adentro: hasta aceptarla no hay nada escrito.
-                <div id={idPrevia} onClick={() => area.current?.focus()} className="col-start-1 row-start-1 max-h-[min(14rem,35dvh)] cursor-text overflow-y-auto overscroll-contain px-3 py-2 text-sm leading-relaxed wrap-anywhere whitespace-pre-wrap text-muted-foreground pointer-coarse:text-base">
-                  {sugerencia.texto}
+                <div id={idPrevia} onClick={() => area.current?.focus()} className="col-start-1 row-start-1 max-h-[clamp(4.75rem,16dvh,14rem)] cursor-text overflow-y-auto overscroll-contain px-3 py-2 text-sm leading-relaxed wrap-anywhere whitespace-pre-wrap text-muted-foreground pointer-coarse:text-base">
+                  <ConHuecos texto={sugerencia.texto} />
                 </div>
               )}
             </div>
             {/* Siempre está, aunque vacía: así un lector de pantalla anuncia lo que aparece, y una sola vez. */}
             <div role="status" id={idRevisar}>
+              {huecos.length > 0 && (
+                <p className="flex items-start gap-1.5 px-3 pb-2 text-xs font-medium text-warn-ink">
+                  <TriangleAlert aria-hidden className="mt-px size-3.5 shrink-0" />
+                  <span className="min-w-0 wrap-anywhere">Completá antes de enviar: {queFalta(huecos)}</span>
+                </p>
+              )}
               {datosPorRevisar.length > 0 && (
                 <p className="flex items-start gap-1.5 px-3 pb-2 text-xs font-medium text-warn-ink">
                   <TriangleAlert aria-hidden className="mt-px size-3.5 shrink-0" />
