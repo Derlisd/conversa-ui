@@ -24,12 +24,29 @@ beforeEach(() => {
 });
 
 describe("FranjaBrief", () => {
-  it("muestra motivo, nota y próxima acción, y dice que lo escribió la IA", () => {
+  it("a la vista, el resumen y la próxima acción escritos por la IA; motivo y nota, en «Ver detalle»", () => {
     const onUsar = vi.fn();
     render(<FranjaBrief brief={brief()} preparando={false} onUsar={onUsar} />);
-    for (const t of [/Pidió hablar con una persona/, "Quiere llevar todo junto.", "Pide un precio mejor por cantidad.", "Confirmar el descuento", /Escrito por IA/]) expect(screen.getByText(t)).toBeInTheDocument();
+    for (const t of ["Pide un precio mejor por cantidad.", "Confirmar el descuento", /Escrito por IA/]) expect(screen.getByText(t)).toBeInTheDocument();
+    for (const t of [/Pidió hablar con una persona/, "Quiere llevar todo junto."]) expect(screen.queryByText(t)).toBeNull();
+    expect(screen.getByText("Confirmar el descuento").closest("p")).toHaveClass("line-clamp-2");
+    const ver = screen.getByRole("button", { name: "Ver detalle" });
+    expect(ver).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(ver);
+    expect(ver).toHaveAttribute("aria-expanded", "true");
+    expect(ver).toHaveAccessibleName("Ocultar detalle");
+    for (const t of [/Pidió hablar con una persona/, "Quiere llevar todo junto."]) expect(screen.getByText(t)).toBeInTheDocument();
+    expect(screen.getByText("Confirmar el descuento").closest("p")).not.toHaveClass("line-clamp-2");
     fireEvent.click(screen.getByRole("button", { name: "Usar en la respuesta" }));
     expect(onUsar).toHaveBeenCalledWith("Confirmar el descuento");
+  });
+
+  it("la nota del bot no repite el motivo ni muestra nombres internos", () => {
+    render(<FranjaBrief brief={brief({ motivo: "el cliente pidió hablar con una persona", nota: "Derivada por el bot: el cliente pidió hablar con una persona.\nResumen: Quiere otro talle.\nConsultas del bot: derivar_a_humano (ok)" })} preparando={false} />);
+    fireEvent.click(screen.getByRole("button", { name: "Ver detalle" }));
+    expect(screen.getAllByText(/pidió hablar con una persona/)).toHaveLength(1);
+    expect(screen.getByText("Resumen: Quiere otro talle.")).toBeInTheDocument();
+    expect(screen.queryByText(/derivar_a_humano/)).toBeNull();
   });
 
   it("sin derivación no hay franja", () => {
@@ -37,19 +54,21 @@ describe("FranjaBrief", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it.each(["SIN_TECHO", "FALLIDO", "DESACTIVADO"] as const)("%s muestra solo motivo y nota, sin texto de error ni marca de IA", (estado) => {
+  it.each(["SIN_TECHO", "FALLIDO", "DESACTIVADO"] as const)("%s muestra solo el motivo, y la nota en el detalle, sin texto de error ni marca de IA", (estado) => {
     render(<FranjaBrief brief={sinIa(estado)} preparando={false} onUsar={vi.fn()} />);
     expect(screen.getByText(/Pidió hablar con una persona/)).toBeInTheDocument();
+    expect(screen.queryByText("Quiere llevar todo junto.")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Ver detalle" }));
     expect(screen.getByText("Quiere llevar todo junto.")).toBeInTheDocument();
     expect(screen.queryByText(/IA|resumen|Próxima acción/i)).toBeNull();
     expect(screen.queryByRole("button", { name: "Usar en la respuesta" })).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  it("mientras se prepara lo dice, con motivo y nota ya a la vista", () => {
+  it("mientras se prepara lo dice, con el motivo ya a la vista", () => {
     render(<FranjaBrief brief={sinIa("PENDIENTE")} preparando />);
     expect(screen.getByText("Preparando el resumen…")).toBeInTheDocument();
-    expect(screen.getByText("Quiere llevar todo junto.")).toBeInTheDocument();
+    expect(screen.getByText(/Pidió hablar con una persona/)).toBeInTheDocument();
   });
 
   it("desactualizado: dice que se actualiza o, si nadie lo pidió, ofrece hacerlo", () => {
@@ -65,7 +84,7 @@ describe("FranjaBrief", () => {
   it("quien solo puede leer la ve, sin acciones", () => {
     render(<FranjaBrief brief={brief({ desactualizado: true })} preparando={false} />);
     expect(screen.getByText("Confirmar el descuento")).toBeInTheDocument();
-    expect(screen.getAllByRole("button")).toEqual([cabecera()]);
+    expect(screen.getAllByRole("button")).toEqual([cabecera(), screen.getByRole("button", { name: "Ver detalle" })]);
   });
 
   it("plegada deja la próxima acción en una línea, y se recuerda en las demás", () => {
