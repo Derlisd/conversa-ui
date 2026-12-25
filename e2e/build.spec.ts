@@ -71,6 +71,7 @@ const PANTALLAS: { ruta: string; identidad: string[] }[] = [
   { ruta: "/empresas/:id/costos", identidad: ["Costos de la empresa — Novasis Conecta"] },
   { ruta: "/operadores", identidad: ["Operadores — Novasis Conecta"] },
   { ruta: "/cuenta", identidad: ["Quién está usando esta consola."] },
+  { ruta: "/otra-empresa", identidad: ["No guardamos nada"] },
   { ruta: "/mi-empresa", identidad: ["Consumo de este mes"] },
   { ruta: "/bandeja", identidad: ["Bandeja"] },
   { ruta: "/canales", identidad: ["Por dónde habla tu empresa"] },
