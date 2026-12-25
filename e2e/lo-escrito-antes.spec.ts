@@ -24,7 +24,7 @@ test.beforeAll(() => {
   psql(`INSERT INTO costos_config (tenant_id, control, origen_condiciones, cupo_respuestas, precio_extra, moneda_extra, permite_extra, tope_extra_holding, funciones, si_clave_falla)
         VALUES ('${E.id}', 'REGISTROS', 'MANUAL', 100, 0.5, 'USD', true, 50, ARRAY['BOT','RESUMEN'], 'DERIVAR');`);
   psql(`INSERT INTO bot_config (tenant_id, activo, informacion, instrucciones, horario, max_pedidos_24h, max_fotos)
-        VALUES ('${E.id}', true, 'Información guardada', 'Instrucciones guardadas', '{"lun":[{"desde":"08:00","hasta":"17:00"}]}', 3, 5);`);
+        VALUES ('${E.id}', true, 'Información guardada', '', '{"lun":[{"desde":"08:00","hasta":"17:00"}]}', 3, 5);`);
 });
 test.afterAll(() => {
   limpiar(creadas);
@@ -73,7 +73,7 @@ test("condiciones de una empresa: números, casillas y opciones cambiados antes 
   ).toBe("1200|75|0.75|f|COPILOTO,RESUMEN|EXTRA_NOVASIS|30.5");
 });
 
-test("el bot: textos, números y horas escritos antes de cargar se guardan y los interruptores no quedan al revés", async ({ page }) => {
+test("el bot: un texto guardado no se deja cambiar hasta cargar; lo demás escrito antes se guarda y los interruptores no quedan al revés", async ({ page }) => {
   await javascriptLento(page);
   await page.goto(`/empresas/${E.id}/bot`, { waitUntil: "commit", timeout: 90_000 });
   const informacion = page.getByRole("textbox", { name: "Información del negocio" });
@@ -81,8 +81,11 @@ test("el bot: textos, números y horas escritos antes de cargar se guardan y los
   const tope = page.getByRole("spinbutton", { name: "Pedidos por cliente en 24 horas" });
   const fotos = page.getByRole("spinbutton", { name: "Fotos de productos por respuesta" });
   const desde = page.getByLabel("Lunes, desde").filter({ visible: true });
-  await informacion.fill("Escrito antes de cargar");
-  await instrucciones.fill("También antes de cargar");
+  // Con texto guardado es solo lectura hasta cargar (React lo repondría): teclear no lo cambia. El vacío se escribe desde el principio.
+  await expect(informacion).not.toBeEditable();
+  await informacion.pressSequentially("no entra");
+  await expect(informacion).toHaveValue("Información guardada");
+  await instrucciones.fill("Escrito antes de cargar");
   await tope.fill("9");
   await fotos.fill("2");
   await desde.fill("09:30");
@@ -98,8 +101,9 @@ test("el bot: textos, números y horas escritos antes de cargar se guardan y los
   await expect.soft(cedula).not.toBeChecked();
   await cedula.click();
   await expect.soft(cedula).toBeChecked();
-  await expect.soft(informacion).toHaveValue("Escrito antes de cargar");
-  await expect.soft(instrucciones).toHaveValue("También antes de cargar");
+  await expect.soft(instrucciones).toHaveValue("Escrito antes de cargar");
+  await expect.soft(informacion).toHaveValue("Información guardada");
+  await informacion.fill("Escrito ya cargada");
   await expect.soft(tope).toHaveValue("9");
   await expect.soft(fotos).toHaveValue("2");
   await expect.soft(desde).toHaveValue("09:30");
@@ -109,7 +113,7 @@ test("el bot: textos, números y horas escritos antes de cargar se guardan y los
   expect.soft(
     campo(`SELECT activo, informacion, instrucciones, max_pedidos_24h, max_fotos, horario->'lun'->0->>'desde', coalesce(jsonb_array_length(horario->'dom'), 0), datos_cliente->>'cedula'
            FROM bot_config WHERE tenant_id = '${E.id}';`),
-  ).toBe("t|Escrito antes de cargar|También antes de cargar|9|2|09:30|0|true");
+  ).toBe("t|Escrito ya cargada|Escrito antes de cargar|9|2|09:30|0|true");
 });
 
 test("el ingreso: email y contraseña escritos antes de cargar sirven para entrar", async ({ browser, baseURL }) => {

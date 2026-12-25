@@ -19,7 +19,8 @@ test("la lista de operadores se ve, con buscador y alta, y el riel la enlaza", a
 
 test("un email inválido en el alta se rechaza sin llegar a la API", async ({ page }) => {
   await page.goto("/operadores");
-  await page.getByLabel("Email").fill("esto-no-es-un-email");
+  // Mientras llega la página, Next tiene además una copia oculta del formulario.
+  await page.getByLabel("Email").filter({ visible: true }).fill("esto-no-es-un-email");
   // El navegador frena el envío (type=email): el formulario sigue ahí y no aparece ningún resultado.
   await page.getByRole("button", { name: "Agregar operador" }).click();
   await expect(page.getByRole("status").filter({ hasText: "ya es operadora" })).toHaveCount(0);
