@@ -693,6 +693,13 @@ describe("entrante: lo que no está llegando", () => {
     expect(clases(f)).toEqual(["entrante"]);
   });
 
+  it("Instagram o Messenger sin suscripción alerta aunque antes haya recibido: la suscripción se pudo caer al reactivarlo", () => {
+    const f = madura({ canales: [{ tipo: "MESSENGER", proveedor: "META_MESSENGER", webhook_verificado_en: null, ultimo_entrante_en: hace(1) }] });
+    expect(JSON.stringify(calcular(f))).toContain("sin registro de handshake");
+    const conRegistro = madura({ canales: [{ tipo: "MESSENGER", proveedor: "META_MESSENGER", webhook_verificado_en: hace(2), ultimo_entrante_en: hace(1) }] });
+    expect(clases(conRegistro)).toEqual([]);
+  });
+
   it.each([["INSTAGRAM", "META_INSTAGRAM"], ["MESSENGER", "META_MESSENGER"]])("un canal de %s sin suscripción registrada también alerta", (tipo, proveedor) => {
     const f = madura({ canales: [{ tipo, proveedor, webhook_verificado_en: null, ultimo_entrante_en: null }] });
     expect(JSON.stringify(calcular(f))).toContain("sin registro de handshake");
