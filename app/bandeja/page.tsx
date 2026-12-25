@@ -43,6 +43,7 @@ export default async function Bandeja() {
   const sesion = await leerSesion();
   if (!sesion) redirect("/entrar");
 
+  const persona = personaDe(sesion);
   const acceso = await leerAcceso();
   if (acceso === "suspendida") redirect("/mi-empresa");
   if (acceso === "sin_habilitar") {
@@ -55,12 +56,11 @@ export default async function Bandeja() {
           titulo="La bandeja todavía no está habilitada"
           descripcion="Pedile a quien administra tu empresa que la habilite. Cuando lo haga, recargá esta página."
         >
-          <SinEnviarDeTodas yo={sesion.usuarioId} />
+          <SinEnviarDeTodas key={persona} persona={persona} yo={sesion.usuarioId} />
           <BotonSalir conTexto />
         </PantallaMensaje>
       </main>
     );
   }
-  const persona = personaDe(sesion);
   return <AplicacionBandeja key={persona} persona={persona} contexto={{ yo: sesion.usuarioId, ...acceso }} />;
 }

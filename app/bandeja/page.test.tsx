@@ -15,7 +15,8 @@ vi.mock("@/app/entrar/acciones", () => ({ salir: vi.fn() }));
 vi.mock("./_componentes/aplicacion", () => ({ AplicacionBandeja: ({ contexto }: { contexto: unknown }) => <pre data-testid="contexto">{JSON.stringify(contexto)}</pre> }));
 
 import { ErrorApi } from "@/lib/api";
-import { cambiarBorrador, vaciarEntradas } from "@/lib/bandeja/redactor";
+import { usarPersona } from "@/lib/bandeja/persona";
+import { cambiarBorrador, leerEntrada, vaciarEntradas } from "@/lib/bandeja/redactor";
 import ErrorDeBandeja from "./error";
 import Bandeja from "./page";
 
@@ -88,6 +89,17 @@ describe("la página de /bandeja", () => {
     fireEvent.click(screen.getByRole("button", { name: "Salir" }));
     expect(await screen.findByRole("dialog", { name: "Tenés mensajes sin enviar" })).toBeInTheDocument();
     vaciarEntradas();
+  });
+
+  it("sin habilitar también es de una empresa: lo escrito en otra no se ve", async () => {
+    usarPersona("e1:u1");
+    cambiarBorrador("u1:c1", { texto: "Para un cliente de la primera" });
+    mocks.leerSesion.mockResolvedValue({ usuarioId: "u1", tenantId: "e2" });
+    api(falla(403), falla(409, "BANDEJA_EN_MODO_CHATWOOT"));
+    render(await Bandeja());
+    expect(screen.queryByText("Para un cliente de la primera")).not.toBeInTheDocument();
+    expect(leerEntrada("u1:c1").borrador.texto).toBe("");
+    usarPersona("e1:u1");
   });
 
   it.each([
