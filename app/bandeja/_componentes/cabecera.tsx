@@ -3,7 +3,7 @@
 import { Bell, BellOff, BellRing, LayoutDashboard } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { Button, cn, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui";
+import { Button, cn, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui";
 import { activarAvisos, cambiarPreferencia, prepararSonido, usePreferencias } from "@/lib/bandeja/avisos";
 import { pedir } from "@/lib/bandeja/cliente";
 import { mensajeDeError } from "@/lib/bandeja/errores";
@@ -66,7 +66,7 @@ function MiPresencia() {
 }
 
 function BotonAvisos() {
-  const { activos, sonido } = usePreferencias();
+  const { activos, sonido, asignaciones, mensajes } = usePreferencias();
   if (!activos) {
     return (
       <Button type="button" variant="ghost" size="sm" aria-label="Activar avisos" className={COMPACTO} onClick={() => void activarAvisos()}>
@@ -93,9 +93,14 @@ function BotonAvisos() {
         >
           Sonido
         </DropdownMenuCheckboxItem>
-        <DropdownMenuCheckboxItem checked onCheckedChange={() => cambiarPreferencia({ activos: false })}>
-          Avisarme si me asignan o me mencionan
+        <DropdownMenuCheckboxItem checked={mensajes} onCheckedChange={(v) => cambiarPreferencia({ mensajes: v === true })}>
+          Mensajes nuevos en mis conversaciones
         </DropdownMenuCheckboxItem>
+        <DropdownMenuCheckboxItem checked={asignaciones} onCheckedChange={(v) => cambiarPreferencia({ asignaciones: v === true })}>
+          Si me asignan o me mencionan
+        </DropdownMenuCheckboxItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={() => cambiarPreferencia({ activos: false })}>Desactivar los avisos</DropdownMenuItem>
         {bloqueadas && <p className="px-2 py-1.5 text-xs text-muted-foreground">Este navegador no muestra las notificaciones: permitilas para este sitio en su configuración. Mientras tanto, solo suena.</p>}
       </DropdownMenuContent>
     </DropdownMenu>

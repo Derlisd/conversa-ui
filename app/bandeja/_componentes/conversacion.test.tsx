@@ -59,7 +59,7 @@ describe("Conversacion", () => {
     };
     render(<Conversacion key="a" id="a" {...props} />);
     expect(await screen.findByText("Ya no tenés acceso a esta conversación")).toBeInTheDocument();
-    expect(props.onNoDisponible).toHaveBeenCalledWith("a");
+    await waitFor(() => expect(props.onNoDisponible).toHaveBeenCalledWith("a"));
   });
 
   it("si la bandeja cambió de modo, lo decide de nuevo el servidor", async () => {

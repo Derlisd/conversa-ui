@@ -181,6 +181,14 @@ describe("mis señales", () => {
     expect(mandadas("c1/escribiendo")).toEqual([]);
   });
 
+  it("escribiendo: con otro envío que falló y sigue pendiente, lo que escribo ahora se avisa", () => {
+    const llave = "yo:e4";
+    cambiarEntrada(llave, { envio: { fase: "fallo" } as never });
+    renderHook(() => useSenalEscribiendo("c1", llave, true));
+    act(() => cambiarBorrador(llave, { texto: "h" }));
+    expect(mandadas("c1/escribiendo")).toEqual([true]);
+  });
+
   it("escribiendo: salir de la conversación la apaga", () => {
     const llave = "yo:e3";
     const { unmount } = renderHook(() => useSenalEscribiendo("c1", llave, true));

@@ -211,8 +211,8 @@ export function useSenalEscribiendo(id: string, llave: string, activa: boolean):
       void avisarSenal(id, "escribiendo", false);
       return;
     }
-    // Con un envío de por medio el texto lo cambió la pantalla (salió, o volvió porque falló), no la persona.
-    if (!activa || modo === "nota" || !texto || texto === previo.texto || envio || previo.envio) return;
+    // Si a la vez cambió el envío, el texto lo cambió la pantalla (salió, o volvió porque falló), no la persona.
+    if (!activa || modo === "nota" || !texto || texto === previo.texto || envio !== previo.envio) return;
     if (Date.now() - ultima.current < RENOVAR_ESCRIBIENDO_MS) return;
     ultima.current = Date.now();
     void avisarSenal(id, "escribiendo", true);

@@ -398,11 +398,38 @@ describe("avisos", () => {
     await pasar(1000);
     expect(creadas).toHaveLength(0);
     fireEvent.click(screen.getByRole("button", { name: "Activar avisos" }));
-    await emitir(asignada(C2));
+    await emitir(evento("conversacion.cambio", C2, { datos: { cambio: "asignacion" }, asignadoA: U1 }) + asignada(C2));
     await pasar(1000);
     expect(creadas.map((n) => n.titulo)).toEqual(["Te asignaron una conversación"]);
     act(() => creadas[0].onclick!());
     expect(window.location.search).toContain(C2);
+  });
+
+  it("un mensaje del cliente en una mía avisa, y se apaga por separado", async () => {
+    localStorage.setItem("bandeja:avisos", JSON.stringify({ activos: true, sonido: true }));
+    await abrir(`/bandeja?c=${C1}`);
+    const entrante = () => emitir(evento("mensaje.nuevo", C2, { asignadoA: YO, datos: { mensajeId: "m5", direccion: "ENTRANTE" } }));
+    await entrante();
+    await pasar(1500);
+    expect(creadas.map((n) => n.titulo)).toEqual(["Mensajes nuevos en una conversación tuya"]);
+    fireEvent.keyDown(screen.getByRole("button", { name: "Avisos" }), { key: "Enter" });
+    fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "Mensajes nuevos en mis conversaciones" }));
+    await pasar(5000);
+    await entrante();
+    await pasar(1500);
+    expect(creadas).toHaveLength(1);
+  });
+
+  it("si ya se sabía mía por un evento anterior, un cambio de asignación no avisa aunque no esté en la lista", async () => {
+    localStorage.setItem("bandeja:avisos", JSON.stringify({ activos: true, sonido: true, mensajes: false }));
+    await abrir();
+    await emitir(evento("conversacion.cambio", C3, { datos: { cambio: "etiquetas" }, asignadoA: YO }));
+    await emitir(asignada(C3));
+    await pasar(1500);
+    expect(creadas).toHaveLength(0);
+    await emitir(evento("conversacion.cambio", C3, { datos: { cambio: "asignacion" }, asignadoA: U1 }) + asignada(C3));
+    await pasar(1500);
+    expect(creadas).toHaveLength(1);
   });
 
   it("lo que tomo yo, o ya era mío, no avisa", async () => {

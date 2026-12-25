@@ -87,7 +87,7 @@ export function useTiempoReal(o: Opciones): TiempoReal {
       },
       { ...TIEMPOS, pausa: () => Math.ceil(actual.current.lista.estado.items.length / TAMANIO) * PAUSA_POR_PAGINA_MS, ruta: (p) => (p.startsWith("mensaje ") ? "hilo" : p) },
     );
-    const avisador = crearAvisador({ abrir: (id) => actual.current.onAbrir(id) });
+    const avisador = crearAvisador({ abrir: (id) => actual.current.onAbrir(id), abierta: () => actual.current.abierta });
     motor.current = { recargas, avisador };
     const dejarDeCompartir = compartirPropias();
     return () => {
@@ -99,12 +99,21 @@ export function useTiempoReal(o: Opciones): TiempoReal {
     };
   }, []);
 
+  /** Si cada conversación es mía, según su último evento. */
+  const sabidas = useRef(new Map<string, boolean>());
   const onEvento = useCallback((e: EventoCliente) => {
     if (!motor.current) return;
     const { recargas, avisador } = motor.current;
     const { yo, soloLectura, abierta, lista: l, conversacion, presencia } = actual.current;
     if (e.tipo.startsWith("presencia.")) return presencia.aplicar(e);
     const mias = new Set(l.estado.items.flatMap((f) => (f.asignado?.usuario_id === yo ? [f.id] : [])));
+    // Lo que dijo el último evento es más nuevo que la fila, y también vale para las que no están en la lista.
+    for (const [id, mia] of sabidas.current) {
+      if (mia) mias.add(id);
+      else mias.delete(id);
+    }
+    if (e.asignadoA !== undefined) sabidas.current.set(e.conversacionId, e.asignadoA === yo);
+    else if (e.tipo === "conversacion.oculta") sabidas.current.set(e.conversacionId, false);
     const plan = planDeEvento(e, { abierta, yo, mias, accionesPropias: accionesPropias() });
     if (plan.quitar) {
       l.despachar({ tipo: "quitar", id: plan.quitar });
@@ -124,6 +133,8 @@ export function useTiempoReal(o: Opciones): TiempoReal {
     if (plan.avisar && !soloLectura) avisador.avisar(plan.avisar, e.conversacionId);
   }, []);
   const onRecargar = useCallback(() => {
+    // Pudieron perderse eventos: vale lo que traiga la lista.
+    sabidas.current.clear();
     motor.current?.recargas.reanudar();
     motor.current?.recargas.pedir("lista", "contadores", "hilo", "presencia");
   }, []);

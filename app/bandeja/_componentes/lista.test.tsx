@@ -154,7 +154,7 @@ describe("fila", () => {
     expect(f).toHaveTextContent("Cliente uno");
     expect(f).toHaveTextContent("Hola");
     // Con la máquina cargada puede pasar al minuto siguiente.
-    expect(f).toHaveTextContent(/[56] min/);
+    await waitFor(() => expect(f).toHaveTextContent(/[56] min/));
   });
 
   it("sin nombre muestra el teléfono enmascarado; sin ninguno, «Sin nombre»", async () => {

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { activarAvisos, cambiarPreferencia, crearAvisador, leerPreferencias, planDeEvento, tituloDePestania } from "./avisos";
+import { activarAvisos, cambiarPreferencia, crearAvisador, leerPreferencias, planDeEvento, tituloDePestania, type TipoAviso } from "./avisos";
 import type { EventoCliente } from "./eventos";
 
 const contexto = { abierta: "c1", yo: "yo", mias: new Set<string>(), accionesPropias: new Set<string>() };
@@ -51,6 +51,14 @@ describe("planDeEvento", () => {
     expect(plan({ tipo: "mencion", datos: { usuarioId: "p2" } })).toEqual(NADA);
   });
 
+  it("avisa lo que escribe el cliente en una mía; no lo que sale, ni lo de otra persona o sin asignar", () => {
+    const e = { tipo: "mensaje.nuevo", conversacionId: "c2", asignadoA: "yo", datos: { mensajeId: "m1", direccion: "ENTRANTE" } };
+    expect(plan(e).avisar).toBe("mensaje");
+    expect(plan({ ...e, datos: { mensajeId: "m1", direccion: "SALIENTE" } }).avisar).toBeNull();
+    expect(plan({ ...e, asignadoA: "p2" }).avisar).toBeNull();
+    expect(plan({ ...e, asignadoA: null }).avisar).toBeNull();
+  });
+
   it("las señales y lo desconocido no recargan nada", () => {
     expect(plan({ tipo: "presencia.viendo" })).toEqual(NADA);
     expect(plan({ tipo: "otra.cosa" })).toEqual(NADA);
@@ -80,7 +88,8 @@ describe("avisos", () => {
   const abrir = vi.fn();
   const sonar = vi.fn();
   let enfocada: boolean;
-  const avisador = () => crearAvisador({ abrir, sonar });
+  let abierta: string | null;
+  const avisador = () => crearAvisador({ abrir, sonar, abierta: () => abierta });
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -92,6 +101,7 @@ describe("avisos", () => {
     NotificacionFalsa.permission = "default";
     vi.stubGlobal("Notification", NotificacionFalsa);
     enfocada = false;
+    abierta = null;
     vi.spyOn(document, "hasFocus").mockImplementation(() => enfocada);
     vi.spyOn(window, "focus").mockImplementation(() => undefined);
   });
@@ -100,7 +110,7 @@ describe("avisos", () => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
-  const avisar = async (...que: ["asignada" | "mencion", string][]) => {
+  const avisar = async (...que: [TipoAviso, string][]) => {
     const a = avisador();
     que.forEach(([tipo, id]) => a.avisar(tipo, id));
     await vi.advanceTimersByTimeAsync(1000);
@@ -117,7 +127,7 @@ describe("avisos", () => {
   it("activarlos pide permiso y queda guardado; solo se guarda la preferencia", async () => {
     await activarAvisos();
     expect(pedirPermiso).toHaveBeenCalledTimes(1);
-    expect(leerPreferencias()).toEqual({ activos: true, sonido: true });
+    expect(leerPreferencias()).toEqual({ activos: true, sonido: true, asignaciones: true, mensajes: true });
     expect(Object.keys(localStorage)).toHaveLength(1);
   });
 
@@ -153,6 +163,99 @@ describe("avisos", () => {
     await avisar(["mencion", "c1"]);
     expect(creadas).toHaveLength(1);
     expect(sonar).toHaveBeenCalledTimes(1);
+  });
+
+  const permitir = async () => {
+    await activarAvisos();
+    NotificacionFalsa.permission = "granted";
+  };
+
+  it("mensajes nuevos: uno por conversación, sin decir de quién; el clic abre la suya", async () => {
+    await permitir();
+    await avisar(["mensaje", "c1"], ["mensaje", "c1"], ["mensaje", "c2"]);
+    expect(creadas.map((n) => n.titulo)).toEqual(["Mensajes nuevos en una conversación tuya", "Mensajes nuevos en una conversación tuya"]);
+    expect(creadas[0].opciones.tag).not.toBe(creadas[1].opciones.tag);
+    creadas[1].onclick!();
+    expect(abrir).toHaveBeenCalledWith("c2");
+    expect(sonar).toHaveBeenCalledTimes(1);
+  });
+
+  it("muchas a la vez son una sola notificación", async () => {
+    await permitir();
+    await avisar(...["c1", "c2", "c3", "c4"].map((c): [TipoAviso, string] => ["mensaje", c]));
+    expect(creadas.map((n) => n.titulo)).toEqual(["Mensajes nuevos en 4 conversaciones tuyas"]);
+  });
+
+  it("de la que estoy mirando con la ventana al frente, ni suena; con otra ventana al frente, sí", async () => {
+    await permitir();
+    abierta = "c1";
+    enfocada = true;
+    await avisar(["mensaje", "c1"]);
+    expect(sonar).not.toHaveBeenCalled();
+    await avisar(["mensaje", "c2"]);
+    expect(sonar).toHaveBeenCalledTimes(1);
+    expect(creadas).toHaveLength(0);
+    enfocada = false;
+    await avisar(["mensaje", "c1"]);
+    expect(creadas).toHaveLength(1);
+  });
+
+  it("cada clase se apaga por separado", async () => {
+    await permitir();
+    cambiarPreferencia({ mensajes: false });
+    await avisar(["mensaje", "c1"], ["mencion", "c1"]);
+    expect(creadas.map((n) => n.titulo)).toEqual(["Te mencionaron en una nota"]);
+    cambiarPreferencia({ mensajes: true, asignaciones: false });
+    await avisar(["mensaje", "c1"], ["mencion", "c1"], ["asignada", "c1"]);
+    expect(creadas).toHaveLength(2);
+    expect(sonar).toHaveBeenCalledTimes(2);
+  });
+
+  describe("con varias pestañas", () => {
+    const canales = new Set<CanalFalso>();
+    class CanalFalso {
+      onmessage: ((e: { data: unknown }) => void) | null = null;
+      constructor(readonly name: string) {
+        canales.add(this);
+      }
+      postMessage(data: unknown) {
+        canales.forEach((c) => c !== this && c.name === this.name && c.onmessage?.({ data }));
+      }
+      close() {
+        canales.delete(this);
+      }
+    }
+    beforeEach(() => {
+      canales.clear();
+      vi.stubGlobal("BroadcastChannel", CanalFalso);
+    });
+
+    it("suena y notifica una sola, aunque a otra le llegue tarde", async () => {
+      await permitir();
+      const [a, b, c] = [avisador(), avisador(), avisador()];
+      a.avisar("mensaje", "c1");
+      b.avisar("mensaje", "c1");
+      await vi.advanceTimersByTimeAsync(1500);
+      c.avisar("mensaje", "c1");
+      await vi.advanceTimersByTimeAsync(5000);
+      expect([creadas.length, sonar.mock.calls.length]).toEqual([1, 1]);
+      // Otro mensaje, más adelante, se avisa de nuevo.
+      [a, b, c].forEach((x) => x.avisar("mensaje", "c1"));
+      await vi.advanceTimersByTimeAsync(1500);
+      expect(creadas).toHaveLength(2);
+    });
+
+    it("si una la está mostrando al frente, las demás callan", async () => {
+      await permitir();
+      const alFrente = crearAvisador({ abrir, sonar, abierta: () => "c1" });
+      const otra = avisador();
+      otra.avisar("mensaje", "c1");
+      enfocada = true;
+      alFrente.avisar("mensaje", "c1");
+      enfocada = false;
+      await vi.advanceTimersByTimeAsync(3000);
+      expect([creadas.length, sonar.mock.calls.length]).toEqual([0, 0]);
+    });
   });
 
   it("si el navegador no deja crearla (Android), igual suena", async () => {
