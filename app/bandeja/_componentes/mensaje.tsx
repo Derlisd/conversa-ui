@@ -5,6 +5,7 @@ import { memo, useEffect, useRef, useState, type ReactNode } from "react";
 import { Button, cn } from "@/components/ui";
 import { autorVisible, fraseDeEvento } from "@/lib/bandeja/frases";
 import type { Nombres } from "@/lib/bandeja/nombres";
+import { notaLegible } from "@/lib/bandeja/nota-derivacion";
 import { ahoraDelServidor } from "@/lib/bandeja/reloj";
 import type { EstadoMensaje, ItemHilo, MensajeHilo, NotaHilo } from "@/lib/bandeja/tipos";
 import { formatearHora } from "@/lib/formato";
@@ -139,17 +140,18 @@ const Hora = ({ fecha }: { fecha: string }) => <time dateTime={fecha}>{formatear
 function Burbuja({ m, yo, local, onVencido }: { m: MensajeHilo; yo: string; local?: string; onVencido(): void }) {
   const sale = m.direccion === "SALIENTE";
   const { texto: entrega, Icono, clase } = ENTREGA[m.estado];
+  const incierto = sale && m.estado === "FALLIDO" && m.envio_incierto === true;
   const nada = !m.texto && !m.adjunto && !m.ubicacion && !m.transcripcion;
   return (
     <div
       className={cn(
         "flex max-w-[min(85%,36rem)] flex-col gap-1.5 rounded-2xl border px-3 py-2 text-sm leading-relaxed",
         sale ? "self-end rounded-br-md border-primary/20 bg-primary/10" : "self-start rounded-bl-md border-line bg-surface",
-        m.estado === "FALLIDO" && sale && "border-bad/40",
+        m.estado === "FALLIDO" && sale && (incierto ? "border-warn/60" : "border-bad/40"),
       )}
     >
       {sale ? (
-        <p className="flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
+        <p className="flex items-center gap-1 text-[11px] font-medium text-ink/75">
           {m.autor.tipo === "bot" && <Bot aria-hidden className="size-3" />}
           {m.autor.tipo === "automatizacion" && <Zap aria-hidden className="size-3" />}
           {autorVisible(m.autor, yo)}
@@ -177,14 +179,14 @@ function Burbuja({ m, yo, local, onVencido }: { m: MensajeHilo; yo: string; loca
         </div>
       )}
       {nada && <p className="text-muted-foreground italic">Este tipo de mensaje no se puede mostrar acá</p>}
-      <p className={cn("flex items-center gap-1 self-end text-[11px] text-muted-foreground", sale && clase)}>
+      <p className={cn("flex items-center gap-1 self-end text-[11px]", sale ? "text-ink/75" : "text-muted-foreground", sale && clase, incierto && "text-warn-ink")}>
         <Hora fecha={m.fecha} />
         {sale && (
           <>
             <Icono aria-hidden className="size-3 shrink-0" />
             <span>
-              {local ?? entrega}
-              {m.estado === "FALLIDO" && m.error_legible && `: ${m.error_legible}`}
+              {local ?? (incierto ? "Pudo haberle llegado al cliente" : entrega)}
+              {m.estado === "FALLIDO" && !incierto && m.error_legible && `: ${m.error_legible}`}
             </span>
           </>
         )}
@@ -201,6 +203,7 @@ function conMenciones(texto: string, nombres: string[]): ReactNode[] {
 }
 
 function Nota({ n, yo, local }: { n: NotaHilo; yo: string; local?: string }) {
+  const texto = n.autor.tipo === "sistema" ? (notaLegible(n.texto) ?? "") : n.texto;
   const autor = n.autor.tipo === "sistema" ? "Sistema" : autorVisible({ ...n.autor, tipo: "persona" }, yo);
   return (
     <div className="flex max-w-[min(85%,36rem)] flex-col gap-1 self-end rounded-2xl rounded-br-md border border-dashed border-warn/50 bg-warn-soft px-3 py-2 text-sm leading-relaxed">
@@ -210,11 +213,11 @@ function Nota({ n, yo, local }: { n: NotaHilo; yo: string; local?: string }) {
       </p>
       <p className="break-words whitespace-pre-wrap">
         {conMenciones(
-          n.texto,
+          texto,
           n.menciones.map((p) => p.nombre),
         )}
       </p>
-      <p className="self-end text-[11px] text-muted-foreground">
+      <p className="self-end text-[11px] text-ink/75">
         <Hora fecha={n.fecha} />
         {local && ` · ${local}`}
       </p>

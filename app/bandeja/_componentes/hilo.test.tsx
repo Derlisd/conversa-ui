@@ -43,6 +43,7 @@ let leidoHasta: string | null = null;
 let viejos: ItemHilo[] = [];
 let respuestas: Record<string, unknown> = {};
 let permisosDe = permisos;
+let pendiente: string | null = null;
 const llamadas = (ruta: string) => mocks.pedir.mock.calls.filter(([r]) => r === ruta);
 
 beforeEach(() => {
@@ -53,6 +54,7 @@ beforeEach(() => {
   viejos = [];
   respuestas = {};
   permisosDe = permisos;
+  pendiente = null;
   mocks.pedir.mockReset().mockImplementation(async (ruta: string, o: { consulta?: URLSearchParams } = {}) => {
     if (ruta in respuestas) {
       const r = respuestas[ruta];
@@ -60,7 +62,7 @@ beforeEach(() => {
       if (v instanceof Error) throw v;
       return v;
     }
-    if (ruta === `conversaciones/${C}`) return { id: C, contacto: { id: "p", nombre: "Cliente uno", telefono_e164: null }, permisos: permisosDe, ultimo_entrante_id: null } as unknown as DetalleConversacion;
+    if (ruta === `conversaciones/${C}`) return { id: C, contacto: { id: "p", nombre: "Cliente uno", telefono_e164: null }, permisos: permisosDe, ultimo_entrante_id: null, entrante_pendiente_id: pendiente } as unknown as DetalleConversacion;
     if (ruta === `conversaciones/${C}/hilo`) return o.consulta?.get("cursor") ? { items: viejos, siguiente: null, leido_hasta: leidoHasta } : { items, siguiente, leido_hasta: leidoHasta };
     if (ruta.endsWith("/leida")) return undefined;
     if (ruta === "equipos") return [];
@@ -183,6 +185,61 @@ describe("contenido de cada mensaje", () => {
   });
 });
 
+describe("un envío que falló y pudo haber llegado", () => {
+  const incierto = () => mio("1", 1, { estado: "FALLIDO", error_legible: "No se pudo contactar al proveedor.", envio_incierto: true, autor: { tipo: "persona", usuario_id: "p1", nombre: "Persona uno" } });
+  const reintentos = () => llamadas("mensajes/1/reintentar");
+
+  it("lo dice, y reintentar pide confirmación explicando que puede llegar dos veces", async () => {
+    respuestas["mensajes/1/reintentar"] = { id: "2", estado: "ENCOLADO", fecha: hace(0), autor_usuario_id: "p1" };
+    await montar(incierto());
+    expect(item("mensaje:1")).toHaveTextContent("Pudo haberle llegado al cliente");
+    expect(item("mensaje:1")).not.toHaveTextContent("Falló");
+    fireEvent.click(within(item("mensaje:1")).getByRole("button", { name: "Reintentar" }));
+    const dialogo = await screen.findByRole("dialog");
+    expect(dialogo).toHaveTextContent(/dos veces/);
+    expect(reintentos()).toHaveLength(0);
+    fireEvent.click(within(dialogo).getByRole("button", { name: "Volver" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(reintentos()).toHaveLength(0);
+    fireEvent.click(within(item("mensaje:1")).getByRole("button", { name: "Reintentar" }));
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Enviar de nuevo" }));
+    await waitFor(() => expect(reintentos()).toHaveLength(1));
+    // El que lo reemplaza empieza de cero.
+    await waitFor(() => expect(item("mensaje:2")).toHaveTextContent("Enviando"));
+  });
+
+  it("si mientras se decide se sabe que llegó, la pregunta se cierra", async () => {
+    await montar(incierto());
+    fireEvent.click(within(item("mensaje:1")).getByRole("button", { name: "Reintentar" }));
+    await screen.findByRole("dialog");
+    items = [mio("1", 1, { estado: "ENTREGADO" })];
+    act(() => conversacion.refrescar());
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it.each([{}, { envio_incierto: false }])("sin el dato, o en falso (%o), es como siempre", async (x) => {
+    respuestas["mensajes/1/reintentar"] = { id: "2", estado: "ENCOLADO", fecha: hace(0), autor_usuario_id: "p1" };
+    await montar(mio("1", 1, { estado: "FALLIDO", error_legible: "El número no existe.", ...x }));
+    expect(item("mensaje:1")).toHaveTextContent("Falló: El número no existe.");
+    fireEvent.click(within(item("mensaje:1")).getByRole("button", { name: "Reintentar" }));
+    await waitFor(() => expect(reintentos()).toHaveLength(1));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("la nota que deja el bot al derivar", () => {
+  const delBot = (texto: string) => nota("9", 1, { texto, autor: { tipo: "sistema" } });
+  it("no muestra nombres internos ni repite el motivo", async () => {
+    await montar(msj("1", 2), delBot("Derivada por el bot: el cliente pidió hablar con una persona.\nResumen: Quiere otro talle.\nConsultas del bot: derivar_a_humano (ok)"));
+    expect(item("nota:9")).toHaveTextContent("Resumen: Quiere otro talle.");
+    expect(item("nota:9")).not.toHaveTextContent(/derivar_a_humano|Derivada por el bot/);
+  });
+  it("si no le queda nada, no se dibuja", async () => {
+    await montar(msj("1", 2), delBot("Derivada por el bot: el cliente pidió hablar con una persona.\nConsultas del bot: derivar_a_humano (ok)"));
+    expect(item("nota:9")).toBeNull();
+  });
+});
+
 describe("Reintentar", () => {
   const fallido = (id: string, min: number, extra: Partial<MensajeHilo> = {}) => mio(id, min, { estado: "FALLIDO", error_legible: "No salió.", ...extra });
   const boton = (clave: string) => within(item(clave)).queryByRole("button", { name: "Reintentar" });
@@ -294,6 +351,29 @@ describe("posición", () => {
     expect(screen.getByText("Nuevos")).toBeInTheDocument();
     expect(caja().scrollTop).toBeGreaterThan(300);
     expect(caja().scrollTop).toBeLessThanOrEqual(400);
+  });
+
+  it("con algo sin contestar, la última pregunta del cliente queda a la vista aunque el bot haya escrito después y el hilo se achique", async () => {
+    pendiente = "5";
+    await montar(...diez().map((m) => (Number(m.id) > 5 ? { ...m, direccion: "SALIENTE" as const, autor: { tipo: "bot" as const } } : m)));
+    const seVe = (alto: number) => {
+      expect(caja().scrollTop).toBeLessThanOrEqual(400);
+      expect(caja().scrollTop + alto).toBeGreaterThanOrEqual(500);
+    };
+    await waitFor(() => seVe(200));
+    // Llega el resumen o la sugerencia: al hilo le queda menos.
+    vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(120);
+    items = [msj("11", 0, { direccion: "SALIENTE", autor: { tipo: "bot" } }), ...items];
+    act(() => conversacion.refrescar());
+    await waitFor(() => expect(item("mensaje:11")).not.toBeNull());
+    seVe(120);
+    // Desde que la persona lo mueve, manda ella.
+    fireEvent.wheel(caja());
+    irA(100);
+    items = [msj("12", 0, { direccion: "SALIENTE", autor: { tipo: "bot" } }), ...items];
+    act(() => conversacion.refrescar());
+    await waitFor(() => expect(item("mensaje:12")).not.toBeNull());
+    expect(caja().scrollTop).toBe(100);
   });
 
   it("lo que llega mientras leo arriba no mueve nada: aparece «Mensajes nuevos»", async () => {

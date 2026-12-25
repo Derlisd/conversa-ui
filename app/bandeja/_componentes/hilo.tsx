@@ -2,24 +2,29 @@
 
 import { ArrowDown, MessagesSquare, RotateCw } from "lucide-react";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { Button, cn, EmptyState, ErrorState, Skeleton } from "@/components/ui";
+import { Button, cn, DialogoConfirmar, EmptyState, ErrorState, Skeleton } from "@/components/ui";
 import { pedir } from "@/lib/bandeja/cliente";
 import { escucharEnvios } from "@/lib/bandeja/envio";
 import { idsDeEventos } from "@/lib/bandeja/frases";
 import { claveDeItem, primerNoLeido, tieneFecha, type Conversacion } from "@/lib/bandeja/hilo";
 import type { Nombres } from "@/lib/bandeja/nombres";
+import { notaLegible } from "@/lib/bandeja/nota-derivacion";
 import { useEntrada } from "@/lib/bandeja/redactor";
 import { reintentarMensaje, type Reintento } from "@/lib/bandeja/reintentos";
 import type { EventoHilo, ItemHilo, MensajeHilo, NotaHilo } from "@/lib/bandeja/tipos";
 import { formatearFecha } from "@/lib/formato";
+import { esperaRespuesta } from "./acciones";
 import { AvisoSesion } from "./aviso-sesion";
 import { nombreDeContacto } from "./fila";
 import { Mensaje } from "./mensaje";
+import { useVolverFoco } from "./volver-foco";
 
 /** A esta distancia del final se considera que se está leyendo lo último. */
 const CERCA_DEL_FINAL = 48;
 /** Lo que se deja a la vista por encima del primer mensaje sin leer. */
 const AIRE = 64;
+/** Alrededor de la última pregunta del cliente. */
+const MARGEN = 16;
 /** Si no se pudo marcar como leída, cuánto se espera para volver a probar. */
 const ESPERA_LEIDA_MS = 15_000;
 
@@ -89,7 +94,7 @@ function useReintentos({ conversacion: { detalle, items, agregar, refrescar }, y
       const { id: nuevo, estado, fecha, autor_usuario_id } = s.mensaje;
       const mensajes = ahora.filter((i) => i.clase === "mensaje");
       const original = mensajes.find((i) => i.id === s.de);
-      if (original && !mensajes.some((i) => i.id === nuevo)) agregar({ ...original, id: nuevo, estado, fecha, error_legible: null, autor: { tipo: "persona", usuario_id: autor_usuario_id ?? yo } });
+      if (original && !mensajes.some((i) => i.id === nuevo)) agregar({ ...original, id: nuevo, estado, fecha, error_legible: null, envio_incierto: undefined, autor: { tipo: "persona", usuario_id: autor_usuario_id ?? yo } });
       if (s.recien) llegar(`mensaje:${nuevo}`);
     });
   }, [id, llave, yo, agregar, refrescar]);
@@ -144,6 +149,28 @@ export function Hilo({ conversacion, yo, nombres, pendiente, onVisto, onLeida, o
     [items, corte, id, leidoHasta],
   );
 
+  // Al abrir con algo sin contestar, la última pregunta del cliente queda a la vista, aunque después lleguen el resumen o la
+  // sugerencia y achiquen el hilo; hasta que la persona lo mueva.
+  const pregunta = useRef<string | null>(null);
+  const siguePregunta = useRef(true);
+  const inicio = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    const pendiente = detalle && (detalle.entrante_pendiente_id === undefined ? (esperaRespuesta(detalle) ? detalle.ultimo_entrante_id : null) : detalle.entrante_pendiente_id);
+    pregunta.current = pendiente ? `mensaje:${pendiente}` : null;
+  });
+  const nodoDeLaPregunta = () => (siguePregunta.current && pregunta.current && caja.current ? nodoDe(caja.current, pregunta.current) : null);
+  const moverAMano = () => {
+    siguePregunta.current = false;
+  };
+  const colocar = useCallback(() => {
+    const c = caja.current!;
+    const nuevos = inicio.current ? nodoDe(c, inicio.current) : null;
+    let alto = nuevos ? Math.max(0, nuevos.offsetTop - AIRE) : c.scrollHeight;
+    const p = nodoDeLaPregunta();
+    if (p) alto = Math.max(0, Math.min(Math.max(alto, p.offsetTop + p.offsetHeight + MARGEN - c.clientHeight), p.offsetTop - MARGEN));
+    c.scrollTop = alto;
+  }, []);
+
   const leida = useRef<{ hasta: number; noAntesDe: number }>({ hasta: -Infinity, noAntesDe: 0 });
   const avisos = useRef({ onVisto, onLeida });
   useEffect(() => {
@@ -166,7 +193,10 @@ export function Hilo({ conversacion, yo, nombres, pendiente, onVisto, onLeida, o
     const visto = pegado.current ? conFecha.at(-1) : conFecha.findLast((n) => n.offsetTop < c.scrollTop + c.clientHeight - AIRE / 2);
     if (visto) avisos.current.onVisto(visto.dataset.fecha!);
 
-    const hasta = pegado.current ? conFecha.at(-1)?.dataset.fecha : undefined;
+    // Lo que salió después de la pregunta no la deja sin leer.
+    const p = nodoDeLaPregunta();
+    const preguntaVista = p && p.offsetTop + p.offsetHeight <= c.scrollTop + c.clientHeight ? p.dataset.fecha : undefined;
+    const hasta = pegado.current ? conFecha.at(-1)?.dataset.fecha : preguntaVista;
     const l = leida.current;
     if (!hasta || !id || Date.parse(hasta) <= Math.max(l.hasta, leidoHasta ? Date.parse(leidoHasta) : -Infinity) || Date.now() < l.noAntesDe) return;
     const previa = l.hasta;
@@ -185,13 +215,15 @@ export function Hilo({ conversacion, yo, nombres, pendiente, onVisto, onLeida, o
     const c = caja.current;
     if (!c || !colocado.current) return;
     const nodo = ancla.current && nodoDe(c, ancla.current.clave);
-    if (pegado.current) c.scrollTop = c.scrollHeight;
+    if (nodoDeLaPregunta()) colocar();
+    else if (pegado.current) c.scrollTop = c.scrollHeight;
     // Si lo que hay encima del hilo creció (la franja), tapa un poco más: lo que se leía no baja.
     else if (nodo) c.scrollTop = nodo.offsetTop - ancla.current!.alto + c.getBoundingClientRect().top - ancla.current!.borde;
     revisar();
-  }, [revisar]);
+  }, [revisar, colocar]);
 
   const bajar = useCallback(() => {
+    siguePregunta.current = false;
     pegado.current = true;
     acomodar();
   }, [acomodar]);
@@ -201,6 +233,7 @@ export function Hilo({ conversacion, yo, nombres, pendiente, onVisto, onLeida, o
     const nodo = caja.current && destino.current ? nodoDe(caja.current, destino.current) : null;
     if (!nodo) return;
     destino.current = null;
+    siguePregunta.current = false;
     nodo.scrollIntoView({ block: "center" });
     nodo.focus({ preventScroll: true });
     revisar();
@@ -213,8 +246,8 @@ export function Hilo({ conversacion, yo, nombres, pendiente, onVisto, onLeida, o
     if (!c || !items.length) return;
     if (!colocado.current) {
       colocado.current = true;
-      const nodo = nuevosDesde ? nodoDe(c, nuevosDesde) : null;
-      c.scrollTop = nodo ? Math.max(0, nodo.offsetTop - AIRE) : c.scrollHeight;
+      inicio.current = nuevosDesde;
+      colocar();
       revisar();
     } else {
       if (previo.current !== claveUltimo && !pegado.current && !destino.current) setHayNuevos(true);
@@ -257,6 +290,23 @@ export function Hilo({ conversacion, yo, nombres, pendiente, onVisto, onLeida, o
     };
   };
 
+  // Un reintento de algo que quizá llegó se confirma antes. Si mientras tanto se aclara, la pregunta se cierra sola.
+  const [porConfirmar, setPorConfirmar] = useState<string | null>(null);
+  const dudoso = items.find((i): i is MensajeHilo => i.clase === "mensaje" && i.id === porConfirmar && i.envio_incierto === true);
+  const foco = useVolverFoco(() => caja.current?.focus());
+  const anotarFoco = useRef(foco.anotar);
+  useEffect(() => {
+    anotarFoco.current = foco.anotar;
+  });
+  const alReintentar = useCallback(
+    (m: MensajeHilo) => {
+      if (m.envio_incierto !== true) return reintentar(m);
+      anotarFoco.current(document.activeElement as HTMLElement | null);
+      setPorConfirmar(m.id);
+    },
+    [reintentar],
+  );
+
   function cuerpo() {
     if (fase === "cargando") return <Cargando />;
     if (fase === "error") return sesionVencida ? null : <ErrorState error={error} descripcion="No pudimos traer los mensajes." onReintentar={refrescar} className="my-auto" />;
@@ -272,6 +322,8 @@ export function Hilo({ conversacion, yo, nombres, pendiente, onVisto, onLeida, o
           </Button>
         )}
         {items.map((i) => {
+          // La del bot que solo repite el motivo: ya lo dice el evento.
+          if (i.clase === "nota" && i.autor.tipo === "sistema" && !notaLegible(i.texto)) return null;
           const clave = claveDeItem(i);
           const d = tieneFecha(i) ? dia(i.fecha, ahora) : anterior;
           const cambiaDia = d !== anterior;
@@ -281,14 +333,14 @@ export function Hilo({ conversacion, yo, nombres, pendiente, onVisto, onLeida, o
               {cambiaDia && <Separador>{d}</Separador>}
               {clave === nuevosDesde && <Separador nuevos>Nuevos</Separador>}
               <div data-item={clave} data-fecha={tieneFecha(i) ? i.fecha : undefined} tabIndex={-1} className="flex flex-col gap-1 rounded-2xl outline-none focus:ring-2 focus:ring-primary/40">
-                <Mensaje item={i} yo={yo} nombres={nombres} version={version} reintento={reintentoDe(i)} onReintentar={reintentar} onVencido={releer} />
+                <Mensaje item={i} yo={yo} nombres={nombres} version={version} reintento={reintentoDe(i)} onReintentar={alReintentar} onVencido={releer} />
               </div>
             </Fragment>
           );
         })}
         {pendiente && (
           <div className="flex flex-col gap-1">
-            <Mensaje item={pendiente.item} yo={yo} nombres={nombres} version={version} local={pendiente.etiqueta ?? "Enviando"} onReintentar={reintentar} onVencido={releer} />
+            <Mensaje item={pendiente.item} yo={yo} nombres={nombres} version={version} local={pendiente.etiqueta ?? "Enviando"} onReintentar={alReintentar} onVencido={releer} />
           </div>
         )}
       </>
@@ -308,7 +360,7 @@ export function Hilo({ conversacion, yo, nombres, pendiente, onVisto, onLeida, o
         </div>
       )}
       {/* `overflow-anchor: none`: del lugar se ocupa `acomodar`; con los dos, el navegador lo corregiría dos veces. */}
-      <div ref={caja} role="log" aria-label="Mensajes" aria-busy={fase === "cargandoMas"} tabIndex={0} onScroll={revisar} className="relative flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain outline-none [overflow-anchor:none] focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-inset">
+      <div ref={caja} role="log" aria-label="Mensajes" aria-busy={fase === "cargandoMas"} tabIndex={0} onScroll={revisar} onWheel={moverAMano} onTouchMove={moverAMano} onPointerDown={moverAMano} onKeyDown={moverAMano} className="relative flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain outline-none [overflow-anchor:none] focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-inset">
         <div ref={contenido} className="flex min-h-full shrink-0 flex-col justify-end gap-2.5 p-4">
           {cuerpo()}
         </div>
@@ -326,6 +378,18 @@ export function Hilo({ conversacion, yo, nombres, pendiente, onVisto, onLeida, o
           {hayNuevos && "Mensajes nuevos"}
         </Button>
       )}
+      <DialogoConfirmar
+        abierto={Boolean(dudoso && reintentoDe(dudoso)?.ofrecer)}
+        titulo="Puede llegarle dos veces"
+        mensaje="No sabemos si este mensaje le llegó al cliente. Si lo mandás de nuevo, puede recibirlo dos veces."
+        textoConfirmar="Enviar de nuevo"
+        alCerrarFoco={foco.alCerrar}
+        onConfirmar={() => {
+          setPorConfirmar(null);
+          reintentar(dudoso!);
+        }}
+        onCerrar={() => setPorConfirmar(null)}
+      />
     </div>
   );
 }

@@ -77,6 +77,9 @@ export interface CapacidadesCanal {
   ventana_24h: boolean;
 }
 
+/** `texto`: hasta 120 caracteres; en un audio, el comienzo de la transcripción. */
+export type MensajeDeFila = { direccion: DireccionMensaje; tipo: TipoMensaje; texto: string | null; es_audio: boolean; fecha: string };
+
 export interface FilaBandeja {
   id: string;
   estado: EstadoConversacion;
@@ -84,8 +87,9 @@ export interface FilaBandeja {
   canal: CanalBandeja;
   /** `telefono` va enmascarado; null si el contacto no tiene. */
   contacto: { id: string; nombre: string | null; telefono: string | null };
-  /** `texto`: hasta 120 caracteres; en un audio, el comienzo de la transcripción. */
-  ultimo_mensaje: { direccion: DireccionMensaje; tipo: TipoMensaje; texto: string | null; es_audio: boolean; fecha: string } | null;
+  ultimo_mensaje: MensajeDeFila | null;
+  /** Lo último que escribió el cliente, si ninguna persona lo contestó y lo que se ve arriba es otra cosa. Una API anterior no lo manda. */
+  entrante_pendiente?: MensajeDeFila | null;
   ultimo_mensaje_en: string | null;
   /** El último mensaje del cliente, o null: va tal cual en `ultimo_entrante_visto`. */
   ultimo_entrante_id: string | null;
@@ -178,6 +182,8 @@ export interface MensajeHilo {
   ubicacion: { latitud: number; longitud: number } | null;
   estado: EstadoMensaje;
   error_legible: string | null;
+  /** Falló, pero no se sabe si le llegó al cliente. Una API anterior no lo manda. */
+  envio_incierto?: boolean;
   plantilla: boolean;
   autor: AutorMensaje;
 }
