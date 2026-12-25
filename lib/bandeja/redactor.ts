@@ -46,6 +46,8 @@ export type Entrada = {
   sugerenciaVista?: string | null;
   /** Los datos sin comprobar de la sugerencia que se aceptó: valen mientras el texto siga siendo ese. */
   porRevisar?: { texto: string; datos: string[] } | null;
+  /** Lo escrito empezó como una sugerencia de la IA. Hasta que se borra entero. */
+  deIa?: boolean;
 };
 
 const VACIA: Entrada = { borrador: { modo: "respuesta", texto: "", nota: "", archivo: null, clave: null, menciones: [] }, plantilla: null, envio: null, aviso: null };
@@ -88,7 +90,7 @@ export function cambiarBorrador(llave: string, p: Partial<Borrador>): void {
   const resuelve = clase === "nota" ? cambiaNota : clase === "plantilla" ? false : clase ? cambia : escribe;
   // Otro contenido es otro mensaje: con la clave vieja la API devolvería el anterior.
   const clave = "clave" in p ? p.clave! : cambia ? null : borrador.clave;
-  cambiarEntrada(llave, { borrador: { ...borrador, ...p, clave }, aviso: resuelve ? sinFallido(aviso) : aviso, ...(escribe && { validacion: null }) });
+  cambiarEntrada(llave, { borrador: { ...borrador, ...p, clave }, aviso: resuelve ? sinFallido(aviso) : aviso, ...(escribe && { validacion: null }), ...(p.texto === "" && { deIa: false }) });
 }
 
 /** Todas las de una persona, por conversación. Cambian de identidad con cada cambio: se leen con `useVersionEntradas`. */
@@ -125,6 +127,12 @@ export function useBorradores(llave: string): [Borrador, (p: Partial<Borrador>) 
 }
 
 const hayAlgo = ({ borrador: b, plantilla, envio }: Entrada) => Boolean(b.texto.trim() || b.nota.trim() || b.archivo || envio || plantilla?.variables.some((v) => v.trim()));
+
+/** Quedó algo escrito, para el cliente o en una nota. */
+export function hayTextoSinEnviar(llave: string): boolean {
+  const { texto, nota, archivo } = leerEntrada(llave).borrador;
+  return Boolean(texto.trim() || nota.trim() || archivo);
+}
 
 /** Cerrar o recargar la página con algo sin mandar pide confirmación: los borradores son solo de esta pestaña. */
 export function useAvisoAlSalir(): void {

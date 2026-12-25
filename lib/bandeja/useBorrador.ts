@@ -243,7 +243,7 @@ export function useBorrador({ llave, conversacionId, vacio, activo, mia, ultimoE
       const s = vigente.sugerencia;
       if (!s) return "";
       cerrar();
-      cambiarEntrada(llave, { porRevisar: s.no_verificados.length ? { texto: s.texto, datos: s.no_verificados } : null });
+      cambiarEntrada(llave, { deIa: true, porRevisar: s.no_verificados.length ? { texto: s.texto, datos: s.no_verificados } : null });
       pedir(`borradores/${s.uso_id}/aceptado`, { metodo: "POST", propia: true }).catch(() => undefined);
       return s.texto;
     },

@@ -7,6 +7,7 @@ import { Button, cn, DialogoConfirmar, Etiqueta, Tecla } from "@/components/ui";
 import { pedir } from "@/lib/bandeja/cliente";
 import { cancelarEnvio, confirmarEnvio, descartarEnvio, enviar, reintentarEnvio, textoDeEnvio, type Contenido } from "@/lib/bandeja/envio";
 import { mensajeDeError } from "@/lib/bandeja/errores";
+import { focoLibre } from "@/lib/bandeja/gestos";
 import { avisoDeHuecos, huecosDe, queFalta, type Hueco } from "@/lib/bandeja/huecos";
 import { completar, useAhora, type LecturaPlantillas } from "@/lib/bandeja/plantillas";
 import { buscarToken, cambiarBorrador, cambiarEntrada, cambiarPlantilla, cerradaPorLaApi, hayQueConsultarVentana, leerEntrada, mencionesEn, normalizarArchivo, sePuedeSugerir, soltarArchivo, textoDeVentana, tiposAdmitidos, TOPES, useEntrada, validarArchivo, ventanaAbierta, type Borrador, type Token } from "@/lib/bandeja/redactor";
@@ -55,7 +56,7 @@ function elegirHueco(a: HTMLTextAreaElement | HTMLInputElement, { inicio, fin }:
 
 /** El texto con sus huecos resaltados. */
 function ConHuecos({ texto }: { texto: string }) {
-  const huecos = huecosDe(texto);
+  const huecos = huecosDe(texto, true);
   return (
     <>
       {huecos.map((h, i) => (
@@ -81,7 +82,7 @@ function motivoSinRespuesta({ estado, permisos, asignado }: DetalleConversacion,
 /** Donde se escribe: al cliente o, con otro color y en otro campo, una nota para el equipo. Se monta con `key={llave}`. */
 export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, onEnviado, ref }: Props) {
   const entrada = useEntrada(llave);
-  const { borrador, plantilla, envio, aviso, validacion, porRevisar } = entrada;
+  const { borrador, plantilla, envio, aviso, validacion, porRevisar, deIa } = entrada;
   const { capacidades } = detalle.canal;
   const { puede_responder: puedeResponder, puede_escribir: puedeAnotar } = detalle.permisos;
   const modo: Modo = borrador.modo === "nota" || !puedeResponder ? "nota" : "respuesta";
@@ -212,7 +213,7 @@ export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, 
   function aceptarSugerencia() {
     const texto = ia.aceptar();
     if (!texto) return;
-    const [hueco] = huecosDe(texto);
+    const [hueco] = huecosDe(texto, true);
     // También en un teléfono: hay algo para completar.
     if (hueco) {
       flushSync(() => cambiarBorrador(llave, { texto }));
@@ -261,7 +262,7 @@ export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, 
   }
 
   function enviarPlantilla(p: Plantilla, variables: string[], clave = plantilla?.clave ?? null) {
-    const huecos = variables.flatMap(huecosDe);
+    const huecos = variables.flatMap((v) => huecosDe(v));
     if (huecos.length) {
       avisar(avisoDeHuecos(huecos));
       const dato = [...(caja.current?.querySelectorAll<HTMLInputElement>("form input") ?? [])].find((i) => huecosDe(i.value).length);
@@ -277,7 +278,7 @@ export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, 
   function enviarAhora() {
     if (!libre) return;
     // Se lee en el momento: dos Enter seguidos llegan antes de volver a dibujar.
-    const { borrador: b, envio: enVuelo } = leerEntrada(llave);
+    const { borrador: b, envio: enVuelo, deIa: vinoDeIa } = leerEntrada(llave);
     if (enVuelo || aplicando.current) return;
     let contenido: Contenido;
     if (modo === "nota") {
@@ -288,7 +289,7 @@ export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, 
       contenido = { clase: "nota", texto: b.nota, menciones, elegidas: b.menciones };
     } else {
       if (!b.texto.trim() && !b.archivo) return;
-      const huecos = huecosDe(b.texto);
+      const huecos = huecosDe(b.texto, vinoDeIa);
       if (huecos.length) {
         avisar(avisoDeHuecos(huecos));
         return irAlHueco(huecos[0]);
@@ -328,7 +329,10 @@ export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, 
       const fin = t.inicio + t.q.length + 1;
       // Si mientras tanto se borró el «/…», ya no se quiere.
       if (actual.slice(t.inicio, fin) !== `/${t.q}`) return;
-      escribir({ texto: actual.slice(0, t.inicio) + texto + actual.slice(fin) }, t.inicio + texto.length);
+      const nuevo = { texto: actual.slice(0, t.inicio) + texto + actual.slice(fin) };
+      // Si mientras tanto se pasó a otro campo, el foco se queda ahí: lo que se teclea no puede terminar en el mensaje al cliente.
+      if (!focoLibre(caja.current) || leerEntrada(llave).borrador.modo === "nota") return cambiarBorrador(llave, nuevo);
+      escribir(nuevo, t.inicio + texto.length);
     } catch (error) {
       avisar(mensajeDeError(error));
     } finally {
@@ -400,7 +404,7 @@ export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, 
   const sinNada = esNota ? !largo : !largo && !borrador.archivo;
   const datosPorRevisar = esNota ? [] : (sugerencia?.no_verificados ?? (porRevisar && porRevisar.texto === borrador.texto ? porRevisar.datos : []));
   // En la sugerencia ya se ven resaltados.
-  const huecos = esNota || sugerencia ? [] : huecosDe(borrador.texto);
+  const huecos = esNota || sugerencia ? [] : huecosDe(borrador.texto, deIa);
   const enRevision = envio?.fase === "incierto";
   // Lo que falló puede no estar a la vista (otro campo, o la ventana cambió): se dice qué es.
   const fallido = envio ? (fallo ? envio : undefined) : aviso?.fallido;

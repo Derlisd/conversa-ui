@@ -2,7 +2,7 @@
 /** Un hueco de la IA («[confirmar: …]») no sale hacia el cliente: enviar lleva a completarlo. */
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
-import { cambiarBorrador, vaciarEntradas } from "@/lib/bandeja/redactor";
+import { cambiarBorrador, cambiarEntrada, leerEntrada, vaciarEntradas } from "@/lib/bandeja/redactor";
 import type { DetalleConversacion } from "@/lib/bandeja/tipos";
 import { Redactor } from "./redactor";
 
@@ -22,6 +22,10 @@ const detalle = {
   permisos,
   brief: null,
 } as unknown as DetalleConversacion;
+const deLaIa = (texto: string) => {
+  cambiarBorrador("yo:a", { texto });
+  cambiarEntrada("yo:a", { deIa: true });
+};
 const PLANTILLA = { nombre: "aviso", idioma: "es", categoria: "UTILITY", cuerpo: "Hola {{1}}", variables: 1, solo_cuerpo: true, costo_estimado: null };
 const TEXTO = "Llega en [confirmar: plazo de entrega] y sale [confirmar precio].";
 const montar = (abierta = true) => render(<Redactor key="yo:a" llave="yo:a" yo="yo" detalle={detalle} ventana={{ aplica: !abierta, abierta, vence_en: null }} plantillas={{ plantillas: [PLANTILLA], ventana: null, cargando: false, error: null, recargar: vi.fn() }} vistoHasta={null} onEnviado={vi.fn()} />);
@@ -41,7 +45,7 @@ it.each([
   ["Enter", () => fireEvent.keyDown(campo(), { key: "Enter" })],
   ["el botón", () => fireEvent.click(screen.getByRole("button", { name: "Enviar" }))],
 ])("con %s no sale: dice qué falta y deja el hueco elegido; completado, sale", async (_, enviar) => {
-  cambiarBorrador("yo:a", { texto: TEXTO });
+  deLaIa(TEXTO);
   montar();
   enviar();
   expect(mandados()).toHaveLength(0);
@@ -90,4 +94,22 @@ it("tampoco sale en el dato de una plantilla", async () => {
   expect(screen.getByRole("alert")).toHaveTextContent("Falta completar: nombre.");
   expect(dato).toHaveFocus();
   expect(elegido(dato)).toBe("[confirmar: nombre]");
+});
+
+it("sin los dos puntos, lo que escribió la persona sale; lo que vino de la IA, no", async () => {
+  cambiarBorrador("yo:a", { texto: "Respondé [CONFIRMAR]" });
+  montar();
+  fireEvent.keyDown(campo(), { key: "Enter" });
+  await waitFor(() => expect(mandados()).toHaveLength(1));
+});
+
+it("aceptar una sugerencia marca el texto como de la IA hasta que se borra entero", async () => {
+  montar();
+  await waitFor(() => expect(screen.getByRole("button", { name: "Usar la sugerencia" })).toBeInTheDocument(), { timeout: 3000 });
+  fireEvent.keyDown(campo(), { key: "Tab" });
+  fireEvent.change(campo(), { target: { value: "Sale [confirmar precio]" } });
+  fireEvent.keyDown(campo(), { key: "Enter" });
+  expect(mandados()).toHaveLength(0);
+  fireEvent.change(campo(), { target: { value: "" } });
+  expect(leerEntrada("yo:a").deIa).toBe(false);
 });

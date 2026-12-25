@@ -432,6 +432,20 @@ describe("respuestas rápidas", () => {
     await waitFor(() => expect(onEnviado).toHaveBeenCalled());
   });
 
+  it("la que llega cuando ya se está escribiendo en otro campo no le saca el foco", async () => {
+    let listo!: (v: unknown) => void;
+    rutas["conversaciones/a/respuestas/r1/aplicar"] = () => new Promise((ok) => (listo = ok));
+    montar();
+    escribir(mensaje(), "/env");
+    fireEvent.click((await screen.findAllByRole("option"))[0]);
+    const otro = document.body.appendChild(document.createElement("input"));
+    otro.focus();
+    await act(async () => listo({ texto: "Texto para a" }));
+    expect(otro).toHaveFocus();
+    expect(mensaje()).toHaveValue("Texto para a");
+    otro.remove();
+  });
+
   it("la que llega cuando ya se está en otra conversación entra en la suya", async () => {
     let listo!: (v: unknown) => void;
     rutas["conversaciones/a/respuestas/r1/aplicar"] = () => new Promise((ok) => (listo = ok));
