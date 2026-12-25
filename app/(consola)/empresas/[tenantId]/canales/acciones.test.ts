@@ -128,7 +128,8 @@ describe("renovar credenciales", () => {
 
   it.each([
     [422, "TOKEN_INVALIDO", "no es válido o ya venció"],
-    [422, "SECRETO_NO_COINCIDE", "Completá el App secret"],
+    [422, "SECRETO_NO_COINCIDE", "no son de la misma app"],
+    [422, "APP_SIN_SUSCRIPCION", "no te llegarían"],
     [502, "META_NO_RESPONDE", "Probá de nuevo"],
   ])("%s %s: dice que no guardó y qué hacer", async (status, codigo, texto) => {
     mocks.apiFetch.mockRejectedValue(new ErrorApi(status, { codigo }, "/x"));

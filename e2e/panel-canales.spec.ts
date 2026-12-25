@@ -21,7 +21,7 @@ const S = randomUUID().slice(0, 8);
 const id = { sano: randomUUID(), rancio: randomUUID(), caido: randomUUID(), email: randomUUID(), plataforma: randomUUID(), sms: randomUUID(), evo: randomUUID() };
 const ident = { sano: `sano-${S}`, rancio: `rancio-${S}`, caido: `caido-${S}`, email: `email-${S}`, plataforma: `plat-${S}`, sms: `sms-${S}`, evo: `evo-${S}` };
 const SECRETOS = [randomUUID(), randomUUID(), randomUUID(), randomUUID(), randomUUID()];
-const [TOKEN, APP, SID, AUTH, DESDE] = SECRETOS;
+const [TOKEN, , SID, AUTH, DESDE] = SECRETOS;
 
 function canal(i: string, identificador: string, tipo: string, proveedor: string, estado: string | null, hace: string, modo = "TENANT") {
   const medido = estado ? `'${estado}', now() - interval '${hace}', now() - interval '${hace}'` : "NULL, NULL, NULL";
