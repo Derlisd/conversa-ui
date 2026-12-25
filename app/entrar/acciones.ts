@@ -5,7 +5,6 @@ import { ErrorApi, apiFetch } from "@/lib/api";
 import { borrarSesion, guardarSesion } from "@/lib/sesion";
 import { RUTA_DE_LA_BANDEJA, RUTA_DEL_PANEL } from "@/lib/panel";
 import { AVISOS, type CodigoAviso } from "./avisos";
-import { empresasParaElegir } from "./empresas";
 
 /**
  * Las dos Server Actions de la pantalla de entrar.
@@ -74,7 +73,8 @@ export async function entrar(_previo: EstadoEntrar, formData: FormData): Promise
 
   // §11.2: con una sola membresía la persona entra directo. El backend
   // siempre hace dos pasos (decisión del Proyecto 1); encadenarlos es de acá.
-  const empresas = empresasParaElegir(respuesta.empresas);
+  // Se ofrecen TODAS, también donde es AGENTE: ahí trabaja en la bandeja.
+  const { empresas } = respuesta;
   if (empresas.length === 1) {
     return finalizar(respuesta.token_seleccion, empresas[0].tenant_id, empresas[0].rol, email, destinoDeVuelta(formData));
   }

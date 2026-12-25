@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { pedir } from "./cliente";
+import { avisarSenal, pedir } from "./cliente";
 import { ErrorBandeja, mensajeDeError } from "./errores";
 
 const fetchFalso = vi.fn();
@@ -79,4 +79,21 @@ describe("mensajeDeError", () => {
     [e(502), GENERICO],
     [new Error("interno"), GENERICO],
   ])("%s -> %s", (error, texto) => expect(mensajeDeError(error)).toBe(texto));
+});
+
+describe("avisarSenal", () => {
+  it.each(["viendo", "escribiendo"] as const)("manda %s con X-Bandeja", async (senal) => {
+    fetchFalso.mockResolvedValue(new Response(null, { status: 204 }));
+    await avisarSenal("c1", senal, false);
+    const [url, init] = fetchFalso.mock.calls[0];
+    expect(url).toBe(`/bandeja/api/conversaciones/c1/${senal}`);
+    expect(init.method).toBe("POST");
+    expect(new Headers(init.headers).get("x-bandeja")).toBe("1");
+    expect(init.body).toBe('{"activo":false}');
+  });
+
+  it("nunca lanza: una señal que se pierde no molesta a nadie", async () => {
+    fetchFalso.mockRejectedValue(new TypeError("sin red"));
+    await expect(avisarSenal("c1", "viendo")).resolves.toBeUndefined();
+  });
 });

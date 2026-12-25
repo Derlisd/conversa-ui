@@ -41,3 +41,9 @@ export async function pedir<T>(ruta: string, o: OpcionesPedido = {}): Promise<T>
     throw new ErrorBandeja(0, null, "");
   }
 }
+
+/** «Estoy viendo» / «estoy escribiendo». Si se pierde no pasa nada: vence sola y se vuelve a mandar. */
+export async function avisarSenal(conversacionId: string, senal: "viendo" | "escribiendo", activo?: boolean): Promise<void> {
+  const headers = { "Content-Type": "application/json", "X-Bandeja": "1" };
+  await fetch(`/bandeja/api/conversaciones/${conversacionId}/${senal}`, { method: "POST", headers, body: JSON.stringify({ activo }), keepalive: true }).catch(() => undefined);
+}

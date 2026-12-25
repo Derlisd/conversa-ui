@@ -21,7 +21,6 @@ vi.mock("next/navigation", () => ({
 import { ErrorApi } from "@/lib/api";
 import { AVISOS } from "./avisos";
 import { elegirEmpresa, entrar } from "./acciones";
-import { empresasParaElegir } from "./empresas";
 
 const formulario = (campos: Record<string, string>) => {
   const f = new FormData();
@@ -90,44 +89,18 @@ describe("elegirEmpresa: el segundo paso", () => {
   });
 });
 
-describe("empresasParaElegir: el selector sólo ofrece donde la persona puede usar el panel", () => {
-  const e = (tenant_id: string, rol: string) => ({ tenant_id, nombre: tenant_id, slug: tenant_id, rol, estado: "ACTIVO" as const });
+describe("entrar: el selector ofrece todas las empresas de la persona", () => {
+  const e = (tenant_id: string, rol: string) => ({ tenant_id, nombre: tenant_id, slug: tenant_id, rol });
 
-  it("saca las empresas donde es AGENTE", () => {
-    expect(empresasParaElegir([e("a", "ADMIN"), e("b", "AGENTE"), e("c", "ADMIN")]).map((x) => x.tenant_id)).toEqual(["a", "c"]);
-  });
-
-  it("si no es ADMIN en ninguna, no filtra: entra y /sin-acceso se lo explica", () => {
-    expect(empresasParaElegir([e("a", "AGENTE"), e("b", "AGENTE")]).map((x) => x.tenant_id)).toEqual(["a", "b"]);
-  });
-});
-
-describe("entrar: el selector con roles mezclados", () => {
-  it("con una ADMIN y una AGENTE no pregunta: entra directo a la ADMIN", async () => {
-    mocks.apiFetch
-      .mockResolvedValueOnce({
-        token_seleccion: "ts",
-        empresas: [
-          { tenant_id: "ag", nombre: "Ag", slug: "ag", rol: "AGENTE" },
-          { tenant_id: "ad", nombre: "Ad", slug: "ad", rol: "ADMIN" },
-        ],
-      })
-      .mockResolvedValueOnce({ access_token: "jwt", usuario: { es_operador: false } });
-    await expect(entrar({}, credenciales)).rejects.toThrow("REDIRECT /mi-empresa");
-    expect(mocks.apiFetch.mock.calls[1][1].body).toBe(JSON.stringify({ tenant_id: "ad" }));
-  });
-
-  it("con dos ADMIN y una AGENTE ofrece sólo las dos ADMIN", async () => {
-    mocks.apiFetch.mockResolvedValueOnce({
-      token_seleccion: "ts",
-      empresas: [
-        { tenant_id: "a1", nombre: "A1", slug: "a1", rol: "ADMIN" },
-        { tenant_id: "ag", nombre: "Ag", slug: "ag", rol: "AGENTE" },
-        { tenant_id: "a2", nombre: "A2", slug: "a2", rol: "ADMIN" },
-      ],
-    });
+  it.each([
+    ["una ADMIN y una AGENTE", [e("ag", "AGENTE"), e("ad", "ADMIN")]],
+    ["dos ADMIN y una AGENTE", [e("a1", "ADMIN"), e("ag", "AGENTE"), e("a2", "ADMIN")]],
+    ["sólo AGENTE", [e("a", "AGENTE"), e("b", "AGENTE")]],
+  ])("con %s pregunta y ofrece todas", async (_caso, empresas) => {
+    mocks.apiFetch.mockResolvedValueOnce({ token_seleccion: "ts", empresas });
     const estado = await entrar({}, credenciales);
-    expect(estado.seleccion?.empresas.map((x) => x.tenant_id)).toEqual(["a1", "a2"]);
+    expect(estado.seleccion?.empresas).toEqual(empresas);
+    expect(mocks.apiFetch).toHaveBeenCalledTimes(1);
   });
 });
 

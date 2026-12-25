@@ -14,8 +14,8 @@ import { GET } from "./senales/route";
 
 const fetchFalso = vi.fn();
 const ID = "b5d2cc4e-8c60-42ca-baa5-edd41f0ce7e1";
-const enviar = (senal: string, cuerpo: unknown = {}, id = ID) =>
-  POST(new Request("http://localhost/x", { method: "POST", body: JSON.stringify(cuerpo) }), { params: Promise.resolve({ id, senal }) });
+const enviar = (senal: string, cuerpo: unknown = {}, id = ID, headers: Record<string, string> = { "X-Bandeja": "1" }) =>
+  POST(new Request("http://localhost/x", { method: "POST", headers, body: JSON.stringify(cuerpo) }), { params: Promise.resolve({ id, senal }) });
 const consultar = (q: string) => GET(new Request(`http://localhost/bandeja/api/senales${q}`));
 
 beforeEach(() => {
@@ -48,6 +48,12 @@ describe("POST /bandeja/api/conversaciones/:id/:senal", () => {
   it("otra señal da 404 y un id que no es UUID da 400, sin llamar a la API", async () => {
     expect((await enviar("borrar")).status).toBe(404);
     expect((await enviar("viendo", {}, "../x")).status).toBe(400);
+    expect(fetchFalso).not.toHaveBeenCalled();
+  });
+
+  it.each(["viendo", "escribiendo"])("%s sin la marca X-Bandeja da 403 y no llama a la API", async (senal) => {
+    expect((await enviar(senal, {}, ID, {})).status).toBe(403);
+    expect((await enviar(senal, {}, ID, { "X-Bandeja": "0" })).status).toBe(403);
     expect(fetchFalso).not.toHaveBeenCalled();
   });
 
