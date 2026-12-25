@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { buscarToken, mencionesEn, normalizarArchivo, useBorradores, validarArchivo } from "./redactor";
+import { buscarToken, mencionesEn, normalizarArchivo, textoDeVentana, useBorradores, validarArchivo, ventanaVigente } from "./redactor";
 import type { CapacidadesCanal } from "./tipos";
 
 const WHATSAPP: CapacidadesCanal = { plantillas: true, adjuntos: true, imagenes_salientes: ["image/jpeg", "image/png"], ventana_24h: true };
@@ -95,5 +95,33 @@ describe("mencionesEn", () => {
     expect(mencionesEn("@Ana", [ana, otraAna])).toEqual([ana]);
     expect(mencionesEn("@Ana @Ana", [ana, otraAna])).toEqual([ana, otraAna]);
     expect(mencionesEn("@Ana @Ana", [ana])).toEqual([ana]);
+  });
+});
+
+describe("textoDeVentana", () => {
+  const ahora = new Date("2026-12-01T10:00:00.000Z");
+  const en = (min: number) => new Date(ahora.getTime() + min * 60_000).toISOString();
+  it.each([
+    ["el canal no tiene ventana", { aplica: false, abierta: true, vence_en: null }, null],
+    ["abierta", { aplica: true, abierta: true, vence_en: en(310) }, { texto: "Ventana de 24 h: quedan 5 h 10 min", tono: "neutro" }],
+    ["horas justas", { aplica: true, abierta: true, vence_en: en(180) }, { texto: "Ventana de 24 h: quedan 3 h", tono: "neutro" }],
+    ["menos de 2 h", { aplica: true, abierta: true, vence_en: en(119) }, { texto: "Ventana de 24 h: quedan 1 h 59 min", tono: "warn" }],
+    ["menos de 1 h", { aplica: true, abierta: true, vence_en: en(40) }, { texto: "Ventana de 24 h: quedan 40 min", tono: "warn" }],
+    ["el último minuto", { aplica: true, abierta: true, vence_en: en(0.5) }, { texto: "Ventana de 24 h: queda menos de 1 min", tono: "warn" }],
+    ["vencida mientras se miraba", { aplica: true, abierta: true, vence_en: en(0) }, { texto: "Ventana cerrada", tono: "bad" }],
+    ["el cliente nunca escribió", { aplica: true, abierta: false, vence_en: null }, { texto: "Ventana cerrada", tono: "bad" }],
+  ])("%s", (_, v, r) => expect(textoDeVentana(v, ahora)).toEqual(r));
+});
+
+describe("ventanaVigente", () => {
+  const v = (vence_en: string | null) => ({ aplica: true, abierta: vence_en !== null, vence_en });
+  it("manda la que vence más tarde: cada mensaje del cliente la corre para adelante", () => {
+    const [vieja, nueva] = [v("2026-12-01T10:00:00.000Z"), v("2026-12-01T12:00:00.000Z")];
+    expect(ventanaVigente(vieja, nueva)).toBe(nueva);
+    expect(ventanaVigente(nueva, vieja)).toBe(nueva);
+    expect(ventanaVigente(v(null), nueva)).toBe(nueva);
+    expect(ventanaVigente(null, vieja)).toBe(vieja);
+    const sin = { aplica: false, abierta: true, vence_en: null };
+    expect(ventanaVigente(sin, vieja)).toBe(sin);
   });
 });

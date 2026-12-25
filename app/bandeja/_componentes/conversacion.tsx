@@ -8,7 +8,8 @@ import { escucharEnvios, itemDeEnvio } from "@/lib/bandeja/envio";
 import { ErrorBandeja } from "@/lib/bandeja/errores";
 import { useConversacion } from "@/lib/bandeja/hilo";
 import type { Nombres } from "@/lib/bandeja/nombres";
-import { useEntrada } from "@/lib/bandeja/redactor";
+import { usePlantillas } from "@/lib/bandeja/plantillas";
+import { useEntrada, ventanaVigente } from "@/lib/bandeja/redactor";
 import type { DetalleConversacion } from "@/lib/bandeja/tipos";
 import type { Contexto } from "./aplicacion";
 import { Hilo } from "./hilo";
@@ -52,6 +53,9 @@ export function Conversacion({ id, nombre, contexto, nombres, onCambio, onLeida,
     () => ({ refrescar, releer, enfocar: (modo) => redactor.current?.enfocar(modo), insertar: (texto) => redactor.current?.insertar(texto) }),
     [refrescar, releer],
   );
+
+  const capacidades = detalle?.canal.capacidades;
+  const plantillas = usePlantillas(id, !contexto.soloLectura && Boolean(capacidades?.ventana_24h || capacidades?.plantillas), detalle?.ultimo_entrante_id ?? null);
 
   const llave = `${yo}:${id}`;
   const { envio } = useEntrada(llave);
@@ -106,7 +110,7 @@ export function Conversacion({ id, nombre, contexto, nombres, onCambio, onLeida,
         </div>
       </div>
       <Hilo conversacion={conversacion} yo={yo} nombres={nombres} pendiente={pendiente} onVisto={(f) => setVistoHasta((v) => (v && Date.parse(v) >= Date.parse(f) ? v : f))} onLeida={() => onLeida(id)} onCambio={onCambio} />
-      {detalle && !contexto.soloLectura && <Redactor key={llave} llave={llave} yo={yo} detalle={detalle} ventana={detalle.ventana} vistoHasta={vistoHasta} onEnviado={onCambio} ref={redactor} />}
+      {detalle && !contexto.soloLectura && <Redactor key={llave} llave={llave} yo={yo} detalle={detalle} ventana={ventanaVigente(plantillas.ventana, detalle.ventana)} plantillas={plantillas} vistoHasta={vistoHasta} onEnviado={onCambio} ref={redactor} />}
     </div>
   );
 }

@@ -3,14 +3,16 @@
 import { FileText, Lock, Paperclip, RotateCw, SendHorizontal, X, Zap } from "lucide-react";
 import { useCallback, useEffect, useId, useImperativeHandle, useRef, useState, type ClipboardEvent, type KeyboardEvent, type Ref, type RefObject } from "react";
 import { flushSync } from "react-dom";
-import { Button, cn, DialogoConfirmar, Tecla } from "@/components/ui";
+import { Button, cn, DialogoConfirmar, Etiqueta, Tecla } from "@/components/ui";
 import { pedir } from "@/lib/bandeja/cliente";
 import { cancelarEnvio, confirmarEnvio, descartarEnvio, enviar, reintentarEnvio, type Contenido } from "@/lib/bandeja/envio";
 import { mensajeDeError } from "@/lib/bandeja/errores";
-import { buscarToken, cambiarBorrador, cambiarEntrada, leerEntrada, mencionesEn, normalizarArchivo, soltarArchivo, tiposAdmitidos, TOPES, urlLocal, useEntrada, validarArchivo, type Borrador, type Token } from "@/lib/bandeja/redactor";
-import type { DetalleConversacion, MensajeEnviado, Ventana } from "@/lib/bandeja/tipos";
+import { completar, useAhora, type LecturaPlantillas } from "@/lib/bandeja/plantillas";
+import { buscarToken, cambiarBorrador, cambiarEntrada, leerEntrada, mencionesEn, normalizarArchivo, soltarArchivo, textoDeVentana, tiposAdmitidos, TOPES, urlLocal, useEntrada, validarArchivo, ventanaAbierta, type Borrador, type Token } from "@/lib/bandeja/redactor";
+import type { DetalleConversacion, MensajeEnviado, Plantilla, Ventana } from "@/lib/bandeja/tipos";
 import { formatearNumero } from "@/lib/formato";
 import { AvisoSesion } from "./aviso-sesion";
+import { SelectorPlantilla } from "./plantillas";
 import { idDeOpcion, Sugerencias, useSugerencias, type Sugerencia } from "./sugerencias";
 
 type Modo = Borrador["modo"];
@@ -22,6 +24,7 @@ type Props = {
   yo: string;
   detalle: DetalleConversacion;
   ventana: Ventana;
+  plantillas: LecturaPlantillas;
   /** Hasta dónde vio el hilo quien escribe. */
   vistoHasta: string | null;
   /** Salió algo (`null`: una nota), aunque ya se esté mirando otra conversación. */
@@ -123,12 +126,20 @@ function TextoGuardado({ texto, onPasar }: { texto: string; onPasar?: () => void
 }
 
 /** Donde se escribe: al cliente o, con otro color y en otro campo, una nota para el equipo. Se monta con `key={llave}`. */
-export function Redactor({ llave, yo, detalle, vistoHasta, onEnviado, ref }: Props) {
-  const { borrador, envio, aviso } = useEntrada(llave);
+export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, onEnviado, ref }: Props) {
+  const { borrador, plantilla, envio, aviso, cerradaCon } = useEntrada(llave);
   const { capacidades } = detalle.canal;
   const { puede_responder: puedeResponder, puede_escribir: puedeAnotar } = detalle.permisos;
   const modo: Modo = borrador.modo === "nota" || !puedeResponder ? "nota" : "respuesta";
   const campo = modo === "nota" ? "nota" : "texto";
+
+  // La API manda: si dijo que está cerrada, lo está hasta que el cliente vuelva a escribir.
+  const ahora = useAhora(ventana.vence_en);
+  const cerradaPorApi = cerradaCon !== undefined && cerradaCon === detalle.ultimo_entrante_id;
+  const cerrada = cerradaPorApi || !ventanaAbierta(ventana, ahora);
+  const indicador = textoDeVentana(cerradaPorApi ? { ...ventana, aplica: true, abierta: false } : ventana, ahora);
+  /** Texto libre: siempre en una nota; al cliente, con la ventana abierta. */
+  const libre = modo === "nota" || !cerrada;
   const valor = borrador[campo];
 
   const caja = useRef<HTMLDivElement>(null);
@@ -166,7 +177,8 @@ export function Redactor({ llave, yo, detalle, vistoHasta, onEnviado, ref }: Pro
     (nuevo?: Modo) => {
       // Se guarda también cuando la nota es lo único posible: si vuelve el permiso, no pasa sola a escribirle al cliente.
       if (nuevo) flushSync(() => cambiarBorrador(llave, { modo: nuevo }));
-      area.current?.focus();
+      // Con la ventana cerrada no hay dónde escribir: el foco va al primer campo de las plantillas.
+      (area.current ?? caja.current?.querySelector("input:not([type=file])"))?.focus();
     },
     [llave],
   );
@@ -192,6 +204,7 @@ export function Redactor({ llave, yo, detalle, vistoHasta, onEnviado, ref }: Pro
   }
 
   function agregarArchivos(archivos: FileList | File[]) {
+    if (!libre) return avisar("Con la ventana cerrada no se pueden mandar archivos.");
     if (modo === "nota") return avisar("Las notas no llevan archivos: pasá a «Responder» para mandarle uno al cliente.");
     const archivo = normalizarArchivo(archivos[0]);
     const problema = validarArchivo(archivo, capacidades);
@@ -212,7 +225,15 @@ export function Redactor({ llave, yo, detalle, vistoHasta, onEnviado, ref }: Pro
     agregarArchivos(files);
   }
 
+  function enviarPlantilla(p: Plantilla, variables: string[], clave = plantilla?.clave ?? null) {
+    const contenido: Contenido = { clase: "plantilla", nombre: p.nombre, idioma: p.idioma, variables, texto: completar(p.cuerpo, variables) };
+    // Una sin datos no tiene borrador propio hasta acá: si falla, tiene que volver a esta.
+    cambiarEntrada(llave, { plantilla: { nombre: p.nombre, idioma: p.idioma, variables, clave } });
+    enviar({ llave, conversacionId: detalle.id, yo, contenido, clave, vistoHasta, ultimoEntrante: detalle.ultimo_entrante_id, onEnviado });
+  }
+
   function enviarAhora() {
+    if (!libre) return;
     // Se lee en el momento: dos Enter seguidos llegan antes de volver a dibujar.
     const { borrador: b, envio: enVuelo } = leerEntrada(llave);
     if (enVuelo || aplicando.current) return;
@@ -307,7 +328,12 @@ export function Redactor({ llave, yo, detalle, vistoHasta, onEnviado, ref }: Pro
   const fallo = envio?.fase === "fallo";
   const enviando = envio?.fase === "enviando";
   const sinNada = esNota ? !largo : !largo && !borrador.archivo;
-  const reintentar = () => (fallo ? reintentarEnvio(llave, vistoHasta) : enviarAhora());
+  const elegidaDe = plantilla && plantillas.plantillas?.find((p) => p.nombre === plantilla.nombre && p.idioma === plantilla.idioma);
+  function reintentar() {
+    if (fallo) reintentarEnvio(llave, vistoHasta);
+    else if (libre) enviarAhora();
+    else if (elegidaDe && !leerEntrada(llave).envio) enviarPlantilla(elegidaDe, plantilla!.variables);
+  }
 
   return (
     <div ref={caja} className="shrink-0 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] @md:px-4 @md:pb-4">
@@ -340,7 +366,7 @@ export function Redactor({ llave, yo, detalle, vistoHasta, onEnviado, ref }: Pro
         )}
       >
         {token && <Sugerencias id={idLista} tipo={token.tipo} fase={fase} items={items} activa={elegida} onElegir={(s) => void elegir(s, token)} />}
-        <div role="group" aria-label="A quién le escribís" className="flex items-center gap-1 px-2 pt-2">
+        <div role="group" aria-label="A quién le escribís" className="flex flex-wrap items-center gap-1 px-2 pt-2">
           <Button type="button" variant="ghost" size="sm" aria-pressed={!esNota} disabled={!puedeResponder} onClick={() => enfocar("respuesta")} className={cn("font-semibold", !esNota && "bg-primary/10 text-primary")}>
             Responder
           </Button>
@@ -348,10 +374,15 @@ export function Redactor({ llave, yo, detalle, vistoHasta, onEnviado, ref }: Pro
             <Lock aria-hidden />
             Nota interna
           </Button>
+          {indicador && (
+            <Etiqueta tono={indicador.tono} className="ml-auto">
+              {indicador.texto}
+            </Etiqueta>
+          )}
         </div>
         {motivo && <p className="px-3 pt-1.5 text-xs text-muted-foreground">{motivo}</p>}
-        {!puedeResponder && borrador.texto.trim() && <TextoGuardado texto={borrador.texto} onPasar={pasarANota} />}
-        {!esNota && borrador.archivo && (
+        {(!puedeResponder || !libre) && borrador.texto.trim() && <TextoGuardado texto={borrador.texto} onPasar={puedeAnotar ? pasarANota : undefined} />}
+        {!esNota && libre && borrador.archivo && (
           <VistaArchivo
             archivo={borrador.archivo}
             onQuitar={() => {
@@ -361,77 +392,91 @@ export function Redactor({ llave, yo, detalle, vistoHasta, onEnviado, ref }: Pro
             }}
           />
         )}
-        <textarea
-          // Un campo por destinatario: ni «deshacer» ni una tecla de más pasan de la nota al cliente.
-          key={modo}
-          ref={area}
-          rows={2}
-          value={valor}
-          aria-label={esNota ? "Nota interna" : "Mensaje para el cliente"}
-          aria-autocomplete="list"
-          aria-controls={token ? idLista : undefined}
-          aria-activedescendant={token && items.length ? idDeOpcion(idLista, items[elegida]) : undefined}
-          placeholder={esNota ? "Escribí una nota para tu equipo" : borrador.archivo ? "Agregá un texto, si querés" : "Escribí un mensaje"}
-          onChange={(e) => {
-            setCursor(e.target.selectionStart);
-            setActiva(0);
-            cambiarBorrador(llave, { [campo]: e.target.value, modo });
-          }}
-          onSelect={(e) => setCursor(e.currentTarget.selectionStart)}
-          onKeyDown={alTeclear}
-          onPaste={alPegar}
-          className="field-sizing-content max-h-[min(14rem,35dvh)] min-h-16 w-full resize-none bg-transparent px-3 py-2 text-sm leading-relaxed outline-none placeholder:text-muted-foreground pointer-coarse:text-base"
-        />
-        <div className="flex items-center gap-1 px-2 pb-2">
-          {!esNota && capacidades.adjuntos && (
-            <>
-              <input
-                ref={elegirArchivo}
-                type="file"
-                hidden
-                accept={tiposAdmitidos(capacidades)}
-                onChange={(e) => {
-                  if (e.target.files?.length) agregarArchivos([...e.target.files]);
-                  // Elegir otra vez el mismo archivo también cuenta.
-                  e.target.value = "";
-                }}
-              />
-              <Button type="button" variant="ghost" size="icon-sm" aria-label="Adjuntar archivo" onClick={() => elegirArchivo.current?.click()}>
-                <Paperclip aria-hidden />
+        {!libre && !capacidades.plantillas && <p className="px-3 pt-2 pb-3 text-sm text-muted-foreground">Pasaron más de 24 horas desde el último mensaje del cliente: hay que esperar a que el cliente vuelva a escribir.</p>}
+        {!libre && capacidades.plantillas && (
+          <SelectorPlantilla
+            lectura={plantillas}
+            borrador={plantilla}
+            ocupado={Boolean(envio)}
+            onCambiar={(b) => cambiarEntrada(llave, { plantilla: b, aviso: aviso?.sesion ? aviso : null })}
+            onEnviar={(p, variables) => enviarPlantilla(p, variables)}
+          />
+        )}
+        {libre && (
+          <>
+            <textarea
+              // Un campo por destinatario: ni «deshacer» ni una tecla de más pasan de la nota al cliente.
+              key={modo}
+              ref={area}
+              rows={2}
+              value={valor}
+              aria-label={esNota ? "Nota interna" : "Mensaje para el cliente"}
+              aria-autocomplete="list"
+              aria-controls={token ? idLista : undefined}
+              aria-activedescendant={token && items.length ? idDeOpcion(idLista, items[elegida]) : undefined}
+              placeholder={esNota ? "Escribí una nota para tu equipo" : borrador.archivo ? "Agregá un texto, si querés" : "Escribí un mensaje"}
+              onChange={(e) => {
+                setCursor(e.target.selectionStart);
+                setActiva(0);
+                cambiarBorrador(llave, { [campo]: e.target.value, modo });
+              }}
+              onSelect={(e) => setCursor(e.currentTarget.selectionStart)}
+              onKeyDown={alTeclear}
+              onPaste={alPegar}
+              className="field-sizing-content max-h-[min(14rem,35dvh)] min-h-16 w-full resize-none bg-transparent px-3 py-2 text-sm leading-relaxed outline-none placeholder:text-muted-foreground pointer-coarse:text-base"
+            />
+            <div className="flex items-center gap-1 px-2 pb-2">
+              {!esNota && capacidades.adjuntos && (
+                <>
+                  <input
+                    ref={elegirArchivo}
+                    type="file"
+                    hidden
+                    accept={tiposAdmitidos(capacidades)}
+                    onChange={(e) => {
+                      if (e.target.files?.length) agregarArchivos([...e.target.files]);
+                      // Elegir otra vez el mismo archivo también cuenta.
+                      e.target.value = "";
+                    }}
+                  />
+                  <Button type="button" variant="ghost" size="icon-sm" aria-label="Adjuntar archivo" onClick={() => elegirArchivo.current?.click()}>
+                    <Paperclip aria-hidden />
+                  </Button>
+                </>
+              )}
+              <Button type="button" variant="ghost" size="icon-sm" aria-label={esNota ? "Mencionar a una persona" : "Respuestas rápidas"} onMouseDown={(e) => e.preventDefault()} onClick={() => abrirSugerencias(esNota ? "@" : "/")}>
+                {esNota ? <span aria-hidden>@</span> : <Zap aria-hidden />}
               </Button>
-            </>
-          )}
-          <Button type="button" variant="ghost" size="icon-sm" aria-label={esNota ? "Mencionar a una persona" : "Respuestas rápidas"} onMouseDown={(e) => e.preventDefault()} onClick={() => abrirSugerencias(esNota ? "@" : "/")}>
-            {esNota ? <span aria-hidden>@</span> : <Zap aria-hidden />}
-          </Button>
-          <p className="min-w-0 flex-1 truncate px-1 text-xs text-muted-foreground">
-            {largo > tope * 0.9 ? (
-              <span className={cn(largo > tope && "font-semibold text-bad-ink")}>
-                {formatearNumero(largo)} de {formatearNumero(tope)}
-              </span>
-            ) : esNota ? (
-              "Solo la ve tu equipo"
-            ) : (
-              <span className="pointer-coarse:hidden">
-                <span className="hidden @lg:inline">
-                  <Tecla>/</Tecla> respuestas rápidas · <Tecla>Shift Enter</Tecla> otra línea
-                </span>
-              </span>
-            )}
-          </p>
-          <Button
-            type="button"
-            size="sm"
-            variant={esNota ? "outline" : "default"}
-            disabled={sinNada || Boolean(envio)}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={enviarAhora}
-            className={cn(esNota && "border-warn/60 bg-surface font-semibold text-warn-ink hover:bg-warn-soft hover:text-warn-ink")}
-          >
-            {esNota ? <Lock aria-hidden /> : <SendHorizontal aria-hidden />}
-            {esNota ? "Guardar nota" : enviando ? "Enviando…" : "Enviar"}
-          </Button>
-        </div>
+              <p className="min-w-0 flex-1 truncate px-1 text-xs text-muted-foreground">
+                {largo > tope * 0.9 ? (
+                  <span className={cn(largo > tope && "font-semibold text-bad-ink")}>
+                    {formatearNumero(largo)} de {formatearNumero(tope)}
+                  </span>
+                ) : esNota ? (
+                  "Solo la ve tu equipo"
+                ) : (
+                  <span className="pointer-coarse:hidden">
+                    <span className="hidden @lg:inline">
+                      <Tecla>/</Tecla> respuestas rápidas · <Tecla>Shift Enter</Tecla> otra línea
+                    </span>
+                  </span>
+                )}
+              </p>
+              <Button
+                type="button"
+                size="sm"
+                variant={esNota ? "outline" : "default"}
+                disabled={sinNada || Boolean(envio)}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={enviarAhora}
+                className={cn(esNota && "border-warn/60 bg-surface font-semibold text-warn-ink hover:bg-warn-soft hover:text-warn-ink")}
+              >
+                {esNota ? <Lock aria-hidden /> : <SendHorizontal aria-hidden />}
+                {esNota ? "Guardar nota" : enviando ? "Enviando…" : "Enviar"}
+              </Button>
+            </div>
+          </>
+        )}
       </div>
       <DialogoConfirmar
         abierto={envio?.fase === "confirmar"}

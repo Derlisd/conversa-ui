@@ -3,8 +3,9 @@
  * de los componentes: cambiar de conversación no lo pierde y un envío que falla sabe a cuál devolverle el texto.
  */
 import { useCallback, useEffect, useSyncExternalStore } from "react";
+import type { Tono } from "@/components/ui/tonos";
 import type { Aviso, Envio } from "./envio";
-import type { CapacidadesCanal, PersonaHilo } from "./tipos";
+import type { CapacidadesCanal, PersonaHilo, Ventana } from "./tipos";
 
 export const TOPES = { texto: 4096, pie: 1024, nota: 4000, menciones: 20 } as const;
 
@@ -173,4 +174,24 @@ export function mencionesEn(texto: string, elegidas: PersonaHilo[]): PersonaHilo
       resto = resto.replace(escrito, "\n");
       return [...personas.values()].slice(0, veces);
     });
+}
+
+/** ¿Se le puede escribir libremente? Lo que dijo la API, más el paso del tiempo desde entonces. */
+export const ventanaAbierta = (v: Ventana, ahora: Date): boolean => !v.aplica || (v.abierta && (v.vence_en === null || Date.parse(v.vence_en) > ahora.getTime()));
+
+export function textoDeVentana(v: Ventana, ahora: Date): { texto: string; tono: Tono } | null {
+  if (!v.aplica) return null;
+  if (!ventanaAbierta(v, ahora)) return { texto: "Ventana cerrada", tono: "bad" };
+  if (v.vence_en === null) return null;
+  const minutos = Math.floor((Date.parse(v.vence_en) - ahora.getTime()) / 60_000);
+  const [h, m] = [Math.floor(minutos / 60), minutos % 60];
+  const cuanto = minutos < 1 ? "menos de 1 min" : [h && `${h} h`, m && `${m} min`].filter(Boolean).join(" ");
+  return { texto: `Ventana de 24 h: ${minutos < 2 ? "queda" : "quedan"} ${cuanto}`, tono: minutos < 120 ? "warn" : "neutro" };
+}
+
+/** Entre dos lecturas, la que vence más tarde es la más nueva: cada mensaje del cliente corre la ventana y nada la acorta. */
+export function ventanaVigente(leida: Ventana | null, delDetalle: Ventana): Ventana {
+  if (!leida) return delDetalle;
+  if (!leida.aplica) return leida;
+  return Date.parse(delDetalle.vence_en ?? "") > (leida.vence_en ? Date.parse(leida.vence_en) : -Infinity) ? delDetalle : leida;
 }

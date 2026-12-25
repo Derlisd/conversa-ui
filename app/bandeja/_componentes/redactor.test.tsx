@@ -45,8 +45,9 @@ const envios = (ruta = "conversaciones/a/mensajes") => mocks.pedir.mock.calls.fi
 const error = (codigo: string, extra = {}, message = "Mensaje de la API.") => new ErrorBandeja(409, codigo, message, extra);
 
 const ABIERTA = { aplica: false, abierta: true, vence_en: null };
+const SIN_PLANTILLAS = { plantillas: null, ventana: null, cargando: false, error: null, recargar: vi.fn() };
 const ref = createRef<RefRedactor>();
-const ui = (d = detalle(), l = llave) => <Redactor key={l} llave={l} yo="yo" detalle={d} ventana={ABIERTA} vistoHasta={VISTO} onEnviado={onEnviado} ref={ref} />;
+const ui = (d = detalle(), l = llave) => <Redactor key={l} llave={l} yo="yo" detalle={d} ventana={ABIERTA} plantillas={SIN_PLANTILLAS} vistoHasta={VISTO} onEnviado={onEnviado} ref={ref} />;
 const montar = (d?: DetalleConversacion) => render(ui(d));
 const mensaje = () => screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Mensaje para el cliente" });
 const nota = () => screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Nota interna" });
