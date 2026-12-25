@@ -1,12 +1,15 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useTransition, type FormEvent, type ReactNode } from "react";
+import { createContext, useContext, useRef, useState, useTransition, type FormEvent, type ReactNode, type RefObject } from "react";
 import { BarraListado, Button, DataTable, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogoConfirmar, EmptyState, type Columna } from "@/components/ui";
 import { useListado } from "@/componentes/usar-listado";
 import type { EstadoAccion } from "@/lib/formulario";
 import { hayBusqueda, type ConfigListado, type Consulta, type Pagina } from "@/lib/listado";
 import { Aviso } from "./aviso";
+
+/** El formulario avisa que está enviando, para que el diálogo no se cierre por Escape o por un clic afuera. */
+const Ocupado = createContext<RefObject<boolean> | null>(null);
 
 type Props<T> = {
   ruta: string;
@@ -35,6 +38,7 @@ export function ListaAjustes<T extends { id: string }>({ ruta, config, consulta,
   const [errorBorrar, setErrorBorrar] = useState<string>();
   const [aviso, setAviso] = useState<EstadoAccion>({});
   const [enviando, iniciar] = useTransition();
+  const ocupado = useRef(false);
   const el = genero === "f" ? "la" : "el";
   const nuevo = `${genero === "f" ? "Nueva" : "Nuevo"} ${uno}`;
   const cerrar = () => setEditando(null);
@@ -106,20 +110,22 @@ export function ListaAjustes<T extends { id: string }>({ ruta, config, consulta,
           )
         }
       />
-      <Dialog open={editando !== null} onOpenChange={(a) => !a && cerrar()}>
+      <Dialog open={editando !== null} onOpenChange={(a) => !a && !ocupado.current && cerrar()}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg" aria-describedby={undefined}>
           <DialogHeader>
             <DialogTitle>{editando === "nuevo" ? nuevo : `Editar ${uno}`}</DialogTitle>
           </DialogHeader>
-          {editando !== null &&
-            formulario(
-              editando === "nuevo" ? undefined : editando,
-              (r) => {
-                cerrar();
-                setAviso(r);
-              },
-              cerrar,
-            )}
+          <Ocupado value={ocupado}>
+            {editando !== null &&
+              formulario(
+                editando === "nuevo" ? undefined : editando,
+                (r) => {
+                  cerrar();
+                  setAviso(r);
+                },
+                cerrar,
+              )}
+          </Ocupado>
         </DialogContent>
       </Dialog>
       <DialogoConfirmar
@@ -163,13 +169,16 @@ type FormularioProps = {
 export function Formulario({ validar, guardar, alTerminar, alCancelar, textoGuardar, children }: FormularioProps) {
   const [error, setError] = useState<string>();
   const [enviando, iniciar] = useTransition();
+  const ocupado = useContext(Ocupado);
   const enviar = (e: FormEvent) => {
     e.preventDefault();
     const motivo = validar?.();
     if (motivo) return setError(motivo);
     setError(undefined);
     iniciar(async () => {
+      if (ocupado) ocupado.current = true;
       const r = await guardar();
+      if (ocupado) ocupado.current = false;
       if (r.error) setError(r.error);
       else alTerminar(r);
     });

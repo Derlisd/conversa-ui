@@ -1,5 +1,6 @@
 import { connection } from "next/server";
 import { PageHeader } from "@/components/ui";
+import { exigirAdmin } from "@/lib/bandeja/ajustes";
 import type { ResultadoCierre } from "@/lib/bandeja/tipos";
 import { leerPagina } from "../consulta";
 import { CONFIG_RESULTADOS, RUTA_RESULTADOS, leerConsultaResultados } from "./consulta";
@@ -9,6 +10,7 @@ export const metadata = { title: "Resultados de cierre — Novasis Conecta" };
 
 export default async function Resultados({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await connection();
+  await exigirAdmin();
   const consulta = leerConsultaResultados(await searchParams);
   const lectura = await leerPagina<ResultadoCierre>("resultados", RUTA_RESULTADOS, consulta, CONFIG_RESULTADOS);
   return (

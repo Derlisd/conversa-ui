@@ -1,7 +1,7 @@
 import { unstable_rethrow } from "next/navigation";
 import { connection } from "next/server";
 import { PageHeader } from "@/components/ui";
-import { leerBandeja } from "@/lib/bandeja/ajustes";
+import { exigirAdmin, leerBandeja } from "@/lib/bandeja/ajustes";
 import type { Equipo, RespuestaRapida } from "@/lib/bandeja/tipos";
 import { leerMiEmpresa } from "@/lib/panel";
 import { leerPagina } from "../consulta";
@@ -22,6 +22,7 @@ async function nombreDeLaEmpresa(): Promise<string> {
 
 export default async function Respuestas({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await connection();
+  await exigirAdmin();
   const consulta = leerConsultaRespuestas(await searchParams);
   const [lectura, equipos, empresa] = await Promise.all([
     leerPagina<RespuestaRapida>("respuestas", RUTA_RESPUESTAS, consulta, CONFIG_RESPUESTAS),

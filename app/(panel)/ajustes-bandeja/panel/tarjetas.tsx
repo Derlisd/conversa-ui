@@ -2,7 +2,7 @@
 
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { useState, useTransition } from "react";
-import { Button, Card, CardContent, Switch } from "@/components/ui";
+import { Button, Card, CardContent, Nota, Switch } from "@/components/ui";
 import type { ConfigBandeja } from "@/lib/bandeja/ajustes";
 import type { TarjetaPanel } from "@/lib/bandeja/tipos";
 import type { EstadoAccion } from "@/lib/formulario";
@@ -21,10 +21,23 @@ const NOMBRES: Record<TarjetaPanel, string> = {
   costo: "Costo (solo administradores)",
 };
 
+const iguales = (a: ConfigBandeja["tarjetas"], b: ConfigBandeja["tarjetas"]) => a.length === b.length && a.every((t, i) => t.clave === b[i].clave && t.activa === b[i].activa);
+
 export function Tarjetas({ tarjetas }: { tarjetas: ConfigBandeja["tarjetas"] }) {
+  /** `base`: lo último leído; contra eso se mide si toqué algo. */
+  const [base, setBase] = useState(tarjetas);
   const [lista, setLista] = useState(tarjetas);
+  const [ajeno, setAjeno] = useState(false);
   const [aviso, setAviso] = useState<EstadoAccion>({});
   const [enviando, iniciar] = useTransition();
+  if (!iguales(base, tarjetas)) {
+    setBase(tarjetas);
+    if (iguales(lista, base) || iguales(lista, tarjetas)) {
+      setLista(tarjetas);
+      setAjeno(false);
+    } else setAjeno(true);
+  }
+  const hayCambios = !iguales(lista, base);
   const cambiar = (nueva: ConfigBandeja["tarjetas"]) => {
     setAviso({});
     setLista(nueva);
@@ -57,9 +70,35 @@ export function Tarjetas({ tarjetas }: { tarjetas: ConfigBandeja["tarjetas"] }) 
           </ul>
         </CardContent>
       </Card>
+      {ajeno && (
+        <Nota tono="warn">
+          El panel cambió mientras lo editabas. Si guardás, se reemplaza por lo que ves acá.{" "}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              cambiar(base);
+              setAjeno(false);
+            }}
+          >
+            Descartar mis cambios
+          </Button>
+        </Nota>
+      )}
       <Aviso estado={aviso} />
       <div>
-        <Button type="button" disabled={enviando} onClick={() => iniciar(async () => setAviso(await guardarTarjetasAction(lista)))}>
+        <Button
+          type="button"
+          disabled={enviando || !hayCambios}
+          onClick={() =>
+            iniciar(async () => {
+              const r = await guardarTarjetasAction(lista, base);
+              setAviso(r);
+              if (r.hecho) setAjeno(false);
+            })
+          }
+        >
           {enviando ? "Guardando…" : "Guardar"}
         </Button>
       </div>

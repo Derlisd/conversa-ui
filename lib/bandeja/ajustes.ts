@@ -1,5 +1,6 @@
 import "server-only";
 import { redirect, unstable_rethrow } from "next/navigation";
+import { cache } from "react";
 import { errorDeEquipo } from "@/app/(panel)/equipo/errores";
 import { apiFetch, ErrorApi } from "@/lib/api";
 import { RUTA_DEL_PANEL } from "@/lib/panel";
@@ -34,6 +35,12 @@ export async function leerBandeja<T>(ruta: string): Promise<T> {
     throw error;
   }
 }
+
+/**
+ * La puerta de las pantallas de ajustes, que son del ADMIN: `GET ajustes` contesta 403 a cualquier otro. La llaman el marco y CADA
+ * página (el marco no se vuelve a ejecutar al navegar entre pestañas), antes de leer nada: los catálogos sí se los deja leer un AGENTE.
+ */
+export const exigirAdmin = cache(() => leerBandeja<ConfigBandeja>("ajustes"));
 
 /** Es un aviso: si la API no lo tiene o falla, la pantalla sigue sin él. */
 export async function leerEstadoIa(): Promise<EstadoIa | null> {

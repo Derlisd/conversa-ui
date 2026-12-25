@@ -1,11 +1,22 @@
 "use server";
 
-import type { ConfigBandeja } from "@/lib/bandeja/ajustes";
+import { revalidatePath } from "next/cache";
+import { exigirAdmin, type ConfigBandeja } from "@/lib/bandeja/ajustes";
 import type { EstadoAccion } from "@/lib/formulario";
 import { escribir } from "../escribir";
 
-/** La lista va completa y en orden: una tarjeta que faltara volvería encendida al final. */
-export async function guardarTarjetasAction(tarjetas: ConfigBandeja["tarjetas"]): Promise<EstadoAccion> {
-  const lista = tarjetas.map(({ clave, activa }) => ({ clave: String(clave), activa: activa === true }));
-  return escribir("PATCH", "ajustes", { tarjetas: lista }, "/ajustes-bandeja/panel", "Guardamos el panel del cliente.");
+const PANTALLA = "/ajustes-bandeja/panel";
+const limpiar = (tarjetas: ConfigBandeja["tarjetas"]) => tarjetas.map(({ clave, activa }) => ({ clave, activa: activa === true }));
+
+/**
+ * La lista va completa y en orden (una tarjeta que faltara volvería encendida al final), así que antes de reemplazarla se mira que
+ * siga como estaba cuando se abrió (`vistas`): si no, se pisaría lo que cambió otra persona.
+ */
+export async function guardarTarjetasAction(tarjetas: ConfigBandeja["tarjetas"], vistas: ConfigBandeja["tarjetas"]): Promise<EstadoAccion> {
+  const actual = await exigirAdmin();
+  if (JSON.stringify(limpiar(actual.tarjetas)) !== JSON.stringify(limpiar(vistas))) {
+    revalidatePath(PANTALLA);
+    return { error: "Alguien cambió el panel desde que lo abriste. Revisalo y guardá de nuevo." };
+  }
+  return escribir("PATCH", "ajustes", { tarjetas: limpiar(tarjetas) }, PANTALLA, "Guardamos el panel del cliente.");
 }

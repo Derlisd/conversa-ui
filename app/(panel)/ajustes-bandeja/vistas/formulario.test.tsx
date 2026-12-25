@@ -46,6 +46,12 @@ describe("formulario de vista de empresa", () => {
     );
   });
 
+  it("un filtro guardado que dejó de valer no impide guardar", async () => {
+    montar({ id: "v1", nombre: "Vieja", filtros: { sla: "otro" as never, equipo_id: "no-es-uuid", sin_responder: true, pestania: "todas" }, orden_lista: "prioridad", de_empresa: true, equipo_id: null });
+    await userEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(acciones.editarVistaAction.mock.calls[0][1].filtros).toEqual({ sin_responder: true, pestania: "todas" }));
+  });
+
   it("sin nombre no llama a la API", async () => {
     montar();
     await userEvent.click(screen.getByRole("button", { name: "Crear vista" }));

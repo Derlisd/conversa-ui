@@ -55,6 +55,19 @@ describe("etiquetas", () => {
     expect(screen.getByRole("dialog")).toBeTruthy();
   });
 
+  it("mientras envía, Escape no cierra el formulario", async () => {
+    let soltar: (r: object) => void = () => {};
+    acciones.crearEtiquetaAction.mockReturnValue(new Promise((ok) => (soltar = ok)));
+    montar();
+    await userEvent.click(screen.getByRole("button", { name: "Nueva etiqueta" }));
+    await userEvent.type(screen.getByLabelText(/^Nombre/), "Nueva");
+    await userEvent.click(screen.getByRole("button", { name: "Crear etiqueta" }));
+    await userEvent.keyboard("{Escape}");
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    soltar({ hecho: "Creamos la etiqueta." });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
   it("un color mal escrito no llega a la API", async () => {
     montar();
     await userEvent.click(screen.getByRole("button", { name: "Nueva etiqueta" }));

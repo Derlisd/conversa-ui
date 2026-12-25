@@ -123,16 +123,26 @@ function Modo({ modo, exigirEnLinea }: { modo: ConfigBandeja["modo"]; exigirEnLi
   );
 }
 
+const CAMPOS = ["visibilidad_agente", "agente_puede_tomar", "agente_puede_reasignar", "agente_puede_devolver", "resultado_obligatorio"] as const;
+type Permisos = Pick<ConfigBandeja, (typeof CAMPOS)[number]>;
+const permisosDe = (c: ConfigBandeja) => Object.fromEntries(CAMPOS.map((k) => [k, c[k]])) as Permisos;
+
+/**
+ * Solo se manda lo que difiere de lo leído, para no revertir lo que cambió otra persona. Al releer, lo que no toqué toma el valor
+ * nuevo y lo que estoy cambiando se queda.
+ */
 function Agentes({ config }: { config: ConfigBandeja }) {
-  const [valores, setValores] = useState({
-    visibilidad_agente: config.visibilidad_agente,
-    agente_puede_tomar: config.agente_puede_tomar,
-    agente_puede_reasignar: config.agente_puede_reasignar,
-    agente_puede_devolver: config.agente_puede_devolver,
-    resultado_obligatorio: config.resultado_obligatorio,
-  });
+  const leido = permisosDe(config);
+  const [base, setBase] = useState(leido);
+  const [valores, setValores] = useState(leido);
   const [aviso, setAviso] = useState<EstadoAccion>({});
   const [enviando, iniciar] = useTransition();
+  if (CAMPOS.some((k) => base[k] !== leido[k])) {
+    setBase(leido);
+    setValores(Object.fromEntries(CAMPOS.map((k) => [k, valores[k] === base[k] ? leido[k] : valores[k]])) as Permisos);
+  }
+  const cambios = Object.fromEntries(CAMPOS.filter((k) => valores[k] !== leido[k]).map((k) => [k, valores[k]])) as Partial<Permisos>;
+  const hayCambios = Object.keys(cambios).length > 0;
   return (
     <Tarjeta titulo="Qué ven y pueden los agentes">
       <Label variante="opcion" className="flex flex-col items-stretch gap-1.5">
@@ -150,7 +160,7 @@ function Agentes({ config }: { config: ConfigBandeja }) {
       ))}
       <Aviso estado={aviso} />
       <div>
-        <Button type="button" disabled={enviando} onClick={() => iniciar(async () => setAviso(await guardarAjustesAction(valores)))}>
+        <Button type="button" disabled={enviando || !hayCambios} onClick={() => iniciar(async () => setAviso(await guardarAjustesAction(cambios)))}>
           {enviando ? "Guardando…" : "Guardar cambios"}
         </Button>
       </div>
@@ -162,6 +172,11 @@ function Ia({ activa, estado }: { activa: boolean; estado: EstadoIa | null }) {
   const [valor, setValor] = useState(activa);
   const [aviso, setAviso] = useState<EstadoAccion>({});
   const [enviando, iniciar] = useTransition();
+  const [leida, setLeida] = useState(activa);
+  if (leida !== activa) {
+    setLeida(activa);
+    setValor(activa);
+  }
   const nota = estado && AVISO_IA[estado];
   return (
     <Tarjeta titulo="IA en la bandeja">

@@ -67,13 +67,7 @@ describe("ajustes generales", () => {
     await userEvent.click(screen.getByRole("switch", { name: "Reasignar conversaciones" }));
     await userEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
     await waitFor(() => expect(acciones.guardarAjustesAction).toHaveBeenCalled());
-    expect(acciones.guardarAjustesAction.mock.calls[0][0]).toEqual({
-      visibilidad_agente: "EQUIPO",
-      agente_puede_tomar: true,
-      agente_puede_reasignar: true,
-      agente_puede_devolver: true,
-      resultado_obligatorio: false,
-    });
+    expect(acciones.guardarAjustesAction.mock.calls[0][0]).toEqual({ agente_puede_reasignar: true });
   });
 
   it("SIN_TECHO avisa y deja el interruptor usable", async () => {
@@ -89,5 +83,27 @@ describe("ajustes generales", () => {
     render(<General config={config} estadoIa={null} />);
     expect(screen.queryByText(/tope de IA de este mes/)).toBeNull();
     expect(screen.getByRole("switch", { name: "Preparar resumen y borrador de respuesta" })).toBeTruthy();
+  });
+});
+
+describe("dos personas editando", () => {
+  const boton = () => screen.getByRole("button", { name: "Guardar cambios" }) as HTMLButtonElement;
+  const prendido = (nombre: string) => screen.getByRole("switch", { name: nombre }).getAttribute("aria-checked");
+
+  it("sin cambios no hay nada que guardar", () => {
+    render(<General config={config} estadoIa={null} />);
+    expect(boton().disabled).toBe(true);
+  });
+
+  it("al releer toma lo que cambió otra persona sin pisar lo que estoy cambiando", async () => {
+    const { rerender } = render(<General config={config} estadoIa={null} />);
+    await userEvent.click(screen.getByRole("switch", { name: "Reasignar conversaciones" }));
+    rerender(<General config={{ ...config, visibilidad_agente: "PROPIAS", agente_puede_tomar: false, ia_activa: false }} estadoIa={null} />);
+    expect((screen.getByLabelText("Conversaciones que ve cada agente") as HTMLSelectElement).value).toBe("PROPIAS");
+    expect(prendido("Tomar conversaciones sin asignar")).toBe("false");
+    expect(prendido("Reasignar conversaciones")).toBe("true");
+    expect(prendido("Preparar resumen y borrador de respuesta")).toBe("false");
+    await userEvent.click(boton());
+    await waitFor(() => expect(acciones.guardarAjustesAction).toHaveBeenCalledWith({ agente_puede_reasignar: true }));
   });
 });

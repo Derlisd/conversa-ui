@@ -15,6 +15,8 @@ vi.mock("next/navigation", async (importOriginal) => ({
 import { ErrorApi } from "@/lib/api";
 import { leerBandeja, leerEstadoIa } from "@/lib/bandeja/ajustes";
 import { cambiarModoAction, guardarAjustesAction } from "./acciones";
+import { eliminarEtiquetaAction } from "./etiquetas/acciones";
+import { guardarTarjetasAction } from "./panel/acciones";
 
 const cuerpoMandado = () => JSON.parse(mocks.apiFetch.mock.calls[0][1].body);
 
@@ -65,5 +67,32 @@ describe("acciones de los ajustes", () => {
     expect(await leerEstadoIa()).toBeNull();
     mocks.apiFetch.mockResolvedValue({ estado: "SIN_TECHO" });
     expect(await leerEstadoIa()).toBe("SIN_TECHO");
+  });
+});
+
+describe("guardar el panel", () => {
+  const vistas = [{ clave: "cliente" as const, activa: true }];
+  const nuevas = [{ clave: "cliente" as const, activa: false }];
+
+  it("si cambió desde que se abrió no guarda, avisa y relee", async () => {
+    mocks.apiFetch.mockResolvedValue({ tarjetas: [{ clave: "cliente", activa: false }] });
+    const r = await guardarTarjetasAction(nuevas, vistas);
+    expect(r.error).toContain("Alguien cambió");
+    expect(mocks.apiFetch).toHaveBeenCalledTimes(1);
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/ajustes-bandeja/panel");
+  });
+
+  it("si sigue igual, manda la lista completa", async () => {
+    mocks.apiFetch.mockResolvedValue({ tarjetas: vistas });
+    expect((await guardarTarjetasAction(nuevas, vistas)).hecho).toBeTruthy();
+    expect(JSON.parse(mocks.apiFetch.mock.calls[1][1].body)).toEqual({ tarjetas: nuevas });
+  });
+});
+
+describe("borrar algo que ya borró otra persona", () => {
+  it("muestra el motivo y relee la lista", async () => {
+    mocks.apiFetch.mockRejectedValue(new ErrorApi(404, { message: "La etiqueta no existe." }, "/bandeja/etiquetas"));
+    expect(await eliminarEtiquetaAction("11111111-1111-4111-8111-111111111111")).toEqual({ error: "La etiqueta no existe." });
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/ajustes-bandeja/etiquetas");
   });
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { describir } from "@/app/bandeja/_componentes/filtros";
+import { describir, useNombres } from "@/app/bandeja/_componentes/filtros";
 import { pestaniaDe, filtrosDe } from "@/app/bandeja/_componentes/vistas";
 import { PESTANIAS } from "@/app/bandeja/_componentes/navegacion-bandeja";
 import type { Equipo, Vista } from "@/lib/bandeja/tipos";
@@ -12,9 +12,11 @@ import { FormularioVista, ORDENES } from "./formulario";
 
 export function TablaVistas({ lectura, consulta, equipos }: { lectura: Pagina<Vista>; consulta: Consulta; equipos: Equipo[] }) {
   const nombreDeEquipo = (id: string) => equipos.find((e) => e.id === id)?.nombre;
+  // Una sola lectura por catálogo para toda la página.
+  const nombres = useNombres(lectura.items.map(filtrosDe));
   const resumen = (v: Vista) => {
     const filtros = filtrosDe(v);
-    const partes = describir(filtros, { de: nombreDeEquipo, recordar: () => undefined }).map((f) => f.texto);
+    const partes = describir(filtros, { de: (id) => nombres.de(id) ?? nombreDeEquipo(id), recordar: nombres.recordar }).map((f) => f.texto);
     if (filtros.q) partes.push(`Texto: ${filtros.q}`);
     return [PESTANIAS[pestaniaDe(v)].nombre, ...partes].join(" · ");
   };

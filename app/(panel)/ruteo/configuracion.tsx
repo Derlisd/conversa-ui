@@ -85,8 +85,8 @@ const aFecha = diaEnParaguay;
 function SoloEnLinea({ defecto }: { defecto: boolean }) {
   const [marcado, setMarcado] = useState(defecto);
   return (
-    <div className="flex flex-col gap-2" onChange={(e) => setMarcado((e.target as HTMLInputElement).checked)}>
-      <Casilla nombre="exigir_en_linea" defecto={defecto} etiqueta="Sólo a personas en línea" ayuda="No asigna a quien no tiene la bandeja abierta (la de Conecta o Chatwoot, según dónde atiendan)." />
+    <div className="flex flex-col gap-2">
+      <Casilla nombre="exigir_en_linea" defecto={defecto} onCambio={setMarcado} etiqueta="Sólo a personas en línea" ayuda="No asigna a quien no tiene la bandeja abierta (la de Conecta o Chatwoot, según dónde atiendan)." />
       {marcado && <Nota tono="warn">Ojo: si nadie tiene la bandeja abierta, ninguna conversación se asigna hasta que alguien entre.</Nota>}
     </div>
   );

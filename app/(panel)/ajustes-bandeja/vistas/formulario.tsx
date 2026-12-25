@@ -6,6 +6,7 @@ import { FiltrosActivos, PanelFiltros, useNombres } from "@/app/bandeja/_compone
 import { PESTANIAS } from "@/app/bandeja/_componentes/navegacion-bandeja";
 import { Campo, Input } from "@/components/ui";
 import type { Equipo, FiltrosBandeja, OrdenLista, Pestania, Vista } from "@/lib/bandeja/tipos";
+import { escribirUrl, leerUrl } from "@/lib/bandeja/url";
 import type { EstadoAccion } from "@/lib/formulario";
 import { Seleccion } from "../../ruteo/campos";
 import { Formulario } from "../lista";
@@ -13,13 +14,17 @@ import { crearVistaAction, editarVistaAction } from "./acciones";
 
 export const ORDENES: Record<OrdenLista, string> = { prioridad: "Prioridad", antiguas: "Más antiguas esperando", recientes: "Más recientes" };
 
+/** Lo guardado que dejó de valer se descarta, como hace la API al usar la vista: si no, no se podría volver a guardar. */
+const vigentes = (filtros: FiltrosBandeja): FiltrosBandeja =>
+  leerUrl(new URL(escribirUrl({ pestania: "todas", vista: null, orden: "prioridad", filtros, conversacion: null }), "http://x").searchParams).filtros;
+
 /** Los filtros se arman con las mismas piezas de la bandeja, para que signifiquen lo mismo. */
 export function FormularioVista({ vista, equipos, alTerminar, alCancelar }: { vista?: Vista; equipos: Equipo[]; alTerminar(r: EstadoAccion): void; alCancelar(): void }) {
   const [nombre, setNombre] = useState(vista?.nombre ?? "");
   const [equipo, setEquipo] = useState(vista?.equipo_id ?? "");
   const [orden, setOrden] = useState<OrdenLista>(vista?.orden_lista ?? "prioridad");
   const [pestania, setPestania] = useState<Pestania>(vista ? pestaniaDe(vista) : "todas");
-  const [filtros, setFiltros] = useState<FiltrosBandeja>(() => filtrosDe(vista));
+  const [filtros, setFiltros] = useState<FiltrosBandeja>(() => vigentes(filtrosDe(vista)));
   const nombres = useNombres(filtros);
   // Las cerradas no tienen prioridad: la API la rechaza al listar.
   const ordenFinal: OrdenLista = pestania === "cerradas" && orden === "prioridad" ? "recientes" : orden;
