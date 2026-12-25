@@ -51,7 +51,9 @@ type Props = {
 /** Memorizada: al recargar o abrir otra, las filas que no cambiaron no se vuelven a dibujar. */
 export const Fila = memo(function Fila({ fila, abierta, hace, onAbrir, onTomar, tomando, onSeleccionar, seleccionada, seleccionando }: Props) {
   const nombre = nombreDeContacto(fila.contacto);
-  const u = fila.ultimo_mensaje;
+  // Mientras ninguna persona contestó, lo que importa es lo que preguntó el cliente, no lo último que dijo el bot.
+  const u = fila.entrante_pendiente ?? fila.ultimo_mensaje;
+  const tenue = abierta || seleccionada ? "text-ink/75" : "text-muted-foreground";
   const sinLeer = Math.min(fila.no_leidos, 99);
   const cuando = pospuesta(fila);
   const casillaALaVista = Boolean(seleccionada || seleccionando);
@@ -74,11 +76,11 @@ export const Fila = memo(function Fila({ fila, abierta, hace, onAbrir, onTomar, 
             <span className={cn("truncate text-[13px]", sinLeer ? "font-bold" : "font-semibold")}>{nombre}</span>
             <PresenciaEnFila id={fila.id} />
             {fila.ultimo_mensaje_en && (
-              <span className={cn("ml-auto shrink-0 text-[11px]", sinLeer ? "font-semibold text-primary" : "text-muted-foreground")}>{hace}</span>
+              <span className={cn("ml-auto shrink-0 text-[11px]", sinLeer ? "font-semibold text-primary" : tenue)}>{hace}</span>
             )}
           </span>
           <span className="flex items-center gap-2">
-            <span className={cn("min-w-0 flex-1 truncate text-xs", sinLeer ? "font-medium text-ink" : "text-muted-foreground")}>
+            <span className={cn("min-w-0 flex-1 truncate text-xs", sinLeer ? "font-medium text-ink" : tenue)}>
               {u?.direccion === "SALIENTE" && (
                 <>
                   <CornerUpLeft aria-hidden className="mr-1 inline size-3 align-[-2px]" />
@@ -97,7 +99,7 @@ export const Fila = memo(function Fila({ fila, abierta, hace, onAbrir, onTomar, 
             <span className="flex flex-wrap items-center gap-1.5">
               {fila.prioridad.texto && (
                 <Etiqueta tono={tonoDePrioridad(fila.prioridad.motivo)} className="text-[11px] font-semibold">
-                  {fila.prioridad.texto}
+                  {fila.prioridad.texto === "Esperando hace 0 min" ? "Recién" : fila.prioridad.texto}
                 </Etiqueta>
               )}
               {cuando && (
@@ -113,14 +115,14 @@ export const Fila = memo(function Fila({ fila, abierta, hace, onAbrir, onTomar, 
                 </span>
               )}
               {fila.etiquetas.slice(0, ETIQUETAS_A_LA_VISTA).map((e) => (
-                <span key={e.id} className="inline-flex max-w-32 shrink-0 items-center gap-1 rounded-full border border-line py-px pr-2 pl-1.5 text-[11px] text-muted-foreground">
+                <span key={e.id} className={cn("inline-flex max-w-32 shrink-0 items-center gap-1 rounded-full border border-line py-px pr-2 pl-1.5 text-[11px]", tenue)}>
                   {/* El color lo eligió la empresa: es un dato, no parte del tema. */}
                   <span aria-hidden className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: e.color }} />
                   {/* El píxel de más evita que el recorte se coma el borde de la última letra. */}
                   <span className="truncate pr-px">{e.nombre}</span>
                 </span>
               ))}
-              {fila.etiquetas.length > ETIQUETAS_A_LA_VISTA && <span className="text-[11px] text-muted-foreground">+{fila.etiquetas.length - ETIQUETAS_A_LA_VISTA}</span>}
+              {fila.etiquetas.length > ETIQUETAS_A_LA_VISTA && <span className={cn("text-[11px]", tenue)}>+{fila.etiquetas.length - ETIQUETAS_A_LA_VISTA}</span>}
               {fila.asignado && <Avatar nombre={fila.asignado.nombre} tamano="sm" className="ml-auto size-5 text-[9px]" aria-label={`Asignada a ${fila.asignado.nombre}`} />}
             </span>
           )}
