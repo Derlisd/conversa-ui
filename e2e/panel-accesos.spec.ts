@@ -463,6 +463,8 @@ test("agregar un host y quitarlo funciona con la sesión; el último dice que se
   await expect(page.getByRole("dialog")).not.toContainText("CUALQUIER");
   expect(idPor("hosts_permitidos", "host", host)).not.toBe(""); // abrir la confirmación no quita nada
   await page.getByRole("dialog").getByRole("button", { name: "Sí, quitar" }).click();
+  // Con el diálogo abierto la ficha queda fuera del árbol accesible: sin esperar a que cierre, la base se mira antes de tiempo.
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(ficha(page, host)).toHaveCount(0);
   expect(idPor("hosts_permitidos", "host", host)).toBe("");
   // M7: la ficha se fue con el foco; va a la región viva de la página (que no se va), con el recuento nuevo.
