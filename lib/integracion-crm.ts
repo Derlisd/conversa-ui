@@ -56,7 +56,7 @@ export function avisosFaltantes(faltantes: unknown): string[] {
 
 export const TEXTO_ACTIVAR_EMPRESA = "Activá la integración para esta empresa";
 
-export type EstadoIntegracionCrm = { error?: string; guardado?: boolean };
+export type EstadoIntegracionCrm = { error?: string; recargar?: boolean; guardado?: boolean };
 
 /** Los mismos límites que la API (`LIMITES_INTEGRACION_CRM`): ella los vuelve a validar. */
 export const LIMITES = {

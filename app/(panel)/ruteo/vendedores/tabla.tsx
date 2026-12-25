@@ -5,10 +5,13 @@ import { useRouter } from "next/navigation";
 import { useActionState, useState, useTransition } from "react";
 import { Users } from "lucide-react";
 import { BarraListado, BotonEnviar, Button, DataTable, DialogoConfirmar, EmptyState, Etiqueta, Nota, type Columna } from "@/components/ui";
+import { TextoDeError } from "@/componentes/aviso-de-accion";
+import { conservarLoEscrito } from "@/componentes/conservar-lo-escrito";
 import { useListado } from "@/componentes/usar-listado";
 import type { EstadoAccion } from "@/lib/formulario";
 import { hayBusqueda, type Consulta } from "@/lib/listado";
 import type { EstadoVinculo, FilaVendedor, PersonaOpcion, Vinculos } from "@/lib/ruteo-tipos";
+import { useAccionDeLaPersona, usePersona } from "../../persona";
 import { Seleccion } from "../campos";
 import { SelectorPersona } from "../selector-persona";
 import { confirmarSugeridasAction, darAccesoAction, desvincularAction, enviarAccesoAction, vincularAction, type EstadoConfirmar } from "./acciones";
@@ -26,12 +29,12 @@ export const personaInicial = (f: FilaVendedor): string => f.vinculo?.usuario_id
 
 /** Un formulario por fila: persona, respaldo y botón. Una fila con sugerencia llega con la persona sugerida preseleccionada. */
 export function FormularioVinculo({ fila, personas, totalPersonas = personas.length, accion = vincularAction }: { fila: FilaVendedor; personas: PersonaOpcion[]; totalPersonas?: number; accion?: typeof vincularAction }) {
-  const [estado, enviar] = useActionState<EstadoAccion, FormData>(accion.bind(null, fila.vendedor_ref), {});
+  const [estado, enviar] = useActionState<EstadoAccion, FormData>(useAccionDeLaPersona(accion, fila.vendedor_ref), {});
   const sugerido = fila.estado === "sugerido";
   const idPersona = `persona-${fila.vendedor_ref}`;
   return (
-    <form action={enviar} className="flex min-w-56 flex-col gap-1.5 whitespace-normal">
-      {estado.error ? <Nota tono="bad">{estado.error}</Nota> : null}
+    <form action={enviar} {...conservarLoEscrito(estado.recargar)} className="flex min-w-56 flex-col gap-1.5 whitespace-normal">
+      {estado.error ? <Nota tono="bad"><TextoDeError estado={estado} /></Nota> : null}
       {estado.hecho ? (
         <div role="status" className="text-xs text-ok-ink">
           {estado.hecho}
@@ -55,19 +58,20 @@ export function FormularioVinculo({ fila, personas, totalPersonas = personas.len
  * «Enviar acceso por correo» (Chatwoot le manda el correo para fijar su contraseña). Tras dar el acceso se sugiere enviarlo.
  */
 export function AvisoSinAcceso({ fila, accion = darAccesoAction, enviar = enviarAccesoAction }: { fila: FilaVendedor; accion?: typeof darAccesoAction; enviar?: typeof enviarAccesoAction }) {
+  const dibujadaPara = usePersona();
   const persona = fila.vinculo ? { id: fila.vinculo.usuario_id, email: fila.vinculo.usuario_email, acceso: fila.vinculo.chatwoot_acceso } : fila.sugerencia ? { id: fila.sugerencia.usuario_id, email: fila.sugerencia.email, acceso: fila.sugerencia.chatwoot_acceso } : null;
   const [dado, setDado] = useState(false);
   const [paso, setPaso] = useState<"dar" | "enviar" | null>(null);
-  const [error, setError] = useState<string | undefined>();
+  const [error, setError] = useState<EstadoAccion>({});
   const [mensaje, setMensaje] = useState<string | undefined>();
   const [enviando, iniciar] = useTransition();
   if (!persona || (persona.acceso !== "sin_acceso" && persona.acceso !== "con_acceso" && !dado)) return null;
   const sinAcceso = persona.acceso === "sin_acceso" && !dado;
-  const abrir = (p: "dar" | "enviar") => { setError(undefined); setMensaje(undefined); setPaso(p); };
+  const abrir = (p: "dar" | "enviar") => { setError({}); setMensaje(undefined); setPaso(p); };
   const confirmar = () =>
     iniciar(async () => {
-      const r = paso === "dar" ? await accion(persona.id) : await enviar(persona.id);
-      if (r.error) return setError(r.error);
+      const r = paso === "dar" ? await accion(dibujadaPara, persona.id) : await enviar(dibujadaPara, persona.id);
+      if (r.error) return setError(r);
       setMensaje(r.hecho);
       if (paso === "dar") setDado(true);
       setPaso(null);
@@ -99,7 +103,8 @@ export function AvisoSinAcceso({ fila, accion = darAccesoAction, enviar = enviar
         textoConfirmar={paso === "dar" ? "Dar acceso" : "Enviar correo"}
         textoEnviando={paso === "dar" ? "Dando acceso…" : "Enviando…"}
         enviando={enviando}
-        error={error}
+        error={error.error && <TextoDeError estado={error} />}
+        confirmarBloqueado={error.recargar}
         onCerrar={() => setPaso(null)}
         onConfirmar={confirmar}
       />
@@ -108,12 +113,13 @@ export function AvisoSinAcceso({ fila, accion = darAccesoAction, enviar = enviar
 }
 
 function BotonConfirmarTodas({ cantidad }: { cantidad: number }) {
+  const persona = usePersona();
   const [resultado, setResultado] = useState<EstadoConfirmar>({});
   const [pidiendo, setPidiendo] = useState(false);
   const [enviando, iniciar] = useTransition();
   return (
     <div className="flex flex-col gap-2">
-      {resultado.error ? <Nota tono="bad">{resultado.error}</Nota> : null}
+      {resultado.error ? <Nota tono="bad"><TextoDeError estado={resultado} /></Nota> : null}
       {resultado.hecho ? (
         <div role="status">
           <Nota tono={resultado.detalle?.some((d) => d.estado === "fallido") ? "warn" : "ok"}>
@@ -141,7 +147,7 @@ function BotonConfirmarTodas({ cantidad }: { cantidad: number }) {
         textoEnviando="Confirmando…"
         enviando={enviando}
         onCerrar={() => setPidiendo(false)}
-        onConfirmar={() => iniciar(async () => { setResultado(await confirmarSugeridasAction()); setPidiendo(false); })}
+        onConfirmar={() => iniciar(async () => { setResultado(await confirmarSugeridasAction(persona)); setPidiendo(false); })}
       />
     </div>
   );
@@ -149,9 +155,10 @@ function BotonConfirmarTodas({ cantidad }: { cantidad: number }) {
 
 export function TablaVendedores({ lectura, consulta, personas, totalPersonas }: { lectura: Vinculos; consulta: Consulta; personas: PersonaOpcion[]; totalPersonas: number }) {
   const router = useRouter();
+  const persona = usePersona();
   const lista = useListado({ ruta: RUTA_VENDEDORES, consulta, total: lectura.total, config: CONFIG_VENDEDORES });
   const [quitando, setQuitando] = useState<FilaVendedor | null>(null);
-  const [errorQuitar, setErrorQuitar] = useState<string | undefined>();
+  const [errorQuitar, setErrorQuitar] = useState<EstadoAccion>({});
   const [enviando, iniciar] = useTransition();
   const { resumen } = lectura;
 
@@ -208,7 +215,7 @@ export function TablaVendedores({ lectura, consulta, personas, totalPersonas }: 
       celda: (f) =>
         f.vinculo ? (
           <div className="flex justify-end">
-            <Button type="button" variant="outline" size="sm" aria-label={`Quitar el vínculo de ${f.nombre}`} onClick={() => { setErrorQuitar(undefined); setQuitando(f); }}>
+            <Button type="button" variant="outline" size="sm" aria-label={`Quitar el vínculo de ${f.nombre}`} onClick={() => { setErrorQuitar({}); setQuitando(f); }}>
               Quitar vínculo
             </Button>
           </div>
@@ -275,14 +282,15 @@ export function TablaVendedores({ lectura, consulta, personas, totalPersonas }: 
         textoEnviando="Quitando…"
         destructivo
         enviando={enviando}
-        error={errorQuitar}
+        error={errorQuitar.error && <TextoDeError estado={errorQuitar} />}
+        confirmarBloqueado={errorQuitar.recargar}
         onCerrar={() => setQuitando(null)}
         onConfirmar={() => {
           if (!quitando) return;
           const ref = quitando.vendedor_ref;
           iniciar(async () => {
-            const r = await desvincularAction(ref);
-            if (r.error) setErrorQuitar(r.error);
+            const r = await desvincularAction(persona, ref);
+            if (r.error) setErrorQuitar(r);
             else setQuitando(null);
           });
         }}

@@ -7,8 +7,8 @@ import { CONSECUENCIAS } from "@/lib/bandeja/cambio-de-modo";
 import type { EstadoAccion } from "@/lib/formulario";
 import { Seleccion } from "../ruteo/campos";
 import { cambiarModoAction, guardarAjustesAction } from "./acciones";
-import { Aviso, TextoDeError } from "./aviso";
-import { usePersona } from "./persona";
+import { Aviso, TextoDeError } from "@/componentes/aviso-de-accion";
+import { usePersona } from "../persona";
 
 const CAMBIO = {
   CONECTA: {

@@ -77,6 +77,8 @@ export const config = {
     "/consumo/:path*",
     "/operadores",
     "/operadores/:path*",
+    "/otra-empresa",
+    "/otra-empresa/:path*",
     "/cuenta",
     "/cuenta/:path*",
     "/mi-empresa",

@@ -1,12 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { ErrorApi, apiFetch } from "@/lib/api";
 import { etiquetaDeClave } from "@/lib/credenciales";
 import { texto, UUID } from "@/lib/formulario";
 import { leerMisCanales } from "@/lib/panel";
-import { leerSesion } from "@/lib/sesion";
+import { exigirPersona } from "@/lib/persona-del-panel";
 
 /**
  * Renovar las credenciales de un canal de la propia empresa. Reglas del archivo:
@@ -24,10 +23,11 @@ import { leerSesion } from "@/lib/sesion";
  * ventana de milisegundos entre la lectura y el PATCH: ahí el texto es genérico a propósito ("cambió"), porque
  * adivinar cuál de los dos motivos fue sería decir algo que no sabemos.
  */
-export type EstadoRenovar = { error?: string; hecho?: boolean };
+export type EstadoRenovar = { error?: string; recargar?: boolean; hecho?: boolean };
 
-export async function renovarCredencialesAction(canalId: string, _previo: EstadoRenovar, formData: FormData): Promise<EstadoRenovar> {
-  if (!(await leerSesion())) redirect("/entrar");
+export async function renovarCredencialesAction(persona: string, canalId: string, _previo: EstadoRenovar, formData: FormData): Promise<EstadoRenovar> {
+  const rechazo = await exigirPersona(persona);
+  if (rechazo) return rechazo;
   if (!UUID.test(canalId)) return { error: "Ese canal no existe." };
 
   const canal = (await leerMisCanales()).find((c) => c.id === canalId);

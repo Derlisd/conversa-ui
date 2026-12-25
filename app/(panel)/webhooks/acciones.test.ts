@@ -16,6 +16,9 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { ErrorApi } from "@/lib/api";
+/** Para quién se dibujó la pantalla: la persona de la sesión. */
+const YO = "e:u";
+
 const form = (campos: [string, string][]) => {
   const f = new FormData();
   for (const [k, v] of campos) f.append(k, v);
@@ -24,7 +27,7 @@ const form = (campos: [string, string][]) => {
 const ID = "33333333-3333-4333-8333-333333333333";
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.leerSesion.mockResolvedValue({ exp: 1 });
+  mocks.leerSesion.mockResolvedValue({ tenantId: "e", usuarioId: "u" });
 });
 
 import { crearWebhookAction, quitarWebhookAction } from "./acciones";
@@ -34,26 +37,26 @@ const SECRETO = "whsec_inventado-0000";
 describe("crearWebhookAction", () => {
   it("manda url y eventos permitidos y devuelve el secreto UNA vez", async () => {
     mocks.apiFetch.mockResolvedValue({ id: ID, url: "https://x.example/hook", secreto: SECRETO });
-    const r = await crearWebhookAction({}, form([["url", " https://x.example/hook "], ["eventos", "MENSAJE_ESTADO"], ["eventos", "OTRO"]]));
+    const r = await crearWebhookAction(YO, {}, form([["url", " https://x.example/hook "], ["eventos", "MENSAJE_ESTADO"], ["eventos", "OTRO"]]));
     expect(r).toEqual({ creado: { url: "https://x.example/hook", secreto: SECRETO } });
     const [ruta, init] = mocks.apiFetch.mock.calls[0];
     expect(ruta).toBe("/mi-empresa/webhooks-salientes");
     expect(JSON.parse(init.body)).toEqual({ url: "https://x.example/hook", eventos: ["MENSAJE_ESTADO"] });
   });
   it("sin url o sin eventos no llama a la API", async () => {
-    expect((await crearWebhookAction({}, form([["eventos", "MENSAJE_ESTADO"]]))).error).toContain("URL");
-    expect((await crearWebhookAction({}, form([["url", "https://x.example"]]))).error).toContain("evento");
+    expect((await crearWebhookAction(YO, {}, form([["eventos", "MENSAJE_ESTADO"]]))).error).toContain("URL");
+    expect((await crearWebhookAction(YO, {}, form([["url", "https://x.example"]]))).error).toContain("evento");
     expect(mocks.apiFetch).not.toHaveBeenCalled();
   });
   it("400 tiene texto propio, sin cuerpo de la API ni la URL escrita", async () => {
     mocks.apiFetch.mockRejectedValueOnce(new ErrorApi(400, { message: "detalle-inventado" }, "/x"));
-    const mala = await crearWebhookAction({}, form([["url", "http://secreto-en-url.example"], ["eventos", "MENSAJE_ESTADO"]]));
+    const mala = await crearWebhookAction(YO, {}, form([["url", "http://secreto-en-url.example"], ["eventos", "MENSAJE_ESTADO"]]));
     expect(mala.error).toContain("https://");
     expect(JSON.stringify(mala)).not.toMatch(/detalle-inventado|secreto-en-url/);
   });
   describe("409: el texto lo decide el duplicado releído, no sólo el status", () => {
     const URL_DUP = "https://secreto-en-url.example/hook";
-    const crear = () => crearWebhookAction({}, form([["url", URL_DUP], ["eventos", "MENSAJE_ESTADO"]]));
+    const crear = () => crearWebhookAction(YO, {}, form([["url", URL_DUP], ["eventos", "MENSAJE_ESTADO"]]));
     const lista = (baja_en: string | null) => [{ id: ID, url: URL_DUP, eventos: ["MENSAJE_ESTADO"], activo: baja_en === null, creado_en: "2026-01-01T00:00:00Z", entregas: { pendientes: 0, rendidas: 0, canceladas: 0 }, baja_en }];
     it("un duplicado activo: 'quitalo antes' (el de siempre), porque la pantalla sí deja quitarlo", async () => {
       mocks.apiFetch.mockRejectedValueOnce(new ErrorApi(409, { message: "detalle-inventado (id 1)" }, "/x")).mockResolvedValueOnce(lista(null));
@@ -82,14 +85,14 @@ describe("crearWebhookAction", () => {
   it("no escribe el secreto en ningún log", async () => {
     const espias = (["log", "info", "warn", "error", "debug"] as const).map((m) => vi.spyOn(console, m).mockImplementation(() => {}));
     mocks.apiFetch.mockResolvedValue({ id: ID, url: "https://x.example", secreto: SECRETO });
-    await crearWebhookAction({}, form([["url", "https://x.example"], ["eventos", "MENSAJE_ESTADO"]]));
+    await crearWebhookAction(YO, {}, form([["url", "https://x.example"], ["eventos", "MENSAJE_ESTADO"]]));
     expect(espias.flatMap((e) => e.mock.calls).flat().join(" ")).not.toContain(SECRETO);
     espias.forEach((e) => e.mockRestore());
   });
 });
 
 describe("quitarWebhookAction", () => {
-  const quitar = (id: string) => quitarWebhookAction(id);
+  const quitar = (id: string) => quitarWebhookAction(YO, id);
   it("manda DELETE al endpoint de la empresa y dice que quitó", async () => {
     mocks.apiFetch.mockResolvedValue(undefined);
     const r = await quitar(ID);

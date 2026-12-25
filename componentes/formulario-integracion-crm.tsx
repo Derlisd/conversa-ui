@@ -2,6 +2,8 @@
 
 import { useActionState, useState, useSyncExternalStore, type FormEvent } from "react";
 import { Button, Campo, Card, CardContent, CardDescription, CardHeader, CardTitle, Input, Label, Nota, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Switch, Textarea } from "@/components/ui";
+import { TextoDeError } from "@/componentes/aviso-de-accion";
+import { conservarLoEscrito } from "@/componentes/conservar-lo-escrito";
 import { ETIQUETA_COPILOTO, ETIQUETA_USO_IA, LIMITES, TEXTO_ACTIVAR_EMPRESA, avisoCapacidades, avisosFaltantes, VALIDADORES, usd, validarRangos, type EstadoIntegracionCrm, type IntegracionCrm, type ValidadorModo } from "@/lib/integracion-crm";
 
 const sinSuscripcion = () => () => {};
@@ -46,8 +48,8 @@ export function FormularioIntegracionCrm({ datos, guardar, soloLectura = false }
   const mensaje = errorLocal ?? estado.error ?? null;
 
   return (
-    <form action={accion} onSubmit={validarAntesDeEnviar} noValidate className="mt-6 flex flex-col gap-6">
-      {mensaje ? <Nota tono="bad">{mensaje}</Nota> : null}
+    <form action={accion} {...conservarLoEscrito(estado.recargar)} onSubmit={validarAntesDeEnviar} noValidate className="mt-6 flex flex-col gap-6">
+      {mensaje ? <Nota tono="bad">{errorLocal ?? <TextoDeError estado={estado} />}</Nota> : null}
       {estado.guardado && !mensaje ? (
         <div role="status">
           <Nota tono="ok">Cambios guardados.</Nota>

@@ -6,8 +6,8 @@ import { BarraListado, Button, DataTable, Dialog, DialogContent, DialogFooter, D
 import { useListado } from "@/componentes/usar-listado";
 import type { EstadoAccion } from "@/lib/formulario";
 import { hayBusqueda, type ConfigListado, type Consulta, type Pagina } from "@/lib/listado";
-import { Aviso, TextoDeError } from "./aviso";
-import { usePersona } from "./persona";
+import { Aviso, TextoDeError } from "@/componentes/aviso-de-accion";
+import { usePersona } from "../persona";
 
 /** El formulario avisa que está enviando, para que el diálogo no se cierre por Escape o por un clic afuera. */
 const Ocupado = createContext<RefObject<boolean> | null>(null);

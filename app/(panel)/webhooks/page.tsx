@@ -2,6 +2,7 @@ import { connection } from "next/server";
 import { PageHeader } from "@/components/ui";
 import { formatearFecha } from "@/lib/formato";
 import { leerMisWebhooks } from "@/lib/panel";
+import { PantallaDeLaPersona } from "../pantalla-de-la-persona";
 import { etiquetaDeEvento } from "./catalogo";
 import { CrearWebhook } from "./crear";
 import { TablaWebhooks, type FilaWebhook } from "./tabla";
@@ -36,14 +37,16 @@ export default async function Webhooks() {
     baja: w.baja_en ? `${TEXTO_DE_BAJA} el ${formatearFecha(w.baja_en)}` : null,
   }));
   return (
-    <div className="flex flex-col gap-6">
-      <PageHeader
-        eyebrow="Accesos"
-        titulo="Webhooks"
-        descripcion="A qué direcciones tuyas les avisamos cuando llega un mensaje o cambia el estado de un envío."
-      />
-      <TablaWebhooks filas={filas} />
-      <CrearWebhook />
-    </div>
+    <PantallaDeLaPersona>
+      <div className="flex flex-col gap-6">
+        <PageHeader
+          eyebrow="Accesos"
+          titulo="Webhooks"
+          descripcion="A qué direcciones tuyas les avisamos cuando llega un mensaje o cambia el estado de un envío."
+        />
+        <TablaWebhooks filas={filas} />
+        <CrearWebhook />
+      </div>
+    </PantallaDeLaPersona>
   );
 }

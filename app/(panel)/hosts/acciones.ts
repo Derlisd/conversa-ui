@@ -1,21 +1,21 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { ErrorApi, apiFetch } from "@/lib/api";
 import { borrarDelPanel } from "@/lib/accion-destructiva";
 import { texto, UUID, type EstadoAccion } from "@/lib/formulario";
-import { leerSesion } from "@/lib/sesion";
+import { exigirPersona } from "@/lib/persona-del-panel";
 
 /**
  * Agregar y quitar hosts de la lista de destinos permitidos de la propia empresa. La API normaliza (minúsculas, sin espacios)
  * y valida el formato; acá sólo se decide el texto del error por el status. Un host repetido no es un error (la API devuelve el
  * existente). La empresa la pone la sesión (R8), no la URL.
  */
-export type EstadoHost = { error?: string; agregado?: string };
+export type EstadoHost = { error?: string; recargar?: boolean; agregado?: string };
 
-export async function agregarHostAction(_previo: EstadoHost, formData: FormData): Promise<EstadoHost> {
-  if (!(await leerSesion())) redirect("/entrar");
+export async function agregarHostAction(persona: string, _previo: EstadoHost, formData: FormData): Promise<EstadoHost> {
+  const rechazo = await exigirPersona(persona);
+  if (rechazo) return rechazo;
   const host = texto(formData, "host").trim();
   if (!host) return { error: "Escribí el host que querés permitir, por ejemplo cdn.ejemplo.com." };
 
@@ -42,11 +42,12 @@ export async function agregarHostAction(_previo: EstadoHost, formData: FormData)
  * consecuencia y se relee la lista: al redibujarse, la ficha ya muestra la advertencia y la persona decide con la verdad.
  *
  * **`=== true`, no un truthy, a propósito.** `ConfirmarAccion` llama a la acción con `(estadoPrevio, formData)` DESPUÉS de
- * los argumentos ligados: si alguien la ligara sólo con el id, este parámetro recibiría el estado previo (`{}`), que es
+ * los argumentos ligados: si alguien la ligara sólo con la persona y el id, este parámetro recibiría el estado previo (`{}`), que es
  * truthy, y la confirmación se daría sola. Con el chequeo estricto ese error falla cerrado (pide confirmar), no abierto.
  */
-export async function quitarHostAction(hostId: string, confirmoApertura: boolean): Promise<EstadoAccion> {
-  if (!(await leerSesion())) redirect("/entrar");
+export async function quitarHostAction(persona: string, hostId: string, confirmoApertura: boolean): Promise<EstadoAccion> {
+  const rechazo = await exigirPersona(persona);
+  if (rechazo) return rechazo;
   if (!UUID.test(hostId)) return { error: "Ese host no es válido." };
   return borrarDelPanel({
     ruta: `/hosts-permitidos/${hostId}${confirmoApertura === true ? "?confirmo_apertura=true" : ""}`,

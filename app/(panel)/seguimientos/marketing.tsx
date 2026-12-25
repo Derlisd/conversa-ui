@@ -2,6 +2,9 @@
 
 import { useActionState } from "react";
 import { BotonEnviar, Campo, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Nota, Textarea } from "@/components/ui";
+import { TextoDeError } from "@/componentes/aviso-de-accion";
+import { conservarLoEscrito } from "@/componentes/conservar-lo-escrito";
+import { useAccionDeLaPersona } from "../persona";
 import { registrarMarketingAction, type EstadoMarketing } from "./acciones";
 
 const OPCIONES = [
@@ -11,10 +14,10 @@ const OPCIONES = [
 ] as const;
 
 function Formulario({ contactoId }: { contactoId: string }) {
-  const [estado, enviar] = useActionState<EstadoMarketing, FormData>(registrarMarketingAction.bind(null, contactoId), {});
+  const [estado, enviar] = useActionState<EstadoMarketing, FormData>(useAccionDeLaPersona(registrarMarketingAction, contactoId), {});
   return (
-    <form action={enviar} className="flex flex-col gap-3">
-      {estado.error ? <Nota tono="bad">{estado.error}</Nota> : null}
+    <form action={enviar} {...conservarLoEscrito(estado.recargar)} className="flex flex-col gap-3">
+      {estado.error ? <Nota tono="bad"><TextoDeError estado={estado} /></Nota> : null}
       {estado.hecho ? (
         <div role="status" className="rounded-xl bg-ok-soft px-3 py-2.5 text-[13px] text-ok-ink">
           {estado.hecho}

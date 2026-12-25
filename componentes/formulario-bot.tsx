@@ -2,6 +2,8 @@
 
 import { useActionState, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { Button, Campo, Card, CardContent, CardDescription, CardHeader, CardTitle, Input, Label, Nota, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Switch, Textarea } from "@/components/ui";
+import { TextoDeError } from "@/componentes/aviso-de-accion";
+import { conservarLoEscrito } from "@/componentes/conservar-lo-escrito";
 import { DATOS_CLIENTE_POR_DEFECTO, DIAS_DEL_BOT, PAGO_SUGERIDO_POR_DEFECTO, RUBROS_DEL_BOT } from "@/lib/bot-constantes";
 import type { BotDelPanel, MedioDePagoDeLaTienda, MetodoOnlineDelBot, DiaDelBot, FacturaDelBot, UbicacionDelBot, HerramientaDelBot, PlantillaDelBot, RubroDelBot } from "@/lib/panel";
 import { HabilidadesBot } from "@/componentes/habilidades-bot";
@@ -137,8 +139,8 @@ export function FormularioBot({ bot, plantillas, pagos, avisoSinErp, guardar }: 
   const disponibles = bot.herramientas_disponibles.filter((h) => h.disponible);
   const sinErp = bot.herramientas_disponibles.filter((h) => !h.disponible);
   return (
-    <form action={accion} onSubmit={validarAntesDeEnviar} noValidate className="mt-6 flex flex-col gap-6">
-      {aviso.error && aviso.campo !== "habilidades" ? <Nota tono="bad">{aviso.error}</Nota> : null}
+    <form action={accion} {...conservarLoEscrito(estado.recargar)} onSubmit={validarAntesDeEnviar} noValidate className="mt-6 flex flex-col gap-6">
+      {aviso.error && aviso.campo !== "habilidades" ? <Nota tono="bad"><TextoDeError estado={aviso} /></Nota> : null}
       {aviso.guardado ? (
         <div role="status">
           <Nota tono="ok">Cambios guardados.</Nota>

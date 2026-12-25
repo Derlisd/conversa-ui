@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { Button, PageHeader } from "@/components/ui";
 import { formatearFecha } from "@/lib/formato";
 import { leerMisLlaves } from "@/lib/panel";
+import { PantallaDeLaPersona } from "../pantalla-de-la-persona";
 import { FILTROS_DE_LLAVES, estadoDeLlaves, etiquetaDePermiso, etiquetaDeTipo } from "./catalogo";
 import { CrearLlave } from "./crear";
 import { TablaLlaves, type FilaLlave } from "./tabla";
@@ -31,24 +32,26 @@ export default async function Llaves({ searchParams }: { searchParams: Promise<{
     revocada: l.revocada_en ? formatearFecha(l.revocada_en) : null,
   }));
   return (
-    <div className="flex flex-col gap-6">
-      <PageHeader
-        eyebrow="Accesos"
-        titulo="Llaves de API"
-        descripcion="Con una llave, un sistema tuyo puede usar Novasis Conecta en nombre de tu empresa. Revocá la que ya no uses."
-      />
-      {/* Enlaces, no botones: el filtro vive en la URL (se comparte, anda con «Atrás» y no pide JavaScript). */}
-      <nav aria-label="Filtrar llaves por estado" className="flex flex-wrap gap-2">
-        {FILTROS_DE_LLAVES.map((f) => (
-          <Button key={f.valor} asChild size="sm" variant={f.valor === estado ? "secondary" : "outline"}>
-            <Link href={f.valor === "activas" ? "/llaves" : `/llaves?estado=${f.valor}`} aria-current={f.valor === estado ? "page" : undefined}>
-              {f.etiqueta}
-            </Link>
-          </Button>
-        ))}
-      </nav>
-      <TablaLlaves filas={filas} estado={estado} />
-      <CrearLlave />
-    </div>
+    <PantallaDeLaPersona>
+      <div className="flex flex-col gap-6">
+        <PageHeader
+          eyebrow="Accesos"
+          titulo="Llaves de API"
+          descripcion="Con una llave, un sistema tuyo puede usar Novasis Conecta en nombre de tu empresa. Revocá la que ya no uses."
+        />
+        {/* Enlaces, no botones: el filtro vive en la URL (se comparte, anda con «Atrás» y no pide JavaScript). */}
+        <nav aria-label="Filtrar llaves por estado" className="flex flex-wrap gap-2">
+          {FILTROS_DE_LLAVES.map((f) => (
+            <Button key={f.valor} asChild size="sm" variant={f.valor === estado ? "secondary" : "outline"}>
+              <Link href={f.valor === "activas" ? "/llaves" : `/llaves?estado=${f.valor}`} aria-current={f.valor === estado ? "page" : undefined}>
+                {f.etiqueta}
+              </Link>
+            </Button>
+          ))}
+        </nav>
+        <TablaLlaves filas={filas} estado={estado} />
+        <CrearLlave />
+      </div>
+    </PantallaDeLaPersona>
   );
 }

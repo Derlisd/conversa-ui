@@ -2,6 +2,9 @@
 
 import { useActionState, useState } from "react";
 import { Button, Campo, Card, CardContent, CardHeader, CardTitle, Input, Nota } from "@/components/ui";
+import { TextoDeError } from "@/componentes/aviso-de-accion";
+import { conservarLoEscrito } from "@/componentes/conservar-lo-escrito";
+import { useAccionDeLaPersona } from "../persona";
 import { agregarHostAction, type EstadoHost } from "./acciones";
 
 /**
@@ -16,7 +19,7 @@ import { agregarHostAction, type EstadoHost } from "./acciones";
  */
 export function AgregarHost({ hosts }: { hosts: string[] }) {
   const [host, setHost] = useState("");
-  const [estado, accion, pendiente] = useActionState<EstadoHost, FormData>(agregarHostAction, {});
+  const [estado, accion, pendiente] = useActionState<EstadoHost, FormData>(useAccionDeLaPersona(agregarHostAction), {});
   const [visto, setVisto] = useState(estado);
   if (estado !== visto) {
     setVisto(estado);
@@ -30,8 +33,8 @@ export function AgregarHost({ hosts }: { hosts: string[] }) {
         </CardTitle>
       </CardHeader>
       <CardContent>
-        <form action={accion} className="flex max-w-md flex-col gap-4">
-          {estado.error ? <Nota tono="bad">{estado.error}</Nota> : null}
+        <form action={accion} {...conservarLoEscrito(estado.recargar)} className="flex max-w-md flex-col gap-4">
+          {estado.error ? <Nota tono="bad"><TextoDeError estado={estado} /></Nota> : null}
           {estado.agregado && hosts.includes(estado.agregado) ? (
             <div role="status">
               <Nota tono="ok">Ahora se puede mandar a {estado.agregado}.</Nota>

@@ -1,18 +1,18 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { ErrorApi, apiFetch } from "@/lib/api";
 import { ERROR_REQUIERE_SEGUIMIENTO, armarCuerpoBot, campoDelError400, esRequiereSeguimiento, mensajeDe400, type EstadoBot } from "@/lib/bot-cuerpo";
 import { irASinAccesoSi403 } from "@/lib/panel";
-import { leerSesion } from "@/lib/sesion";
+import { exigirPersona } from "@/lib/persona-del-panel";
 
 /**
  * Guardar la configuración del bot de la propia empresa (`PUT /panel/bot`). La sesión se juzga por la cookie antes de llamar a la API;
  * la empresa la pone la sesión. Las reglas del formulario viven en `lib/bot-cuerpo.ts` (las comparte la consola del operador).
  */
-export async function guardarBotAction(_previo: EstadoBot, formData: FormData): Promise<EstadoBot> {
-  if (!(await leerSesion())) redirect("/entrar");
+export async function guardarBotAction(persona: string, _previo: EstadoBot, formData: FormData): Promise<EstadoBot> {
+  const rechazo = await exigirPersona(persona);
+  if (rechazo) return rechazo;
   const armado = armarCuerpoBot(formData);
   if ("error" in armado) return { error: armado.error, campo: armado.campo };
 

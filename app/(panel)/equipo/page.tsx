@@ -4,6 +4,7 @@ import { PageHeader } from "@/components/ui";
 import { formatearFecha } from "@/lib/formato";
 import { leerMisPersonas } from "@/lib/panel";
 import { leerSesion } from "@/lib/sesion";
+import { PantallaDeLaPersona } from "../pantalla-de-la-persona";
 import { leerConsulta, urlDeEquipo } from "./consulta";
 import { InvitarPersona } from "./invitar";
 import { TablaEquipo, type FilaPersona } from "./tabla";
@@ -37,10 +38,12 @@ export default async function Equipo({ searchParams }: { searchParams: Promise<R
     propia: p.usuario_id === yo,
   }));
   return (
-    <div className="flex flex-col gap-6">
-      <PageHeader eyebrow="Accesos" titulo="Equipo" descripcion="Las personas que entran al panel y a las conversaciones de tu empresa. Invitá, cambiá el rol o quitá a quien ya no lo necesite." />
-      <TablaEquipo filas={filas} total={lectura.total} consulta={consulta} />
-      <InvitarPersona emailInicial={emailInicial} />
-    </div>
+    <PantallaDeLaPersona>
+      <div className="flex flex-col gap-6">
+        <PageHeader eyebrow="Accesos" titulo="Equipo" descripcion="Las personas que entran al panel y a las conversaciones de tu empresa. Invitá, cambiá el rol o quitá a quien ya no lo necesite." />
+        <TablaEquipo filas={filas} total={lectura.total} consulta={consulta} />
+        <InvitarPersona emailInicial={emailInicial} />
+      </div>
+    </PantallaDeLaPersona>
   );
 }

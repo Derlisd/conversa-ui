@@ -1,10 +1,9 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { ErrorApi, apiFetch } from "@/lib/api";
 import { texto, UUID, type EstadoAccion } from "@/lib/formulario";
-import { leerSesion } from "@/lib/sesion";
+import { exigirPersona } from "@/lib/persona-del-panel";
 import { errorDeEquipo } from "./errores";
 
 /**
@@ -16,6 +15,7 @@ import { errorDeEquipo } from "./errores";
  */
 export type EstadoInvitacion = {
   error?: string;
+  recargar?: boolean;
   /** Hay `password` si la persona es nueva; sin ella, ya tenía cuenta y conserva su contraseña. */
   invitada?: { email: string; rol: string; rolPedido: string; password?: string };
 };
@@ -37,8 +37,9 @@ function alReleer(error: unknown, fallo: string): EstadoAccion {
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export async function invitarPersonaAction(_previo: EstadoInvitacion, formData: FormData): Promise<EstadoInvitacion> {
-  if (!(await leerSesion())) redirect("/entrar");
+export async function invitarPersonaAction(persona: string, _previo: EstadoInvitacion, formData: FormData): Promise<EstadoInvitacion> {
+  const rechazo = await exigirPersona(persona);
+  if (rechazo) return rechazo;
   const email = texto(formData, "email").trim();
   const rol = texto(formData, "rol");
   if (!EMAIL.test(email) || email.length > 200) return { error: "Escribí un email válido, como nombre@empresa.com." };
@@ -56,8 +57,9 @@ export async function invitarPersonaAction(_previo: EstadoInvitacion, formData: 
 }
 
 /** Cambia el rol. Sirve para el diálogo (`FormData` armado a mano) y para el formulario sin JavaScript (`bind(null, id)`). */
-export async function cambiarRolAction(usuarioId: string, _previo: EstadoAccion, formData: FormData): Promise<EstadoAccion> {
-  if (!(await leerSesion())) redirect("/entrar");
+export async function cambiarRolAction(persona: string, usuarioId: string, _previo: EstadoAccion, formData: FormData): Promise<EstadoAccion> {
+  const rechazo = await exigirPersona(persona);
+  if (rechazo) return rechazo;
   if (!UUID.test(usuarioId)) return { error: "Esa persona no es válida." };
   const rol = texto(formData, "rol");
   if (rol !== "ADMIN" && rol !== "AGENTE") return { error: "Elegí el rol de la persona." };
@@ -72,8 +74,9 @@ export async function cambiarRolAction(usuarioId: string, _previo: EstadoAccion,
 }
 
 /** Saca a la persona de ESTA empresa (no toca su cuenta ni otras empresas). Una persona que ya no está (404) no es un error. */
-export async function quitarPersonaAction(usuarioId: string): Promise<EstadoAccion> {
-  if (!(await leerSesion())) redirect("/entrar");
+export async function quitarPersonaAction(persona: string, usuarioId: string): Promise<EstadoAccion> {
+  const rechazo = await exigirPersona(persona);
+  if (rechazo) return rechazo;
   if (!UUID.test(usuarioId)) return { error: "Esa persona no es válida." };
   let respuesta: { bandeja?: unknown } | undefined;
   try {
@@ -86,8 +89,9 @@ export async function quitarPersonaAction(usuarioId: string): Promise<EstadoAcci
 }
 
 /** Genera una contraseña nueva y la devuelve UNA vez. */
-export async function restablecerContrasenaAction(usuarioId: string): Promise<EstadoClave> {
-  if (!(await leerSesion())) redirect("/entrar");
+export async function restablecerContrasenaAction(persona: string, usuarioId: string): Promise<EstadoClave> {
+  const rechazo = await exigirPersona(persona);
+  if (rechazo) return rechazo;
   if (!UUID.test(usuarioId)) return { error: "Esa persona no es válida." };
   let respuesta: { password_generada?: unknown } | undefined;
   try {

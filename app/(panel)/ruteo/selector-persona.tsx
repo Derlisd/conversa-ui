@@ -1,8 +1,11 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Button, Input } from "@/components/ui";
+import { Button, Input, Nota } from "@/components/ui";
+import { TextoDeError } from "@/componentes/aviso-de-accion";
+import type { EstadoAccion } from "@/lib/formulario";
 import type { PersonaOpcion } from "@/lib/ruteo-tipos";
+import { usePersona } from "../persona";
 import { buscarPersonasAction } from "./acciones";
 import { Seleccion } from "./campos";
 
@@ -29,9 +32,11 @@ type Props = {
  * guardar nunca la cambia sin que se note.
  */
 export function SelectorPersona({ name, valor, personas, total, vacio, id, etiqueta, nombreActual, className, prefijo = "" }: Props) {
+  const persona = usePersona();
   const [opciones, setOpciones] = useState(personas);
   const [q, setQ] = useState("");
   const [buscando, iniciar] = useTransition();
+  const [error, setError] = useState<EstadoAccion>({});
   const [sinResultados, setSinResultados] = useState(false);
   const [elegido, setElegido] = useState(valor);
   // Las que ya se vieron (cargadas o buscadas): una persona elegida no pierde su nombre aunque la próxima búsqueda no la traiga.
@@ -40,10 +45,12 @@ export function SelectorPersona({ name, valor, personas, total, vacio, id, etiqu
   const conActual = elegido && !opciones.some((p) => p.usuario_id === elegido) ? [{ usuario_id: elegido, email: vistas.get(elegido) ?? nombreActual ?? "La persona elegida" }, ...opciones] : opciones;
   const buscar = () =>
     iniciar(async () => {
-      const r = await buscarPersonasAction(q);
-      setSinResultados(r.length === 0);
-      if (r.length > 0 || q.trim() === "") {
-        const nuevas = r.length > 0 ? r : personas;
+      const r = await buscarPersonasAction(persona, q);
+      setError(r);
+      if (r.error) return;
+      setSinResultados(r.personas.length === 0);
+      if (r.personas.length > 0 || q.trim() === "") {
+        const nuevas = r.personas.length > 0 ? r.personas : personas;
         setVistas((v) => new Map([...v, ...nuevas.map((p) => [p.usuario_id, p.email] as const)]));
         setOpciones(nuevas);
       }
@@ -70,6 +77,7 @@ export function SelectorPersona({ name, valor, personas, total, vacio, id, etiqu
           </Button>
         </div>
       ) : null}
+      {error.error ? <Nota tono="bad"><TextoDeError estado={error} /></Nota> : null}
       {sinResultados ? <p className="text-xs text-muted-foreground">Nadie coincide con esa búsqueda.</p> : null}
       <Seleccion id={id} name={name} value={elegido} onChange={(e) => setElegido(e.target.value)} aria-label={etiqueta} className={className}>
         {vacio !== null ? <option value="">{vacio}</option> : null}

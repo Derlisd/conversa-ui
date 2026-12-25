@@ -57,5 +57,7 @@ export function mensajeDeError(e: unknown): string {
   if (e.status === 401) return "Tu sesión venció. Volvé a entrar.";
   if (e.status === 429) return "Demasiados pedidos seguidos. Esperá un momento y probá de nuevo.";
   if (e.status === 500) return GENERICO;
+  // La API que está corriendo es de antes y no conoce esa ruta.
+  if (e.status === 404 && /^Cannot [A-Z]+ \//.test(e.message)) return "Esto todavía no está disponible. Probá más tarde.";
   return e.message || (e.status === 413 ? ARCHIVO_DEMASIADO_GRANDE : GENERICO);
 }

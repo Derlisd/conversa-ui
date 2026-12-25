@@ -1,12 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { ErrorApi, apiFetch } from "@/lib/api";
 import { elegidos, texto, UUID, type EstadoAccion } from "@/lib/formulario";
 import { irASinAccesoSi403 } from "@/lib/panel";
-import { leerSesion } from "@/lib/sesion";
 import { DIAS_DEL_BOT } from "@/lib/bot-constantes";
+import { exigirPersona } from "@/lib/persona-del-panel";
 import { MENSAJE_HORAS, leerHoras, type ConfigSeguimiento } from "@/lib/seguimiento";
 
 /**
@@ -19,7 +18,7 @@ import { MENSAJE_HORAS, leerHoras, type ConfigSeguimiento } from "@/lib/seguimie
 const FALLO = "No pudimos hacerlo ahora. Probá de nuevo en un momento.";
 const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-export type EstadoConfig = { error?: string; hecho?: string };
+export type EstadoConfig = EstadoAccion;
 
 function mensajeDelCuerpo(cuerpo: unknown): string | null {
   if (typeof cuerpo !== "object" || cuerpo === null || !("message" in cuerpo)) return null;
@@ -64,8 +63,9 @@ function leerHorario(formData: FormData): { horario: Horario } | { error: string
 }
 
 /** Guardar la configuración (`PUT /panel/seguimiento/config`). Las horas solo viajan si cambiaron; vacías = volver a las habituales. */
-export async function guardarConfigAction(_previo: EstadoConfig, formData: FormData): Promise<EstadoConfig> {
-  if (!(await leerSesion())) redirect("/entrar");
+export async function guardarConfigAction(persona: string, _previo: EstadoConfig, formData: FormData): Promise<EstadoConfig> {
+  const rechazo = await exigirPersona(persona);
+  if (rechazo) return rechazo;
   const claves = [...new Set(formData.getAll("motivo").filter((v): v is string => typeof v === "string" && /^[A-Z_]{1,30}$/.test(v)))];
   const motivos: { clave: string; activo?: boolean; intentos_horas?: number[] | null }[] = [];
   for (const clave of claves) {
@@ -112,8 +112,9 @@ export async function guardarConfigAction(_previo: EstadoConfig, formData: FormD
 }
 
 /** Reactivar un recordatorio que se pausó por la calidad del número (`activo: true` borra la pausa). */
-export async function reactivarMotivoAction(clave: string): Promise<EstadoAccion> {
-  if (!(await leerSesion())) redirect("/entrar");
+export async function reactivarMotivoAction(persona: string, clave: string): Promise<EstadoAccion> {
+  const rechazo = await exigirPersona(persona);
+  if (rechazo) return rechazo;
   if (!/^[A-Z_]{1,30}$/.test(clave)) return { error: "Ese recordatorio no es válido." };
   try {
     await apiFetch("/panel/seguimiento/config", { method: "PUT", body: JSON.stringify({ motivos: [{ clave, activo: true }] }) });
@@ -125,8 +126,9 @@ export async function reactivarMotivoAction(clave: string): Promise<EstadoAccion
 }
 
 /** Cancelar un recordatorio programado: no sale ningún mensaje más. Si ya no estaba o ya terminó, se dice y la lista se relee. */
-export async function cancelarSeguimientoAction(id: string): Promise<EstadoAccion> {
-  if (!(await leerSesion())) redirect("/entrar");
+export async function cancelarSeguimientoAction(persona: string, id: string): Promise<EstadoAccion> {
+  const rechazo = await exigirPersona(persona);
+  if (rechazo) return rechazo;
   if (!UUID.test(id)) return { error: "Ese recordatorio no es válido." };
   let hecho = "Cancelamos el recordatorio: no va a salir ningún mensaje más.";
   try {
@@ -141,12 +143,13 @@ export async function cancelarSeguimientoAction(id: string): Promise<EstadoAccio
   return { hecho };
 }
 
-export type EstadoMarketing = { error?: string; hecho?: string };
+export type EstadoMarketing = EstadoAccion;
 const ACCIONES_MARKETING = ["OTORGADO", "REVOCADO", "BAJA"] as const;
 
 /** Registrar el consentimiento o la baja de un contacto, con una nota (5 a 200 caracteres) que queda guardada. */
-export async function registrarMarketingAction(contactoId: string, _previo: EstadoMarketing, formData: FormData): Promise<EstadoMarketing> {
-  if (!(await leerSesion())) redirect("/entrar");
+export async function registrarMarketingAction(persona: string, contactoId: string, _previo: EstadoMarketing, formData: FormData): Promise<EstadoMarketing> {
+  const rechazo = await exigirPersona(persona);
+  if (rechazo) return rechazo;
   if (!UUID.test(contactoId)) return { error: "Ese contacto no es válido." };
   const accion = elegidos(formData, "accion", ACCIONES_MARKETING)[0];
   if (!accion) return { error: "Elegí qué querés registrar." };

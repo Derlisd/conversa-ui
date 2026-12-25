@@ -2,8 +2,11 @@
 
 import { useActionState } from "react";
 import { BotonEnviar, Campo, Input, Nota } from "@/components/ui";
+import { TextoDeError } from "@/componentes/aviso-de-accion";
+import { conservarLoEscrito } from "@/componentes/conservar-lo-escrito";
 import { textoTopeUsd, type EstadoTopes, type TopesCostos } from "@/lib/costos";
 import { formatearNumero } from "@/lib/formato";
+import { useAccionDeLaPersona } from "../persona";
 import { guardarTopesAction } from "./acciones";
 import { Seccion } from "./seccion";
 
@@ -12,7 +15,7 @@ import { Seccion } from "./seccion";
  * respuestas extra, esa opción y su tope no se ofrecen; el tope de la clave propia solo aparece si la función está habilitada.
  */
 export function Topes({ topes, conClavePropia }: { topes: TopesCostos; conClavePropia: boolean }) {
-  const [estado, enviar] = useActionState<EstadoTopes, FormData>(guardarTopesAction, {});
+  const [estado, enviar] = useActionState<EstadoTopes, FormData>(useAccionDeLaPersona(guardarTopesAction), {});
   const fallo = estado.error && estado.campo ? estado : null;
   const escrito = estado.error ? estado.valores : undefined;
   const alAgotar = escrito?.al_agotar || topes.al_agotar;
@@ -21,9 +24,9 @@ export function Topes({ topes, conClavePropia }: { topes: TopesCostos; conClaveP
   const campos = [topes.puede_extra ? "extra" : "", conClavePropia ? "clave" : ""].filter(Boolean).join(",");
   return (
     <Seccion id="topes" titulo="Topes de gasto" ayuda="Vos decidís qué pasa cuando se acaban las respuestas incluidas y cuánto estás dispuesto a gastar.">
-      <form action={enviar} className="flex max-w-xl flex-col gap-4">
+      <form action={enviar} {...conservarLoEscrito(estado.recargar)} className="flex max-w-xl flex-col gap-4">
         <input type="hidden" name="campos" value={campos} />
-        {estado.error && !estado.campo ? <Nota tono="bad">{estado.error}</Nota> : null}
+        {estado.error && !estado.campo ? <Nota tono="bad"><TextoDeError estado={estado} /></Nota> : null}
         {estado.hecho ? (
           <div role="status" className="rounded-xl bg-ok-soft px-3 py-2.5 text-[13px] text-ok-ink">
             {estado.hecho}

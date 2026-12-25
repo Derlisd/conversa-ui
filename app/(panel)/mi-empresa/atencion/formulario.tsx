@@ -2,6 +2,8 @@
 
 import { useActionState, useState } from "react";
 import { BotonEnviar, Campo, Card, CardContent, CardHeader, CardTitle, Input, Nota } from "@/components/ui";
+import { TextoDeError } from "@/componentes/aviso-de-accion";
+import { conservarLoEscrito } from "@/componentes/conservar-lo-escrito";
 import { DIAS_DEL_BOT } from "@/lib/bot-constantes";
 import type { EstadoAccion } from "@/lib/formulario";
 import type { AtencionPersona } from "@/lib/ruteo-tipos";
@@ -15,8 +17,8 @@ export function FormularioAtencion({ persona, esAdmin, guardar }: { persona: Ate
   const [hereda, setHereda] = useState(Object.keys(persona.horario).length === 0);
   const [cerrados, setCerrados] = useState<Record<string, boolean>>(Object.fromEntries(DIAS_DEL_BOT.map((d) => [d, !persona.horario[d]?.length])));
   return (
-    <form action={enviar} className="flex flex-col gap-5">
-      {estado.error ? <Nota tono="bad">{estado.error}</Nota> : null}
+    <form action={enviar} {...conservarLoEscrito(estado.recargar)} className="flex flex-col gap-5">
+      {estado.error ? <Nota tono="bad"><TextoDeError estado={estado} /></Nota> : null}
       {estado.hecho ? (
         <div role="status">
           <Nota tono="ok">{estado.hecho}</Nota>

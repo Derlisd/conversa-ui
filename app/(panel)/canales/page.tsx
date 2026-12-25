@@ -6,6 +6,7 @@ import { nombreDeCanal } from "@/lib/alertas";
 import { formatearFecha } from "@/lib/formato";
 import { etiquetaDeClave } from "@/lib/credenciales";
 import { leerMisCanales, type CanalDelPanel } from "@/lib/panel";
+import { PantallaDeLaPersona } from "../pantalla-de-la-persona";
 import { RenovarCredenciales } from "./renovar";
 
 export const metadata = { title: "Canales — Novasis Conecta" };
@@ -45,42 +46,44 @@ export default async function Canales() {
   await connection();
   const canales = await leerMisCanales();
   return (
-    <div className="flex flex-col gap-5">
-      <PageHeader titulo="Canales" descripcion="Por dónde habla tu empresa, y cómo está cada uno según lo último que medimos." />
-      {canales.length === 0 ? (
-        <Card className="py-2">
-          <EmptyState icono={<Radio className="size-5" aria-hidden />} titulo="Tu empresa todavía no tiene ningún canal." descripcion="Cuando el equipo de Novasis Conecta dé de alta uno, lo vas a ver acá con su estado." />
-        </Card>
-      ) : (
-        <ul className="grid gap-4" aria-label="Canales">
-          {canales.map((c) => (
-            <li key={c.id}>
-              <Card className="gap-4 py-5">
-                <CardHeader>
-                  <CardTitle className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                    <h2 className="font-display text-base font-semibold">{nombreDeCanal(c.tipo, c.proveedor)}</h2>
-                    <ChipCanal tipo={c.tipo} fallando={c.fallando} chequeo={c.chequeo} />
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="flex flex-col gap-4">
-                  {c.fallando ? <Nota tono="warn">Este canal tiene mensajes fallidos en las últimas 24 horas.</Nota> : null}
-                  <dl className="m-0 grid grid-cols-[repeat(auto-fill,minmax(min(100%,11rem),1fr))] gap-x-6 gap-y-3">
-                    <Dato etiqueta="Identificador">{c.identificador}</Dato>
-                    <Dato etiqueta="Medido">{c.chequeo.en ? formatearFecha(c.chequeo.en) : "nunca"}</Dato>
-                    {c.recibe_entrantes ? (
-                      <Dato etiqueta="Último mensaje recibido">{c.ultimo_entrante_en ? formatearFecha(c.ultimo_entrante_en) : "ninguno todavía"}</Dato>
-                    ) : null}
-                    <Dato etiqueta="Alta">{formatearFecha(c.creado_en)}</Dato>
-                  </dl>
-                  <div className="border-t border-line pt-4">
-                    <Renovacion canal={c} />
-                  </div>
-                </CardContent>
-              </Card>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+    <PantallaDeLaPersona>
+      <div className="flex flex-col gap-5">
+        <PageHeader titulo="Canales" descripcion="Por dónde habla tu empresa, y cómo está cada uno según lo último que medimos." />
+        {canales.length === 0 ? (
+          <Card className="py-2">
+            <EmptyState icono={<Radio className="size-5" aria-hidden />} titulo="Tu empresa todavía no tiene ningún canal." descripcion="Cuando el equipo de Novasis Conecta dé de alta uno, lo vas a ver acá con su estado." />
+          </Card>
+        ) : (
+          <ul className="grid gap-4" aria-label="Canales">
+            {canales.map((c) => (
+              <li key={c.id}>
+                <Card className="gap-4 py-5">
+                  <CardHeader>
+                    <CardTitle className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                      <h2 className="font-display text-base font-semibold">{nombreDeCanal(c.tipo, c.proveedor)}</h2>
+                      <ChipCanal tipo={c.tipo} fallando={c.fallando} chequeo={c.chequeo} />
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="flex flex-col gap-4">
+                    {c.fallando ? <Nota tono="warn">Este canal tiene mensajes fallidos en las últimas 24 horas.</Nota> : null}
+                    <dl className="m-0 grid grid-cols-[repeat(auto-fill,minmax(min(100%,11rem),1fr))] gap-x-6 gap-y-3">
+                      <Dato etiqueta="Identificador">{c.identificador}</Dato>
+                      <Dato etiqueta="Medido">{c.chequeo.en ? formatearFecha(c.chequeo.en) : "nunca"}</Dato>
+                      {c.recibe_entrantes ? (
+                        <Dato etiqueta="Último mensaje recibido">{c.ultimo_entrante_en ? formatearFecha(c.ultimo_entrante_en) : "ninguno todavía"}</Dato>
+                      ) : null}
+                      <Dato etiqueta="Alta">{formatearFecha(c.creado_en)}</Dato>
+                    </dl>
+                    <div className="border-t border-line pt-4">
+                      <Renovacion canal={c} />
+                    </div>
+                  </CardContent>
+                </Card>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </PantallaDeLaPersona>
   );
 }

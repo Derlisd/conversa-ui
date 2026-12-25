@@ -291,3 +291,78 @@ test("sólo el operador habilita la bandeja: el ADMIN ve que no puede, y despué
   await admin.reload();
   await expect(admin.getByRole("button", { name: "Volver a atender en Chatwoot" })).toBeVisible();
 });
+
+/**
+ * «Deshacer» contra la base real: tiene que quedar como estaba, no «abierta y a nombre de quien deshace». Cada caso con su empresa;
+ * el estado previo se escribe en la base y el cierre y el deshacer salen de la pantalla.
+ */
+function sembrarParaDeshacer(clave: string) {
+  const e = nuevaEmpresa(`E2E Deshacer ${clave} ${SUFIJO}`, `e2e-deshacer-${clave}-${SUFIJO}`);
+  const d = sembrarBandeja(creadas, emails, e, [{ nombre: `Cliente ${clave}`, hace: "2 hours" }]);
+  return { e, id: d.ids[0], agente: d.agente, admin: d.admin, nombre: `Cliente ${clave}` };
+}
+const enBase = (id: string) =>
+  psql(`SELECT estado || '|' || coalesce(asignado_a::text, '-') || '|' || coalesce(extract(epoch FROM pospuesta_hasta)::text, '-') FROM conversaciones WHERE id = '${id}';`).trim();
+async function resolverYDeshacer(page: Page, id: string, nombre: string) {
+  await expect(hilo(page)).toContainText(`Consulta de ${nombre}`);
+  await acciones(page).getByRole("button", { name: "Resolver" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Resolver" }).click();
+  await expect(page.getByText(`Resolviste la conversación de ${nombre}`)).toBeVisible();
+  expect(enBase(id).split("|")[0]).toBe("CERRADA");
+  await page.getByRole("button", { name: "Deshacer" }).click();
+  await expect(page).toHaveURL(new RegExp(`c=${id}`));
+  await expect(acciones(page).getByRole("button", { name: "Resolver" })).toBeVisible();
+}
+async function entrarEn(browser: Browser, p: PersonaSembrada, tenantId: string, ruta: string) {
+  const contexto = await entrarComo(browser, null);
+  await contexto.addCookies([cookieDeSesion({ ...p, tenantId })]);
+  return abrir(contexto, ruta);
+}
+
+test("«Deshacer» devuelve una pospuesta con su misma fecha", async ({ browser }) => {
+  const s = sembrarParaDeshacer("pospuesta");
+  psql(`UPDATE conversaciones SET asignado_a = '${s.agente.usuarioId}', asignado_en = now(), asignacion_manual = true, pospuesta_hasta = date_trunc('milliseconds', now() + interval '1 day') WHERE id = '${s.id}';`);
+  const antes = enBase(s.id);
+  expect(antes.endsWith("|-")).toBe(false);
+  const page = await entrarEn(browser, s.agente, s.e.id, `/bandeja?p=pospuestas&c=${s.id}`);
+  await expect(fila(page, s.nombre)).toBeVisible();
+
+  await resolverYDeshacer(page, s.id, s.nombre);
+  expect(enBase(s.id)).toBe(antes);
+  await page.goto("/bandeja?p=pospuestas");
+  await expect(fila(page, s.nombre)).toBeVisible();
+  await page.goto("/bandeja?p=mias");
+  await expect(lista(page)).toBeVisible();
+  await expect(fila(page, s.nombre)).toHaveCount(0);
+});
+
+test("«Deshacer» la de otra persona se la devuelve a ella, no a quien deshace", async ({ browser }) => {
+  const s = sembrarParaDeshacer("ajena");
+  psql(`UPDATE conversaciones SET asignado_a = '${s.agente.usuarioId}', asignado_en = now(), asignacion_manual = true WHERE id = '${s.id}';`);
+  const antes = enBase(s.id);
+  const page = await entrarEn(browser, s.admin, s.e.id, `/bandeja?p=todas&c=${s.id}`);
+
+  await resolverYDeshacer(page, s.id, s.nombre);
+  expect(enBase(s.id)).toBe(antes);
+  await expect(page.getByText(`La atiende ${s.agente.nombre} ·`, { exact: false })).toBeVisible();
+  await page.goto("/bandeja?p=mias");
+  await expect(lista(page)).toBeVisible();
+  await expect(fila(page, s.nombre)).toHaveCount(0);
+});
+
+test("«Deshacer» una que tenía el bot se la devuelve al bot", async ({ browser }) => {
+  const s = sembrarParaDeshacer("bot");
+  // Con la respuesta ya enviada no queda un turno por preparar.
+  psql(`INSERT INTO bot_config (tenant_id, activo) VALUES ('${s.e.id}', true);
+        UPDATE conversaciones SET estado = 'BOT', bot_desde = now() - interval '3 hours' WHERE id = '${s.id}';
+        INSERT INTO mensajes (tenant_id, conversacion_id, direccion, tipo, texto, estado, fecha) VALUES ('${s.e.id}', '${s.id}', 'SALIENTE', 'TEXTO', 'Respuesta del bot', 'ENVIADO', now() - interval '1 hour');`);
+  const antes = enBase(s.id);
+  expect(antes).toBe("BOT|-|-");
+  const page = await entrarEn(browser, s.admin, s.e.id, `/bandeja?p=bot&c=${s.id}`);
+
+  await resolverYDeshacer(page, s.id, s.nombre);
+  expect(enBase(s.id)).toBe(antes);
+  await expect(page.getByText("La atiende el bot ·", { exact: false })).toBeVisible();
+  await page.goto("/bandeja?p=bot");
+  await expect(fila(page, s.nombre)).toBeVisible();
+});

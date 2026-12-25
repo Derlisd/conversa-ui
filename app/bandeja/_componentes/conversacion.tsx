@@ -14,7 +14,7 @@ import { cambiarEntrada, cerradaPorLaApi, sePuedeSugerir, useEntrada, ventanaVig
 import type { ConversacionViva } from "@/lib/bandeja/tiempo-real";
 import type { DetalleConversacion } from "@/lib/bandeja/tipos";
 import { useBrief } from "@/lib/bandeja/useBrief";
-import { AccionesConversacion, laAtendesVos, type Antes, type IdAccion, type RefAcciones } from "./acciones";
+import { AccionesConversacion, laAtendesVos, type IdAccion, type RefAcciones } from "./acciones";
 import type { Contexto } from "./aplicacion";
 import { FranjaBrief } from "./franja-brief";
 import { estadoDe, type ParteDeLaPantalla } from "./caida";
@@ -48,7 +48,7 @@ type Props = {
   /** Cómo va la lectura del hilo. */
   onEstado?(id: string, estado: ParteDeLaPantalla["estado"]): void;
   /** Se resolvió con éxito y esta sigue siendo la abierta. */
-  onResuelta?(id: string, nombre: string, antes: Antes): void;
+  onResuelta?(id: string, nombre: string): void;
   ref?: Ref<RefConversacion>;
 };
 
@@ -185,7 +185,7 @@ export function Conversacion({ id, nombre, contexto, nombres, onCambio, onLeida,
             }}
             onIr={onIr}
             onCliente={onCliente}
-            onResuelta={onResuelta && ((antes) => onResuelta(id, titulo, antes))}
+            onResuelta={onResuelta && (() => onResuelta(id, titulo))}
             alPerderFoco={() => encabezado.current?.focus()}
           />
         )}
