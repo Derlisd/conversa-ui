@@ -1,7 +1,7 @@
 "use client";
 
-import { useActionState, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
-import { Button, Campo, Card, CardContent, CardDescription, CardHeader, CardTitle, Input, Label, Nota, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Switch, Textarea } from "@/components/ui";
+import { useActionState, useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { BotonEnviar, Button, Campo, Card, CardContent, CardDescription, CardHeader, CardTitle, Input, Label, Nota, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Switch, Textarea } from "@/components/ui";
 import { TextoDeError } from "@/componentes/aviso-de-accion";
 import { conservarLoEscrito } from "@/componentes/conservar-lo-escrito";
 import { DATOS_CLIENTE_POR_DEFECTO, DIAS_DEL_BOT, PAGO_SUGERIDO_POR_DEFECTO, RUBROS_DEL_BOT } from "@/lib/bot-constantes";
@@ -35,15 +35,12 @@ function formasDelMedio(medio: MedioDePagoDeLaTienda | undefined): MetodoOnlineD
   return METODOS_ONLINE_DEL_BOT.filter((m) => medio.metodos?.includes(m));
 }
 
-const sinSuscripcion = () => () => {};
 
 /** `guardar` es la acción de servidor que recibe el formulario: la del panel (`PUT /panel/bot`) o la de la consola del operador. */
 export type GuardarBot = (previo: EstadoBot, formData: FormData) => Promise<EstadoBot>;
 
 export function FormularioBot({ bot, plantillas, pagos, avisoSinErp, guardar }: { bot: BotDelPanel; plantillas: Partial<Record<RubroDelBot, PlantillaDelBot>>; pagos: MedioDePagoDeLaTienda[] | null; avisoSinErp: string | null; guardar: GuardarBot }) {
   const [estado, accion, enviando] = useActionState<EstadoBot, FormData>(guardar, {});
-  // Falso en el servidor y hasta hidratar: antes de eso el formulario todavía no responde a sus controles.
-  const hidratado = useSyncExternalStore(sinSuscripcion, () => true, () => false);
   const [activo, setActivo] = useState(bot.activo);
   const [rubro, setRubro] = useState<RubroDelBot>(bot.rubro);
   const [instrucciones, setInstrucciones] = useState(bot.instrucciones);
@@ -425,9 +422,9 @@ export function FormularioBot({ bot, plantillas, pagos, avisoSinErp, guardar }: 
       </Card>
 
       <div className="flex justify-end">
-        <Button type="submit" disabled={enviando || !hidratado}>
+        <BotonEnviar disabled={enviando}>
           {enviando ? "Guardando…" : "Guardar cambios"}
-        </Button>
+        </BotonEnviar>
       </div>
     </form>
   );

@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
-import { render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { useState } from "react";
+import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { expect, it } from "vitest";
 import { BotonEnviar } from "./BotonEnviar";
@@ -23,6 +25,54 @@ it("si el formulario lo pide, queda deshabilitado", () => {
   expect(screen.getByRole("button", { name: "Guardar" })).toBeDisabled();
 });
 
+function Controlado() {
+  const [nombre, setNombre] = useState("");
+  const [permisos, setPermisos] = useState<string[]>([]);
+  const [plan, setPlan] = useState("a");
+  const [tope, setTope] = useState("no");
+  const alternar = (p: string) => setPermisos((l) => (l.includes(p) ? l.filter((x) => x !== p) : [...l, p]));
+  return (
+    <form action={() => undefined}>
+      <input aria-label="Nombre" value={nombre} onChange={(e) => setNombre(e.target.value)} />
+      {["leer", "enviar", "ver"].map((p) => (
+        <input key={p} type="checkbox" aria-label={p} checked={permisos.includes(p)} onChange={() => alternar(p)} />
+      ))}
+      <select aria-label="Plan" value={plan} onChange={(e) => setPlan(e.target.value)}>
+        <option>a</option>
+        <option>b</option>
+      </select>
+      {["no", "si"].map((t) => (
+        <input key={t} type="radio" name="tope" aria-label={`tope ${t}`} checked={tope === t} onChange={() => setTope(t)} />
+      ))}
+      <textarea aria-label="Libre" defaultValue="" />
+      <output>{[nombre, permisos.join("+"), plan, tope].join("|")}</output>
+      <BotonEnviar>Uno</BotonEnviar>
+      <BotonEnviar>Dos</BotonEnviar>
+    </form>
+  );
+}
+
+it("lo que se escribió antes de que la página cargue no se pierde al seguir", async () => {
+  const caja = document.body.appendChild(document.createElement("div"));
+  caja.innerHTML = renderToString(<Controlado />);
+  const campo = <T extends HTMLElement>(n: string) => screen.getByLabelText<T>(n);
+  campo<HTMLInputElement>("Nombre").value = "Caja";
+  campo<HTMLInputElement>("leer").checked = true;
+  campo<HTMLInputElement>("enviar").checked = true;
+  campo<HTMLSelectElement>("Plan").value = "b";
+  campo<HTMLInputElement>("tope si").checked = true;
+  campo<HTMLTextAreaElement>("Libre").value = "nota";
+  const raiz = await act(async () => hydrateRoot(caja, <Controlado />));
+  expect(screen.getByRole("status")).toHaveTextContent("Caja|leer+enviar|b|si");
+  fireEvent.click(campo("ver"));
+  expect(screen.getByRole("status")).toHaveTextContent("Caja|leer+enviar+ver|b|si");
+  expect(campo("Nombre")).toHaveValue("Caja");
+  expect(campo("leer")).toBeChecked();
+  expect(campo("Libre")).toHaveValue("nota");
+  await act(async () => raiz.unmount());
+  caja.remove();
+});
+
 const archivos = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? archivos(join(dir, e.name)) : e.name.endsWith(".tsx") && !e.name.includes(".test.") ? [join(dir, e.name)] : []));
 
@@ -37,6 +87,6 @@ it("todo formulario que guarda usa este botón", () => {
     .flatMap((r) => (readFileSync(r, "utf8").match(/<form[^>]* action=\{[\s\S]*?<\/form>/g) ?? []).map((f) => [relative(raiz, r), f]))
     .filter(([, f]) => !/^<form[^>]* method="get"/.test(f));
   expect(guardan.length).toBeGreaterThan(30);
-  const conOtro = guardan.filter(([, f]) => /<[Bb]utton[^>]* type="submit"(?![^>]*!hidratado)/.test(f)).map(([r]) => r);
+  const conOtro = guardan.filter(([, f]) => /<[Bb]utton[^>]* type="submit"/.test(f)).map(([r]) => r);
   expect(conOtro.filter((r) => !SIN_ESPERA.includes(r))).toEqual([]);
 });
