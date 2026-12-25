@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronDown, ListFilter, X } from "lucide-react";
-import { useCallback, useEffect, useState, type KeyboardEvent, type ReactNode, type WheelEvent } from "react";
+import { useCallback, useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Button, Hoja, Input, Label, Switch } from "@/components/ui";
 import { pedir } from "@/lib/bandeja/cliente";
 import type { CanalBandeja, Equipo, EstadoConversacion, FiltrosBandeja, Paginado, Persona } from "@/lib/bandeja/tipos";
@@ -103,18 +103,14 @@ function conFlechas(e: KeyboardEvent<HTMLDivElement>) {
   siguiente.focus();
 }
 
-/** Una sola línea que se desliza, para que entren más conversaciones. La rueda del ratón también la mueve. */
+/** Los que no entran bajan de renglón: ninguno queda escondido ni cortado. */
 function Linea({ nombre, children }: { nombre: string; children: ReactNode }) {
   return (
     <div
       role="group"
       aria-label={nombre}
       onKeyDown={conFlechas}
-      // Con Tab o flechas el enfocado queda entero a la vista (uno que apenas asoma no se desliza solo).
-      onFocus={(e) => e.target.scrollIntoView?.({ block: "nearest", inline: "nearest" })}
-      onWheel={(e: WheelEvent<HTMLDivElement>) => (e.currentTarget.scrollLeft += e.deltaY)}
-      // El margen interior deja ver el contorno del foco, que el desplazamiento recortaría.
-      className="flex scroll-px-3 items-center gap-1 overflow-x-auto px-3 py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      className="flex flex-wrap items-center gap-1 px-3 py-0.5"
     >
       {children}
     </div>

@@ -45,7 +45,7 @@ export function NavegacionBandeja({ pestania, contadores, onElegir, children }: 
             >
               <Icono className="size-4 shrink-0" aria-hidden />
               <span className="min-w-0 flex-1 truncate">{nombre}</span>
-              {cuantas !== undefined && <span className="text-xs text-muted-foreground tabular-nums">{cuantas}</span>}
+              {cuantas !== undefined && <span className="text-xs text-ink/75 tabular-nums">{cuantas}</span>}
               {/* Lo mío sin leer salta a la vista sin abrir la pestaña. */}
               {p === "mias" && Boolean(contadores?.no_leidas_mias) && <span aria-hidden className="size-2 rounded-full bg-primary" />}
             </button>

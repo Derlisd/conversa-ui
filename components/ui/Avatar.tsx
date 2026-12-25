@@ -26,7 +26,7 @@ export function Avatar({ nombre, tamano = "md", className, ...props }: Props) {
       aria-label={limpio || "Sin nombre"}
       data-slot="avatar"
       className={cn(
-        "inline-flex shrink-0 items-center justify-center rounded-full bg-primary/10 leading-none font-semibold text-primary select-none dark:bg-primary/20",
+        "inline-flex shrink-0 items-center justify-center rounded-full bg-primary/10 leading-none font-semibold text-brand-dark select-none dark:bg-primary/20 dark:text-brand-light",
         tamano === "sm" ? "size-7 text-[11px]" : "size-9 text-[13px]",
         className
       )}
