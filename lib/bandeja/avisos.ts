@@ -1,7 +1,7 @@
 /** Qué hace la pantalla con cada evento en vivo, y los avisos (sonido y notificación) que la persona activa. */
 import { useSyncExternalStore } from "react";
 import type { EventoCliente } from "./eventos";
-import { personaActual } from "./persona";
+import { usuarioActual } from "./persona";
 
 export type TipoAviso = "asignada" | "mencion" | "mensaje";
 export type PlanDeEvento = {
@@ -57,8 +57,8 @@ export type Preferencias = {
   /** Lo que escribe el cliente en las mías. */
   mensajes: boolean;
 };
-/** De cada persona: en una computadora compartida, una no le activa los avisos a otra. */
-const clave = () => ["bandeja:avisos", personaActual()].filter(Boolean).join(":");
+/** De cada persona, con cualquiera de sus empresas: en una computadora compartida, una no le activa los avisos a otra. */
+const clave = () => ["bandeja:avisos", usuarioActual()].filter(Boolean).join(":");
 const APAGADOS: Preferencias = { activos: false, sonido: true, asignaciones: true, mensajes: true };
 const oyentes = new Set<() => void>();
 let leido: { crudo: string | null; valor: Preferencias } = { crudo: null, valor: APAGADOS };

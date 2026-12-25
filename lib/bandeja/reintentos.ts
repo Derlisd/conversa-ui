@@ -42,7 +42,7 @@ function terminar(d: Datos, clave: string, m: Comprobado, recien: boolean) {
   d.onEnviado(mensaje);
 }
 
-const dudaDe = (d: Datos, clave: string): Duda => ({ yo: d.yo, conversacionId: d.conversacionId, clave, clase: "reintento", mensajeId: d.mensajeId });
+const dudaDe = (d: Datos, clave: string): Duda => ({ conversacionId: d.conversacionId, clave, clase: "reintento", mensajeId: d.mensajeId });
 
 export function dejarReintentoEnDuda(d: Datos, clave: string): void {
   poner(d, { clave, fase: "incierto", texto: EN_DUDA });
@@ -59,12 +59,13 @@ export async function reintentarMensaje(d: Datos): Promise<void> {
   const clave = nuevaClave();
   poner(d, { clave, fase: "enviando" });
   anotarDuda(dudaDe(d, clave));
+  // Si se salió de la bandeja, ya no es de esta pantalla.
+  const sigue = () => leerEntrada(d.llave).reintentos?.[d.mensajeId]?.clave === clave;
   let m: MensajeEnviado;
   try {
     m = await pedir<MensajeEnviado>(`mensajes/${d.mensajeId}/reintentar`, { metodo: "POST", signal: AbortSignal.timeout(45_000), cuerpo: { clave_cliente: clave } });
   } catch (error) {
-    // Se salió de la bandeja: ya no es de esta pantalla.
-    if (leerEntrada(d.llave).reintentos?.[d.mensajeId]?.clave !== clave) return;
+    if (!sigue()) return;
     if (esIncierto(error)) dejarReintentoEnDuda(d, clave);
     else {
       const { codigo } = error as ErrorBandeja;
@@ -73,5 +74,6 @@ export async function reintentarMensaje(d: Datos): Promise<void> {
     contar(d.llave, { tipo: "reintento", de: d.mensajeId, mensaje: null, recien: true });
     return;
   }
+  if (!sigue()) return;
   terminar(d, clave, m, true);
 }

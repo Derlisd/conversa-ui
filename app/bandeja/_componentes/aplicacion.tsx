@@ -117,11 +117,11 @@ function useFocoEnLista(abierta: string | null) {
   };
 }
 
-export function AplicacionBandeja({ contexto }: { contexto: Contexto }) {
-  const { yo } = contexto;
-  useState(() => usarPersona(yo));
+/** `persona`: la persona y la empresa de la sesión (`personaDe`). Se monta con esa `key`. */
+export function AplicacionBandeja({ persona, contexto }: { persona: string; contexto: Contexto }) {
+  useState(() => usarPersona(persona));
   const dejada = usePantallaDejada();
-  useEffect(() => compartirPersona(yo), [yo]);
+  useEffect(() => compartirPersona(persona), [persona]);
   return dejada ? null : <Aplicacion contexto={contexto} />;
 }
 

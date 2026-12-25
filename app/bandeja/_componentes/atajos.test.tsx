@@ -57,7 +57,7 @@ beforeEach(() => {
 
 async function abrir(conversacion: string | null = C1, extra: Partial<Contexto> = {}) {
   window.history.replaceState(null, "", conversacion ? `/bandeja?c=${conversacion}` : "/bandeja");
-  render(<AplicacionBandeja contexto={{ yo: YO, rol: "ADMIN", soloLectura: false, ...extra }} />);
+  render(<AplicacionBandeja persona={`empresa:${YO}`} contexto={{ yo: YO, rol: "ADMIN", soloLectura: false, ...extra }} />);
   await screen.findByRole("list", { name: "Conversaciones" });
   if (conversacion) await waitFor(() => expect(screen.getAllByText(/Canal ·/).length).toBeGreaterThan(0));
   await act(async () => undefined);

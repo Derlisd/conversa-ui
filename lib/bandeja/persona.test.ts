@@ -2,21 +2,23 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { activarAvisos, cambiarPreferencia, leerPreferencias } from "./avisos";
 import { pedir } from "./cliente";
+import { anotarDuda, dudasGuardadas } from "./dudas";
 import { usarPersona } from "./persona";
 import { accionesPropias, anotarPropias } from "./propias";
 import { cambiarBorrador, hayAlgoSinEnviar, leerEntrada } from "./redactor";
 
 beforeEach(() => {
   localStorage.clear();
-  usarPersona("ana");
+  sessionStorage.clear();
+  usarPersona("e1:ana");
 });
 
 it("lo escrito sigue mientras sea la misma persona, y con otra no queda nada", () => {
   cambiarBorrador("ana:c1", { texto: "De Ana" });
   anotarPropias("conversaciones/c1/tomar");
-  usarPersona("ana");
+  usarPersona("e1:ana");
   expect(leerEntrada("ana:c1").borrador.texto).toBe("De Ana");
-  usarPersona("beto");
+  usarPersona("e1:beto");
   expect(leerEntrada("ana:c1").borrador.texto).toBe("");
   expect([hayAlgoSinEnviar(), accionesPropias().size]).toEqual([false, 0]);
   // Un envío de la anterior que termina tarde tampoco lo trae de vuelta.
@@ -24,12 +26,33 @@ it("lo escrito sigue mientras sea la misma persona, y con otra no queda nada", (
   expect(hayAlgoSinEnviar()).toBe(false);
 });
 
+it("la misma persona con otra empresa empieza vacía, pero conserva cómo quiere los avisos", () => {
+  cambiarPreferencia({ activos: true });
+  cambiarBorrador("ana:c1", { texto: "Para la primera" });
+  anotarPropias("conversaciones/c1/tomar");
+  usarPersona("e2:ana");
+  expect(leerEntrada("ana:c1").borrador.texto).toBe("");
+  expect([hayAlgoSinEnviar(), accionesPropias().size]).toEqual([false, 0]);
+  expect(leerPreferencias().activos).toBe(true);
+});
+
+it("un envío en duda es de la persona en esa empresa", () => {
+  anotarDuda({ conversacionId: "c1", clave: "k", clase: "mensaje" });
+  const guardado = sessionStorage.getItem("bandeja:en-duda")!;
+  expect(dudasGuardadas()).toHaveLength(1);
+  usarPersona("e2:ana");
+  // Como si la página se hubiera recargado ya con la otra empresa.
+  sessionStorage.setItem("bandeja:en-duda", guardado);
+  expect(dudasGuardadas()).toHaveLength(0);
+  expect(sessionStorage.getItem("bandeja:en-duda")).toBeNull();
+});
+
 it("los avisos que activó una persona no quedan activados para otra", () => {
   cambiarPreferencia({ activos: true });
   expect(leerPreferencias().activos).toBe(true);
-  usarPersona("beto");
+  usarPersona("e1:beto");
   expect(leerPreferencias().activos).toBe(false);
-  usarPersona("ana");
+  usarPersona("e1:ana");
   expect(leerPreferencias().activos).toBe(true);
 });
 
@@ -37,7 +60,7 @@ it("cada pedido dice de quién es la pantalla", async () => {
   const f = vi.fn(async (...args: [string, RequestInit]) => Response.json({ args: args.length }));
   vi.stubGlobal("fetch", f);
   await pedir("contadores");
-  expect(new Headers(f.mock.calls[0][1].headers).get("x-bandeja-persona")).toBe("ana");
+  expect(new Headers(f.mock.calls[0][1].headers).get("x-bandeja-persona")).toBe("e1:ana");
   vi.unstubAllGlobals();
 });
 

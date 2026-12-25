@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const sesion = vi.hoisted(() => ({ viva: true }));
 vi.mock("@/lib/sesion", () => ({
-  leerSesion: async () => (sesion.viva ? { usuarioId: "u" } : null),
+  leerSesion: async () => (sesion.viva ? { usuarioId: "u", tenantId: "e" } : null),
   adjuntarCredencial: async (h: Headers) => {
     if (sesion.viva) h.set("Authorization", "Bearer t");
     return sesion.viva;
@@ -71,13 +71,13 @@ describe("POST /bandeja/api/conversaciones/:id/:senal", () => {
   });
 });
 
-it("con la sesión de otra persona no se publica ni se lee ninguna señal", async () => {
-  const headers = { "X-Bandeja": "1", "X-Bandeja-Persona": "otra" };
+it.each(["e:otra", "otra:u"])("con la sesión de otra persona o de otra empresa (%s) no se publica ni se lee ninguna señal", async (ajena) => {
+  const headers = { "X-Bandeja": "1", "X-Bandeja-Persona": ajena };
   for (const r of [await enviar("viendo", {}, ID, headers), await GET(new Request(`http://localhost/bandeja/api/senales?conversaciones=${ID}`, { headers }))]) {
     expect([r.status, r.headers.get("x-bandeja-otra-persona")]).toEqual([401, "1"]);
   }
   expect(fetchFalso).not.toHaveBeenCalled();
-  expect((await enviar("viendo", {}, ID, { ...headers, "X-Bandeja-Persona": "u" })).status).toBe(204);
+  expect((await enviar("viendo", {}, ID, { ...headers, "X-Bandeja-Persona": "e:u" })).status).toBe(204);
 });
 
 describe("GET /bandeja/api/senales", () => {

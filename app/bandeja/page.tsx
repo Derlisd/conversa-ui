@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { FormularioSalir } from "@/app/entrar/salir";
 import { Button, PantallaMensaje } from "@/components/ui";
 import { apiFetch, ErrorApi } from "@/lib/api";
+import { personaDe } from "@/lib/bandeja/persona-servidor";
 import { leerSesion } from "@/lib/sesion";
 import { AplicacionBandeja, type Contexto } from "./_componentes/aplicacion";
 
@@ -63,5 +64,6 @@ export default async function Bandeja() {
       </main>
     );
   }
-  return <AplicacionBandeja key={sesion.usuarioId} contexto={{ yo: sesion.usuarioId, ...acceso }} />;
+  const persona = personaDe(sesion);
+  return <AplicacionBandeja key={persona} persona={persona} contexto={{ yo: sesion.usuarioId, ...acceso }} />;
 }

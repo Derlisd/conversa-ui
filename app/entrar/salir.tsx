@@ -13,8 +13,8 @@ export function FormularioSalir({ salir = salirDeLaConsola, className, children 
   );
 }
 
-/** Le avisa a una bandeja abierta en otra pestaña quién está usando ahora el navegador. */
-export function AnunciarPersona({ yo }: { yo: string }) {
-  useEffect(() => anunciarEntrada(yo), [yo]);
+/** Le avisa a una bandeja abierta en otra pestaña quién está usando ahora el navegador, y con qué empresa. */
+export function AnunciarPersona({ persona }: { persona: string }) {
+  useEffect(() => anunciarEntrada(persona), [persona]);
   return null;
 }

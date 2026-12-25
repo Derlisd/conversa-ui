@@ -16,6 +16,7 @@ vi.mock("next/navigation", async () => {
 });
 
 const YO = "9a1b2c3d-0000-4000-8000-000000000001";
+const PERSONA = `empresa:${YO}`;
 const enc = new TextEncoder();
 const permisos = { puede_tomar: true, puede_reasignar: true, puede_devolver: true, puede_responder: true, puede_resolver: true, puede_reabrir: false, puede_escribir: true };
 const mia = { usuario_id: YO, nombre: "Persona dos" };
@@ -88,7 +89,7 @@ const nombresEnLista = () => within(screen.getByRole("list", { name: "Conversaci
 /** Todo cargado y la primera recarga (la de la conexión) ya hecha. */
 async function abrir(ruta = "/bandeja", extra: Partial<Contexto> = {}) {
   window.history.replaceState(null, "", ruta);
-  const r = render(<AplicacionBandeja contexto={{ yo: YO, rol: "ADMIN", soloLectura: false, ...extra }} />);
+  const r = render(<AplicacionBandeja persona={PERSONA} contexto={{ yo: YO, rol: "ADMIN", soloLectura: false, ...extra }} />);
   await pasar(0);
   if (flujos.length) await emitir("event: listo\nid: ep000000.1.aaaaaaaa\ndata: {}\n\n");
   await pasar(5000);
@@ -349,7 +350,8 @@ describe("la persona de esta pantalla", () => {
 
   it.each([
     ["se cierra la sesión", { salio: true }, "/entrar"],
-    ["entra otra persona", { entro: "otra" }, "/bandeja"],
+    ["entra otra persona", { entro: "empresa:otra" }, "/bandeja"],
+    ["entra la misma persona con otra empresa", { entro: `otra-empresa:${YO}` }, "/bandeja"],
   ])("si en otra pestaña %s, se limpia y vuelve a empezar", async (_, aviso, destino) => {
     await abrir(`/bandeja?c=${C1}`);
     escribir();
@@ -361,7 +363,7 @@ describe("la persona de esta pantalla", () => {
   it("si en otra pestaña vuelve a entrar la misma, no se pierde nada", async () => {
     await abrir(`/bandeja?c=${C1}`);
     escribir();
-    await desdeOtra({ entro: YO });
+    await desdeOtra({ entro: PERSONA });
     expect(screen.getByDisplayValue("Ya te lo preparo")).toBeInTheDocument();
     expect(mocks.irA).not.toHaveBeenCalled();
   });
@@ -370,7 +372,7 @@ describe("la persona de esta pantalla", () => {
     await abrir(`/bandeja?c=${C1}`);
     escribir();
     await pasar(100);
-    expect(new Set(personas)).toEqual(new Set([YO]));
+    expect(new Set(personas)).toEqual(new Set([PERSONA]));
   });
 
   it.each([
