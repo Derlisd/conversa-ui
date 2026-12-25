@@ -1,7 +1,7 @@
 /** El hilo de una conversación: orden y fusión de páginas (puro) y el hook que lo trae de la API. Lo usan componentes de cliente. */
 import { useCallback, useEffect, useReducer, useRef } from "react";
 import { pedir } from "./cliente";
-import { ErrorBandeja, mensajeDeError } from "./errores";
+import { ErrorBandeja, esCaida, mensajeDeError } from "./errores";
 import type { DetalleConversacion, ItemHilo } from "./tipos";
 
 export type ItemConFecha = Exclude<ItemHilo, { clase: "ciclo" }>;
@@ -47,6 +47,8 @@ type Estado = {
   error?: string;
   codigo?: string | null;
   sesionVencida?: boolean;
+  /** Lo último falló porque la API no contesta. */
+  caida?: boolean;
   siguiente: string | null;
   /** Hasta dónde había leído esta persona al abrirla: leer ahora no mueve la marca «Nuevos». */
   leidoHasta: string | null;
@@ -80,7 +82,7 @@ function sumar(e: Estado, items: ItemHilo[], turno: number, cursor?: string | nu
   return { ...e, items: fusionarHilo(e.items, vigentes), turnos, paginas };
 }
 
-const sinError = { error: undefined, codigo: undefined, sesionVencida: undefined };
+const sinError = { error: undefined, codigo: undefined, sesionVencida: undefined, caida: undefined };
 
 function reducir(e: Estado, a: Accion): Estado {
   switch (a.tipo) {
@@ -116,7 +118,7 @@ function reducir(e: Estado, a: Accion): Estado {
     case "fallo": {
       const error = a.error instanceof ErrorBandeja ? a.error : null;
       if (error?.status === 404) return { ...vacio(e.id), fase: "listo", noDisponible: true };
-      return { ...e, fase: e.detalle ? "listo" : "error", error: mensajeDeError(a.error), codigo: error?.codigo, sesionVencida: error?.status === 401 };
+      return { ...e, fase: e.detalle ? "listo" : "error", error: mensajeDeError(a.error), codigo: error?.codigo, sesionVencida: error?.status === 401, caida: esCaida(a.error) };
     }
   }
 }
@@ -288,8 +290,8 @@ export function useConversacion(id: string | null) {
   }, []);
 
   // Entre que cambia el `id` y corre el efecto, lo cargado es de otra conversación: no se muestra.
-  const { detalle, items, fase, error, codigo, sesionVencida, siguiente, leidoHasta, noDisponible } = estado.id === id ? estado : vacio(id);
-  return { detalle, items, fase, error, codigo, sesionVencida, siguiente, leidoHasta, noDisponible, cargarAnteriores, refrescar, releer, ponerAlDia, agregar, ocultar };
+  const { detalle, items, fase, error, codigo, sesionVencida, caida, siguiente, leidoHasta, noDisponible } = estado.id === id ? estado : vacio(id);
+  return { detalle, items, fase, error, codigo, sesionVencida, caida, siguiente, leidoHasta, noDisponible, cargarAnteriores, refrescar, releer, ponerAlDia, agregar, ocultar };
 }
 
 export type Conversacion = ReturnType<typeof useConversacion>;

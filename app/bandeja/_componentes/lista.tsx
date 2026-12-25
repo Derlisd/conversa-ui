@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowUpDown, ListChecks, Search, TriangleAlert } from "lucide-react";
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useContext, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import {
   Button,
   DropdownMenu,
@@ -21,6 +21,7 @@ import type { TiempoReal } from "@/lib/bandeja/tiempo-real";
 import type { ContadoresBandeja, FilaBandeja, OrdenLista, Pestania } from "@/lib/bandeja/tipos";
 import type { EstadoUrl } from "@/lib/bandeja/url";
 import { AvisoSesion } from "./aviso-sesion";
+import { EnCaida } from "./caida";
 import { Fila } from "./fila";
 import { BarraMasiva } from "./masivo";
 import { PESTANIAS } from "./navegacion-bandeja";
@@ -132,6 +133,7 @@ type Props = {
 export function Lista({ url, lista, quietud, soloLectura, permisos, onBuscar, onOrdenar, onLimpiar, onAbrir, onTomada, titulo, acciones, children, onHecho }: Props) {
   const { estado, despachar, cargarMas, recargar } = lista;
   const { items, fase } = estado;
+  const enCaida = useContext(EnCaida);
   const ahora = useAhora(items);
   const [tomando, setTomando] = useState<ReadonlySet<string>>(new Set());
   const [aviso, setAviso] = useState<{ texto: string; clave?: string } | null>(null);
@@ -232,6 +234,7 @@ export function Lista({ url, lista, quietud, soloLectura, permisos, onBuscar, on
     if (fase === "cargando") return <Esqueletos />;
     if (fase === "error") {
       if (estado.sesionVencida) return null;
+      if (enCaida) return <Esqueletos />;
       const deFiltros = DE_FILTROS.includes(estado.codigo ?? "");
       return <ErrorState error={estado.error} onReintentar={
             deFiltros
@@ -271,7 +274,7 @@ export function Lista({ url, lista, quietud, soloLectura, permisos, onBuscar, on
             ))}
           </ul>
         )}
-        {estado.error && !estado.sesionVencida && (
+        {estado.error && !estado.sesionVencida && !enCaida && (
           <p role="alert" className="flex items-center justify-center gap-2 px-3 pt-3 text-sm text-bad-ink">
             <TriangleAlert aria-hidden className="size-4" />
             {estado.error}
@@ -285,6 +288,7 @@ export function Lista({ url, lista, quietud, soloLectura, permisos, onBuscar, on
           </div>
         ) : (
           estado.error &&
+          !enCaida &&
           !estado.sesionVencida && (
             <div className="flex justify-center p-3">
               <Button type="button" variant="outline" size="sm" onClick={recargar}>

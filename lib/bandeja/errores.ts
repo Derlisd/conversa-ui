@@ -40,6 +40,9 @@ export class ErrorBandeja extends Error {
   }
 }
 
+/** La API no contesta (sin red o caída): no es un problema de lo que se pidió. */
+export const esCaida = (e: unknown): boolean => e instanceof ErrorBandeja && (e.status === 0 || e.status >= 500);
+
 const GENERICO = "Algo salió mal. Probá de nuevo.";
 
 /** El texto para la pantalla. Los mensajes técnicos (429 y 500) no se muestran. */

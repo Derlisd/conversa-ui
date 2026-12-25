@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowDown, MessagesSquare, RotateCw } from "lucide-react";
-import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Fragment, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Button, cn, DialogoConfirmar, EmptyState, ErrorState, Skeleton } from "@/components/ui";
 import { pedir } from "@/lib/bandeja/cliente";
 import { escucharEnvios } from "@/lib/bandeja/envio";
@@ -15,6 +15,7 @@ import type { EventoHilo, ItemHilo, MensajeHilo, NotaHilo } from "@/lib/bandeja/
 import { formatearFecha } from "@/lib/formato";
 import { esperaRespuesta } from "./acciones";
 import { AvisoSesion } from "./aviso-sesion";
+import { EnCaida } from "./caida";
 import { nombreDeContacto } from "./fila";
 import { Mensaje } from "./mensaje";
 import { useVolverFoco } from "./volver-foco";
@@ -106,6 +107,7 @@ function useReintentos({ conversacion: { detalle, items, agregar, refrescar }, y
 /** El historial: de viejo a nuevo, sin mover nunca lo que se está leyendo. */
 export function Hilo({ conversacion, yo, nombres, pendiente, onVisto, onLeida, onCambio }: Props) {
   const { detalle, items, fase, error, sesionVencida, siguiente, leidoHasta, cargarAnteriores, refrescar, releer } = conversacion;
+  const enCaida = useContext(EnCaida);
   const id = detalle?.id;
   const caja = useRef<HTMLDivElement>(null);
   const contenido = useRef<HTMLDivElement>(null);
@@ -309,7 +311,7 @@ export function Hilo({ conversacion, yo, nombres, pendiente, onVisto, onLeida, o
 
   function cuerpo() {
     if (fase === "cargando") return <Cargando />;
-    if (fase === "error") return sesionVencida ? null : <ErrorState error={error} descripcion="No pudimos traer los mensajes." onReintentar={refrescar} className="my-auto" />;
+    if (fase === "error") return sesionVencida ? null : enCaida ? <Cargando /> : <ErrorState error={error} descripcion="No pudimos traer los mensajes." onReintentar={refrescar} className="my-auto" />;
     if (!items.length && !pendiente) {
       return <EmptyState icono={<MessagesSquare aria-hidden className="size-5" />} titulo="Todavía no hay mensajes" descripcion="Cuando haya, los vas a ver acá." className="my-auto" />;
     }
@@ -350,7 +352,7 @@ export function Hilo({ conversacion, yo, nombres, pendiente, onVisto, onLeida, o
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
       {sesionVencida && <AvisoSesion onReintentar={refrescar} />}
-      {error && !sesionVencida && fase !== "error" && (
+      {error && !sesionVencida && !enCaida && fase !== "error" && (
         <div role="alert" className="flex shrink-0 items-center justify-between gap-2 bg-warn-soft px-3 py-1.5 text-sm text-warn-ink">
           {error}
           <Button type="button" variant="ghost" size="sm" onClick={refrescar}>

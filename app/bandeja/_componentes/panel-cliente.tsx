@@ -1,13 +1,14 @@
 "use client";
 
 import { RefreshCw } from "lucide-react";
-import { useRef, useState } from "react";
+import { useContext, useRef, useState } from "react";
 import { Button, cn, DialogoConfirmar, EmptyState, Etiqueta, Skeleton } from "@/components/ui";
 import { pedir } from "@/lib/bandeja/cliente";
 import { mensajeDeError } from "@/lib/bandeja/errores";
 import type { Panel } from "@/lib/bandeja/panel";
 import { aTarjeta, TITULOS_TARJETA, type DatosTarjeta, type LineaTarjeta } from "@/lib/bandeja/tarjetas";
 import type { DetalleConversacion, TarjetaLeida } from "@/lib/bandeja/tipos";
+import { EnCaida } from "./caida";
 import { AvisoSesion } from "./aviso-sesion";
 import { useVolverFoco } from "./volver-foco";
 
@@ -125,6 +126,7 @@ export function PanelCliente({ detalle, soloLectura, panel }: Props) {
   const [error, setError] = useState<string | null>(null);
   const enVuelo = useRef(false);
   const { tarjetas } = panel;
+  const enCaida = useContext(EnCaida);
   const puedeCancelar = !soloLectura && Boolean(detalle?.permisos.puede_escribir);
 
   const raiz = useRef<HTMLDivElement>(null);
@@ -156,7 +158,7 @@ export function PanelCliente({ detalle, soloLectura, panel }: Props) {
     <div ref={raiz} className="flex shrink-0 flex-col gap-3 text-ink">
       {detalle && <Cabecera detalle={detalle} />}
       {panel.sesionVencida && <AvisoSesion onReintentar={panel.recargar} />}
-      {panel.error && !panel.sesionVencida && (
+      {panel.error && !panel.sesionVencida && !enCaida && (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-bad-soft px-3 py-2 text-sm text-bad-ink">
           <p>{panel.error}</p>
           <Button type="button" variant="ghost" size="sm" onClick={panel.recargar}>
@@ -164,7 +166,7 @@ export function PanelCliente({ detalle, soloLectura, panel }: Props) {
           </Button>
         </div>
       )}
-      {!tarjetas && panel.cargando && <Cargando />}
+      {!tarjetas && (panel.cargando || enCaida) && <Cargando />}
       {visibles?.map((t) => (
         <Tarjeta
           key={t.tipo}

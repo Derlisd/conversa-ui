@@ -1,10 +1,10 @@
 /** Las tarjetas del panel del cliente, una sola vez por conversación abierta aunque el panel se dibuje en dos lugares. */
 import { useCallback, useEffect, useState } from "react";
 import { pedir } from "./cliente";
-import { ErrorBandeja, mensajeDeError } from "./errores";
+import { ErrorBandeja, esCaida, mensajeDeError } from "./errores";
 import type { TarjetaLeida } from "./tipos";
 
-type Leido = { id: string; pedido: string; tarjetas: TarjetaLeida[] | null; error: string | null; status: number | null };
+type Leido = { id: string; pedido: string; tarjetas: TarjetaLeida[] | null; error: string | null; status: number | null; caida?: boolean };
 
 export type Panel = {
   id: string | null;
@@ -13,6 +13,8 @@ export type Panel = {
   cargando: boolean;
   error: string | null;
   sesionVencida: boolean;
+  /** Falló porque la API no contesta. */
+  caida: boolean;
   /** La conversación ya no es visible: el panel se cierra. */
   noDisponible: boolean;
   /** Relee salteando lo que la API tuviera guardado. */
@@ -37,7 +39,7 @@ export function usePanel(id: string | null): Panel {
       ({ tarjetas }) => !control.signal.aborted && setLeido({ id, pedido, tarjetas, error: null, status: null }),
       (e: unknown) =>
         !control.signal.aborted &&
-        setLeido((previo) => ({ id, pedido, tarjetas: previo?.id === id ? previo.tarjetas : null, error: mensajeDeError(e), status: e instanceof ErrorBandeja ? e.status : null })),
+        setLeido((previo) => ({ id, pedido, tarjetas: previo?.id === id ? previo.tarjetas : null, error: mensajeDeError(e), status: e instanceof ErrorBandeja ? e.status : null, caida: esCaida(e) })),
     );
     return () => control.abort();
   }, [id, forzar, pedido]);
@@ -55,6 +57,7 @@ export function usePanel(id: string | null): Panel {
     cargando: Boolean(id) && !alDia,
     error: alDia ? mio.error : null,
     sesionVencida: alDia && mio.status === 401,
+    caida: alDia && mio.caida === true,
     noDisponible: mio?.status === 404,
     actualizar,
     recargar,

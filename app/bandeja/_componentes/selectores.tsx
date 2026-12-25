@@ -4,7 +4,7 @@ import { Check } from "lucide-react";
 import { useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Button, cn, Input, Skeleton } from "@/components/ui";
 import { pedir } from "@/lib/bandeja/cliente";
-import { mensajeDeError } from "@/lib/bandeja/errores";
+import { esCaida, mensajeDeError } from "@/lib/bandeja/errores";
 import type { Equipo, Etiqueta, Paginado, Persona, ResultadoCierre } from "@/lib/bandeja/tipos";
 
 export type Opcion = { id: string; nombre: string };
@@ -12,14 +12,14 @@ export type Opcion = { id: string; nombre: string };
 /** Lo que devuelve una lectura, con su estado. `clave` distingue una consulta de otra; `espera`, los ms antes de pedir. */
 export function useLectura<T>(clave: string, leer: (signal: AbortSignal) => Promise<T>, espera = 0) {
   const [vez, setVez] = useState(0);
-  const [resultado, setResultado] = useState<{ clave: string; datos?: T; error?: string } | null>(null);
+  const [resultado, setResultado] = useState<{ clave: string; datos?: T; error?: string; caida?: boolean } | null>(null);
   const pedido = `${clave}#${vez}`;
   useEffect(() => {
     const control = new AbortController();
     const reloj = setTimeout(() => {
       leer(control.signal).then(
         (datos) => !control.signal.aborted && setResultado({ clave: pedido, datos }),
-        (error) => !control.signal.aborted && setResultado({ clave: pedido, error: mensajeDeError(error) }),
+        (error) => !control.signal.aborted && setResultado({ clave: pedido, error: mensajeDeError(error), caida: esCaida(error) }),
       );
     }, espera);
     return () => {
@@ -33,6 +33,7 @@ export function useLectura<T>(clave: string, leer: (signal: AbortSignal) => Prom
   return {
     datos: resultado?.datos,
     error: resultado?.clave === pedido ? resultado.error : undefined,
+    caida: resultado?.clave === pedido && resultado.caida === true,
     cargando: resultado?.clave !== pedido,
     reintentar: () => setVez((v) => v + 1),
   };

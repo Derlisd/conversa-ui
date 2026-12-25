@@ -1,7 +1,7 @@
 "use client";
 
 import { Building2, MoreHorizontal, Plus } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useContext, useState, type FormEvent } from "react";
 import {
   Button,
   Campo,
@@ -27,13 +27,14 @@ import { pedir } from "@/lib/bandeja/cliente";
 import { mensajeDeError } from "@/lib/bandeja/errores";
 import type { FiltrosBandeja, FiltrosVista, OrdenLista, Pestania, RolUsuario, Vista } from "@/lib/bandeja/tipos";
 import type { EstadoUrl } from "@/lib/bandeja/url";
+import { EnCaida } from "./caida";
 import { describir, type Nombres } from "./filtros";
 import { PESTANIAS } from "./navegacion-bandeja";
 import { SelectorEquipo, useLectura, type Opcion } from "./selectores";
 
 export function useVistas() {
-  const { datos, error, reintentar } = useLectura<Vista[]>("vistas", (signal) => pedir("vistas", { signal }));
-  return { vistas: datos, error, recargar: reintentar };
+  const { datos, error, caida, cargando, reintentar } = useLectura<Vista[]>("vistas", (signal) => pedir("vistas", { signal }));
+  return { vistas: datos, error, caida, cargando, recargar: reintentar };
 }
 
 const ORDENES: Record<OrdenLista, string> = { prioridad: "Prioridad", antiguas: "Más antiguas esperando", recientes: "Más recientes" };
@@ -67,6 +68,7 @@ type Props = {
 
 export function VistasGuardadas({ url, filtros, nombres, rol, estado, onElegir }: Props) {
   const { vistas, error, recargar } = estado;
+  const enCaida = useContext(EnCaida);
   const [edicion, setEdicion] = useState<Edicion | null>(null);
   const cerrar = () => setEdicion(null);
   return (
@@ -74,13 +76,13 @@ export function VistasGuardadas({ url, filtros, nombres, rol, estado, onElegir }
       <p aria-hidden className="px-2.5 pb-1 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
         Vistas guardadas
       </p>
-      {!vistas && !error && (
+      {!vistas && (!error || enCaida) && (
         <div role="status" aria-label="Cargando las vistas" className="flex flex-col gap-2 px-2.5 py-1">
           <Skeleton className="h-3 w-3/4" />
           <Skeleton className="h-3 w-1/2" />
         </div>
       )}
-      {error && (
+      {error && !enCaida && (
         <div role="alert" className="flex flex-col items-start gap-1 px-2.5 text-xs text-bad-ink">
           {error}
           <Button type="button" variant="outline" size="sm" onClick={recargar}>
