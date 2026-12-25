@@ -406,6 +406,13 @@ describe("con la API caída", () => {
     expect(screen.queryByRole("button", { name: "Reintentar" })).toBeNull();
   });
 
+  it("si solo la lista se quedó sin respuesta y las novedades llegan, lo dice la lista", async () => {
+    fallas = [[/^conversaciones$/, 0]];
+    await abrir();
+    expect(await screen.findByText("Sin conexión. Probá de nuevo.")).toBeInTheDocument();
+    expect(screen.queryByText("No hay conexión con el servidor")).toBeNull();
+  });
+
   it("si solo falló una parte, el error es de esa parte", async () => {
     const normal = mocks.pedir.getMockImplementation()!;
     mocks.pedir.mockImplementation(async (ruta: string, o: unknown) => {

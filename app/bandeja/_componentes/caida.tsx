@@ -16,12 +16,12 @@ const rota = (p: ParteDeLaPantalla) => p.estado === "caida" || p.estado === "fal
 
 /**
  * Si dos partes o más se quedaron sin respuesta, o fallaron junto con la lista, no es de ninguna: se dice una vez, y así queda
- * mientras se reintenta. La primera es la lista, que vuelve sola (con el tiempo real): cuando anda, se piden las demás.
+ * mientras se reintenta. Con las novedades cortadas (`sinNovedades`) alcanza una sola parte sin respuesta. La primera es la lista, que vuelve sola (con el tiempo real): cuando anda, se piden las demás.
  */
-export function useCaida(partes: ParteDeLaPantalla[]) {
+export function useCaida(partes: ParteDeLaPantalla[], sinNovedades = false) {
   const cargando = partes.some((p) => p.estado === "cargando");
   const [enCaida, setEnCaida] = useState(false);
-  const ahora = partes.filter((p) => p.estado === "caida").length > 1 || (rota(partes[0]) && partes.filter(rota).length > 1) || (enCaida && cargando);
+  const ahora = partes.filter((p) => p.estado === "caida").length > (sinNovedades ? 0 : 1) || (rota(partes[0]) && partes.filter(rota).length > 1) || (enCaida && cargando);
   if (ahora !== enCaida) setEnCaida(ahora);
 
   const actuales = useRef(partes);

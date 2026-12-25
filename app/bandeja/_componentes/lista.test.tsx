@@ -342,7 +342,9 @@ describe("paginación", () => {
     // El botón se ve un instante antes de que el primer pedido termine de cerrarse: un clic ahí no hace nada.
     await act(async () => undefined);
     fireEvent.click(mas);
-    expect(await screen.findByText("Sin conexión. Probá de nuevo.")).toBeInTheDocument();
+    // Acá tampoco llegan las novedades: es una caída, y se dice una sola vez, arriba.
+    expect(await screen.findByText("No hay conexión con el servidor")).toBeInTheDocument();
+    expect(screen.queryByText("Sin conexión. Probá de nuevo.")).toBeNull();
     expect(filas()).toHaveLength(1);
     fallar = false;
     fireEvent.click(boton("Cargar más"));

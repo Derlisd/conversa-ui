@@ -287,7 +287,7 @@ function Aplicacion({ contexto }: { contexto: Contexto }) {
     { estado: hilo && hilo.id === url.conversacion ? hilo.estado : "bien", reintentar: () => conversacion.current?.refrescar() },
     { estado: estadoDe(panel.caida, panel.cargando), reintentar: recargarPanel },
     { estado: estadoDe(vistas.caida, vistas.cargando), reintentar: vistas.recargar },
-  ]);
+  ], vivo.estado === "reconectando");
 
   const [resuelta, setResuelta] = useState<{ id: string; nombre: string; antes: Antes; sinEnviar: boolean } | null>(null);
   const siguienteDe = useSiguiente(estado, url.conversacion);

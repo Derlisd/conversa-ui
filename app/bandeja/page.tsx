@@ -54,7 +54,7 @@ export default async function Bandeja() {
           tono="info"
           icono={<MessagesSquare />}
           titulo="La bandeja todavía no está habilitada"
-          descripcion="Pedile a quien administra tu empresa que la habilite. Cuando lo haga, recargá esta página."
+          descripcion="La habilita Novasis. Consultalo con quien administra tu empresa y, cuando esté lista, recargá esta página."
         >
           <SinEnviarDeTodas key={persona} persona={persona} yo={sesion.usuarioId} />
           <BotonSalir conTexto />
