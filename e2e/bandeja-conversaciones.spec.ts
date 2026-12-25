@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
-import { cookieDeSesion, limpiar, limpiarPersonas, nuevaEmpresa, sembrarBandeja, sembrarEntrante, type PersonaSembrada } from "./semilla.ts";
+import { cookieDeSesion, limpiar, limpiarPersonas, nuevaEmpresa, psql, sembrarBandeja, sembrarEmpresa, sembrarEntrante, sembrarPersona, type PersonaSembrada } from "./semilla.ts";
 
 /**
  * La bandeja propia de punta a punta: pantalla, API, base y tiempo real de verdad.
@@ -223,4 +223,71 @@ test("el token no aparece en el HTML ni en las respuestas", async ({ browser }) 
   expect(textos.some((t) => t.includes(`Consulta de ${TRES}`))).toBe(true);
   expect(textos.filter((t) => t.includes(token)).length, "respuestas con el token").toBe(0);
   expect(await page.evaluate(() => document.cookie.length), "cookies a la vista de la página").toBe(0);
+});
+
+test("resolver abre la siguiente, y «Deshacer» trae de vuelta la resuelta", async ({ browser }) => {
+  // Empresa propia: no depende de cómo dejaron las conversaciones los tests de arriba.
+  const e = nuevaEmpresa(`E2E Resolver ${SUFIJO}`, `e2e-resolver-${SUFIJO}`);
+  const [primera, segunda] = ["Cliente primero", "Cliente segundo"];
+  const d = sembrarBandeja(creadas, emails, e, [
+    { nombre: primera, hace: "3 hours" },
+    { nombre: segunda, hace: "2 hours" },
+  ]);
+  const contexto = await entrarComo(browser, null);
+  await contexto.addCookies([cookieDeSesion({ ...d.agente, tenantId: e.id })]);
+  const page = await abrir(contexto, "/bandeja?p=sin_asignar");
+  for (const [i, nombre] of [primera, segunda].entries()) {
+    await page.goto(`/bandeja?p=sin_asignar&c=${d.ids[i]}`);
+    await expect(hilo(page)).toContainText(`Consulta de ${nombre}`);
+    await acciones(page).getByRole("button", { name: "Tomar" }).click();
+    await expect(acciones(page).getByRole("button", { name: "Tomar" })).toHaveCount(0);
+  }
+  await page.goto(`/bandeja?p=mias&c=${d.ids[0]}`);
+  await expect(hilo(page)).toContainText(`Consulta de ${primera}`);
+  await expect(fila(page, segunda)).toBeVisible();
+
+  await acciones(page).getByRole("button", { name: "Resolver" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Resolver" }).click();
+  await expect(page).toHaveURL(new RegExp(`c=${d.ids[1]}`));
+  await expect(hilo(page)).toContainText(`Consulta de ${segunda}`);
+  await expect(fila(page, primera)).toHaveCount(0);
+  await expect(page.getByText(`Resolviste la conversación de ${primera}`)).toBeVisible();
+
+  await page.getByRole("button", { name: "Deshacer" }).click();
+  await expect(page).toHaveURL(new RegExp(`c=${d.ids[0]}`));
+  await expect(hilo(page)).toContainText(`Consulta de ${primera}`);
+  await expect(fila(page, primera)).toBeVisible();
+  await expect(acciones(page).getByRole("button", { name: "Resolver" })).toBeVisible();
+});
+
+test("sólo el operador habilita la bandeja: el ADMIN ve que no puede, y después de habilitarla atiende en Conecta", async ({ browser }) => {
+  const e = nuevaEmpresa(`E2E Habilitar ${SUFIJO}`, `e2e-habilitar-${SUFIJO}`);
+  const email = `${e.slug}-admin@example.com`;
+  sembrarEmpresa(creadas, e, 0, 0);
+  sembrarPersona(emails, email, e.id, "ADMIN");
+  const sesion = cookieDeSesion({ usuarioId: psql(`SELECT id FROM usuarios WHERE email = '${email}';`).trim(), email, tenantId: e.id });
+  const contexto = await entrarComo(browser, null);
+  await contexto.addCookies([sesion]);
+
+  const admin = await abrir(contexto, "/ajustes-bandeja");
+  await expect(admin.getByRole("main").getByText("la habilita Novasis", { exact: false })).toBeVisible();
+  await expect(admin.getByRole("button", { name: "Atender desde Novasis Conecta" })).toHaveCount(0);
+  // La pantalla no lo ofrece, y la API tampoco lo deja.
+  const r = await fetch(`${API}/bandeja/ajustes`, {
+    method: "PATCH",
+    headers: { Authorization: `Bearer ${sesion.value}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ modo: "CONECTA" }),
+  });
+  expect(r.status).toBe(403);
+  expect(await r.text()).toContain("CONECTA_LO_HABILITA_NOVASIS");
+
+  const operador = await abrir(await entrarComo(browser, null, { storageState: "e2e/.auth/operador.json" }), `/empresas/${e.id}/bandeja`);
+  await operador.getByRole("button", { name: "Pasar a la bandeja de Conecta" }).click();
+  const dialogo = operador.getByRole("dialog");
+  await dialogo.getByRole("textbox").fill("CONECTA");
+  await dialogo.getByRole("button", { name: "Pasar a Conecta" }).click();
+  await expect(operador.getByRole("status")).toContainText("ya atiende en la bandeja de Conecta");
+
+  await admin.reload();
+  await expect(admin.getByRole("button", { name: "Volver a atender en Chatwoot" })).toBeVisible();
 });
