@@ -63,7 +63,7 @@ test.beforeAll(() => {
          VALUES ('${hooks.activo}', '${tenantId}', '${urlActivo}', '${MARCADORES.secretoCifrado}', ARRAY['MENSAJE_RECIBIDO']::webhook_evento[]);`,
       `INSERT INTO webhooks_salientes (id, tenant_id, url, secreto_cifrado, eventos, activo, baja_por, baja_en, baja_motivo)
          VALUES ('${hooks.baja}', '${tenantId}', '${urlBaja}', 'cifrado-${randomUUID()}', ARRAY['MENSAJE_ESTADO']::webhook_evento[], false,
-                 (SELECT id FROM usuarios WHERE email = '${email}'), '2026-05-17 12:00:00+00', '${MARCADORES.motivo}');`,
+                 (SELECT id FROM usuarios WHERE es_operador LIMIT 1), '2026-05-17 12:00:00+00', '${MARCADORES.motivo}');`,
     ].join("\n"),
   );
 });
