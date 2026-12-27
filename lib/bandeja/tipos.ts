@@ -61,6 +61,10 @@ export interface Ventana {
   aplica: boolean;
   abierta: boolean;
   vence_en: string | null;
+  /** Hasta cuándo puede escribir cualquiera (es `vence_en`). Una API anterior no manda ni esta ni la que sigue. */
+  libre_hasta?: string | null;
+  /** Hasta cuándo puede escribir una persona: en Instagram y Messenger puede ser más que `libre_hasta`. */
+  humana_hasta?: string | null;
 }
 
 export interface CanalBandeja {
@@ -75,6 +79,14 @@ export interface CapacidadesCanal {
   /** Los tipos de imagen que el canal muestra como foto. */
   imagenes_salientes: string[];
   ventana_24h: boolean;
+  /** Los archivos que no son imagen; `null` (o sin el dato), todos. */
+  documentos_salientes?: string[] | null;
+  /** Falso: el texto que acompaña a un archivo sale como otro mensaje. */
+  pie_en_adjunto?: boolean;
+  /** Días que una persona puede escribir después del último mensaje del cliente; 0, solo las 24 h. */
+  ventana_humana_dias?: number;
+  /** El texto más largo que sale en un solo mensaje, en bytes; `null`, sin tope propio. */
+  texto_max_bytes?: number | null;
 }
 
 /** `texto`: hasta 120 caracteres; en un audio, el comienzo de la transcripción. */

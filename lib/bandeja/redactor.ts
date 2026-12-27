@@ -4,6 +4,7 @@
  */
 import { useCallback, useEffect, useSyncExternalStore } from "react";
 import type { Tono } from "@/components/ui/tonos";
+import { formatearFecha, formatearHora } from "../formato";
 import { olvidarDudas } from "./dudas";
 import type { Aviso, Envio } from "./envio";
 import { olvidarConLaPersona, usuarioActual } from "./persona";
@@ -168,7 +169,7 @@ const TIPO_POR_EXTENSION: Record<string, string> = {
 };
 const DOCUMENTOS = Object.values(TIPO_POR_EXTENSION).filter((t) => !t.startsWith("image/"));
 
-export const tiposAdmitidos = (c: CapacidadesCanal) => [...c.imagenes_salientes, ...DOCUMENTOS, ".docx", ".xlsx"].join(",");
+export const tiposAdmitidos = (c: CapacidadesCanal) => [...c.imagenes_salientes, ...(c.documentos_salientes ?? [...DOCUMENTOS, ".docx", ".xlsx"])].join(",");
 
 /** Hay sistemas que no dicen el tipo de un archivo (Office sin instalar): sale de la extensión. */
 export function normalizarArchivo(f: File): File {
@@ -187,6 +188,7 @@ export function validarArchivo(f: File, c: CapacidadesCanal): string | null {
     const admitidas = c.imagenes_salientes.map((t) => NOMBRE_IMAGEN[t] ?? t.replace("image/", ""));
     return `Este canal no admite ese formato de imagen${admitidas.length ? `: mandala en ${admitidas.join(" o ")}` : ""}.`;
   }
+  if (!esImagen && c.documentos_salientes && !c.documentos_salientes.includes(tipo)) return "Este canal solo admite imágenes y archivos PDF.";
   if (!esImagen && !DOCUMENTOS.includes(tipo)) return "Ese tipo de archivo no se puede enviar. Se admiten imágenes, PDF, Word, Excel (docx y xlsx) y texto.";
   if (!f.size) return "El archivo está vacío.";
   if (esImagen && f.size > 5 * MB) return "La imagen supera el máximo de 5 MB.";
@@ -247,10 +249,24 @@ export const sePuedeSugerir = ({ permisos, brief }: Pick<DetalleConversacion, "p
 /** La cuenta llegó a cero y lo último que dijo la API es que estaba abierta: hay que volver a preguntarle. */
 export const hayQueConsultarVentana = (v: Ventana, ahora: Date): boolean => v.aplica && v.abierta && v.vence_en !== null && Date.parse(v.vence_en) <= ahora.getTime();
 
+/**
+ * Quién le puede escribir: cualquiera (también la IA), solo una persona (Instagram y Messenger, pasadas las 24 h) o nadie.
+ */
+export function plazoDeRespuesta(v: Ventana, ahora: Date): "libre" | "persona" | "cerrada" {
+  if (ventanaAbierta(v)) return "libre";
+  return v.humana_hasta && Date.parse(v.humana_hasta) > ahora.getTime() ? "persona" : "cerrada";
+}
+
 /** `corto`: donde no entra la frase, al lado de un reloj. */
 export function textoDeVentana(v: Ventana, ahora: Date): { texto: string; corto: string; tono: Tono } | null {
   if (!v.aplica) return null;
-  if (!ventanaAbierta(v)) return { texto: "Ventana cerrada", corto: "Cerrada", tono: "bad" };
+  const plazo = plazoDeRespuesta(v, ahora);
+  if (plazo === "cerrada") return { texto: "Ventana cerrada", corto: "Cerrada", tono: "bad" };
+  if (plazo === "persona") {
+    const hasta = v.humana_hasta!;
+    const dia = formatearFecha(hasta).slice(0, -5);
+    return { texto: `Podés responder hasta el ${formatearFecha(hasta)} a las ${formatearHora(new Date(hasta))}`, corto: `Hasta el ${dia}`, tono: "warn" };
+  }
   if (v.vence_en === null) return null;
   const minutos = Math.floor((Date.parse(v.vence_en) - ahora.getTime()) / 60_000);
   const [h, m] = [Math.floor(minutos / 60), minutos % 60];

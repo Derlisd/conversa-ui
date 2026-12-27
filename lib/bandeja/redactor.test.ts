@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { buscarToken, mencionesEn, normalizarArchivo, textoDeVentana, useBorradores, validarArchivo, ventanaVigente } from "./redactor";
+import { buscarToken, mencionesEn, normalizarArchivo, plazoDeRespuesta, textoDeVentana, useBorradores, validarArchivo, ventanaVigente } from "./redactor";
 import type { CapacidadesCanal } from "./tipos";
 
 const WHATSAPP: CapacidadesCanal = { plantillas: true, adjuntos: true, imagenes_salientes: ["image/jpeg", "image/png"], ventana_24h: true };
@@ -111,6 +111,29 @@ describe("textoDeVentana", () => {
     ["llegó a cero y la API todavía no dijo nada", { aplica: true, abierta: true, vence_en: en(-5) }, { texto: "Ventana de 24 h: queda menos de 1 min", corto: "< 1 min", tono: "warn" }],
     ["el cliente nunca escribió", { aplica: true, abierta: false, vence_en: null }, { texto: "Ventana cerrada", corto: "Cerrada", tono: "bad" }],
   ])("%s", (_, v, r) => expect(textoDeVentana(v, ahora)).toEqual(r));
+});
+
+describe("las dos fechas de la ventana", () => {
+  const ahora = new Date("2026-12-01T12:00:00.000Z");
+  const en = (horas: number) => new Date(ahora.getTime() + horas * 3_600_000).toISOString();
+  const red = (libre: number, humana: number) => ({ aplica: true, abierta: libre > 0, vence_en: en(libre), libre_hasta: en(libre), humana_hasta: en(humana) });
+
+  it("libre, solo una persona, o cerrada", () => {
+    expect(plazoDeRespuesta(red(5, 149), ahora)).toBe("libre");
+    expect(plazoDeRespuesta(red(-1, 143), ahora)).toBe("persona");
+    expect(plazoDeRespuesta(red(-145, -1), ahora)).toBe("cerrada");
+    // WhatsApp: las dos fechas son la misma. Una API anterior no manda la segunda.
+    expect(plazoDeRespuesta(red(-1, -1), ahora)).toBe("cerrada");
+    expect(plazoDeRespuesta({ aplica: true, abierta: false, vence_en: en(-1) }, ahora)).toBe("cerrada");
+    expect(plazoDeRespuesta({ aplica: false, abierta: true, vence_en: null }, ahora)).toBe("libre");
+  });
+
+  it("entre las dos dice hasta cuándo se puede responder", () => {
+    const t = textoDeVentana(red(-1, 143), ahora)!;
+    expect(t.texto).toMatch(/^Podés responder hasta el 07 dic 2026 a las \d\d:\d\d$/);
+    expect(t.corto).toBe("Hasta el 07 dic");
+    expect(t.tono).toBe("warn");
+  });
 });
 
 describe("ventanaVigente", () => {

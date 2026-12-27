@@ -70,7 +70,7 @@ describe("panel de filtros", () => {
     fireEvent.click(grupo("Estado").getByRole("button", { name: "Abierta" }));
     fireEvent.click(grupo("Estado").getByRole("button", { name: "Cerrada" }));
     fireEvent.click(grupo("Asignado").getByRole("button", { name: "A mí" }));
-    fireEvent.click(grupo("Ventana de 24 h").getByRole("button", { name: "Cerrada" }));
+    fireEvent.click(grupo("Ventana para responder").getByRole("button", { name: "Cerrada" }));
     fireEvent.click(grupo("Tiempo de respuesta").getByRole("button", { name: "Por vencer" }));
     fireEvent.click(within(panel()).getByRole("switch", { name: "Con descuento pendiente" }));
     fireEvent.click(await within(panel()).findByRole("button", { name: /WhatsApp\s*Canal principal/ }));

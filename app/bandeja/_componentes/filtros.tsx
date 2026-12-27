@@ -325,7 +325,7 @@ export function PanelFiltros({ filtros, nombres, onCambio, onLimpiar }: PanelPro
               </Label>
             ))}
           </div>
-          <Grupo titulo="Ventana de 24 h">
+          <Grupo titulo="Ventana para responder">
             <Fichas>
               {(Object.keys(VENTANAS) as (keyof typeof VENTANAS)[]).map((v) => (
                 <Pulsador key={v} apretado={filtros.ventana === v} onClick={() => onCambio(alternar(filtros, "ventana", v))}>

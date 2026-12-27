@@ -23,6 +23,8 @@ export type OpcionesBorrador = {
   ultimoEntranteEn?: string | null;
   /** Cambia cuando contesta una persona. Lo que manda el bot no hace vieja una sugerencia. */
   ultimaRespuesta: string | null;
+  /** Falso: el canal no usa plantillas y no hay que nombrarlas. */
+  conPlantillas?: boolean;
 };
 
 /** Pasar de largo por una conversación no gasta. */
@@ -49,6 +51,7 @@ const MOTIVOS: Record<string, string> = {
   CONVERSACION_NO_ENCONTRADA: "Ya no tenés acceso a esta conversación.",
   BANDEJA_EN_MODO_CHATWOOT: "Tu empresa ahora atiende desde otra herramienta: desde acá no se puede responder.",
 };
+const CERRADA_SIN_PLANTILLAS = "Pasaron las 24 horas: la IA ya no puede sugerir una respuesta.";
 const codigoDe = (e: unknown) => (e instanceof ErrorBandeja ? e.codigo : null);
 const explicar = (e: unknown) => MOTIVOS[codigoDe(e) ?? ""] ?? (e instanceof ErrorBandeja && [0, 401, 429].includes(e.status) ? mensajeDeError(e) : NO_SE_PUDO);
 
@@ -83,7 +86,7 @@ function programar(f: () => void, ms: number): () => void {
   return cancelar;
 }
 
-export function useBorrador({ llave, conversacionId, vacio, activo, mia, ultimoEntrante, ultimoEntranteEn, ultimaRespuesta }: OpcionesBorrador) {
+export function useBorrador({ llave, conversacionId, vacio, activo, mia, ultimoEntrante, ultimoEntranteEn, ultimaRespuesta, conPlantillas = true }: OpcionesBorrador) {
   const de = `${conversacionId} ${ultimoEntrante} ${ultimaRespuesta}`;
   const nuevo: Estado = { de, conversacionId, sugerencia: null, pidiendo: false, error: null };
   const [estado, setEstado] = useState(nuevo);
@@ -150,13 +153,13 @@ export function useBorrador({ llave, conversacionId, vacio, activo, mia, ultimoE
         }, demora);
         return;
       }
-      if (aMano) return poner({ pidiendo: false, error });
+      if (aMano) return poner({ pidiendo: false, error: !conPlantillas && motivo === "FUERA_DE_VENTANA" ? CERRADA_SIN_PLANTILLAS : error });
       // La pidió a mano mientras venía la automática, que volvió sin nada: ahora sí se pide, y si no se puede se explica. Salvo que
       // ya no se le pueda responder o se haya escrito algo: se pagaría por algo que nadie va a ver.
       if (este.aMano && actual.current.activo && actual.current.vacio) return lanzar(true);
       poner({ pidiendo: false, error: null });
     },
-    [conversacionId, soltar],
+    [conversacionId, soltar, conPlantillas],
   );
 
   // Una vez por mensaje del cliente. Si para entonces ya se está escribiendo, no se gasta en algo que nadie va a mirar.
