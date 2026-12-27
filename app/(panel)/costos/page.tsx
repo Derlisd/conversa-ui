@@ -1,7 +1,9 @@
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { PageHeader } from "@/components/ui";
+import { nombreDeCanalCorto } from "@/lib/canal";
 import { leerConsultaCostos, mesActual, urlDeCostos } from "@/lib/costos";
+import { leerMisCanales } from "@/lib/panel";
 import { leerAvisosCostos, leerClaveIa, leerConversacionesCostos, leerResumenCostos, leerTopesCostos } from "@/lib/costos-servidor";
 import { PantallaDeLaPersona } from "../pantalla-de-la-persona";
 import { AvisosDeGasto } from "./avisos";
@@ -22,16 +24,19 @@ export default async function Costos({ searchParams }: { searchParams: Promise<R
   const actual = mesActual();
   const consulta = leerConsultaCostos(await searchParams, actual);
   const enCurso = consulta.mes === actual;
-  const [resumen, conversaciones, topes, clave, avisos] = await Promise.all([
+  const [resumen, conversaciones, topes, clave, avisos, canales] = await Promise.all([
     leerResumenCostos(consulta.mes),
     leerConversacionesCostos(consulta),
     leerTopesCostos(),
     leerClaveIa(),
     enCurso ? leerAvisosCostos() : Promise.resolve([]),
+    // Solo para una aclaración: si no se pueden leer, la pantalla va sin ella.
+    leerMisCanales().catch(() => []),
   ]);
   // Una página que ya no existe (otra búsqueda, una URL vieja): se va a la última, no se pinta una tabla vacía.
   const ultima = Math.max(1, Math.ceil(conversaciones.total / consulta.tamanio));
   if (consulta.pagina > ultima) redirect(urlDeCostos({ ...consulta, pagina: ultima }, actual));
+  const redes = (["INSTAGRAM", "MESSENGER"] as const).filter((t) => canales.some((c) => c.tipo === t)).map(nombreDeCanalCorto);
   const vacio = esVacio(resumen, conversaciones.total > 0 || consulta.q !== "" || consulta.habilidad !== "");
   return (
     <PantallaDeLaPersona>
@@ -44,7 +49,7 @@ export default async function Costos({ searchParams }: { searchParams: Promise<R
         />
         <AvisosDeGasto avisos={avisos} />
         <Resumen r={resumen} vacio={vacio} />
-        {!vacio ? <TablaConversaciones filas={conversaciones.items} total={conversaciones.total} consulta={consulta} mesActual={actual} /> : null}
+        {!vacio ? <TablaConversaciones filas={conversaciones.items} total={conversaciones.total} consulta={consulta} mesActual={actual} redes={redes} /> : null}
         <Topes topes={topes} conClavePropia={clave !== null} />
         {clave ? <ClaveIa estado={clave} /> : null}
       </div>

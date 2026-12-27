@@ -39,7 +39,9 @@ export type FilaSeguimiento = {
   id: string;
   /** Lo trae la API cuando se puede registrar el consentimiento o la baja desde la fila. */
   contacto_id?: string;
-  contacto: { nombre: string | null; telefono: string };
+  /** `telefono` null: el canal no lo da (Instagram, Messenger, correo). */
+  contacto: { nombre: string | null; telefono: string | null };
+  canal_tipo?: string;
   conversacion_id: string;
   motivo: string;
   estado: EstadoSeguimiento;

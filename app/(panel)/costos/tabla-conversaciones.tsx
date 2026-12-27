@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { EmptyState } from "@/components/ui";
+import { nombreDeContacto } from "@/lib/contacto";
 import { Importe } from "@/componentes/importe";
 import { formatearFecha, formatearNumero } from "@/lib/formato";
 import { HABILIDADES, ORDENES, TAMANIOS, etiquetaHabilidad, nombreDeMes, urlDeCostos, type ConsultaCostos, type FilaConversacion } from "@/lib/costos";
@@ -9,12 +10,13 @@ import { Seccion, TD, TH, TablaScroll } from "./seccion";
  * Las conversaciones del mes con su gasto. Búsqueda, filtro, orden y página los resuelve la API (el estado vive en la URL):
  * sirve con mucha gente y anda sin JavaScript (formulario GET y enlaces).
  */
-export function TablaConversaciones({ filas, total, consulta, mesActual }: { filas: FilaConversacion[]; total: number; consulta: ConsultaCostos; mesActual: string }) {
+export function TablaConversaciones({ filas, total, consulta, mesActual, redes = [] }: { filas: FilaConversacion[]; total: number; consulta: ConsultaCostos; mesActual: string; /** Las redes conectadas donde Meta no cobra («Instagram», «Messenger»). */ redes?: string[] }) {
   const totalPaginas = Math.max(1, Math.ceil(total / consulta.tamanio));
   const hayFiltro = consulta.q !== "" || consulta.habilidad !== "";
   const url = (c: Partial<ConsultaCostos>) => urlDeCostos({ ...consulta, ...c }, mesActual);
   return (
     <Seccion id="conversaciones" titulo="Conversaciones" ayuda={`Qué conversaciones gastaron más en ${nombreDeMes(consulta.mes)}.`}>
+      {redes.length > 0 ? <p className="text-xs text-muted-foreground">{`${redes.join(" y ")}: Meta no cobra estos mensajes.`}</p> : null}
       <form method="get" action="/costos#conversaciones" className="flex flex-wrap items-end gap-2">
         {consulta.mes !== mesActual ? <input type="hidden" name="mes" value={consulta.mes} /> : null}
         {consulta.tamanio !== TAMANIOS[0] ? <input type="hidden" name="tamanio" value={consulta.tamanio} /> : null}
@@ -73,7 +75,8 @@ export function TablaConversaciones({ filas, total, consulta, mesActual }: { fil
           </thead>
           <tbody>
             {filas.map((f) => {
-              const nombre = f.contacto.nombre?.trim() || f.contacto.telefono || "Sin nombre";
+              const dato = f.contacto.telefono || f.contacto.correo;
+              const nombre = nombreDeContacto(f.contacto);
               const destino = `/costos/${f.conversacion_id}${consulta.mes !== mesActual ? `?mes=${consulta.mes}` : ""}`;
               return (
                 <tr key={f.conversacion_id}>
@@ -81,7 +84,7 @@ export function TablaConversaciones({ filas, total, consulta, mesActual }: { fil
                     <Link href={destino} className="underline-offset-2 hover:underline focus-visible:underline">
                       {nombre}
                     </Link>
-                    {f.contacto.nombre && f.contacto.telefono ? <span className="block text-xs font-normal text-muted-foreground">{f.contacto.telefono}</span> : null}
+                    {f.contacto.nombre && dato ? <span className="block text-xs font-normal text-muted-foreground">{dato}</span> : null}
                   </th>
                   <td className={`${TD} whitespace-nowrap`}>{formatearFecha(f.ultima)}</td>
                   <td className={`${TD} text-right tabular-nums`}>{formatearNumero(f.respuestas)}</td>

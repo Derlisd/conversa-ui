@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { BellRing } from "lucide-react";
+import { ContactoDeSeguimiento } from "@/componentes/contacto-de-seguimiento";
 import { IdentidadEmpresa } from "@/componentes/identidad-empresa";
 import { textoImporte } from "@/componentes/importe";
 import { EmptyState, Etiqueta, PageHeader } from "@/components/ui";
@@ -126,8 +127,7 @@ export default async function SeguimientosDeEmpresa({ params, searchParams }: { 
               {lista.items.map((f) => (
                 <tr key={f.id}>
                   <th scope="row" className={`${TD} text-left font-medium`}>
-                    {f.contacto.nombre?.trim() || f.contacto.telefono}
-                    {f.contacto.nombre?.trim() ? <span className="block text-xs font-normal text-muted-foreground tabular-nums">{f.contacto.telefono}</span> : null}
+                    <ContactoDeSeguimiento f={f} />
                   </th>
                   <td className={TD}>{nombreDeMotivo(f.motivo)}</td>
                   <td className={TD}>{f.estado === "ACTIVO" ? <Etiqueta tono="info">Programado</Etiqueta> : <Etiqueta tono={tonoDeResultado(f.resultado)}>{nombreDeResultado(f.resultado)}</Etiqueta>}</td>

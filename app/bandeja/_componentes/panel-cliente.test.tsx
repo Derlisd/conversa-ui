@@ -50,6 +50,22 @@ const lecturas = () => mocks.pedir.mock.calls.filter(([r]) => r.endsWith("/panel
 const titulos = () => screen.queryAllByRole("heading", { level: 3 }).map((h) => h.textContent);
 
 describe("PanelCliente", () => {
+  it.each([
+    ["INSTAGRAM", "Instagram"],
+    ["MESSENGER", "Messenger"],
+  ])("en %s, sin teléfono, muestra el usuario y explica qué no se puede", (tipo, nombre) => {
+    render(<Panel id="c9" d={detalle("c9", { contacto: { id: "p", nombre: null, telefono_e164: null, usuario_red: "ana.py" }, canal: { tipo } })} />);
+    expect(screen.getByRole("heading", { level: 2, name: `Cliente de ${nombre}` })).toBeInTheDocument();
+    expect(screen.getByText("@ana.py")).toBeInTheDocument();
+    expect(screen.getByText(`${nombre} no da el teléfono: no se puede llamar ni buscar al cliente por su número.`)).toBeInTheDocument();
+    expect(screen.queryByRole("link")).toBeNull();
+  });
+
+  it("en WhatsApp no agrega ninguna explicación", () => {
+    render(<Panel id="c8" d={detalle("c8", { canal: { tipo: "WHATSAPP" } })} />);
+    expect(screen.queryByText(/no da el teléfono/)).toBeNull();
+  });
+
   it("cabecera con nombre, teléfono completo, etiquetas y resultado", async () => {
     render(<Panel id="c1" />);
     expect(screen.getByRole("heading", { level: 2, name: "Cliente c1" })).toBeInTheDocument();

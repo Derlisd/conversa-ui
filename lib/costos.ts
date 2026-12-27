@@ -36,7 +36,8 @@ export type ResumenCostos = {
 
 export type FilaConversacion = {
   conversacion_id: string;
-  contacto: { nombre: string | null; telefono: string | null };
+  /** `correo`: para los contactos de correo, que no tienen teléfono. */
+  contacto: { nombre: string | null; telefono: string | null; correo?: string | null };
   canal: string | null;
   ultima: string;
   respuestas: number;
