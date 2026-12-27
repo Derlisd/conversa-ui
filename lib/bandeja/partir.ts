@@ -38,8 +38,13 @@ function mejorCorte(texto: string, fin: number): number {
   return espacio > 0 ? espacio : fin;
 }
 
+const ENLACE = /(?:https?:\/\/|www\.)\S+/gi;
+
+/** Un enlace que no entra en un mensaje: la API no lo parte, porque cortado no sirve, y el envío falla. */
+export const enlaceQueNoEntra = (texto: string, max: number | null | undefined): boolean => !!max && (texto.match(ENLACE) ?? []).some((e) => bytes(e) > max);
+
 export function cuantosMensajes(texto: string, max: number | null | undefined): number {
-  if (!max || bytes(texto) <= max) return 1;
+  if (!max || bytes(texto) <= max || !texto.trim() || enlaceQueNoEntra(texto, max)) return 1;
   let partes = 0;
   let resto = texto.trim();
   while (bytes(resto) > max) {

@@ -82,6 +82,17 @@ describe("la ventana de dos fechas", () => {
   });
 });
 
+describe("el plazo cambia con la pantalla abierta", () => {
+  it("pasa a «solo una persona» sin perder lo escrito, y se anuncia", () => {
+    const comun = { llave: `yo:redes-${n++}`, yo: "yo", detalle: detalle(), plantillas: { plantillas: [], ventana: null, cargando: false, error: null, recargar: vi.fn() }, vistoHasta: null, onEnviado: vi.fn(), ref };
+    const { rerender } = render(<Redactor {...comun} ventana={ventana(5, 149)} />);
+    escribir("Ya te lo busco");
+    rerender(<Redactor {...comun} ventana={ventana(-1, 143)} />);
+    expect(screen.getByText(/sin sugerencias de la IA/).closest('[role="status"]')).not.toBeNull();
+    expect(mensaje()!.value).toBe("Ya te lo busco");
+  });
+});
+
 describe("el texto largo y los archivos", () => {
   it("cuenta bytes y avisa en cuántos mensajes sale", () => {
     montar();
@@ -91,6 +102,13 @@ describe("el texto largo y los archivos", () => {
     escribir("a".repeat(2500));
     expect(screen.getByText("Es largo: va a salir en 3 mensajes.")).toBeInTheDocument();
     escribir("a".repeat(1000));
+    expect(screen.queryByText(/va a salir en/)).toBeNull();
+  });
+
+  it("un enlace que no entra en un mensaje: avisa que no va a salir, y no en cuántos", () => {
+    montar();
+    escribir(`Mirá https://tienda.com/${"a".repeat(1100)}`);
+    expect(screen.getByText(/El enlace es demasiado largo/)).toBeInTheDocument();
     expect(screen.queryByText(/va a salir en/)).toBeNull();
   });
 

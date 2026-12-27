@@ -13,7 +13,7 @@ import { focoLibre } from "@/lib/bandeja/gestos";
 import { avisoDeHuecos, huecosDe, queFalta, type Hueco } from "@/lib/bandeja/huecos";
 import { completar, useAhora, type LecturaPlantillas } from "@/lib/bandeja/plantillas";
 import { buscarToken, cambiarBorrador, cambiarEntrada, cambiarPlantilla, cerradaPorLaApi, hayQueConsultarVentana, leerEntrada, mencionesEn, normalizarArchivo, sePuedeSugerir, soltarArchivo, plazoDeRespuesta, textoDeVentana, tiposAdmitidos, TOPES, useEntrada, validarArchivo, type Borrador, type Token } from "@/lib/bandeja/redactor";
-import { cuantosMensajes } from "@/lib/bandeja/partir";
+import { cuantosMensajes, enlaceQueNoEntra } from "@/lib/bandeja/partir";
 import type { CapacidadesCanal, DetalleConversacion, MensajeEnviado, Plantilla, Ventana } from "@/lib/bandeja/tipos";
 import { IA_APAGADA, useBorrador } from "@/lib/bandeja/useBorrador";
 import { formatearNumero } from "@/lib/formato";
@@ -91,6 +91,7 @@ function motivoDeCierre({ tipo, capacidades }: DetalleConversacion["canal"]): st
 
 /** Lo que cambia al salir, para saberlo antes de enviar: un texto partido en varios mensajes, o el que va aparte del archivo. */
 function comoSale(texto: string, conArchivo: boolean, { texto_max_bytes, pie_en_adjunto }: CapacidadesCanal): string | null {
+  if (enlaceQueNoEntra(texto, texto_max_bytes)) return "El enlace es demasiado largo para este canal y así no va a salir: usá uno más corto.";
   const partes = cuantosMensajes(texto, texto_max_bytes);
   if (conArchivo && pie_en_adjunto === false) return `El archivo sale primero y el texto va en ${partes > 1 ? `${partes} mensajes aparte` : "otro mensaje"}.`;
   return partes > 1 ? `Es largo: va a salir en ${partes} mensajes.` : null;
@@ -504,7 +505,10 @@ export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, 
           )}
         </div>
         {motivo && <p className="px-3 pt-1.5 text-xs text-muted-foreground">{motivo}</p>}
-        {plazo === "persona" && !esNota && <p className="px-3 pt-1.5 text-xs text-muted-foreground">Pasaron las 24 horas: se manda solo lo que escribas vos, sin sugerencias de la IA.</p>}
+        {/* Siempre está, aunque vacía: el plazo puede cambiar con la pantalla abierta y tiene que anunciarse. */}
+        <div role="status">
+          {plazo === "persona" && !esNota && <p className="px-3 pt-1.5 text-xs text-muted-foreground">Pasaron las 24 horas: se manda solo lo que escribas vos, sin sugerencias de la IA.</p>}
+        </div>
         {(!puedeResponder || !libre) && (borrador.texto.trim() || borrador.archivo) && (
           <div className="mx-3 mt-2">
             <TextoSinEnviar titulo="Tu mensaje sin enviar" texto={borrador.texto} archivo={borrador.archivo}>

@@ -174,11 +174,15 @@ export function Conversacion({ id, nombre, contexto, nombres, onCambio, onLeida,
           <h2 ref={encabezado} tabIndex={-1} className="truncate text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
             {titulo}
           </h2>
-          <p className="truncate text-xs text-muted-foreground">
+          <p className="flex text-xs text-muted-foreground">
             {detalle ? (
               <>
-                {usuario && `${usuario} · `}
-                {quienAtiende(detalle, yo)} · por <IconoCanal tipo={detalle.canal.tipo} className="size-3 align-[-1px]" /> {detalle.canal.nombre}
+                {/* Si no entra todo, se acorta primero el usuario: por dónde escribe tiene que verse. */}
+                {usuario && <span className="min-w-8 shrink-[99] truncate">{usuario}</span>}
+                <span className="min-w-0 truncate">
+                  {usuario && <span className="whitespace-pre"> · </span>}
+                  {quienAtiende(detalle, yo)} · por <IconoCanal tipo={detalle.canal.tipo} className="size-3 align-[-1px]" /> {detalle.canal.nombre}
+                </span>
               </>
             ) : conversacion.fase === "error" ? (
               "No se pudo cargar"
