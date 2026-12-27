@@ -177,11 +177,12 @@ export function Conversacion({ id, nombre, contexto, nombres, onCambio, onLeida,
           <p className="flex text-xs text-muted-foreground">
             {detalle ? (
               <>
-                {/* Si no entra todo, se acorta primero el usuario: por dónde escribe tiene que verse. */}
+                {/* El ícono va primero y no se achica: por dónde escribe se ve hasta en el teléfono. */}
+                <IconoCanal tipo={detalle.canal.tipo} className="mr-1 size-3.5 shrink-0 self-center" />
                 {usuario && <span className="min-w-8 shrink-[99] truncate">{usuario}</span>}
                 <span className="min-w-0 truncate">
                   {usuario && <span className="whitespace-pre"> · </span>}
-                  {quienAtiende(detalle, yo)} · por <IconoCanal tipo={detalle.canal.tipo} className="size-3 align-[-1px]" /> {detalle.canal.nombre}
+                  {quienAtiende(detalle, yo)} · por {detalle.canal.nombre}
                 </span>
               </>
             ) : conversacion.fase === "error" ? (
