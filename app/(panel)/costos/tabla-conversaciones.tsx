@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { EmptyState } from "@/components/ui";
-import { nombreDeContacto } from "@/lib/contacto";
+import { nombreDeContacto, usuarioDeRed } from "@/lib/contacto";
 import { Importe } from "@/componentes/importe";
 import { formatearFecha, formatearNumero } from "@/lib/formato";
 import { HABILIDADES, ORDENES, TAMANIOS, etiquetaHabilidad, nombreDeMes, urlDeCostos, type ConsultaCostos, type FilaConversacion } from "@/lib/costos";
@@ -75,8 +75,8 @@ export function TablaConversaciones({ filas, total, consulta, mesActual, redes =
           </thead>
           <tbody>
             {filas.map((f) => {
-              const dato = f.contacto.telefono || f.contacto.correo;
-              const nombre = nombreDeContacto(f.contacto);
+              const dato = f.contacto.telefono || f.contacto.correo || usuarioDeRed(f.contacto);
+              const nombre = nombreDeContacto(f.contacto, f.canal_tipo ?? undefined);
               const destino = `/costos/${f.conversacion_id}${consulta.mes !== mesActual ? `?mes=${consulta.mes}` : ""}`;
               return (
                 <tr key={f.conversacion_id}>
@@ -84,7 +84,7 @@ export function TablaConversaciones({ filas, total, consulta, mesActual, redes =
                     <Link href={destino} className="underline-offset-2 hover:underline focus-visible:underline">
                       {nombre}
                     </Link>
-                    {f.contacto.nombre && dato ? <span className="block text-xs font-normal text-muted-foreground">{dato}</span> : null}
+                    {dato && dato !== nombre ? <span className="block text-xs font-normal text-muted-foreground">{dato}</span> : null}
                   </th>
                   <td className={`${TD} whitespace-nowrap`}>{formatearFecha(f.ultima)}</td>
                   <td className={`${TD} text-right tabular-nums`}>{formatearNumero(f.respuestas)}</td>

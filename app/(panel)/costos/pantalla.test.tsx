@@ -86,6 +86,12 @@ describe("contactos sin teléfono en la lista de gastos", () => {
     expect(html).not.toContain("Sin nombre");
     expect(html).not.toContain("Meta no cobra");
   });
+  it("de Instagram sin nombre: dice de dónde es y su usuario", () => {
+    const fila = { ...base, canal_tipo: "INSTAGRAM", contacto: { nombre: null, telefono: null, correo: null, usuario_red: "rita.deco" } };
+    const html = renderToStaticMarkup(<TablaConversaciones filas={[fila]} total={1} consulta={consulta} mesActual="2026-12" />);
+    expect(html).toContain("Cliente de Instagram");
+    expect(html).toContain("@rita.deco");
+  });
   it("con Instagram o Messenger conectados dice que Meta no cobra esos mensajes", () => {
     const html = renderToStaticMarkup(<TablaConversaciones filas={[base]} total={1} consulta={consulta} mesActual="2026-12" redes={["Instagram", "Messenger"]} />);
     expect(html).toContain("Instagram y Messenger: Meta no cobra estos mensajes.");

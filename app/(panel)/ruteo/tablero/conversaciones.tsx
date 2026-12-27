@@ -1,9 +1,13 @@
 import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 import { Etiqueta } from "@/components/ui";
+import { nombreDeContacto, usuarioDeRed } from "@/lib/contacto";
 import { formatearFecha } from "@/lib/formato";
 import { ETIQUETA_FILTRO, ETIQUETA_PASO, FILTROS_CONVERSACION, formatoMinutos, type ConversacionTablero, type Pagina } from "@/lib/ruteo-tipos";
 import { urlTablero, type ConsultaTablero } from "./consulta";
+
+const nombreDe = (c: ConversacionTablero) => nombreDeContacto({ nombre: c.contacto_nombre }, c.canal_tipo);
+const usuarioDe = (c: ConversacionTablero) => usuarioDeRed({ usuario_red: c.contacto_usuario_red });
 
 /** Las conversaciones detrás de un número: lista paginada en el servidor, con búsqueda; cada una abre Chatwoot en otra pestaña. */
 export function ConversacionesDelTablero({ lectura, consulta }: { lectura: Pagina<ConversacionTablero>; consulta: ConsultaTablero }) {
@@ -48,7 +52,7 @@ export function ConversacionesDelTablero({ lectura, consulta }: { lectura: Pagin
             ) : null}
             {lectura.items.map((c) => (
               <tr key={c.id} className="border-t border-line align-top">
-                <td className="px-3 py-2 font-medium text-ink">{c.contacto_nombre ?? "Sin nombre"}</td>
+                <td className="px-3 py-2 font-medium text-ink">{nombreDe(c)}{usuarioDe(c) ? <span className="block text-xs font-normal text-muted-foreground">{usuarioDe(c)}</span> : null}</td>
                 <td className="px-3 py-2">
                   {c.asignado_email ? <span className="break-all">{c.asignado_email}</span> : c.equipo_nombre ? <span>{`Equipo ${c.equipo_nombre}`}</span> : <Etiqueta tono="warn">Sin asignar</Etiqueta>}
                   {c.manual ? <span className="ms-1"><Etiqueta tono="info">A mano</Etiqueta></span> : null}
@@ -61,7 +65,7 @@ export function ConversacionesDelTablero({ lectura, consulta }: { lectura: Pagin
                 </td>
                 <td className="px-3 py-2 text-right">
                   {c.chatwoot_url ? (
-                    <a href={c.chatwoot_url} target="_blank" rel="noopener noreferrer" aria-label={`Abrir en Chatwoot la conversación de ${c.contacto_nombre ?? "un cliente"}`} className="inline-flex items-center gap-1 text-primary underline-offset-4 hover:underline">
+                    <a href={c.chatwoot_url} target="_blank" rel="noopener noreferrer" aria-label={`Abrir en Chatwoot la conversación de ${nombreDe(c)}`} className="inline-flex items-center gap-1 text-primary underline-offset-4 hover:underline">
                       Chatwoot <ExternalLink className="size-3.5" aria-hidden />
                     </a>
                   ) : null}
