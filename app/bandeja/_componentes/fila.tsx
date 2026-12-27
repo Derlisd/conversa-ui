@@ -11,10 +11,12 @@ import type { FilaBandeja } from "@/lib/bandeja/tipos";
 import { PresenciaEnFila } from "./presencia";
 
 const ETIQUETAS_A_LA_VISTA = 3;
+const BORRADO = "La persona borró este mensaje";
 const SIN_TEXTO = { TEXTO: "Mensaje", ADJUNTO: "Adjunto", UBICACION: "Ubicación", OTRO: "Mensaje" } as const;
 
 function textoUltimo(u: FilaBandeja["ultimo_mensaje"]) {
   if (!u) return "Sin mensajes";
+  if (u.borrado) return BORRADO;
   if (u.es_audio) {
     return (
       <>

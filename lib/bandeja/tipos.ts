@@ -90,7 +90,7 @@ export interface CapacidadesCanal {
 }
 
 /** `texto`: hasta 120 caracteres; en un audio, el comienzo de la transcripción. */
-export type MensajeDeFila = { direccion: DireccionMensaje; tipo: TipoMensaje; texto: string | null; es_audio: boolean; fecha: string };
+export type MensajeDeFila = { direccion: DireccionMensaje; tipo: TipoMensaje; texto: string | null; es_audio: boolean; fecha: string; /** La persona lo borró en la red: no hay texto. */ borrado?: boolean };
 
 export interface FilaBandeja {
   id: string;
@@ -198,6 +198,11 @@ export interface MensajeHilo {
   envio_incierto?: boolean;
   plantilla: boolean;
   autor: AutorMensaje;
+  /** Lo escribió una persona en la app de la red, no acá. Una API anterior no manda ni este dato ni los dos que siguen. */
+  origen_externo?: "INSTAGRAM" | "FACEBOOK" | null;
+  /** Lo borraron en la red: sin texto ni archivo. */
+  borrado_en?: string | null;
+  editado_en?: string | null;
 }
 
 export interface NotaHilo {

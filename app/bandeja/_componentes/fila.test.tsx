@@ -42,3 +42,8 @@ it("con nombre no suma el usuario a la fila, y WhatsApp lleva su ícono", () => 
   expect(screen.getByRole("img", { name: "WhatsApp" })).toBeInTheDocument();
   expect(screen.queryByText(/@/)).toBeNull();
 });
+
+it("si la persona borró lo último que escribió, la fila lo dice", () => {
+  montar({ ultimo_mensaje: { ...pregunta, texto: null, borrado: true } });
+  expect(screen.getByText("La persona borró este mensaje")).toBeInTheDocument();
+});

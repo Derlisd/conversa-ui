@@ -135,13 +135,16 @@ const ENTREGA: Record<EstadoMensaje, { texto: string; Icono: typeof Check; clase
   FALLIDO: { texto: "Falló", Icono: CircleAlert, clase: "font-medium text-bad-ink" },
 };
 
+const APP_DE_ORIGEN = { INSTAGRAM: "Desde Instagram", FACEBOOK: "Desde Facebook" } as const;
+
 const Hora = ({ fecha }: { fecha: string }) => <time dateTime={fecha}>{formatearHora(new Date(fecha))}</time>;
 
 function Burbuja({ m, yo, local, onVencido }: { m: MensajeHilo; yo: string; local?: string; onVencido(): void }) {
   const sale = m.direccion === "SALIENTE";
   const { texto: entrega, Icono, clase } = ENTREGA[m.estado];
   const incierto = sale && m.estado === "FALLIDO" && m.envio_incierto === true;
-  const nada = !m.texto && !m.adjunto && !m.ubicacion && !m.transcripcion;
+  const borrado = Boolean(m.borrado_en);
+  const nada = !borrado && !m.texto && !m.adjunto && !m.ubicacion && !m.transcripcion;
   return (
     <div
       className={cn(
@@ -154,7 +157,7 @@ function Burbuja({ m, yo, local, onVencido }: { m: MensajeHilo; yo: string; loca
         <p className="flex items-center gap-1 text-[11px] font-medium text-ink/75">
           {m.autor.tipo === "bot" && <Bot aria-hidden className="size-3" />}
           {m.autor.tipo === "automatizacion" && <Zap aria-hidden className="size-3" />}
-          {autorVisible(m.autor, yo)}
+          {m.origen_externo ? APP_DE_ORIGEN[m.origen_externo] : autorVisible(m.autor, yo)}
           {m.plantilla && " · Plantilla"}
         </p>
       ) : (
@@ -178,8 +181,10 @@ function Burbuja({ m, yo, local, onVencido }: { m: MensajeHilo; yo: string; loca
           <p className="break-words whitespace-pre-wrap">{m.transcripcion}</p>
         </div>
       )}
+      {borrado && <p className="text-muted-foreground italic">La persona borró este mensaje</p>}
       {nada && <p className="text-muted-foreground italic">Este tipo de mensaje no se puede mostrar acá</p>}
       <p className={cn("flex items-center gap-1 self-end text-[11px]", sale ? "text-ink/75" : "text-muted-foreground", sale && clase, incierto && "text-warn-ink")}>
+        {m.editado_en && !borrado && <span>Editado</span>}
         <Hora fecha={m.fecha} />
         {sale && (
           <>
