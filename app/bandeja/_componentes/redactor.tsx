@@ -4,20 +4,22 @@ import { Clock, Lock, Paperclip, RotateCw, SendHorizontal, Sparkles, TriangleAle
 import { Fragment, useCallback, useEffect, useEffectEvent, useId, useImperativeHandle, useRef, useState, type ClipboardEvent, type KeyboardEvent, type Ref } from "react";
 import { flushSync } from "react-dom";
 import { Button, cn, DialogoConfirmar, Etiqueta, Tecla } from "@/components/ui";
+import { nombreDeContacto } from "@/lib/contacto";
 import { pedir } from "@/lib/bandeja/cliente";
+import { nombreDeCanalCorto } from "@/lib/canal";
 import { cancelarEnvio, confirmarEnvio, descartarEnvio, enviar, reintentarEnvio, textoDeEnvio, type Contenido } from "@/lib/bandeja/envio";
 import { mensajeDeError } from "@/lib/bandeja/errores";
 import { focoLibre } from "@/lib/bandeja/gestos";
 import { avisoDeHuecos, huecosDe, queFalta, type Hueco } from "@/lib/bandeja/huecos";
 import { completar, useAhora, type LecturaPlantillas } from "@/lib/bandeja/plantillas";
-import { buscarToken, cambiarBorrador, cambiarEntrada, cambiarPlantilla, cerradaPorLaApi, hayQueConsultarVentana, leerEntrada, mencionesEn, normalizarArchivo, sePuedeSugerir, soltarArchivo, textoDeVentana, tiposAdmitidos, TOPES, useEntrada, validarArchivo, ventanaAbierta, type Borrador, type Token } from "@/lib/bandeja/redactor";
-import type { DetalleConversacion, MensajeEnviado, Plantilla, Ventana } from "@/lib/bandeja/tipos";
+import { buscarToken, cambiarBorrador, cambiarEntrada, cambiarPlantilla, cerradaPorLaApi, hayQueConsultarVentana, leerEntrada, mencionesEn, normalizarArchivo, sePuedeSugerir, soltarArchivo, plazoDeRespuesta, textoDeVentana, tiposAdmitidos, TOPES, useEntrada, validarArchivo, type Borrador, type Token } from "@/lib/bandeja/redactor";
+import { cuantosMensajes, enlaceQueNoEntra } from "@/lib/bandeja/partir";
+import type { CapacidadesCanal, DetalleConversacion, MensajeEnviado, Plantilla, Ventana } from "@/lib/bandeja/tipos";
 import { IA_APAGADA, useBorrador } from "@/lib/bandeja/useBorrador";
 import { formatearNumero } from "@/lib/formato";
 import { esperaRespuesta, laAtendesVos } from "./acciones";
 import { AvisoSesion } from "./aviso-sesion";
 import { useSoltarArchivos, VistaArchivo } from "./archivos";
-import { nombreDeContacto } from "./fila";
 import { SelectorPlantilla } from "./plantillas";
 import { SinEnviar, TextoSinEnviar } from "./sin-enviar";
 import { idDeOpcion, Sugerencias, useSugerencias, type Sugerencia } from "./sugerencias";
@@ -79,6 +81,22 @@ function motivoSinRespuesta({ estado, permisos, asignado }: DetalleConversacion,
   return "No tenés permiso para tomar esta conversación: podés dejar una nota.";
 }
 
+/** Por qué no se le puede escribir nada: en un canal sin plantillas. */
+function motivoDeCierre({ tipo, capacidades }: DetalleConversacion["canal"]): string {
+  const dias = capacidades.ventana_humana_dias ?? 0;
+  const pasaron = `Pasaron más de ${dias > 0 ? `${dias} días` : "24 horas"} desde el último mensaje del cliente`;
+  if (tipo !== "INSTAGRAM" && tipo !== "MESSENGER") return `${pasaron}: hay que esperar a que el cliente vuelva a escribir.`;
+  return `${pasaron}: ${nombreDeCanalCorto(tipo)} no deja escribirle hasta que vuelva a escribir.`;
+}
+
+/** Lo que cambia al salir, para saberlo antes de enviar: un texto partido en varios mensajes, o el que va aparte del archivo. */
+function comoSale(texto: string, conArchivo: boolean, { texto_max_bytes, pie_en_adjunto }: CapacidadesCanal): string | null {
+  if (enlaceQueNoEntra(texto, texto_max_bytes)) return "El enlace es demasiado largo para este canal y así no va a salir: usá uno más corto.";
+  const partes = cuantosMensajes(texto, texto_max_bytes);
+  if (conArchivo && pie_en_adjunto === false) return `El archivo sale primero y el texto va en ${partes > 1 ? `${partes} mensajes aparte` : "otro mensaje"}.`;
+  return partes > 1 ? `Es largo: va a salir en ${partes} mensajes.` : null;
+}
+
 /** Donde se escribe: al cliente o, con otro color y en otro campo, una nota para el equipo. Se monta con `key={llave}`. */
 export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, onEnviado, ref }: Props) {
   const entrada = useEntrada(llave);
@@ -89,20 +107,21 @@ export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, 
   const campo = modo === "nota" ? "nota" : "texto";
 
   // La API manda: si dijo que está cerrada, lo está hasta que el cliente vuelva a escribir.
-  const ahora = useAhora(ventana.vence_en);
+  const ahora = useAhora(ventana.abierta ? ventana.vence_en : (ventana.humana_hasta ?? ventana.vence_en));
   const cerradaPorApi = cerradaPorLaApi(entrada, detalle.ultimo_entrante_id);
-  const cerrada = cerradaPorApi || !ventanaAbierta(ventana);
+  const plazo = cerradaPorApi ? "cerrada" : plazoDeRespuesta(ventana, ahora);
+  const cerrada = plazo === "cerrada";
   // La cuenta llegó a cero: se le pregunta a la API antes de bloquear nada (y de nuevo cada minuto, mientras diga que sigue abierta).
   const consultar = !cerrada && hayQueConsultarVentana(ventana, ahora);
   const releerVentana = useEffectEvent(() => plantillas.recargar());
   useEffect(() => {
     if (consultar) releerVentana();
   }, [consultar, ahora]);
-  const indicador = textoDeVentana(cerradaPorApi ? { ...ventana, aplica: true, abierta: false } : ventana, ahora);
+  const indicador = textoDeVentana(cerradaPorApi ? { ...ventana, aplica: true, abierta: false, humana_hasta: null } : ventana, ahora);
   /** Texto libre: siempre en una nota; al cliente, con la ventana abierta. */
   const libre = modo === "nota" || !cerrada;
   const valor = borrador[campo];
-  const conIa = sePuedeSugerir(detalle, ventana) && !cerrada;
+  const conIa = sePuedeSugerir(detalle, ventana) && plazo === "libre";
   const ia = useBorrador({
     llave,
     conversacionId: detalle.id,
@@ -112,6 +131,7 @@ export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, 
     ultimoEntrante: detalle.ultimo_entrante_id,
     ultimoEntranteEn: detalle.ultimo_mensaje?.direccion === "ENTRANTE" ? detalle.ultimo_mensaje.fecha : null,
     ultimaRespuesta: detalle.ultima_respuesta_humana_en === undefined ? detalle.ultimo_mensaje_en : detalle.ultima_respuesta_humana_en,
+    conPlantillas: capacidades.plantillas,
   });
   const { sugerencia } = ia;
 
@@ -139,7 +159,7 @@ export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, 
   const elegida = Math.min(activa, Math.max(0, items.length - 1));
 
   const avisar = (texto: string) => cambiarEntrada(llave, { validacion: texto });
-  const comun = { llave, conversacionId: detalle.id, nombre: nombreDeContacto({ nombre: detalle.contacto.nombre, telefono: detalle.contacto.telefono_e164 }), yo, vistoHasta, ultimoEntrante: detalle.ultimo_entrante_id, onEnviado };
+  const comun = { llave, conversacionId: detalle.id, nombre: nombreDeContacto({ nombre: detalle.contacto.nombre, telefono: detalle.contacto.telefono_e164 }, detalle.canal.tipo), yo, vistoHasta, ultimoEntrante: detalle.ultimo_entrante_id, onEnviado };
 
   /** Cambia el texto y deja el cursor donde corresponde, si todavía es lo que se está viendo. */
   const escribir = useCallback(
@@ -202,7 +222,8 @@ export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, 
 
   function sugerir(indicacion?: string) {
     if (!puedeResponder || !puedeAnotar) return;
-    if (cerrada) return avisar("Pasaron más de 24 horas desde el último mensaje del cliente: la IA no puede sugerir una respuesta, solo se puede mandar una plantilla.");
+    if (cerrada) return avisar(capacidades.plantillas ? "Pasaron más de 24 horas desde el último mensaje del cliente: la IA no puede sugerir una respuesta, solo se puede mandar una plantilla." : `La IA no puede sugerir una respuesta. ${motivoDeCierre(detalle.canal)}`);
+    if (plazo === "persona") return avisar("Pasadas las 24 horas, Meta solo deja mandar lo que escribe una persona: la IA no sugiere respuestas.");
     if (!conIa || ia.apagada) return avisar(IA_APAGADA);
     // En un teléfono, enfocar levanta el teclado y taparía la sugerencia.
     if (esTactil()) cambiarBorrador(llave, { modo: "respuesta" });
@@ -402,6 +423,7 @@ export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, 
   const fallo = envio?.fase === "fallo";
   const enviando = envio?.fase === "enviando";
   const sinNada = esNota ? !largo : !largo && !borrador.archivo;
+  const avisoDeLargo = esNota || !largo ? null : comoSale(valor.trim(), Boolean(borrador.archivo), capacidades);
   const datosPorRevisar = esNota ? [] : (sugerencia?.no_verificados ?? (porRevisar && porRevisar.texto === borrador.texto ? porRevisar.datos : []));
   // En la sugerencia ya se ven resaltados.
   const huecos = esNota || sugerencia ? [] : huecosDe(borrador.texto, deIa);
@@ -483,6 +505,10 @@ export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, 
           )}
         </div>
         {motivo && <p className="px-3 pt-1.5 text-xs text-muted-foreground">{motivo}</p>}
+        {/* Siempre está, aunque vacía: el plazo puede cambiar con la pantalla abierta y tiene que anunciarse. */}
+        <div role="status">
+          {plazo === "persona" && !esNota && <p className="px-3 pt-1.5 text-xs text-muted-foreground">Pasaron las 24 horas: se manda solo lo que escribas vos, sin sugerencias de la IA.</p>}
+        </div>
         {(!puedeResponder || !libre) && (borrador.texto.trim() || borrador.archivo) && (
           <div className="mx-3 mt-2">
             <TextoSinEnviar titulo="Tu mensaje sin enviar" texto={borrador.texto} archivo={borrador.archivo}>
@@ -504,7 +530,7 @@ export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, 
             }}
           />
         )}
-        {!libre && !capacidades.plantillas && <p className="px-3 pt-2 pb-3 text-sm text-muted-foreground">Pasaron más de 24 horas desde el último mensaje del cliente: hay que esperar a que el cliente vuelva a escribir.</p>}
+        {!libre && !capacidades.plantillas && <p className="px-3 pt-2 pb-3 text-sm text-muted-foreground">{motivoDeCierre(detalle.canal)}</p>}
         {!libre && capacidades.plantillas && (
           <SelectorPlantilla
             lectura={plantillas}
@@ -526,7 +552,7 @@ export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, 
                 value={valor}
                 aria-label={esNota ? "Nota interna" : "Mensaje para el cliente"}
                 aria-autocomplete="list"
-                aria-describedby={[sugerencia && `${idAviso} ${idPrevia}`, (datosPorRevisar.length > 0 || huecos.length > 0) && idRevisar].filter(Boolean).join(" ") || undefined}
+                aria-describedby={[sugerencia && `${idAviso} ${idPrevia}`, (datosPorRevisar.length > 0 || huecos.length > 0 || avisoDeLargo) && idRevisar].filter(Boolean).join(" ") || undefined}
                 aria-controls={token ? idLista : undefined}
                 aria-activedescendant={token && items.length ? idDeOpcion(idLista, items[elegida]) : undefined}
                 placeholder={sugerencia ? undefined : esNota ? "Escribí una nota para tu equipo" : borrador.archivo ? "Agregá un texto, si querés" : "Escribí un mensaje"}
@@ -552,6 +578,7 @@ export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, 
             </div>
             {/* Siempre está, aunque vacía: así un lector de pantalla anuncia lo que aparece, y una sola vez. */}
             <div role="status" id={idRevisar}>
+              {avisoDeLargo && <p className="px-3 pb-2 text-xs text-muted-foreground">{avisoDeLargo}</p>}
               {huecos.length > 0 && (
                 <p className="flex items-start gap-1.5 px-3 pb-2 text-xs font-medium text-warn-ink">
                   <TriangleAlert aria-hidden className="mt-px size-3.5 shrink-0" />

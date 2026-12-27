@@ -40,10 +40,10 @@ export default async function CanalesDeEmpresa({
   searchParams,
 }: {
   params: Promise<{ tenantId: string }>;
-  searchParams: Promise<{ alta?: string; estado?: string }>;
+  searchParams: Promise<{ alta?: string; estado?: string; aviso?: string }>;
 }) {
   const { tenantId } = await params;
-  const { alta, estado: estadoCrudo } = await searchParams;
+  const { alta, estado: estadoCrudo, aviso } = await searchParams;
   const estado: EstadoCanales = estadoCrudo === "baja" || estadoCrudo === "todos" ? estadoCrudo : "activos";
   const empresa = await leerEmpresa(tenantId);
   const canales = await leerCanales(empresa.id, estado);
@@ -71,18 +71,29 @@ export default async function CanalesDeEmpresa({
           </>
         }
         acciones={
-          <Button asChild>
-            <Link href={`/empresas/${empresa.id}/canales/nuevo`}>
-              <Plus aria-hidden />
-              Dar de alta un canal
-            </Link>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button asChild variant="outline">
+              <Link href={`/empresas/${empresa.id}/canales/redes`}>Conectar Instagram y Facebook</Link>
+            </Button>
+            <Button asChild>
+              <Link href={`/empresas/${empresa.id}/canales/nuevo`}>
+                <Plus aria-hidden />
+                Dar de alta un canal
+              </Link>
+            </Button>
+          </div>
         }
       />
       <PestanasEmpresa tenantId={empresa.id} actual="canales" />
       {alta === "1" ? (
         <div role="status">
           <Nota tono="ok">Canal dado de alta. Si es de Meta, pedí abajo su verify token para terminar de conectarlo.</Nota>
+        </div>
+      ) : null}
+
+      {aviso === "sin-suscripcion" ? (
+        <div role="status">
+          <Nota tono="warn">El canal quedó activo, pero Meta no aceptó volver a avisarnos de los mensajes de la página. Renová el token del canal para reponerlo.</Nota>
         </div>
       ) : null}
 

@@ -77,6 +77,27 @@ describe("TablaConversaciones", () => {
   });
 });
 
+describe("contactos sin teléfono en la lista de gastos", () => {
+  const base: FilaConversacion = { conversacion_id: "22222222-2222-4222-8222-222222222222", contacto: { nombre: null, telefono: null, correo: "ana@ejemplo.com" }, canal: "x", ultima: "2026-12-10T12:00:00Z", respuestas: 1, mensajes: 1, incluidas: 1, extra: 0, totales: [] };
+  const consulta = { mes: "2026-12", q: "", pagina: 1, tamanio: 20, orden: "fecha", dir: "desc", habilidad: "" } as const;
+  it("muestra el correo cuando no hay teléfono", () => {
+    const html = renderToStaticMarkup(<TablaConversaciones filas={[base]} total={1} consulta={consulta} mesActual="2026-12" />);
+    expect(html).toContain("ana@ejemplo.com");
+    expect(html).not.toContain("Sin nombre");
+    expect(html).not.toContain("Meta no cobra");
+  });
+  it("de Instagram sin nombre: dice de dónde es y su usuario", () => {
+    const fila = { ...base, canal_tipo: "INSTAGRAM", contacto: { nombre: null, telefono: null, correo: null, usuario_red: "rita.deco" } };
+    const html = renderToStaticMarkup(<TablaConversaciones filas={[fila]} total={1} consulta={consulta} mesActual="2026-12" />);
+    expect(html).toContain("Cliente de Instagram");
+    expect(html).toContain("@rita.deco");
+  });
+  it("con Instagram o Messenger conectados dice que Meta no cobra esos mensajes", () => {
+    const html = renderToStaticMarkup(<TablaConversaciones filas={[base]} total={1} consulta={consulta} mesActual="2026-12" redes={["Instagram", "Messenger"]} />);
+    expect(html).toContain("Instagram y Messenger: Meta no cobra estos mensajes.");
+  });
+});
+
 describe("Topes", () => {
   const topes = { al_agotar: "DERIVAR", tope_extra_empresa: 50, tope_clave_propia_usd: null, puede_extra: true, tope_extra_maximo: 100 } as const;
   it("muestra el máximo del plan y el tope actual", () => {

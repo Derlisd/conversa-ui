@@ -10,6 +10,7 @@ import { MOTIVO_MAX, MOTIVO_MIN, motivoValido } from "../webhooks/motivo";
 import type { PlantillaAviso } from "@/lib/operador";
 import { CAMPOS, PROVEEDORES_POR_TIPO, esProveedor, esTipo, type Proveedor } from "./campos";
 import { errorDeRenovacion, type RespuestaRenovar } from "@/lib/error-de-renovacion";
+import { errorDePagina } from "@/lib/errores-de-pagina";
 
 /**
  * Las Server Actions de Canales: la pantalla más sensible de la consola, porque por acá
@@ -155,12 +156,12 @@ export async function renovarCredenciales(_previo: EstadoRenovar, formData: Form
     });
     return { hecho: true, avisos: r?.avisos ?? [] };
   } catch (error) {
-    return { error: mensajeDeRenovar(error) };
+    return { error: mensajeDeRenovar(error, proveedor) };
   }
 }
 
-function mensajeDeRenovar(error: unknown): string {
-  const deMeta = errorDeRenovacion(error);
+function mensajeDeRenovar(error: unknown, proveedor: Proveedor): string {
+  const deMeta = errorDeRenovacion(error, proveedor);
   if (deMeta) return deMeta;
   if (error instanceof ErrorApi) {
     if (error.status === 404) return "Ese canal ya no existe en esta empresa.";
@@ -297,12 +298,91 @@ export async function reactivarCanal(tenantId: string, canalId: string, _previo:
 const SIN_CANAL = "Ese canal ya no existe en esta empresa. Recargá la pantalla.";
 
 async function cambiarCanal(tenantId: string, canalId: string, accion: "baja" | "reactivar", cuerpo: object | undefined, falla: string): Promise<EstadoAccion> {
+  let r: { avisos?: unknown } | undefined;
   try {
-    await apiFetch(`/operador/empresas/${tenantId}/canales/${canalId}/${accion}`, { method: "POST", ...(cuerpo ? { body: JSON.stringify(cuerpo) } : {}) });
+    r = await apiFetch<{ avisos?: unknown } | undefined>(`/operador/empresas/${tenantId}/canales/${canalId}/${accion}`, { method: "POST", ...(cuerpo ? { body: JSON.stringify(cuerpo) } : {}) });
   } catch (error) {
     return { error: mensajeDeApi(error, falla, { 404: SIN_CANAL }) };
   }
+  const avisos = r?.avisos;
   revalidatePath(`/empresas/${tenantId}/canales`);
   revalidatePath("/hoy");
+  // El diálogo se desmonta con la tarjeta: el aviso viaja a la lista, con un texto propio.
+  if (Array.isArray(avisos) && avisos.length > 0) redirect(`/empresas/${tenantId}/canales?aviso=sin-suscripcion`);
   return { ok: true };
+}
+
+type Instagram = { id: string; usuario: string | null };
+
+/** Lo que la API encontró en la página, antes de conectar. */
+export type PaginaEncontrada = {
+  pagina: { id: string; nombre: string };
+  instagram: Instagram | null;
+  permisos_faltan_instagram: string[];
+  /** El canal activo de una cuenta de Instagram que la página ya no tiene. */
+  instagram_anterior: { identificador: string } | null;
+  conectados: { messenger: boolean; instagram: boolean };
+  avisos: string[];
+};
+
+type CanalConectado = { proveedor: string; identificador: string; resultado: "CREADO" | "ACTUALIZADO" | "REACTIVADO" };
+
+export type EstadoPagina = {
+  error?: string;
+  encontrado?: PaginaEncontrada;
+  hecho?: { canales: CanalConectado[]; avisos: string[] };
+};
+
+const textos = (v: unknown): string[] => (Array.isArray(v) ? v.filter((a): a is string => typeof a === "string") : []);
+const CANALES_DE_PAGINA = ["MESSENGER", "INSTAGRAM"];
+
+/**
+ * Conectar una página de Facebook en dos pasos (`paso`): primero se comprueba y se muestra lo encontrado, después se
+ * conectan los canales elegidos. El token lo manda el navegador en los dos y no vuelve en ningún estado.
+ */
+export async function paginaDeRedes(previo: EstadoPagina, formData: FormData): Promise<EstadoPagina> {
+  await exigirSesion();
+  const tenantId = texto(formData, "tenant_id");
+  const paginaId = texto(formData, "pagina_id").trim();
+  const accessToken = texto(formData, "access_token").trim();
+  const conectar = texto(formData, "paso") === "conectar";
+  const antes = conectar && previo.encontrado ? { encontrado: previo.encontrado } : {};
+  if (!UUID.test(tenantId)) return { error: "Esa empresa no existe." };
+  if (!SOLO_DIGITOS.test(paginaId)) return { ...antes, error: "El id de la página son solo números." };
+  if (!accessToken || accessToken.length > 4096) return { ...antes, error: "Pegá el token completo." };
+  const canales = formData.getAll("canales").filter((c): c is string => typeof c === "string" && CANALES_DE_PAGINA.includes(c));
+  if (conectar && canales.length === 0) return { ...antes, error: "Elegí Messenger, Instagram o los dos." };
+
+  const pedir = <T,>(paso: string, cuerpo: object) =>
+    apiFetch<T>(`/operador/empresas/${tenantId}/canales/meta/${paso}`, { method: "POST", body: JSON.stringify(cuerpo) });
+  try {
+    // En las dos respuestas se copia campo por campo: lo que la API agregue por su cuenta no pasa al navegador.
+    if (!conectar) {
+      const r = await pedir<PaginaEncontrada>("comprobar", { pagina_id: paginaId, access_token: accessToken });
+      return {
+        encontrado: {
+          pagina: { id: r.pagina.id, nombre: r.pagina.nombre },
+          instagram: r.instagram ? { id: r.instagram.id, usuario: r.instagram.usuario } : null,
+          permisos_faltan_instagram: textos(r.permisos_faltan_instagram),
+          instagram_anterior: r.instagram_anterior ? { identificador: r.instagram_anterior.identificador } : null,
+          conectados: { messenger: r.conectados.messenger === true, instagram: r.conectados.instagram === true },
+          avisos: textos(r.avisos),
+        },
+      };
+    }
+    const r = await pedir<{ canales: CanalConectado[]; avisos: string[] }>("conectar", { pagina_id: paginaId, access_token: accessToken, canales });
+    revalidatePath(`/empresas/${tenantId}/canales`);
+    revalidatePath("/hoy");
+    return {
+      hecho: {
+        canales: r.canales.map((c) => ({ proveedor: c.proveedor, identificador: c.identificador, resultado: c.resultado })),
+        avisos: textos(r.avisos),
+      },
+    };
+  } catch (error) {
+    const dePagina = errorDePagina(error);
+    if (dePagina) return { ...antes, error: dePagina };
+    if (error instanceof ErrorApi && error.status === 404) return { ...antes, error: "Esa empresa no existe." };
+    return { ...antes, error: conectar ? "No pudimos conectar la página ahora. Probá de nuevo en un momento." : "No pudimos comprobar la página ahora. Probá de nuevo en un momento." };
+  }
 }

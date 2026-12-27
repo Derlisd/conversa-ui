@@ -165,6 +165,8 @@ const NOMBRE_PROVEEDOR: Record<string, string> = {
   EVOLUTION_BAILEYS: "Evolution",
   TWILIO_SMS: "Twilio",
   SMTP: "SMTP",
+  META_INSTAGRAM: "Meta",
+  META_MESSENGER: "Meta",
 };
 /**
  * Cuáles canales, para que el operador sepa cuál mirar: "WhatsApp (Meta)", y "2 WhatsApp (Evolution)" si hay dos iguales
@@ -179,10 +181,15 @@ const nombresDeCanales = (cs: CanalTablero[]): string => {
   return [...cuenta].map(([etiqueta, n]) => (n === 1 ? etiqueta : `${n} ${etiqueta}`)).join(", ");
 };
 
+/** Los que Meta avisa los mensajes solo si quedó suscripto (handshake o suscripción de la página). */
+const PROVEEDORES_CON_SUSCRIPCION = new Set(["META_CLOUD", "META_INSTAGRAM", "META_MESSENGER"]);
+/** De estos siempre se registró la suscripción: sin registro es que Meta la rechazó al reactivar, aunque antes hayan llegado mensajes. */
+const PROVEEDORES_DE_PAGINA = new Set(["META_INSTAGRAM", "META_MESSENGER"]);
+
 const UMBRAL_MEDIA = 80;
 const UMBRAL_ALTA = 100;
 
-const NOMBRE_TIPO: Record<string, string> = { WHATSAPP: "WhatsApp", SMS: "SMS", EMAIL: "Email", WEBHOOK: "Webhook" };
+const NOMBRE_TIPO: Record<string, string> = { WHATSAPP: "WhatsApp", SMS: "SMS", EMAIL: "Email", WEBHOOK: "Webhook", INSTAGRAM: "Instagram", MESSENGER: "Messenger" };
 export const nombreDeTipo = (tipo: string): string => NOMBRE_TIPO[tipo] ?? tipo;
 /** Un proveedor que no se conoce se dice tal cual, igual que `nombreDeTipo`. */
 export const nombreDeProveedor = (proveedor: string): string => NOMBRE_PROVEEDOR[proveedor] ?? proveedor;
@@ -327,8 +334,8 @@ function alertasDeSilencio(f: FilaTablero, ahora: Date): Alerta[] {
     !c.chequeo.rancio && c.chequeo.estado !== "DESCONECTADO" && c.chequeo.estado !== "FALLA_INTERNA" && !sinRespuesta.includes(c) && !credencialRechazada(c);
   const candidatos = f.canales.filter((c) => c.recibe_entrantes && alcanzable(c));
   // Sin handshake REGISTRADO y sin ningún entrante: con un entrante hay evidencia de que el webhook funciona, y `NULL` en
-  // `webhook_verificado_en` es "no lo registramos" (la columna no tuvo backfill), no "Meta no confirmó".
-  const sinHandshake = candidatos.filter((c) => edad(c.creado_en) >= graciaHandshakeMs && c.proveedor === "META_CLOUD" && c.webhook_verificado_en === null && c.ultimo_entrante_en === null);
+  // `webhook_verificado_en` es "no lo registramos" (la columna no tuvo backfill), no "Meta no confirmó". No vale para los de página.
+  const sinHandshake = candidatos.filter((c) => edad(c.creado_en) >= graciaHandshakeMs && PROVEEDORES_CON_SUSCRIPCION.has(c.proveedor) && c.webhook_verificado_en === null && (c.ultimo_entrante_en === null || PROVEEDORES_DE_PAGINA.has(c.proveedor)));
   const maduros = candidatos.filter((c) => edad(c.creado_en) >= graciaMs);
   const nunca = maduros.filter((c) => !sinHandshake.includes(c) && c.ultimo_entrante_en === null);
   const dejaron = maduros.filter((c) => !sinHandshake.includes(c) && c.ultimo_entrante_en !== null && edad(c.ultimo_entrante_en) >= graciaMs);

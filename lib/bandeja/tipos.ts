@@ -7,7 +7,7 @@ export type Pestania = "mias" | "sin_asignar" | "equipo" | "todas" | "bot" | "po
 export type OrdenLista = "prioridad" | "antiguas" | "recientes";
 
 export type EstadoConversacion = "ABIERTA" | "BOT" | "HUMANO" | "CERRADA";
-export type TipoCanal = "WHATSAPP" | "SMS" | "EMAIL" | "WEBHOOK";
+export type TipoCanal = "WHATSAPP" | "SMS" | "EMAIL" | "WEBHOOK" | "INSTAGRAM" | "MESSENGER";
 export type DireccionMensaje = "ENTRANTE" | "SALIENTE";
 export type TipoMensaje = "TEXTO" | "ADJUNTO" | "OTRO" | "UBICACION";
 export type EstadoMensaje = "ENCOLADO" | "ENVIADO" | "ENTREGADO" | "LEIDO" | "FALLIDO";
@@ -61,6 +61,10 @@ export interface Ventana {
   aplica: boolean;
   abierta: boolean;
   vence_en: string | null;
+  /** Hasta cuándo puede escribir cualquiera (es `vence_en`). Una API anterior no manda ni esta ni la que sigue. */
+  libre_hasta?: string | null;
+  /** Hasta cuándo puede escribir una persona: en Instagram y Messenger puede ser más que `libre_hasta`. */
+  humana_hasta?: string | null;
 }
 
 export interface CanalBandeja {
@@ -75,10 +79,18 @@ export interface CapacidadesCanal {
   /** Los tipos de imagen que el canal muestra como foto. */
   imagenes_salientes: string[];
   ventana_24h: boolean;
+  /** Los archivos que no son imagen; `null` (o sin el dato), todos. */
+  documentos_salientes?: string[] | null;
+  /** Falso: el texto que acompaña a un archivo sale como otro mensaje. */
+  pie_en_adjunto?: boolean;
+  /** Días que una persona puede escribir después del último mensaje del cliente; 0, solo las 24 h. */
+  ventana_humana_dias?: number;
+  /** El texto más largo que sale en un solo mensaje, en bytes; `null`, sin tope propio. */
+  texto_max_bytes?: number | null;
 }
 
 /** `texto`: hasta 120 caracteres; en un audio, el comienzo de la transcripción. */
-export type MensajeDeFila = { direccion: DireccionMensaje; tipo: TipoMensaje; texto: string | null; es_audio: boolean; fecha: string };
+export type MensajeDeFila = { direccion: DireccionMensaje; tipo: TipoMensaje; texto: string | null; es_audio: boolean; fecha: string; /** La persona lo borró en la red: no hay texto. */ borrado?: boolean };
 
 export interface FilaBandeja {
   id: string;
@@ -86,7 +98,7 @@ export interface FilaBandeja {
   canal_id: string;
   canal: CanalBandeja;
   /** `telefono` va enmascarado; null si el contacto no tiene. */
-  contacto: { id: string; nombre: string | null; telefono: string | null };
+  contacto: { id: string; nombre: string | null; telefono: string | null; usuario_red?: string | null };
   ultimo_mensaje: MensajeDeFila | null;
   /** Lo último que escribió el cliente, si ninguna persona lo contestó y lo que se ve arriba es otra cosa. Una API anterior no lo manda. */
   entrante_pendiente?: MensajeDeFila | null;
@@ -133,7 +145,7 @@ export interface PermisosDetalle {
 export interface DetalleConversacion extends Omit<FilaBandeja, "contacto" | "canal"> {
   canal: CanalBandeja & { capacidades: CapacidadesCanal };
   /** Sin enmascarar: es para quien ve la conversación. */
-  contacto: { id: string; nombre: string | null; telefono_e164: string | null };
+  contacto: { id: string; nombre: string | null; telefono_e164: string | null; usuario_red?: string | null };
   derivada_motivo: MotivoDerivacion | null;
   derivada_en: string | null;
   resultado_cierre: { id: string; nombre: string } | null;
@@ -186,6 +198,11 @@ export interface MensajeHilo {
   envio_incierto?: boolean;
   plantilla: boolean;
   autor: AutorMensaje;
+  /** Lo escribió una persona en la app de la red, no acá. Una API anterior no manda ni este dato ni los dos que siguen. */
+  origen_externo?: "INSTAGRAM" | "FACEBOOK" | null;
+  /** Lo borraron en la red: sin texto ni archivo. */
+  borrado_en?: string | null;
+  editado_en?: string | null;
 }
 
 export interface NotaHilo {

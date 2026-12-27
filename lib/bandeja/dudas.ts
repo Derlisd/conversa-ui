@@ -127,7 +127,9 @@ async function preguntar(e: Espera): Promise<void> {
 }
 
 /** Solo un 4xx es una decisión de la API. Sin respuesta o con un 5xx, aunque traiga código, no se sabe si llegó a hacerlo. */
-export const esIncierto = (e: unknown): boolean => !(e instanceof ErrorBandeja) || e.status < 400 || e.status >= 500;
+export const esIncierto = (e: unknown): boolean => !(e instanceof ErrorBandeja) || e.status < 400 || (e.status >= 500 && !SIN_HABER_SALIDO.has(e.codigo ?? ""));
+/** Errores del servidor que dicen que no llegó a registrar nada: no hay duda que aclarar. */
+const SIN_HABER_SALIDO = new Set(["NO_SE_PUDO_COMPROBAR"]);
 
 /** La API no conoce ese envío (o no conoce la consulta): seguir preguntando puede no aclararlo nunca. */
 export const noLoConoce = (e: unknown): boolean => e instanceof ErrorBandeja && (e.status === 404 || e.status === 400);

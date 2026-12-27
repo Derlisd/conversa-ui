@@ -1,7 +1,7 @@
 import { nombreDeTipo, type CanalTablero } from "@/lib/alertas";
 import estilos from "./chip-canal.module.css";
 
-const ABREVIATURA: Record<string, string> = { WHATSAPP: "WA", SMS: "SMS", EMAIL: "EMAIL", WEBHOOK: "HOOK" };
+const ABREVIATURA: Record<string, string> = { WHATSAPP: "WA", SMS: "SMS", EMAIL: "EMAIL", WEBHOOK: "HOOK", INSTAGRAM: "IG", MESSENGER: "FB" };
 
 type Situacion = "sano" | "mal" | "aviso" | "incierto";
 

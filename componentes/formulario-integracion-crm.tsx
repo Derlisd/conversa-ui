@@ -65,7 +65,7 @@ export function FormularioIntegracionCrm({ datos, guardar, soloLectura = false }
         <Card>
           <CardHeader>
             <CardTitle>Qué hace Novasis Conecta con tu CRM</CardTitle>
-            <CardDescription>Cada pieza se prende o se apaga por separado. Funcionan igual con WhatsApp, Messenger e Instagram.</CardDescription>
+            <CardDescription>Cada pieza se prende o se apaga por separado. Funcionan con WhatsApp. En Instagram y Messenger todavía no: el CRM necesita el teléfono del cliente.</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
             {todoApagado ? <Nota tono="info">{TEXTO_ACTIVAR_EMPRESA}</Nota> : null}

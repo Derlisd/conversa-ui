@@ -1,12 +1,13 @@
 "use client";
 
 import { PaletaComandos, type Comando } from "@/components/ui";
+import { IconoCanal } from "@/componentes/canal";
+import { nombreDeContacto, usuarioDeRed } from "@/lib/contacto";
 import { ATAJOS, type Atajo } from "@/lib/bandeja/atajos";
 import { pedir } from "@/lib/bandeja/cliente";
 import { sePuedeSugerir } from "@/lib/bandeja/redactor";
 import type { DetalleConversacion, FilaBandeja, PaginaBandeja, Pestania, Vista } from "@/lib/bandeja/tipos";
 import { accionesDe, type IdAccion } from "./acciones";
-import { nombreDeContacto } from "./fila";
 import { PESTANIAS } from "./navegacion-bandeja";
 
 type Props = {
@@ -31,7 +32,7 @@ const teclaDe = (atajo: string) => ATAJOS.find((a) => a.atajo === atajo)?.tecla;
 const buscarEn = (pestania: Pestania, orden: string, q: string) =>
   pedir<PaginaBandeja>("conversaciones", { consulta: new URLSearchParams({ pestania, orden, q: q.slice(0, 100), tamanio: String(RESULTADOS) }) });
 
-const comoTitulo = (f: FilaBandeja) => [nombreDeContacto(f.contacto), f.canal.nombre, f.estado === "CERRADA" && "Cerrada"].filter(Boolean).join(" · ");
+const comoTitulo = (f: FilaBandeja) => [nombreDeContacto(f.contacto, f.canal.tipo), usuarioDeRed(f.contacto), f.canal.nombre, f.estado === "CERRADA" && "Cerrada"].filter(Boolean).join(" · ");
 
 /** Ctrl K: ir a una conversación, cambiar de pestaña o vista, y lo que se puede hacer con la abierta. */
 export function Paleta({ abierta, onCambio, yo, soloLectura, detalle, vistas, onAbrir, onPestania, onVista, onAccion, onAtajo }: Props) {
@@ -59,7 +60,7 @@ export function Paleta({ abierta, onCambio, yo, soloLectura, detalle, vistas, on
 
   async function buscar(q: string): Promise<Comando[]> {
     const paginas = await Promise.all([buscarEn("todas", "prioridad", q), buscarEn("cerradas", "recientes", q)]);
-    return paginas.flatMap((p) => p.items).map((f) => ({ id: `conversacion-${f.id}`, titulo: comoTitulo(f), grupo: "Conversaciones", ejecutar: () => onAbrir(f.id) }));
+    return paginas.flatMap((p) => p.items).map((f) => ({ id: `conversacion-${f.id}`, titulo: comoTitulo(f), icono: <IconoCanal tipo={f.canal.tipo} />, grupo: "Conversaciones", ejecutar: () => onAbrir(f.id) }));
   }
 
   return <PaletaComandos abierta={abierta} onCambio={onCambio} comandos={comandos} onBuscar={buscar} />;

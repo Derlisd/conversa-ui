@@ -140,7 +140,7 @@ function avisoDe(error: unknown): Aviso {
   if (e?.codigo === "CLAVE_REPETIDA") return { texto: "No salió. Revisalo y volvé a enviarlo." };
   if (e?.codigo === "ENVIO_INCIERTO") return { texto: "Pudo haberle llegado al cliente: revisá la conversación antes de repetirlo." };
   if (e?.codigo === "CAMBIO_CONCURRENTE") return { texto: e.extra.asignado_nombre ? `Ahora la atiende ${e.extra.asignado_nombre}. Tu texto no salió.` : "La conversación cambió mientras escribías. Tu texto no salió." };
-  return { texto: mensajeDeError(error), reintentar: e?.status === 429 };
+  return { texto: mensajeDeError(error), reintentar: e?.status === 429 || e?.codigo === "NO_SE_PUDO_COMPROBAR" };
 }
 
 /** Una conexión colgada no puede dejar la conversación en «Enviando…» para siempre. Un archivo tarda más en subir. */

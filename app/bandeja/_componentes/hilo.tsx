@@ -3,6 +3,7 @@
 import { ArrowDown, MessagesSquare, RotateCw } from "lucide-react";
 import { Fragment, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Button, cn, DialogoConfirmar, EmptyState, ErrorState, Skeleton } from "@/components/ui";
+import { nombreDeContacto } from "@/lib/contacto";
 import { pedir } from "@/lib/bandeja/cliente";
 import { escucharEnvios } from "@/lib/bandeja/envio";
 import { idsDeEventos } from "@/lib/bandeja/frases";
@@ -17,7 +18,6 @@ import { formatearFecha } from "@/lib/formato";
 import { esperaRespuesta } from "./acciones";
 import { AvisoSesion } from "./aviso-sesion";
 import { EnCaida } from "./caida";
-import { nombreDeContacto } from "./fila";
 import { Mensaje } from "./mensaje";
 import { useVolverFoco } from "./volver-foco";
 
@@ -80,7 +80,7 @@ function useReintentos({ conversacion: { detalle, items, agregar, refrescar }, y
   const id = detalle?.id;
   const llave = `${yo}:${id ?? ""}`;
   const { reintentos = SIN_REINTENTOS } = useEntrada(llave);
-  const nombre = detalle ? nombreDeContacto({ nombre: detalle.contacto.nombre, telefono: detalle.contacto.telefono_e164 }) : null;
+  const nombre = detalle ? nombreDeContacto({ nombre: detalle.contacto.nombre, telefono: detalle.contacto.telefono_e164 }, detalle.canal?.tipo) : null;
   const actual = useRef({ items, alLlegar });
   useEffect(() => {
     actual.current = { items, alLlegar };

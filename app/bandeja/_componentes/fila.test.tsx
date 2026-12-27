@@ -26,3 +26,24 @@ it("«Esperando hace 0 min» se dice «Recién»", () => {
   expect(screen.getByText("Recién")).toBeInTheDocument();
   expect(screen.queryByText(/0 min/)).toBeNull();
 });
+
+it.each([
+  ["INSTAGRAM", "Instagram", "Cliente de Instagram"],
+  ["MESSENGER", "Messenger", "Cliente de Messenger"],
+] as const)("en %s dice el canal y, sin nombre, «%s»", (tipo, canal, nombre) => {
+  montar({ canal: { id: "k", nombre: "Página", tipo }, contacto: { id: "p", nombre: null, telefono: null, usuario_red: "ana.py" } });
+  expect(screen.getByRole("img", { name: canal })).toBeInTheDocument();
+  expect(screen.getByText(nombre)).toBeInTheDocument();
+  expect(screen.getByText("@ana.py")).toBeInTheDocument();
+});
+
+it("con nombre no suma el usuario a la fila, y WhatsApp lleva su ícono", () => {
+  montar({ canal: { id: "k", nombre: "Ventas", tipo: "WHATSAPP" } });
+  expect(screen.getByRole("img", { name: "WhatsApp" })).toBeInTheDocument();
+  expect(screen.queryByText(/@/)).toBeNull();
+});
+
+it("si la persona borró lo último que escribió, la fila lo dice", () => {
+  montar({ ultimo_mensaje: { ...pregunta, texto: null, borrado: true } });
+  expect(screen.getByText("La persona borró este mensaje")).toBeInTheDocument();
+});

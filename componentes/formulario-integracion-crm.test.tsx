@@ -25,6 +25,12 @@ const montar = (parcial: Partial<IntegracionCrm> = {}, soloLectura = false, guar
   render(<FormularioIntegracionCrm datos={{ ...datos, ...parcial }} guardar={guardar} soloLectura={soloLectura} />);
 
 describe("FormularioIntegracionCrm", () => {
+  it("no promete que funcione en Instagram ni en Messenger", () => {
+    montar();
+    expect(screen.queryByText(/Funcionan igual/)).toBeNull();
+    expect(screen.getByText(/En Instagram y Messenger todavía no/)).toBeInTheDocument();
+  });
+
   it("valida rangos antes de enviar", () => {
     const guardar = vi.fn().mockResolvedValue({});
     montar({}, false, guardar);

@@ -13,7 +13,8 @@
 export const TIPOS = ["WHATSAPP", "SMS", "EMAIL"] as const;
 export type Tipo = (typeof TIPOS)[number];
 
-export const PROVEEDORES = ["META_CLOUD", "EVOLUTION_CLOUD", "EVOLUTION_BAILEYS", "TWILIO_SMS", "SMTP"] as const;
+/** Instagram y Messenger no tienen tipo en el formulario manual (se conectan desde la página): acá están para renovarlos. */
+export const PROVEEDORES = ["META_CLOUD", "EVOLUTION_CLOUD", "EVOLUTION_BAILEYS", "TWILIO_SMS", "SMTP", "META_INSTAGRAM", "META_MESSENGER"] as const;
 export type Proveedor = (typeof PROVEEDORES)[number];
 
 export const PROVEEDORES_POR_TIPO: Record<Tipo, readonly Proveedor[]> = {
@@ -37,6 +38,8 @@ export type Campo = {
 
 /** Todos los campos son obligatorios en el alta; al renovar, los `conservable` pueden quedar vacíos. */
 export const CAMPOS: Record<Proveedor, readonly Campo[]> = {
+  META_INSTAGRAM: [{ clave: "access_token", etiqueta: "Access token", secreto: true }],
+  META_MESSENGER: [{ clave: "access_token", etiqueta: "Access token", secreto: true }],
   META_CLOUD: [
     { clave: "access_token", etiqueta: "Access token", secreto: true },
     { clave: "app_secret", etiqueta: "App secret", secreto: true, conservable: true },

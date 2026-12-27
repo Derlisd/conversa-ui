@@ -1,2 +1,11 @@
+/** Instagram y Messenger salen por una página de Facebook: comparten el token. */
+export const esDeRedes = (proveedor: string) => proveedor === "META_INSTAGRAM" || proveedor === "META_MESSENGER";
+
 /** ¿La API comprueba las credenciales con el proveedor antes de guardarlas? Hoy, solo las de Meta. */
-export const confirmaAlGuardar = (proveedor: string) => proveedor === "META_CLOUD";
+export const confirmaAlGuardar = (proveedor: string) => proveedor === "META_CLOUD" || esDeRedes(proveedor);
+
+/** Qué pasa al renovar, dicho antes de mandar un canal que la API comprueba con Meta. */
+export const textoDeComprobacion = (proveedor: string) =>
+  esDeRedes(proveedor)
+    ? "Pegá el access token nuevo. Antes de guardarlo le preguntamos a Meta si sirve para esta página; si no sirve, queda el anterior. Se cambia a la vez en Instagram y Messenger de la página."
+    : "Pegá el access token nuevo. Antes de guardarlo le preguntamos a Meta si sirve para este número; si no sirve, queda el anterior.";

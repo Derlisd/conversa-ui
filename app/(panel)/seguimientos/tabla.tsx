@@ -4,7 +4,9 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { BellRing } from "lucide-react";
 import { BarraListado, CLASES_TONO, Campo, DataTable, DialogoConfirmar, EmptyState, Etiqueta, MenuAcciones, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, cn, type Columna } from "@/components/ui";
+import { ContactoDeSeguimiento } from "@/componentes/contacto-de-seguimiento";
 import { useListado } from "@/componentes/usar-listado";
+import { nombreDeContacto } from "@/lib/contacto";
 import { formatearFecha, formatearHora } from "@/lib/formato";
 import { hayBusqueda, type Consulta } from "@/lib/listado";
 import { CONFIG_SEGUIMIENTOS, MOTIVOS_FILTRO, NOMBRE_RESULTADOS, RESULTADOS, nombreDeMotivo, nombreDeResultado, tonoDeResultado, type FilaSeguimiento } from "@/lib/seguimiento";
@@ -39,7 +41,7 @@ export function TablaSeguimientos({ filas, total, consulta, soloLectura = false 
     e.preventDefault();
     disparador.current.focus();
   };
-  const nombreDe = (f: FilaSeguimiento) => f.contacto.nombre?.trim() || f.contacto.telefono;
+  const nombreDe = (f: FilaSeguimiento) => nombreDeContacto(f.contacto, f.canal_tipo);
 
   const columnas: Columna<FilaSeguimiento>[] = [
     {
@@ -49,9 +51,8 @@ export function TablaSeguimientos({ filas, total, consulta, soloLectura = false 
       ocultable: false,
       orden: "contacto",
       celda: (f) => (
-        <div className="flex min-w-[180px] flex-col">
-          <span className="font-semibold text-ink">{nombreDe(f)}</span>
-          {f.contacto.nombre?.trim() ? <span className="text-xs text-muted-foreground tabular-nums">{f.contacto.telefono}</span> : null}
+        <div className="min-w-[180px] font-semibold text-ink">
+          <ContactoDeSeguimiento f={f} />
         </div>
       ),
     },

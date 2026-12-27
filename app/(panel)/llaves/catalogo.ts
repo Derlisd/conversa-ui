@@ -16,6 +16,8 @@ export const TIPOS_DE_CANAL = [
   { valor: "SMS", etiqueta: "SMS" },
   { valor: "EMAIL", etiqueta: "Email" },
   { valor: "WEBHOOK", etiqueta: "Webhook" },
+  { valor: "INSTAGRAM", etiqueta: "Instagram" },
+  { valor: "MESSENGER", etiqueta: "Messenger" },
 ] as const;
 
 export const etiquetaDePermiso = (valor: string): string => PERMISOS.find((p) => p.valor === valor)?.etiqueta ?? valor;

@@ -4,6 +4,8 @@ import { ArrowLeft, MessageSquareOff } from "lucide-react";
 import { useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
 import { flushSync } from "react-dom";
 import { Avatar, Button, EmptyState } from "@/components/ui";
+import { IconoCanal } from "@/componentes/canal";
+import { nombreDeContacto, usuarioDeRed } from "@/lib/contacto";
 import { escucharEnvios, itemDeEnvio, type Envio } from "@/lib/bandeja/envio";
 import { ErrorBandeja } from "@/lib/bandeja/errores";
 import { useConversacion, type ItemConFecha } from "@/lib/bandeja/hilo";
@@ -157,7 +159,8 @@ export function Conversacion({ id, nombre, contexto, nombres, onCambio, onLeida,
     );
   }
 
-  const titulo = detalle ? detalle.contacto.nombre?.trim() || detalle.contacto.telefono_e164 || "Sin nombre" : (nombre ?? "Conversación");
+  const titulo = detalle ? nombreDeContacto({ nombre: detalle.contacto.nombre, telefono: detalle.contacto.telefono_e164 }, detalle.canal.tipo) : (nombre ?? "Conversación");
+  const usuario = detalle && usuarioDeRed(detalle.contacto);
   return (
     <div data-conversacion={id} className="@container flex min-h-0 flex-1 flex-col">
       <div className="flex shrink-0 flex-wrap items-center gap-x-2.5 gap-y-1.5 border-b border-line bg-surface py-2 pr-3 pl-1.5 @3xl/marco:px-4">
@@ -171,7 +174,23 @@ export function Conversacion({ id, nombre, contexto, nombres, onCambio, onLeida,
           <h2 ref={encabezado} tabIndex={-1} className="truncate text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
             {titulo}
           </h2>
-          <p className="truncate text-xs text-muted-foreground">{detalle ? `${quienAtiende(detalle, yo)} · por ${detalle.canal.nombre}` : conversacion.fase === "error" ? "No se pudo cargar" : "Cargando…"}</p>
+          <p className="flex text-xs text-muted-foreground">
+            {detalle ? (
+              <>
+                {/* El ícono va primero y no se achica: por dónde escribe se ve hasta en el teléfono. */}
+                <IconoCanal tipo={detalle.canal.tipo} className="mr-1 size-3.5 shrink-0 self-center" />
+                {usuario && <span className="min-w-8 shrink-[99] truncate">{usuario}</span>}
+                <span className="min-w-0 truncate">
+                  {usuario && <span className="whitespace-pre"> · </span>}
+                  {quienAtiende(detalle, yo)} · por {detalle.canal.nombre}
+                </span>
+              </>
+            ) : conversacion.fase === "error" ? (
+              "No se pudo cargar"
+            ) : (
+              "Cargando…"
+            )}
+          </p>
         </div>
         {detalle && (
           <AccionesConversacion

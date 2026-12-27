@@ -4,7 +4,7 @@ import { useActionState } from "react";
 import { ChevronRight } from "lucide-react";
 import { BotonEnviar, Campo, Input, Nota, useRemontarAlOcultarse } from "@/components/ui";
 import { conservarLoEscrito } from "@/componentes/conservar-lo-escrito";
-import { confirmaAlGuardar } from "@/lib/confirma-al-guardar";
+import { confirmaAlGuardar, textoDeComprobacion } from "@/lib/confirma-al-guardar";
 import { renovarCredenciales, type EstadoRenovar } from "./acciones";
 import { CAMPOS, type Proveedor } from "./campos";
 
@@ -33,7 +33,7 @@ function Renovar({ tenantId, canalId, proveedor }: { tenantId: string; canalId: 
       <form action={accion} {...conservarLoEscrito(Boolean(estado.error))} className="flex flex-col gap-3 border-t border-line p-3">
         <p className="text-xs text-muted-foreground">
           {confirma
-            ? "Pegá el access token nuevo. Antes de guardarlo le preguntamos a Meta si sirve para este número; si no sirve, queda el anterior."
+            ? textoDeComprobacion(proveedor)
             : "Reemplaza todas las credenciales del canal: completá todos los campos. Lo anterior no se muestra ni se conserva."}
         </p>
         {estado.error ? <Nota tono="bad">{estado.error}</Nota> : null}

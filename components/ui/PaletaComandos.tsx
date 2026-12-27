@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { SearchIcon, XIcon } from "lucide-react";
 import { Button } from "./button";
 import { cn } from "./cn";
@@ -11,7 +11,7 @@ import { Input } from "./input";
 import { Tecla } from "./Tecla";
 import { useDevolverFoco } from "./useDevolverFoco";
 
-export type Comando = { id: string; titulo: string; grupo: string; atajo?: string; ejecutar(): void };
+export type Comando = { id: string; titulo: string; grupo: string; atajo?: string; icono?: ReactNode; ejecutar(): void };
 
 interface Props {
   abierta: boolean;
@@ -197,7 +197,10 @@ function Buscador({ comandos, onBuscar, onElegir }: Pick<Props, "comandos" | "on
                       i === activo && "border-primary bg-accent text-accent-foreground"
                     )}
                   >
-                    <span className="min-w-0 truncate">{c.titulo}</span>
+                    <span className="flex min-w-0 items-center gap-2">
+                      {c.icono}
+                      <span className="min-w-0 truncate">{c.titulo}</span>
+                    </span>
                     {c.atajo && <Tecla className="shrink-0 pointer-coarse:hidden">{c.atajo}</Tecla>}
                   </div>
                 );

@@ -156,6 +156,8 @@ export type ConversacionTablero = {
   chatwoot_conversation_id: number | null;
   chatwoot_url: string | null;
   contacto_nombre: string | null;
+  contacto_usuario_red?: string | null;
+  canal_tipo?: string;
   asignado_a: string | null;
   asignado_email: string | null;
   equipo_id: string | null;
