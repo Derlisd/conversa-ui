@@ -4,6 +4,7 @@ import { CircleCheck, MessagesSquare } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { EmptyState } from "@/components/ui";
+import { nombreDeContacto } from "@/lib/contacto";
 import { useAtajos, type Atajo } from "@/lib/bandeja/atajos";
 import { leerPreferencias } from "@/lib/bandeja/avisos";
 import { recuperarEnvios } from "@/lib/bandeja/envio";
@@ -23,7 +24,6 @@ import { BandaCaida, EnCaida, estadoDe, useCaida, type ParteDeLaPantalla } from 
 import { Cabecera } from "./cabecera";
 import { AvisoConexion } from "./conexion";
 import { Conversacion, type RefConversacion } from "./conversacion";
-import { nombreDeContacto } from "./fila";
 import { FiltrosActivos, PanelFiltros, useNombres } from "./filtros";
 import { Lista } from "./lista";
 import { MarcoBandeja } from "./marco";
@@ -221,9 +221,9 @@ function Aplicacion({ contexto }: { contexto: Contexto }) {
   );
 
   const [noticia, setNoticia] = useState<Noticia | null>(null);
-  function alTomar({ id, contacto }: FilaBandeja, seguir: boolean) {
+  function alTomar({ id, contacto, canal }: FilaBandeja, seguir: boolean) {
     if (seguir) abrir(id);
-    else setNoticia({ id, nombre: nombreDeContacto(contacto), texto: `Tomaste la conversación de ${nombreDeContacto(contacto)}.` });
+    else setNoticia({ id, nombre: nombreDeContacto(contacto, canal.tipo), texto: `Tomaste la conversación de ${nombreDeContacto(contacto, canal.tipo)}.` });
     alCambiar();
   }
 
@@ -394,7 +394,7 @@ function Aplicacion({ contexto }: { contexto: Contexto }) {
                 key={url.conversacion}
                 ref={conversacion}
                 id={url.conversacion}
-                nombre={fila && nombreDeContacto(fila.contacto)}
+                nombre={fila && nombreDeContacto(fila.contacto, fila.canal.tipo)}
                 contexto={contexto}
                 nombres={nombresHilo}
                 onCambio={trasCambio}

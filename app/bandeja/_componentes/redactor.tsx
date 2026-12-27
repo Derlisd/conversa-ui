@@ -4,6 +4,7 @@ import { Clock, Lock, Paperclip, RotateCw, SendHorizontal, Sparkles, TriangleAle
 import { Fragment, useCallback, useEffect, useEffectEvent, useId, useImperativeHandle, useRef, useState, type ClipboardEvent, type KeyboardEvent, type Ref } from "react";
 import { flushSync } from "react-dom";
 import { Button, cn, DialogoConfirmar, Etiqueta, Tecla } from "@/components/ui";
+import { nombreDeContacto } from "@/lib/contacto";
 import { pedir } from "@/lib/bandeja/cliente";
 import { cancelarEnvio, confirmarEnvio, descartarEnvio, enviar, reintentarEnvio, textoDeEnvio, type Contenido } from "@/lib/bandeja/envio";
 import { mensajeDeError } from "@/lib/bandeja/errores";
@@ -17,7 +18,6 @@ import { formatearNumero } from "@/lib/formato";
 import { esperaRespuesta, laAtendesVos } from "./acciones";
 import { AvisoSesion } from "./aviso-sesion";
 import { useSoltarArchivos, VistaArchivo } from "./archivos";
-import { nombreDeContacto } from "./fila";
 import { SelectorPlantilla } from "./plantillas";
 import { SinEnviar, TextoSinEnviar } from "./sin-enviar";
 import { idDeOpcion, Sugerencias, useSugerencias, type Sugerencia } from "./sugerencias";
@@ -139,7 +139,7 @@ export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, 
   const elegida = Math.min(activa, Math.max(0, items.length - 1));
 
   const avisar = (texto: string) => cambiarEntrada(llave, { validacion: texto });
-  const comun = { llave, conversacionId: detalle.id, nombre: nombreDeContacto({ nombre: detalle.contacto.nombre, telefono: detalle.contacto.telefono_e164 }), yo, vistoHasta, ultimoEntrante: detalle.ultimo_entrante_id, onEnviado };
+  const comun = { llave, conversacionId: detalle.id, nombre: nombreDeContacto({ nombre: detalle.contacto.nombre, telefono: detalle.contacto.telefono_e164 }, detalle.canal.tipo), yo, vistoHasta, ultimoEntrante: detalle.ultimo_entrante_id, onEnviado };
 
   /** Cambia el texto y deja el cursor donde corresponde, si todavía es lo que se está viendo. */
   const escribir = useCallback(

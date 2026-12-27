@@ -2,6 +2,7 @@
 
 import { ChevronDown, ListFilter, X } from "lucide-react";
 import { useCallback, useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
+import { IconoCanal } from "@/componentes/canal";
 import { Button, Hoja, Input, Label, Switch } from "@/components/ui";
 import { pedir } from "@/lib/bandeja/cliente";
 import type { CanalBandeja, Equipo, EstadoConversacion, FiltrosBandeja, Paginado, Persona } from "@/lib/bandeja/tipos";
@@ -236,6 +237,7 @@ function Canales({ elegido, onElegir }: { elegido?: string; onElegir(canal: Opci
     <Fichas>
       {lectura.datos?.map((c) => (
         <Pulsador key={c.id} apretado={elegido === c.id} onClick={() => onElegir(c)}>
+          <IconoCanal tipo={c.tipo} />
           {c.nombre}
         </Pulsador>
       ))}

@@ -3,6 +3,8 @@
 import { AtSign, Clock, CornerUpLeft, Hand, Mic } from "lucide-react";
 import { memo } from "react";
 import { Avatar, Button, Checkbox, cn, Etiqueta } from "@/components/ui";
+import { IconoCanal } from "@/componentes/canal";
+import { nombreDeContacto, usuarioDeRed } from "@/lib/contacto";
 import { formatearFecha, formatearHora } from "@/lib/formato";
 import { tonoDePrioridad } from "@/lib/bandeja/lista";
 import type { FilaBandeja } from "@/lib/bandeja/tipos";
@@ -10,8 +12,6 @@ import { PresenciaEnFila } from "./presencia";
 
 const ETIQUETAS_A_LA_VISTA = 3;
 const SIN_TEXTO = { TEXTO: "Mensaje", ADJUNTO: "Adjunto", UBICACION: "Ubicación", OTRO: "Mensaje" } as const;
-
-export const nombreDeContacto = (c: { nombre: string | null; telefono?: string | null }) => c.nombre?.trim() || c.telefono || "Sin nombre";
 
 function textoUltimo(u: FilaBandeja["ultimo_mensaje"]) {
   if (!u) return "Sin mensajes";
@@ -50,7 +50,9 @@ type Props = {
 
 /** Memorizada: al recargar o abrir otra, las filas que no cambiaron no se vuelven a dibujar. */
 export const Fila = memo(function Fila({ fila, abierta, hace, onAbrir, onTomar, tomando, onSeleccionar, seleccionada, seleccionando }: Props) {
-  const nombre = nombreDeContacto(fila.contacto);
+  const nombre = nombreDeContacto(fila.contacto, fila.canal.tipo);
+  // Sin nombre ni teléfono, el usuario es lo único que distingue a dos clientes.
+  const usuario = fila.contacto.nombre?.trim() || fila.contacto.telefono ? null : usuarioDeRed(fila.contacto);
   // Mientras ninguna persona contestó, lo que importa es lo que preguntó el cliente, no lo último que dijo el bot.
   const u = fila.entrante_pendiente ?? fila.ultimo_mensaje;
   const tenue = abierta || seleccionada ? "text-ink/75" : "text-muted-foreground";
@@ -74,6 +76,8 @@ export const Fila = memo(function Fila({ fila, abierta, hace, onAbrir, onTomar, 
         <span className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="flex items-baseline gap-2">
             <span className={cn("truncate text-[13px]", sinLeer ? "font-bold" : "font-semibold")}>{nombre}</span>
+            {usuario && <span className={cn("min-w-0 truncate text-[11px]", tenue)}>{usuario}</span>}
+            <IconoCanal tipo={fila.canal.tipo} className={cn("self-center", tenue)} />
             <PresenciaEnFila id={fila.id} />
             {fila.ultimo_mensaje_en && (
               <span className={cn("ml-auto shrink-0 text-[11px]", sinLeer ? "font-semibold text-primary" : tenue)}>{hace}</span>

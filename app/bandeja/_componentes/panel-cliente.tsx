@@ -4,6 +4,7 @@ import { RefreshCw } from "lucide-react";
 import { useContext, useRef, useState } from "react";
 import { Button, cn, DialogoConfirmar, EmptyState, Etiqueta, Skeleton } from "@/components/ui";
 import { pedir } from "@/lib/bandeja/cliente";
+import { nombreDeContacto, usuarioDeRed } from "@/lib/contacto";
 import { mensajeDeError } from "@/lib/bandeja/errores";
 import type { Panel } from "@/lib/bandeja/panel";
 import { aTarjeta, TITULOS_TARJETA, type DatosTarjeta, type LineaTarjeta } from "@/lib/bandeja/tarjetas";
@@ -31,9 +32,11 @@ function Cargando() {
 function Cabecera({ detalle }: { detalle: DetalleConversacion }) {
   const { contacto, etiquetas, resultado_cierre: resultado } = detalle;
   const telefono = contacto.telefono_e164;
+  const usuario = usuarioDeRed(contacto);
   return (
     <div className="flex flex-col gap-1 border-b border-line pb-3">
-      <h2 tabIndex={-1} className="text-[15px] font-bold break-words outline-none focus-visible:ring-2 focus-visible:ring-primary/40">{contacto.nombre?.trim() || telefono || "Sin nombre"}</h2>
+      <h2 tabIndex={-1} className="text-[15px] font-bold break-words outline-none focus-visible:ring-2 focus-visible:ring-primary/40">{nombreDeContacto({ nombre: contacto.nombre, telefono }, detalle.canal?.tipo)}</h2>
+      {usuario && <p className="text-xs break-words text-muted-foreground">{usuario}</p>}
       {telefono && (
         <a href={`tel:${telefono}`} className="w-fit text-xs text-muted-foreground underline-offset-4 hover:underline pointer-coarse:py-1">
           {telefono}
