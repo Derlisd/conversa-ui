@@ -11,6 +11,7 @@ import { recuperarEnvios } from "@/lib/bandeja/envio";
 import { useContadores, useListaBandeja } from "@/lib/bandeja/lista";
 import { alCambiarModo, esCambioDeModo } from "@/lib/bandeja/modo";
 import { crearNombres } from "@/lib/bandeja/nombres";
+import { useBorrado } from "@/lib/bandeja/borrado";
 import { usePanel } from "@/lib/bandeja/panel";
 import { compartirPersona, usarPersona, usePantallaDejada } from "@/lib/bandeja/persona";
 import { ContextoPresencia, crearPresencia } from "@/lib/bandeja/presencia";
@@ -317,6 +318,14 @@ function Aplicacion({ contexto }: { contexto: Contexto }) {
   const [ayuda, setAyuda] = useState(false);
   const moverFoco = useFocoEnLista(url.conversacion);
   const deLaAbierta = detalle?.id === url.conversacion ? detalle : null;
+  /** Borrados los datos, la conversación abierta se vuelve a montar: nada de lo que estaba leído queda a la vista. */
+  const [borrados, setBorrados] = useState(0);
+  const alBorrar = useCallback(() => {
+    setBorrados((n) => n + 1);
+    recargarPanel();
+    actuales.current.alCambiar();
+  }, [recargarPanel]);
+  const borrado = useBorrado(url.conversacion, contexto.rol === "ADMIN" ? deLaAbierta?.contacto.id : undefined, deLaAbierta?.ultimo_entrante_id ?? null, alBorrar);
   function alAtajo(atajo: Atajo) {
     const { puede_responder = false, puede_escribir = false } = deLaAbierta?.permisos ?? {};
     const c = conversacion.current;
@@ -386,13 +395,13 @@ function Aplicacion({ contexto }: { contexto: Contexto }) {
           }
           panel={
             url.conversacion && !panel.noDisponible && sinAcceso !== url.conversacion ? (
-              <PanelCliente key={url.conversacion} detalle={deLaAbierta} soloLectura={contexto.soloLectura} panel={panel} />
+              <PanelCliente key={url.conversacion} detalle={deLaAbierta} soloLectura={contexto.soloLectura} panel={panel} borrado={contexto.rol === "ADMIN" ? borrado : undefined} />
             ) : undefined
           }
           hilo={(verCliente) =>
             url.conversacion ? (
               <Conversacion
-                key={url.conversacion}
+                key={`${url.conversacion}:${borrados}`}
                 ref={conversacion}
                 id={url.conversacion}
                 nombre={fila && nombreDeConversacion(fila)}
