@@ -6,6 +6,8 @@ export interface PedidoDeBorrado {
   estado: EstadoBorrado;
   recibido_en: string;
   completado_en: string | null;
+  /** Por qué no se aceptó, con un texto fijo pensado para la persona. */
+  motivo?: string | null;
 }
 
 /** Hexadecimal de 128 bits: lo que no tiene esa forma no existe, y no hace falta preguntarle a la API. */

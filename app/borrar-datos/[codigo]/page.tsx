@@ -17,7 +17,7 @@ const TEXTOS: Record<EstadoBorrado, { tono: "ok" | "warn" | "bad"; titulo: strin
   PENDIENTE: { tono: "warn", titulo: "Recibimos tu pedido", detalle: "La empresa tiene que confirmarlo. Todavía no se borró nada." },
   EN_PROCESO: { tono: "warn", titulo: "Estamos borrando tus datos", detalle: "La empresa confirmó tu pedido. Falta terminar de borrar algunas copias." },
   COMPLETA: { tono: "ok", titulo: "Tus datos se borraron", detalle: "Se borró lo que estaba guardado de tu conversación. Las compras que hayas hecho siguen en el sistema de ventas de la empresa." },
-  RECHAZADA: { tono: "bad", titulo: "La empresa no aceptó el pedido", detalle: "Escribile por el mismo chat para saber el motivo." },
+  RECHAZADA: { tono: "bad", titulo: "La empresa no aceptó el pedido", detalle: "Si creés que es un error, escribile por el mismo chat." },
 };
 
 const fecha = (iso: string) => new Intl.DateTimeFormat("es-PY", { dateStyle: "long", timeZone: "America/Asuncion" }).format(new Date(iso));
@@ -37,6 +37,7 @@ async function Estado({ params }: { params: Promise<{ codigo: string }> }) {
     <>
       <Nota tono={t.tono}>
         <strong className="block">{t.titulo}</strong>
+        {pedido.estado === "RECHAZADA" && pedido.motivo ? <span className="block">{pedido.motivo}</span> : null}
         {t.detalle}
       </Nota>
       <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1">
