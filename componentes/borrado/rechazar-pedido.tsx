@@ -30,7 +30,7 @@ export function RechazarPedido({ abierto, nombre, enviando, error, bloqueado, on
         >
           <DialogHeader>
             <DialogTitle>Rechazar el pedido de {nombre}</DialogTitle>
-            <DialogDescription>No se borra nada. Si se puede, le avisamos por el chat que no se aceptó, sin decirle el motivo.</DialogDescription>
+            <DialogDescription>No se borra nada. Si se puede, le avisamos por el chat que no se aceptó. La persona puede ver el motivo general en la página de su pedido.</DialogDescription>
           </DialogHeader>
           <fieldset className="flex flex-col gap-1">
             <legend className="mb-1 text-sm font-medium text-ink">Motivo (queda registrado)</legend>

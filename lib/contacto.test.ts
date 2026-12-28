@@ -37,6 +37,11 @@ describe("una persona a la que se le borraron los datos", () => {
   ])("no lo es %s", (_, cambio) => {
     expect(datosBorrados({ ...vacia, ...cambio })).toBe(false);
   });
+  it("si la API dice si está borrado, manda eso en los dos sentidos", () => {
+    expect(datosBorrados({ ...vacia, contacto: { ...vacia.contacto, borrado: false } })).toBe(false);
+    expect(datosBorrados({ estado: "HUMANO", contacto: { nombre: "Ana", borrado: true }, ultimo_mensaje: null })).toBe(true);
+    expect(nombreDeConversacion({ estado: "HUMANO", contacto: { nombre: "Ana", borrado: true }, ultimo_mensaje: null })).toBe("Datos borrados");
+  });
   it("se llama «Datos borrados», y la clave interna no aparece nunca", () => {
     expect(nombreDeConversacion({ ...vacia, canal: { tipo: "INSTAGRAM" } })).toBe("Datos borrados");
     expect(nombreDeContacto({ nombre: null, telefono: "borrado:11111111-1111-4111-8111-111111111111" })).toBe("Datos borrados");

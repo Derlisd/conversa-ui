@@ -61,10 +61,15 @@ const PARTES: Record<Exclude<ParteQueFalta, "repaso">, string> = {
 
 const enumerar = (x: string[]) => (x.length < 2 ? (x[0] ?? "") : `${x.slice(0, -1).join(", ")} y ${x.at(-1)}`);
 
-export function textoDeFalta({ falta, chatwoot_apagado }: Pick<Pedido, "falta" | "chatwoot_apagado">): string | null {
+/** `chatwoot_apagado` sin definir: no se sabe (la consola del operador no siempre lo recibe), así que no se promete que salga solo. */
+export function textoDeFalta({ falta, chatwoot_apagado }: { falta: ParteQueFalta[]; chatwoot_apagado?: boolean }): string | null {
   const partes = falta.flatMap((f) => (f === "repaso" ? [] : [PARTES[f]]));
   if (!partes.length) return falta.includes("repaso") ? "Falta una última revisión: se hace sola en unos minutos." : null;
-  const cierre = chatwoot_apagado ? "La conexión con Chatwoot está apagada: avisale a Novasis para que la prenda." : "Se reintenta solo.";
+  const cierre = chatwoot_apagado
+    ? "La conexión con Chatwoot está apagada: avisale a Novasis para que la prenda."
+    : chatwoot_apagado === undefined && falta.includes("chatwoot")
+      ? "Se reintenta solo; si la conexión con Chatwoot está apagada, hay que prenderla."
+      : "Se reintenta solo.";
   return `Falta borrar ${enumerar(partes)}. ${cierre}`;
 }
 

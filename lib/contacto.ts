@@ -19,15 +19,16 @@ export function usuarioDeRed({ usuario_red }: { usuario_red?: string | null }): 
 
 type Rastro = {
   estado: string;
-  contacto: { nombre: string | null; telefono?: string | null; telefono_e164?: string | null; usuario_red?: string | null };
+  contacto: { nombre: string | null; telefono?: string | null; telefono_e164?: string | null; usuario_red?: string | null; borrado?: boolean };
   ultimo_mensaje?: { borrado?: boolean } | null;
 };
 
 /**
- * ¿A esta persona se le borraron los datos? La API de la bandeja no lo dice: se reconoce por cómo queda (sin nombre, teléfono ni
- * usuario, la conversación cerrada y sus mensajes borrados). `DATOS_BORRADOS` es como se la nombra entonces.
+ * ¿A esta persona se le borraron los datos? Si la API lo dice (`contacto.borrado`), manda eso. Una API anterior no lo manda: se
+ * reconoce por cómo queda (sin nombre, teléfono ni usuario, la conversación cerrada y sus mensajes borrados).
  */
 export function datosBorrados({ estado, contacto: c, ultimo_mensaje: ultimo }: Rastro): boolean {
+  if (typeof c.borrado === "boolean") return c.borrado;
   return estado === "CERRADA" && Boolean(ultimo?.borrado) && !c.nombre && !c.telefono && !c.telefono_e164 && !c.usuario_red;
 }
 

@@ -13,12 +13,14 @@ import { ErrorBandeja, mensajeDeError } from "@/lib/bandeja/errores";
 import { formatearFecha } from "@/lib/formato";
 import { useVolverFoco } from "./volver-foco";
 
-const ADELANTADO = "Otra persona ya lo resolvió o lo está confirmando ahora.";
+const ADELANTADO = "Otra persona ya lo resolvió o lo está confirmando ahora. Desde acá no se borró ni se cambió nada: cerrá y mirá cómo quedó.";
 
 /** En el panel del cliente: el pedido de borrado abierto, o la salida para borrar sus datos sin que lo haya pedido. */
 export function BorradoDeCliente({ borrado, nombre }: { borrado: BorradoBandeja; nombre: string }) {
   const { contactoId, datos, error, aviso } = borrado;
-  const [dialogo, setDialogo] = useState<"confirmar" | "rechazar" | null>(null);
+  // Sobre qué pedido actúa se fija al abrir: con la pestaña vieja, el 409 del servidor impide borrar lo que otra persona ya rechazó.
+  const [dialogo, setDialogo] = useState<{ cual: "confirmar" | "rechazar"; pedidoId: string | null } | null>(null);
+  const [adelantado, setAdelantado] = useState(false);
   const [apertura, setApertura] = useState(0);
   const [enviando, setEnviando] = useState(false);
   const [fallo, setFallo] = useState<string | null>(null);
@@ -31,8 +33,9 @@ export function BorradoDeCliente({ borrado, nombre }: { borrado: BorradoBandeja;
   const abrir = (cual: "confirmar" | "rechazar", desde: HTMLElement) => {
     foco.anotar(desde);
     setFallo(null);
+    setAdelantado(false);
     setApertura((n) => n + 1);
-    setDialogo(cual);
+    setDialogo({ cual, pedidoId: pedido?.id ?? null });
   };
 
   async function mandar(hacer: () => Promise<{ texto: string; borro: boolean }>) {
@@ -45,9 +48,10 @@ export function BorradoDeCliente({ borrado, nombre }: { borrado: BorradoBandeja;
       setDialogo(null);
       borrado.hecho(texto, borro);
     } catch (e) {
-      const adelantado = e instanceof ErrorBandeja && e.status === 409;
-      setFallo(adelantado ? ADELANTADO : mensajeDeError(e));
-      if (adelantado) borrado.recargar();
+      const conflicto = e instanceof ErrorBandeja && e.status === 409;
+      setFallo(conflicto ? ADELANTADO : mensajeDeError(e));
+      setAdelantado(conflicto);
+      if (conflicto) borrado.recargar();
     } finally {
       enVuelo.current = false;
       setEnviando(false);
@@ -56,12 +60,13 @@ export function BorradoDeCliente({ borrado, nombre }: { borrado: BorradoBandeja;
 
   const confirmar = () =>
     void mandar(async () => {
-      await pedir(`borrado/contactos/${contactoId}`, { metodo: "POST", cuerpo: { confirmacion: "BORRAR" }, propia: true });
+      const ruta = dialogo?.pedidoId ? `borrado/pedidos/${dialogo.pedidoId}/confirmar` : `borrado/contactos/${contactoId}`;
+      await pedir(ruta, { metodo: "POST", cuerpo: { confirmacion: "BORRAR" }, propia: true });
       return { texto: "Sus datos se están borrando.", borro: true };
     });
   const rechazar = (motivo: string) =>
     void mandar(async () => {
-      const r = await pedir<{ aviso_enviado?: boolean }>(`borrado/pedidos/${pedido!.id}/rechazar`, { metodo: "POST", cuerpo: { motivo }, propia: true });
+      const r = await pedir<{ aviso_enviado?: boolean }>(`borrado/pedidos/${dialogo!.pedidoId}/rechazar`, { metodo: "POST", cuerpo: { motivo }, propia: true });
       return {
         texto: r.aviso_enviado === false ? "Rechazamos el pedido, pero no pudimos avisarle a la persona. Respondele vos con el código del pedido." : "Rechazamos el pedido y le avisamos a la persona.",
         borro: false,
@@ -111,21 +116,23 @@ export function BorradoDeCliente({ borrado, nombre }: { borrado: BorradoBandeja;
       )}
       <ConfirmarBorrado
         key={`confirmar-${apertura}`}
-        abierto={dialogo === "confirmar"}
+        abierto={dialogo?.cual === "confirmar"}
         nombre={nombre}
         alcance={datos?.alcance}
         enviando={enviando}
         error={fallo}
+        bloqueado={adelantado}
         onConfirmar={confirmar}
         onCerrar={() => setDialogo(null)}
         alCerrarFoco={foco.alCerrar}
       />
       <RechazarPedido
         key={`rechazar-${apertura}`}
-        abierto={dialogo === "rechazar"}
+        abierto={dialogo?.cual === "rechazar"}
         nombre={nombre}
         enviando={enviando}
         error={fallo}
+        bloqueado={adelantado}
         onRechazar={rechazar}
         onCerrar={() => setDialogo(null)}
         alCerrarFoco={foco.alCerrar}

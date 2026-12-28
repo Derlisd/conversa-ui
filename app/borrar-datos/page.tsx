@@ -23,8 +23,9 @@ export default function BorrarDatos() {
           <li>
             Escribí solo esto: <strong>borrar mis datos</strong>
           </li>
-          <li>Te llega una respuesta con un enlace para ver cómo va tu pedido. Guardalo.</li>
+          <li>Si el canal lo permite, te llega una respuesta con un código y un enlace para ver cómo va tu pedido. Guardalos.</li>
         </ol>
+        <p className="mt-2">Si no te llega ninguna respuesta, preguntale a la empresa por el mismo chat cómo va tu pedido.</p>
         <p className="mt-2 text-muted-foreground">Hay que escribir desde la misma cuenta o el mismo número: así se sabe que el pedido es tuyo. Si hablaste con varias empresas, pedíselo a cada una.</p>
       </section>
       <section>

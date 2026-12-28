@@ -2,6 +2,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ErrorBandeja } from "@/lib/bandeja/errores";
+import type { BorradoBandeja } from "@/lib/bandeja/borrado";
 import { usePanel } from "@/lib/bandeja/panel";
 import type { DetalleConversacion, TarjetaLeida } from "@/lib/bandeja/tipos";
 import { PanelCliente } from "./panel-cliente";
@@ -207,5 +208,27 @@ describe("el panel de una persona borrada", () => {
     render(<Panel id="c7" d={detalle("c7", { estado: "CERRADA", contacto: { id: "p", nombre: null, telefono_e164: null }, canal: { tipo: "INSTAGRAM" }, ultimo_mensaje: { borrado: true } })} />);
     expect(screen.getByRole("heading", { level: 2, name: "Datos borrados" })).toBeInTheDocument();
     expect(screen.queryByText(/no da el teléfono/)).toBeNull();
+  });
+});
+
+describe("PanelCliente y el borrado", () => {
+  const borrado = (extra: object) => ({ contactoId: "p", datos: { borrado_en: null, pedido: null, alcance: null }, error: null, aviso: null, recargar: vi.fn(), hecho: vi.fn(), ...extra }) as unknown as BorradoBandeja;
+  const pedido = { id: "p1", codigo: "c", origen: "CHAT", estado: "PENDIENTE", recibido_en: "2026-12-01T15:00:00.000Z", falta: [], chatwoot_apagado: false };
+  function Con({ b }: { b: BorradoBandeja }) {
+    return <PanelCliente detalle={detalle("c1")} soloLectura={false} panel={usePanel("c1")} borrado={b} />;
+  }
+
+  it("si el pedido deja de estar con el diálogo abierto, el diálogo sigue ahí", async () => {
+    const { rerender } = render(<Con b={borrado({ datos: { borrado_en: null, pedido, alcance: null } })} />);
+    fireEvent.click(screen.getByRole("button", { name: "Rechazar" }));
+    const d = await screen.findByRole("dialog");
+    rerender(<Con b={borrado({})} />);
+    expect(screen.getByRole("dialog")).toBe(d);
+  });
+
+  it("con contacto.borrado en false no lo da por borrado aunque lo parezca", () => {
+    const d = detalle("c1", { estado: "CERRADA", contacto: { id: "p", nombre: null, telefono_e164: null, borrado: false }, ultimo_mensaje: { borrado: true }, canal: { tipo: "WHATSAPP" } });
+    render(<Panel id="c1" d={d} />);
+    expect(screen.queryByRole("heading", { level: 2, name: "Datos borrados" })).toBeNull();
   });
 });

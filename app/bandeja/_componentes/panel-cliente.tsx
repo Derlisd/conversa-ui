@@ -39,7 +39,7 @@ function Cabecera({ detalle, yaBorrada }: { detalle: DetalleConversacion; yaBorr
   const telefono = contacto.telefono_e164;
   const usuario = usuarioDeRed(contacto);
   const tipo = detalle.canal?.tipo;
-  const borrada = yaBorrada || datosBorrados(detalle);
+  const borrada = contacto.borrado ?? (yaBorrada || datosBorrados(detalle));
   return (
     <div className="flex flex-col gap-1 border-b border-line pb-3">
       <h2 tabIndex={-1} className="text-[15px] font-bold break-words outline-none focus-visible:ring-2 focus-visible:ring-primary/40">{borrada ? DATOS_BORRADOS : nombreDeConversacion(detalle)}</h2>
@@ -171,8 +171,9 @@ export function PanelCliente({ detalle, soloLectura, panel, borrado }: Props) {
   return (
     <div ref={raiz} className="flex shrink-0 flex-col gap-3 text-ink">
       {detalle && <Cabecera detalle={detalle} yaBorrada={Boolean(borrado?.datos?.borrado_en)} />}
-      {/* Con un pedido abierto va arriba; si no, la salida para borrar queda al final. */}
-      {detalle && borrado?.datos?.pedido && <BorradoDeCliente borrado={borrado} nombre={nombreDeConversacion(detalle)} />}
+      {/* Con un pedido abierto va arriba; si no, la salida para borrar queda al final. La misma `key` en los dos lugares: al cambiar
+          de sitio no se vuelve a montar, y el diálogo abierto (con lo que haya contestado el servidor) no se pierde. */}
+      {detalle && borrado?.datos?.pedido && <BorradoDeCliente key="borrado" borrado={borrado} nombre={nombreDeConversacion(detalle)} />}
       {panel.sesionVencida && <AvisoSesion onReintentar={panel.recargar} />}
       {panel.error && !panel.sesionVencida && !enCaida && (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-bad-soft px-3 py-2 text-sm text-bad-ink">
@@ -206,7 +207,7 @@ export function PanelCliente({ detalle, soloLectura, panel, borrado }: Props) {
           Actualizar
         </Button>
       )}
-      {detalle && borrado && !borrado.datos?.pedido && <BorradoDeCliente borrado={borrado} nombre={nombreDeConversacion(detalle)} />}
+      {detalle && borrado && !borrado.datos?.pedido && <BorradoDeCliente key="borrado" borrado={borrado} nombre={nombreDeConversacion(detalle)} />}
       <DialogoConfirmar
         alCerrarFoco={foco.alCerrar}
         abierto={cancelar !== null}

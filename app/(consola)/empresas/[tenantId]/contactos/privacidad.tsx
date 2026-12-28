@@ -2,6 +2,7 @@
 
 import { useCallback, useState, type FormEvent } from "react";
 import { AccionConDialogo } from "../../../accion-con-dialogo";
+import { DATOS_BORRADOS } from "@/lib/contacto";
 import { Button, Campo, Card, CardContent, CardDescription, CardHeader, CardTitle, Input, Nota } from "@/components/ui";
 import type { EstadoAccion } from "../../../accion";
 import { buscarContactos, suprimirContacto, type ContactoBuscado, type PaginaContactos } from "./acciones";
@@ -42,7 +43,17 @@ export function PrivacidadContacto({ tenantId }: { tenantId: string }) {
   };
 
   const id = elegido?.id ?? "";
-  const suprimir = useCallback((previo: EstadoAccion, formData: FormData) => suprimirContacto(tenantId, id, previo, formData), [tenantId, id]);
+  const suprimir = useCallback(
+    async (previo: EstadoAccion, formData: FormData) => {
+      const r = await suprimirContacto(tenantId, id, previo, formData);
+      if (r.ok) {
+        setElegido((e) => e && { ...e, nombre: DATOS_BORRADOS, telefono_mascara: "" });
+        void cargar(consulta ?? "", pagina?.pagina ?? 1);
+      }
+      return r;
+    },
+    [tenantId, id, cargar, consulta, pagina?.pagina],
+  );
   const paginas = pagina ? Math.max(1, Math.ceil(pagina.total / pagina.tamanio)) : 1;
 
   return (
@@ -102,7 +113,7 @@ export function PrivacidadContacto({ tenantId }: { tenantId: string }) {
             <a className="inline-flex h-9 items-center rounded-md border border-line px-3 text-sm font-medium text-ink hover:bg-surface-2" href={`/empresas/${tenantId}/contactos/${elegido.id}/exportar`} download>
               Exportar datos
             </a>
-            <AccionConDialogo accion={suprimir} boton="Suprimir datos" titulo="Suprimir los datos del contacto" mensaje={TEXTO_SUPRIMIR} confirmar="Suprimir" enCurso="Suprimiendo…" destructivo variante="destructive">
+            <AccionConDialogo key={id} accion={suprimir} boton="Suprimir datos" titulo="Suprimir los datos del contacto" mensaje={TEXTO_SUPRIMIR} confirmar="Suprimir" enCurso="Suprimiendo…" destructivo variante="destructive">
               <Campo etiqueta="Para confirmar, escribí BORRAR" requerido>
                 <Input name="confirmacion" type="text" required pattern="BORRAR" autoComplete="off" />
               </Campo>

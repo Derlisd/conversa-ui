@@ -53,12 +53,31 @@ describe("el borrado en el panel del cliente", () => {
     await waitFor(() => expect(mocks.borrado).toHaveBeenCalled());
   });
 
+  it("con una pestaña vieja, confirmar va por el pedido: si ya lo rechazaron, lo dice, refresca y no borra", async () => {
+    leido = { borrado_en: null, pedido: pedido(), alcance: null };
+    alMandar = () => {
+      leido = { borrado_en: null, pedido: null, alcance: null };
+      return new ErrorBandeja(409, "PEDIDO_YA_RESUELTO", "", { estado: "RECHAZADA" });
+    };
+    render(<Con />);
+    await userEvent.click(await screen.findByRole("button", { name: "Confirmar y borrar" }));
+    const d = await screen.findByRole("dialog");
+    await userEvent.type(within(d).getByRole("textbox"), "BORRAR");
+    await userEvent.click(within(d).getByRole("button", { name: "Borrar los datos" }));
+    expect(await within(d).findByText(/ya lo resolvió.*no se borró/i)).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText("Pidió que se borren sus datos")).toBeNull());
+    expect(within(d).getByRole("button", { name: "Borrar los datos" })).toBeDisabled();
+    expect(mocks.pedir.mock.calls.filter(([, o]) => o.metodo === "POST")).toEqual([["borrado/pedidos/p1/confirmar", { metodo: "POST", cuerpo: { confirmacion: "BORRAR" }, propia: true }]]);
+    expect(mocks.borrado).not.toHaveBeenCalled();
+  });
+
   it("rechazar manda el motivo y, si no se le pudo avisar, lo dice", async () => {
     leido = { borrado_en: null, pedido: pedido(), alcance: null };
     alMandar = () => ({ aviso_enviado: false });
     render(<Con />);
     await userEvent.click(await screen.findByRole("button", { name: "Rechazar" }));
     const d = await screen.findByRole("dialog");
+    expect(d).toHaveTextContent("La persona puede ver el motivo general en la página de su pedido");
     await userEvent.click(within(d).getByRole("radio", { name: "Otro motivo" }));
     await userEvent.click(within(d).getByRole("button", { name: "Rechazar el pedido" }));
     expect(mocks.pedir).toHaveBeenCalledWith("borrado/pedidos/p1/rechazar", { metodo: "POST", cuerpo: { motivo: "OTRO" }, propia: true });

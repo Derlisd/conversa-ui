@@ -19,10 +19,13 @@ export async function suprimirContacto(tenantId: string, contactoId: string, _pr
     if (error instanceof ErrorApi && error.status === 404) return { error: "Ese contacto no existe en esta empresa." };
     return { error: mensajeDeApi(error, "No pudimos suprimir los datos ahora. Probá de nuevo en un momento.") };
   }
-  const r = (typeof respuesta === "object" && respuesta !== null ? respuesta : {}) as { archivos_pendientes?: unknown; chatwoot_pendiente?: unknown };
+  const r = (typeof respuesta === "object" && respuesta !== null ? respuesta : {}) as { archivos_pendientes?: unknown; chatwoot_pendiente?: unknown; chatwoot_apagado?: unknown };
+  // Quien lee esto es el operador: si está apagado, la prende él.
+  if (r.chatwoot_pendiente === true && r.chatwoot_apagado === true) {
+    return { ok: true, aviso: "Los datos se borraron en Conecta. Todavía falta borrar la copia en Chatwoot. La conexión con Chatwoot está apagada: hay que prenderla para que termine." };
+  }
   const falta = textoDeFalta({
     falta: [...(r.archivos_pendientes === true ? (["archivos"] as const) : []), ...(r.chatwoot_pendiente === true ? (["chatwoot"] as const) : []), ...(borradoPendienteEnNovasis(respuesta) ? (["novasis"] as const) : [])],
-    chatwoot_apagado: false,
   });
   return { ok: true, aviso: falta ? `Los datos se borraron en Conecta. Todavía ${falta.replace("Falta", "falta")}` : "Los datos de la persona se borraron. No quedó nada pendiente." };
 }

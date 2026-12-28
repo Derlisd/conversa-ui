@@ -98,7 +98,8 @@ export interface FilaBandeja {
   canal_id: string;
   canal: CanalBandeja;
   /** `telefono` va enmascarado; null si el contacto no tiene. */
-  contacto: { id: string; nombre: string | null; telefono: string | null; usuario_red?: string | null };
+  /** `borrado`: sus datos se borraron. Una API anterior no lo manda. */
+  contacto: { id: string; nombre: string | null; telefono: string | null; usuario_red?: string | null; borrado?: boolean };
   ultimo_mensaje: MensajeDeFila | null;
   /** Lo último que escribió el cliente, si ninguna persona lo contestó y lo que se ve arriba es otra cosa. Una API anterior no lo manda. */
   entrante_pendiente?: MensajeDeFila | null;
@@ -145,7 +146,7 @@ export interface PermisosDetalle {
 export interface DetalleConversacion extends Omit<FilaBandeja, "contacto" | "canal"> {
   canal: CanalBandeja & { capacidades: CapacidadesCanal };
   /** Sin enmascarar: es para quien ve la conversación. */
-  contacto: { id: string; nombre: string | null; telefono_e164: string | null; usuario_red?: string | null };
+  contacto: { id: string; nombre: string | null; telefono_e164: string | null; usuario_red?: string | null; borrado?: boolean };
   derivada_motivo: MotivoDerivacion | null;
   derivada_en: string | null;
   resultado_cierre: { id: string; nombre: string } | null;

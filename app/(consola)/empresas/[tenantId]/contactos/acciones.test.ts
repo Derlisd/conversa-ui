@@ -48,7 +48,11 @@ describe("suprimirContacto", () => {
   it("dice lo que quedó pendiente afuera", async () => {
     mocks.apiFetch.mockResolvedValue({ archivos_pendientes: true, chatwoot_pendiente: true, novasis_pendiente: true });
     const r = await suprimirContacto(T, C, {}, escrito("BORRAR"));
-    expect(r.aviso).toBe("Los datos se borraron en Conecta. Todavía falta borrar los archivos (fotos, audios y documentos), la copia en Chatwoot y la copia en Novasis. Se reintenta solo.");
+    expect(r.aviso).toBe("Los datos se borraron en Conecta. Todavía falta borrar los archivos (fotos, audios y documentos), la copia en Chatwoot y la copia en Novasis. Se reintenta solo; si la conexión con Chatwoot está apagada, hay que prenderla.");
+  });
+  it("si la API dice que Chatwoot está apagado, no promete que sale solo", async () => {
+    mocks.apiFetch.mockResolvedValue({ chatwoot_pendiente: true, chatwoot_apagado: true });
+    expect((await suprimirContacto(T, C, {}, escrito("BORRAR"))).aviso).toBe("Los datos se borraron en Conecta. Todavía falta borrar la copia en Chatwoot. La conexión con Chatwoot está apagada: hay que prenderla para que termine.");
   });
   it("sin nada pendiente, dice que se borró todo", async () => {
     mocks.apiFetch.mockResolvedValue({});

@@ -2,7 +2,7 @@
 
 import { PaletaComandos, type Comando } from "@/components/ui";
 import { IconoCanal } from "@/componentes/canal";
-import { nombreDeConversacion, usuarioDeRed } from "@/lib/contacto";
+import { datosBorrados, nombreDeConversacion, usuarioDeRed } from "@/lib/contacto";
 import { ATAJOS, type Atajo } from "@/lib/bandeja/atajos";
 import { pedir } from "@/lib/bandeja/cliente";
 import { sePuedeSugerir } from "@/lib/bandeja/redactor";
@@ -39,7 +39,8 @@ export function Paleta({ abierta, onCambio, yo, soloLectura, detalle, vistas, on
   const conAtajo = (atajo: Atajo, titulo: string, grupo: string): Comando => ({ id: atajo, titulo, grupo, atajo: teclaDe(atajo), ejecutar: () => onAtajo(atajo) });
 
   const deLaAbierta = (): Comando[] => {
-    if (!detalle || soloLectura) return [];
+    // De una persona borrada no queda nada que hacer (la cabecera tampoco ofrece acciones).
+    if (!detalle || soloLectura || datosBorrados(detalle)) return [];
     const grupo = "Esta conversación";
     const { puede_responder, puede_escribir } = detalle.permisos;
     return [

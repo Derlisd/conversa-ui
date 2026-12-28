@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { GET, POST } from "./borrado/contactos/[contactoId]/route";
+import { POST as confirmar } from "./borrado/pedidos/[id]/confirmar/route";
 import { POST as rechazar } from "./borrado/pedidos/[id]/rechazar/route";
 
 const mocks = vi.hoisted(() => ({ fetch: vi.fn() }));
@@ -27,6 +28,17 @@ describe("el borrado desde la bandeja", () => {
     mocks.fetch.mockClear();
     await rechazar(req({ motivo: "OTRO" }), de(ID));
     expect(llamada()).toEqual([`/api/v1/mi-empresa/borrados/${ID}/rechazar`, "POST", '{"motivo":"OTRO"}']);
+  });
+  it("con un pedido abierto confirma por el pedido, y el 409 llega con su código", async () => {
+    mocks.fetch.mockImplementation(async () => Response.json({ codigo: "PEDIDO_YA_RESUELTO", estado: "RECHAZADA", message: "Ya se resolvió." }, { status: 409 }));
+    const r = await confirmar(req({ confirmacion: "BORRAR" }), de(ID));
+    expect(llamada()).toEqual([`/api/v1/mi-empresa/borrados/${ID}/confirmar`, "POST", '{"confirmacion":"BORRAR"}']);
+    expect(r.status).toBe(409);
+    expect(await r.json()).toEqual({ codigo: "PEDIDO_YA_RESUELTO" });
+    mocks.fetch.mockClear();
+    expect((await confirmar(req({ confirmacion: "si" }), de(ID))).status).toBe(400);
+    expect((await confirmar(req({ confirmacion: "BORRAR" }, false), de(ID))).status).toBe(403);
+    expect(mocks.fetch).not.toHaveBeenCalled();
   });
   it("sin BORRAR, con un motivo de fuera, sin la marca o con un id raro no llama", async () => {
     expect((await POST(req({ confirmacion: "si" }), de(ID))).status).toBe(400);
