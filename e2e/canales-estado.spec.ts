@@ -68,5 +68,6 @@ test("'Hoy' dibuja la fila de la empresa con los mismos estados que la pantalla 
   // El canal rancio hace saltar la alerta de la sonda (no es de ninguna empresa): el encabezado no puede decir que nada
   // necesita atención con un "Urgente" abajo.
   await expect(page.getByRole("list", { name: "Necesita tu atención" })).toContainText("No hay una medición reciente");
-  expect(await page.locator("h1 + p").innerText()).toContain("servicio");
+  // Visible: mientras llega la página, Next deja unos milisegundos una copia oculta del encabezado.
+  await expect(page.locator("h1 + p").filter({ visible: true })).toContainText("servicio");
 });
