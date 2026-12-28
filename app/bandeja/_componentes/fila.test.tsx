@@ -47,3 +47,9 @@ it("si la persona borró lo último que escribió, la fila lo dice", () => {
   montar({ ultimo_mensaje: { ...pregunta, texto: null, borrado: true } });
   expect(screen.getByText("La persona borró este mensaje")).toBeInTheDocument();
 });
+
+it("de una persona borrada dice «Datos borrados», no que ella borró el mensaje", () => {
+  montar({ estado: "CERRADA", contacto: { id: "p", nombre: null, telefono: null }, ultimo_mensaje: { ...pregunta, texto: null, borrado: true } });
+  expect(screen.getAllByText("Datos borrados")).toHaveLength(2);
+  expect(screen.queryByText("La persona borró este mensaje")).toBeNull();
+});

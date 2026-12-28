@@ -43,6 +43,8 @@ type Props = {
   onLeida(): void;
   /** Salió un mensaje nuevo (un reintento): la lista y los contadores pueden cambiar. */
   onCambio(): void;
+  /** Se borraron los datos de la persona: nada de lo vacío «lo borró ella», y no hay qué reintentar. */
+  borrada?: boolean;
 };
 
 const visible = () => document.visibilityState === "visible";
@@ -106,7 +108,7 @@ function useReintentos({ conversacion: { detalle, items, agregar, refrescar }, y
 }
 
 /** El historial: de viejo a nuevo, sin mover nunca lo que se está leyendo. */
-export function Hilo({ conversacion, yo, nombres, pendiente, onVisto, onLeida, onCambio }: Props) {
+export function Hilo({ conversacion, yo, nombres, pendiente, onVisto, onLeida, onCambio, borrada }: Props) {
   const { detalle, items, fase, error, sesionVencida, siguiente, leidoHasta, cargarAnteriores, refrescar, releer } = conversacion;
   const enCaida = useContext(EnCaida) && Boolean(conversacion.caida);
   const id = detalle?.id;
@@ -282,7 +284,7 @@ export function Hilo({ conversacion, yo, nombres, pendiente, onVisto, onLeida, o
   }, [acomodar, revisar]);
 
   const reintentoDe = (i: ItemHilo) => {
-    if (i.clase !== "mensaje" || i.direccion !== "SALIENTE" || i.estado !== "FALLIDO") return undefined;
+    if (borrada || i.clase !== "mensaje" || i.direccion !== "SALIENTE" || i.estado !== "FALLIDO") return undefined;
     const propio = i.conversacion_id === id && i.autor.tipo === "persona" && Boolean(i.autor.usuario_id);
     const r = reintentos[i.id];
     const hecho = r?.fase === "hecho";
@@ -337,7 +339,7 @@ export function Hilo({ conversacion, yo, nombres, pendiente, onVisto, onLeida, o
               {cambiaDia && <Separador>{d}</Separador>}
               {clave === nuevosDesde && <Separador nuevos>Nuevos</Separador>}
               <div data-item={clave} data-fecha={tieneFecha(i) ? i.fecha : undefined} tabIndex={-1} className="flex flex-col gap-1 rounded-2xl outline-none focus:ring-2 focus:ring-primary/40">
-                <Mensaje item={i} yo={yo} nombres={nombres} version={version} reintento={reintentoDe(i)} onReintentar={alReintentar} onVencido={releer} />
+                <Mensaje item={i} borrada={borrada} yo={yo} nombres={nombres} version={version} reintento={reintentoDe(i)} onReintentar={alReintentar} onVencido={releer} />
               </div>
             </Fragment>
           );

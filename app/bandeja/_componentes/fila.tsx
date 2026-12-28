@@ -4,7 +4,7 @@ import { AtSign, Clock, CornerUpLeft, Hand, Mic } from "lucide-react";
 import { memo } from "react";
 import { Avatar, Button, Checkbox, cn, Etiqueta } from "@/components/ui";
 import { IconoCanal } from "@/componentes/canal";
-import { nombreDeContacto, usuarioDeRed } from "@/lib/contacto";
+import { DATOS_BORRADOS, datosBorrados, nombreDeConversacion, usuarioDeRed } from "@/lib/contacto";
 import { formatearFecha, formatearHora } from "@/lib/formato";
 import { tonoDePrioridad } from "@/lib/bandeja/lista";
 import type { FilaBandeja } from "@/lib/bandeja/tipos";
@@ -14,9 +14,9 @@ const ETIQUETAS_A_LA_VISTA = 3;
 const BORRADO = "La persona borró este mensaje";
 const SIN_TEXTO = { TEXTO: "Mensaje", ADJUNTO: "Adjunto", UBICACION: "Ubicación", OTRO: "Mensaje" } as const;
 
-function textoUltimo(u: FilaBandeja["ultimo_mensaje"]) {
+function textoUltimo(u: FilaBandeja["ultimo_mensaje"], borrada: boolean) {
   if (!u) return "Sin mensajes";
-  if (u.borrado) return BORRADO;
+  if (u.borrado) return borrada ? DATOS_BORRADOS : BORRADO;
   if (u.es_audio) {
     return (
       <>
@@ -52,7 +52,7 @@ type Props = {
 
 /** Memorizada: al recargar o abrir otra, las filas que no cambiaron no se vuelven a dibujar. */
 export const Fila = memo(function Fila({ fila, abierta, hace, onAbrir, onTomar, tomando, onSeleccionar, seleccionada, seleccionando }: Props) {
-  const nombre = nombreDeContacto(fila.contacto, fila.canal.tipo);
+  const nombre = nombreDeConversacion(fila);
   // Sin nombre ni teléfono, el usuario es lo único que distingue a dos clientes.
   const usuario = fila.contacto.nombre?.trim() || fila.contacto.telefono ? null : usuarioDeRed(fila.contacto);
   // Mientras ninguna persona contestó, lo que importa es lo que preguntó el cliente, no lo último que dijo el bot.
@@ -93,7 +93,7 @@ export const Fila = memo(function Fila({ fila, abierta, hace, onAbrir, onTomar, 
                   <span className="sr-only">Respuesta: </span>
                 </>
               )}
-              {textoUltimo(u)}
+              {textoUltimo(u, datosBorrados(fila))}
             </span>
             {sinLeer > 0 && (
               <span aria-label={`${sinLeer} sin leer`} className="grid h-4.5 min-w-4.5 shrink-0 place-items-center rounded-full bg-primary px-1 text-[11px] font-semibold text-primary-foreground tabular-nums">

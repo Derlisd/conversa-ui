@@ -47,7 +47,7 @@ const FORMA_JWT = /eyJ[A-Za-z0-9_-]{6,}\.eyJ[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]{6,}
 // daría un barrido verde sobre la pantalla equivocada. `/limite` entra aunque no lea nada: la lista corta que el
 // revisor encontró empezó siendo una lista con una excepción razonable, y una excepción por nombre es como
 // vuelve a quedar corta. Barrer una pantalla de más cuesta un request; dejar una afuera cuesta la garantía.
-const SIN_SESION = new Set(["entrar", "sin-acceso", "copiloto"]);
+const SIN_SESION = new Set(["entrar", "sin-acceso", "copiloto", "borrar-datos"]);
 // La de una conversación (`:conversacion`) se pide con la sesión del ADMIN sembrado: la empresa del operador puede no tener ninguna.
 const PANTALLAS: { ruta: string; identidad: string[] }[] = [
   { ruta: "/hoy", identidad: ["Necesita tu atención"] },
@@ -92,6 +92,7 @@ const PANTALLAS: { ruta: string; identidad: string[] }[] = [
   { ruta: "/costos/:conversacion", identidad: ["Costos de una conversación — Novasis Conecta", "Respuestas de la conversación"] },
   { ruta: "/empresas/:id/seguimientos", identidad: ["Recordatorios de la empresa — Novasis Conecta"] },
   { ruta: "/mi-empresa/atencion", identidad: ["Mi atención — Novasis Conecta"] },
+  { ruta: "/borrados", identidad: ["Pedidos de borrado — Novasis Conecta"] },
   { ruta: "/seguimientos", identidad: ["Recordatorios — Novasis Conecta"] },
   { ruta: "/ruteo", identidad: ["Ruteo — Novasis Conecta"] },
   { ruta: "/ruteo/ausencias", identidad: ["Ausencias — Novasis Conecta"] },

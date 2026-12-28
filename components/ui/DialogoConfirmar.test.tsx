@@ -7,6 +7,11 @@ import { DialogoConfirmar } from "./DialogoConfirmar";
 const base = { abierto: true, titulo: "Título", mensaje: "Mensaje", textoConfirmar: "Confirmar", onConfirmar: vi.fn(), onCerrar: vi.fn() };
 
 describe("DialogoConfirmar", () => {
+  it("en una pantalla baja se desplaza en vez de cortarse", () => {
+    render(<DialogoConfirmar {...base} onConfirmar={() => {}} />);
+    expect(screen.getByRole("dialog")).toHaveClass("max-h-[calc(100dvh-2rem)]", "overflow-y-auto");
+  });
+
   it("sin error ni bloqueo se comporta como siempre", async () => {
     const onConfirmar = vi.fn();
     render(<DialogoConfirmar {...base} onConfirmar={onConfirmar} />);

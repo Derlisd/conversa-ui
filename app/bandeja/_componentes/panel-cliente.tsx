@@ -3,15 +3,17 @@
 import { RefreshCw } from "lucide-react";
 import { useContext, useRef, useState } from "react";
 import { Button, cn, DialogoConfirmar, EmptyState, Etiqueta, Skeleton } from "@/components/ui";
+import type { BorradoBandeja } from "@/lib/bandeja/borrado";
 import { pedir } from "@/lib/bandeja/cliente";
 import { nombreDeCanalCorto } from "@/lib/canal";
-import { nombreDeContacto, usuarioDeRed } from "@/lib/contacto";
+import { DATOS_BORRADOS, datosBorrados, nombreDeConversacion, usuarioDeRed } from "@/lib/contacto";
 import { mensajeDeError } from "@/lib/bandeja/errores";
 import type { Panel } from "@/lib/bandeja/panel";
 import { aTarjeta, TITULOS_TARJETA, type DatosTarjeta, type LineaTarjeta } from "@/lib/bandeja/tarjetas";
 import type { DetalleConversacion, TarjetaLeida } from "@/lib/bandeja/tipos";
 import { EnCaida } from "./caida";
 import { AvisoSesion } from "./aviso-sesion";
+import { BorradoDeCliente } from "./borrado-cliente";
 import { useVolverFoco } from "./volver-foco";
 
 type Props = {
@@ -19,6 +21,8 @@ type Props = {
   detalle: DetalleConversacion | null;
   soloLectura: boolean;
   panel: Panel;
+  /** Solo para quien puede decidir un borrado (ADMIN). */
+  borrado?: BorradoBandeja;
 };
 
 function Cargando() {
@@ -30,19 +34,21 @@ function Cargando() {
   );
 }
 
-function Cabecera({ detalle }: { detalle: DetalleConversacion }) {
+function Cabecera({ detalle, yaBorrada }: { detalle: DetalleConversacion; yaBorrada: boolean }) {
   const { contacto, etiquetas, resultado_cierre: resultado } = detalle;
   const telefono = contacto.telefono_e164;
   const usuario = usuarioDeRed(contacto);
   const tipo = detalle.canal?.tipo;
+  const borrada = contacto.borrado ?? (yaBorrada || datosBorrados(detalle));
   return (
     <div className="flex flex-col gap-1 border-b border-line pb-3">
-      <h2 tabIndex={-1} className="text-[15px] font-bold break-words outline-none focus-visible:ring-2 focus-visible:ring-primary/40">{nombreDeContacto({ nombre: contacto.nombre, telefono }, tipo)}</h2>
-      {usuario && <p className="text-xs break-words text-muted-foreground">{usuario}</p>}
-      {!telefono && (tipo === "INSTAGRAM" || tipo === "MESSENGER") && (
+      <h2 tabIndex={-1} className="text-[15px] font-bold break-words outline-none focus-visible:ring-2 focus-visible:ring-primary/40">{borrada ? DATOS_BORRADOS : nombreDeConversacion(detalle)}</h2>
+      {borrada && <p className="text-xs text-muted-foreground">Las conversaciones quedan sin contenido, para que los informes sigan cuadrando.</p>}
+      {!borrada && usuario && <p className="text-xs break-words text-muted-foreground">{usuario}</p>}
+      {!borrada && !telefono && (tipo === "INSTAGRAM" || tipo === "MESSENGER") && (
         <p className="text-xs text-muted-foreground">{nombreDeCanalCorto(tipo)} no da el teléfono: no se puede llamar ni buscar al cliente por su número.</p>
       )}
-      {telefono && (
+      {!borrada && telefono && (
         <a href={`tel:${telefono}`} className="w-fit text-xs text-muted-foreground underline-offset-4 hover:underline pointer-coarse:py-1">
           {telefono}
         </a>
@@ -128,7 +134,7 @@ function Tarjeta({ tarjeta, panel, onCancelar }: { tarjeta: TarjetaLeida; panel:
 }
 
 /** El panel del cliente. Los datos viven arriba (`usePanel`): se puede dibujar en la columna y en el cajón sin pedir dos veces. */
-export function PanelCliente({ detalle, soloLectura, panel }: Props) {
+export function PanelCliente({ detalle, soloLectura, panel, borrado }: Props) {
   const [cancelar, setCancelar] = useState<LineaTarjeta | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -164,7 +170,10 @@ export function PanelCliente({ detalle, soloLectura, panel }: Props) {
   const visibles = tarjetas?.filter((t) => "error" in t || aTarjeta(t));
   return (
     <div ref={raiz} className="flex shrink-0 flex-col gap-3 text-ink">
-      {detalle && <Cabecera detalle={detalle} />}
+      {detalle && <Cabecera detalle={detalle} yaBorrada={Boolean(borrado?.datos?.borrado_en)} />}
+      {/* Con un pedido abierto va arriba; si no, la salida para borrar queda al final. La misma `key` en los dos lugares: al cambiar
+          de sitio no se vuelve a montar, y el diálogo abierto (con lo que haya contestado el servidor) no se pierde. */}
+      {detalle && borrado?.datos?.pedido && <BorradoDeCliente key="borrado" borrado={borrado} nombre={nombreDeConversacion(detalle)} />}
       {panel.sesionVencida && <AvisoSesion onReintentar={panel.recargar} />}
       {panel.error && !panel.sesionVencida && !enCaida && (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-bad-soft px-3 py-2 text-sm text-bad-ink">
@@ -198,6 +207,7 @@ export function PanelCliente({ detalle, soloLectura, panel }: Props) {
           Actualizar
         </Button>
       )}
+      {detalle && borrado && !borrado.datos?.pedido && <BorradoDeCliente key="borrado" borrado={borrado} nombre={nombreDeConversacion(detalle)} />}
       <DialogoConfirmar
         alCerrarFoco={foco.alCerrar}
         abierto={cancelar !== null}

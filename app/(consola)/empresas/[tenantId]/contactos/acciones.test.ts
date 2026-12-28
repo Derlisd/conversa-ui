@@ -36,15 +36,27 @@ describe("buscarContactos", () => {
 });
 
 describe("suprimirContacto", () => {
-  it("si la API dice que Novasis quedó pendiente, lo avisa", async () => {
-    mocks.apiFetch.mockResolvedValue({ novasis_pendiente: true });
-    const r = await suprimirContacto(T, C, {}, new FormData());
-    expect(r.ok).toBe(true);
-    expect(r.aviso).toContain("pendiente");
+  const escrito = (texto: string) => {
+    const f = new FormData();
+    f.set("confirmacion", texto);
+    return f;
+  };
+  it("sin escribir BORRAR no llama a la API", async () => {
+    expect((await suprimirContacto(T, C, {}, escrito("borrar"))).error).toContain("BORRAR");
+    expect(mocks.apiFetch).not.toHaveBeenCalled();
   });
-  it("sin marca de pendiente, el aviso normal", async () => {
+  it("dice lo que quedó pendiente afuera", async () => {
+    mocks.apiFetch.mockResolvedValue({ archivos_pendientes: true, chatwoot_pendiente: true, novasis_pendiente: true });
+    const r = await suprimirContacto(T, C, {}, escrito("BORRAR"));
+    expect(r.aviso).toBe("Los datos se borraron en Conecta. Todavía falta borrar los archivos (fotos, audios y documentos), la copia en Chatwoot y la copia en Novasis. Se reintenta solo; si la conexión con Chatwoot está apagada, hay que prenderla.");
+  });
+  it("si la API dice que Chatwoot está apagado, no promete que sale solo", async () => {
+    mocks.apiFetch.mockResolvedValue({ chatwoot_pendiente: true, chatwoot_apagado: true });
+    expect((await suprimirContacto(T, C, {}, escrito("BORRAR"))).aviso).toBe("Los datos se borraron en Conecta. Todavía falta borrar la copia en Chatwoot. La conexión con Chatwoot está apagada: hay que prenderla para que termine.");
+  });
+  it("sin nada pendiente, dice que se borró todo", async () => {
     mocks.apiFetch.mockResolvedValue({});
-    expect((await suprimirContacto(T, C, {}, new FormData())).aviso).toBe("Los datos del contacto se suprimieron.");
+    expect((await suprimirContacto(T, C, {}, escrito("BORRAR"))).aviso).toBe("Los datos de la persona se borraron. No quedó nada pendiente.");
     expect(borradoPendienteEnNovasis(null)).toBe(false);
   });
 });

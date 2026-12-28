@@ -4,13 +4,14 @@ import { CircleCheck, MessagesSquare } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { EmptyState } from "@/components/ui";
-import { nombreDeContacto } from "@/lib/contacto";
+import { nombreDeConversacion } from "@/lib/contacto";
 import { useAtajos, type Atajo } from "@/lib/bandeja/atajos";
 import { leerPreferencias } from "@/lib/bandeja/avisos";
 import { recuperarEnvios } from "@/lib/bandeja/envio";
 import { useContadores, useListaBandeja } from "@/lib/bandeja/lista";
 import { alCambiarModo, esCambioDeModo } from "@/lib/bandeja/modo";
 import { crearNombres } from "@/lib/bandeja/nombres";
+import { useBorrado } from "@/lib/bandeja/borrado";
 import { usePanel } from "@/lib/bandeja/panel";
 import { compartirPersona, usarPersona, usePantallaDejada } from "@/lib/bandeja/persona";
 import { ContextoPresencia, crearPresencia } from "@/lib/bandeja/presencia";
@@ -221,9 +222,10 @@ function Aplicacion({ contexto }: { contexto: Contexto }) {
   );
 
   const [noticia, setNoticia] = useState<Noticia | null>(null);
-  function alTomar({ id, contacto, canal }: FilaBandeja, seguir: boolean) {
+  function alTomar(fila: FilaBandeja, seguir: boolean) {
+    const { id } = fila;
     if (seguir) abrir(id);
-    else setNoticia({ id, nombre: nombreDeContacto(contacto, canal.tipo), texto: `Tomaste la conversación de ${nombreDeContacto(contacto, canal.tipo)}.` });
+    else setNoticia({ id, nombre: nombreDeConversacion(fila), texto: `Tomaste la conversación de ${nombreDeConversacion(fila)}.` });
     alCambiar();
   }
 
@@ -316,6 +318,14 @@ function Aplicacion({ contexto }: { contexto: Contexto }) {
   const [ayuda, setAyuda] = useState(false);
   const moverFoco = useFocoEnLista(url.conversacion);
   const deLaAbierta = detalle?.id === url.conversacion ? detalle : null;
+  /** Borrados los datos, la conversación abierta se vuelve a montar: nada de lo que estaba leído queda a la vista. */
+  const [borrados, setBorrados] = useState(0);
+  const alBorrar = useCallback(() => {
+    setBorrados((n) => n + 1);
+    recargarPanel();
+    actuales.current.alCambiar();
+  }, [recargarPanel]);
+  const borrado = useBorrado(url.conversacion, contexto.rol === "ADMIN" ? deLaAbierta?.contacto.id : undefined, deLaAbierta?.ultimo_entrante_id ?? null, alBorrar);
   function alAtajo(atajo: Atajo) {
     const { puede_responder = false, puede_escribir = false } = deLaAbierta?.permisos ?? {};
     const c = conversacion.current;
@@ -385,16 +395,16 @@ function Aplicacion({ contexto }: { contexto: Contexto }) {
           }
           panel={
             url.conversacion && !panel.noDisponible && sinAcceso !== url.conversacion ? (
-              <PanelCliente key={url.conversacion} detalle={deLaAbierta} soloLectura={contexto.soloLectura} panel={panel} />
+              <PanelCliente key={url.conversacion} detalle={deLaAbierta} soloLectura={contexto.soloLectura} panel={panel} borrado={contexto.rol === "ADMIN" ? borrado : undefined} />
             ) : undefined
           }
           hilo={(verCliente) =>
             url.conversacion ? (
               <Conversacion
-                key={url.conversacion}
+                key={`${url.conversacion}:${borrados}`}
                 ref={conversacion}
                 id={url.conversacion}
-                nombre={fila && nombreDeContacto(fila.contacto, fila.canal.tipo)}
+                nombre={fila && nombreDeConversacion(fila)}
                 contexto={contexto}
                 nombres={nombresHilo}
                 onCambio={trasCambio}

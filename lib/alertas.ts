@@ -21,6 +21,8 @@
  *     CAMBIÓ (`chequeo.desde`; sin esa fecha no dispara). NO afirma que el canal esté caído. NO_SONDEABLE no alerta nunca.
  *   - `credencial-rechazada`: el proveedor AFIRMÓ que la credencial no sirve (alta, sin umbral). Suprime `entrante` y `canal`
  *     de ese canal. Acción: renovar la credencial.
+ *   - `borrados`:       pedidos de borrado de datos de más de 7 días sin resolver -> alta. También en la empresa suspendida y en la
+ *     propia: quien espera es una persona, no el servicio.
  *   - `sonda`:          hay mediciones rancias: UNA alerta para todo el sistema, de ninguna empresa.
  *   - `entrante`:       un canal dejó de recibir, o nunca recibió, o es de Meta y no confirmó el webhook.
  *   - `sin-despachar` / `trabados` / `entregas` (estancadas): error NUESTRO.  `sin-acuse`: el proveedor.
@@ -111,6 +113,9 @@ export type FilaTablero = {
   costos_asientos_fallidos: number;
   /** El aviso aparcado más viejo (su última actualización); `null` si no hay. */
   costos_asientos_fallidos_desde: string | null;
+  /** Pedidos de borrado de datos pendientes hace más de 7 días (la API ya filtra la antigüedad). Una API anterior no los manda. */
+  borrados_sin_resolver?: number;
+  borrados_sin_resolver_desde?: string | null;
 };
 
 export type ClaseAlerta =
@@ -128,6 +133,7 @@ export type ClaseAlerta =
   | "libro-costos"
   | "tasa"
   | "incompleta"
+  | "borrados"
   | "sonda";
 
 export type Alerta = {
@@ -498,6 +504,18 @@ export function calcularAlertas(filas: FilaTablero[], ahora: Date = new Date()):
   }
 
   for (const f of filas) {
+    const sinResolver = f.borrados_sin_resolver ?? 0;
+    if (sinResolver > 0) {
+      alertas.push({
+        clase: "borrados",
+        severidad: "alta",
+        titulo: `${f.nombre} tiene ${plural(sinResolver, "pedido", "pedidos")} de borrado sin resolver`,
+        detalle: `Alguien pidió que se borren sus datos hace más de 7 días y la empresa no lo confirmó ni lo rechazó. Hablá con su administrador.`,
+        accion: { texto: "Ver la empresa", href: `/empresas/${f.id}` },
+        empresaId: f.id,
+        desde: f.borrados_sin_resolver_desde ?? null,
+      });
+    }
     // La empresa del propio operador no es un cliente: nunca tendrá canales ni mensajes de clientes, y alertarlo
     // sería una alerta permanente e inaccionable (fatiga). Sigue en la tabla; sólo no alerta.
     if (f.es_operador_propio) continue;

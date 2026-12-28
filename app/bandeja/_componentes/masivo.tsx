@@ -3,7 +3,7 @@
 import { CircleCheck, Tag, TriangleAlert, UserRoundPlus, X } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Nota } from "@/components/ui";
-import { nombreDeContacto } from "@/lib/contacto";
+import { nombreDeConversacion } from "@/lib/contacto";
 import { pedir } from "@/lib/bandeja/cliente";
 import { ErrorBandeja, mensajeDeError } from "@/lib/bandeja/errores";
 import { TOPE_SELECCION, type useListaBandeja } from "@/lib/bandeja/lista";
@@ -45,7 +45,7 @@ export function BarraMasiva({ lista, puedeAsignar, onHecho, onSoltar }: Props) {
   const porMarcar = estado.items.some((f) => !estado.seleccion.has(f.id)) && marcadas.length < TOPE_SELECCION;
 
   function alTerminar(enviadas: FilaBandeja[], resultados: ResultadoFila[]) {
-    const nombres = new Map(enviadas.map((f) => [f.id, nombreDeContacto(f.contacto, f.canal.tipo)]));
+    const nombres = new Map(enviadas.map((f) => [f.id, nombreDeConversacion(f)]));
     const fallidas = resultados.filter((r) => !r.ok);
     despachar({ tipo: "desmarcar", ids: resultados.filter((r) => r.ok).map((r) => r.id) });
     for (const f of fallidas) if (f.codigo === "CONVERSACION_NO_ENCONTRADA") despachar({ tipo: "quitar", id: f.id });
