@@ -1184,6 +1184,7 @@ describe("cada clase con desde lo rotula según lo que su fecha SIGNIFICA (la cu
     tasa: null,
     incompleta: "Desde el",
     sonda: "Desde el",
+    borrados: "Desde el",
   };
   const todas = () => [
     ...calcular(
@@ -1200,6 +1201,8 @@ describe("cada clase con desde lo rotula según lo que su fecha SIGNIFICA (la cu
         mensajes_trabados_en_enviado_desde: hace(4),
         costos_asientos_fallidos: 1,
         costos_asientos_fallidos_desde: hace(6),
+        borrados_sin_resolver: 1,
+        borrados_sin_resolver_desde: hace(200),
         personas: 0,
         canales: [{ id: "c1", fallando: true, fallando_desde: hace(5) }, { id: "c2", chequeo: chequeo("DESCONECTADO") }, { id: "c3", chequeo: chequeo("FALLA_INTERNA") }],
       }),
@@ -1212,7 +1215,7 @@ describe("cada clase con desde lo rotula según lo que su fecha SIGNIFICA (la cu
     ...calcular(madura({ canales: [{ chequeo: chequeo("CREDENCIAL_RECHAZADA", false, hace(5)) }] })),
   ];
 
-  it("el fixture dispara las catorce clases (si falta una, el test de abajo no la mira)", () => {
+  it("el fixture dispara las quince clases (si falta una, el test de abajo no la mira)", () => {
     expect([...new Set(todas().map((a) => a.clase))].sort()).toEqual(Object.keys(ROTULO).sort());
   });
 
@@ -1330,5 +1333,21 @@ describe("nombreDeCanal", () => {
     expect(nombreDeCanal("SMS", "TWILIO_SMS")).toBe("SMS (Twilio)");
     expect(nombreDeCanal("EMAIL", "SMTP")).toBe("Email (SMTP)");
     expect(nombreDeCanal("OTRO", "RARO")).toBe("OTRO (RARO)");
+  });
+});
+
+describe("pedidos de borrado sin resolver", () => {
+  const vencidos = { borrados_sin_resolver: 2, borrados_sin_resolver_desde: hace(24 * 9) };
+  it("con pedidos de más de 7 días avisa en alta, desde el más viejo", () => {
+    const [a] = calcular(fila(vencidos));
+    expect(a).toMatchObject({ clase: "borrados", severidad: "alta", desde: vencidos.borrados_sin_resolver_desde, titulo: "Empresa de prueba tiene 2 pedidos de borrado sin resolver" });
+    expect(a.detalle).toContain("más de 7 días");
+  });
+  it("una empresa suspendida o la propia también: el pedido es de una persona, no del servicio", () => {
+    expect(calcular(fila({ ...vencidos, estado: "SUSPENDIDO" })).map((a) => a.clase)).toEqual(["borrados"]);
+    expect(calcular(fila({ ...vencidos, es_operador_propio: true })).map((a) => a.clase)).toEqual(["borrados"]);
+  });
+  it("sin ninguno, o con una API que no lo manda, no dice nada", () => {
+    expect(calcular(fila({ borrados_sin_resolver: 0 }), fila())).toEqual([]);
   });
 });

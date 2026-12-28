@@ -3,13 +3,15 @@ import { borradoPendienteEnNovasis } from "./borrado-pendiente";
 /* eslint-disable @typescript-eslint/no-unused-vars -- la acción lleva la firma fija (previo, datos) de `useActionState` */
 
 import { ErrorApi, apiFetch } from "@/lib/api";
+import { textoDeFalta } from "@/lib/borrado";
 import { mensajeDeApi } from "@/lib/mensaje-api";
-import { UUID, exigirSesion, type EstadoAccion } from "../../../accion";
+import { UUID, exigirSesion, textoDe, type EstadoAccion } from "../../../accion";
 
-/** Suprimir los resúmenes y transcripciones de un contacto (`POST /operador/empresas/:id/contactos/:id/suprimir`). Ambos ids viajan atados. */
-export async function suprimirContacto(tenantId: string, contactoId: string, _previo: EstadoAccion, _formData: FormData): Promise<EstadoAccion> {
+/** Borrar todos los datos de un contacto (`POST /operador/empresas/:id/contactos/:id/suprimir`). Ambos ids viajan atados. */
+export async function suprimirContacto(tenantId: string, contactoId: string, _previo: EstadoAccion, formData: FormData): Promise<EstadoAccion> {
   await exigirSesion();
   if (!UUID.test(tenantId) || !UUID.test(contactoId)) return { error: "Ese contacto no existe." };
+  if (textoDe(formData, "confirmacion") !== "BORRAR") return { error: "Para confirmar, escribí BORRAR en mayúsculas." };
   let respuesta: unknown;
   try {
     respuesta = await apiFetch<unknown>(`/operador/empresas/${tenantId}/contactos/${contactoId}/suprimir`, { method: "POST" });
@@ -17,8 +19,12 @@ export async function suprimirContacto(tenantId: string, contactoId: string, _pr
     if (error instanceof ErrorApi && error.status === 404) return { error: "Ese contacto no existe en esta empresa." };
     return { error: mensajeDeApi(error, "No pudimos suprimir los datos ahora. Probá de nuevo en un momento.") };
   }
-  if (borradoPendienteEnNovasis(respuesta)) return { ok: true, aviso: "Los datos se suprimieron en Conecta. El borrado en Novasis quedó pendiente y se reintenta solo." };
-  return { ok: true, aviso: "Los datos del contacto se suprimieron." };
+  const r = (typeof respuesta === "object" && respuesta !== null ? respuesta : {}) as { archivos_pendientes?: unknown; chatwoot_pendiente?: unknown };
+  const falta = textoDeFalta({
+    falta: [...(r.archivos_pendientes === true ? (["archivos"] as const) : []), ...(r.chatwoot_pendiente === true ? (["chatwoot"] as const) : []), ...(borradoPendienteEnNovasis(respuesta) ? (["novasis"] as const) : [])],
+    chatwoot_apagado: false,
+  });
+  return { ok: true, aviso: falta ? `Los datos se borraron en Conecta. Todavía ${falta.replace("Falta", "falta")}` : "Los datos de la persona se borraron. No quedó nada pendiente." };
 }
 
 export type ContactoBuscado = { id: string; nombre: string | null; telefono_mascara: string; canal: string | null; ultimo_mensaje_en: string | null };

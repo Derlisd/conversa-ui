@@ -6,7 +6,8 @@ import { Button, Campo, Card, CardContent, CardDescription, CardHeader, CardTitl
 import type { EstadoAccion } from "../../../accion";
 import { buscarContactos, suprimirContacto, type ContactoBuscado, type PaginaContactos } from "./acciones";
 
-export const TEXTO_SUPRIMIR = "Se borran los resúmenes y transcripciones de este contacto en Conecta y en Novasis. Si todavía es un lead (no cliente), también se anonimizan sus datos en Novasis; un cliente no se toca.";
+export const TEXTO_SUPRIMIR =
+  "Se borran sus mensajes, archivos, audios y transcripciones, notas, resúmenes y carritos, y su nombre y teléfono, en Conecta y en Chatwoot. Las compras ya hechas quedan en el sistema de ventas. En Novasis se anonimiza solo si todavía es un posible cliente. Los conteos y costos quedan, sin datos. No se puede deshacer.";
 
 const fecha = (iso: string | null) => (iso ? iso.slice(0, 10) : "—");
 
@@ -48,7 +49,7 @@ export function PrivacidadContacto({ tenantId }: { tenantId: string }) {
     <Card>
       <CardHeader>
         <CardTitle>Privacidad de un contacto</CardTitle>
-        <CardDescription>Descargar o borrar lo que Conecta guarda de una persona para el CRM. Buscala por teléfono o nombre y elegila de la lista.</CardDescription>
+        <CardDescription>Descargar o borrar lo que Conecta guarda de una persona. Buscala por teléfono o nombre y elegila de la lista.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         <form onSubmit={buscar} className="flex flex-wrap items-end gap-3">
@@ -101,7 +102,11 @@ export function PrivacidadContacto({ tenantId }: { tenantId: string }) {
             <a className="inline-flex h-9 items-center rounded-md border border-line px-3 text-sm font-medium text-ink hover:bg-surface-2" href={`/empresas/${tenantId}/contactos/${elegido.id}/exportar`} download>
               Exportar datos
             </a>
-            <AccionConDialogo accion={suprimir} boton="Suprimir datos" titulo="Suprimir los datos del contacto" mensaje={TEXTO_SUPRIMIR} confirmar="Suprimir" enCurso="Suprimiendo…" destructivo variante="destructive" />
+            <AccionConDialogo accion={suprimir} boton="Suprimir datos" titulo="Suprimir los datos del contacto" mensaje={TEXTO_SUPRIMIR} confirmar="Suprimir" enCurso="Suprimiendo…" destructivo variante="destructive">
+              <Campo etiqueta="Para confirmar, escribí BORRAR" requerido>
+                <Input name="confirmacion" type="text" required pattern="BORRAR" autoComplete="off" />
+              </Campo>
+            </AccionConDialogo>
           </div>
         ) : null}
       </CardContent>
