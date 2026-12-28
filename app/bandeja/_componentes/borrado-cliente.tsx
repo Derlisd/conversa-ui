@@ -6,7 +6,7 @@ import { Button, Nota } from "@/components/ui";
 import { CodigoDePedido } from "@/componentes/borrado/codigo-de-pedido";
 import { ConfirmarBorrado } from "@/componentes/borrado/confirmar-borrado";
 import { RechazarPedido } from "@/componentes/borrado/rechazar-pedido";
-import { NOMBRE_ORIGEN, textoDeFalta } from "@/lib/borrado";
+import { NOMBRE_ORIGEN, textoDeFalta, textoDeRechazo } from "@/lib/borrado";
 import type { BorradoBandeja } from "@/lib/bandeja/borrado";
 import { pedir } from "@/lib/bandeja/cliente";
 import { ErrorBandeja, mensajeDeError } from "@/lib/bandeja/errores";
@@ -66,9 +66,9 @@ export function BorradoDeCliente({ borrado, nombre }: { borrado: BorradoBandeja;
     });
   const rechazar = (motivo: string) =>
     void mandar(async () => {
-      const r = await pedir<{ aviso_enviado?: boolean }>(`borrado/pedidos/${dialogo!.pedidoId}/rechazar`, { metodo: "POST", cuerpo: { motivo }, propia: true });
+      const r = await pedir<{ aviso_enviado?: boolean; aviso_en_espera?: boolean }>(`borrado/pedidos/${dialogo!.pedidoId}/rechazar`, { metodo: "POST", cuerpo: { motivo }, propia: true });
       return {
-        texto: r.aviso_enviado === false ? "Rechazamos el pedido, pero no pudimos avisarle a la persona. Respondele vos con el código del pedido." : "Rechazamos el pedido y le avisamos a la persona.",
+        texto: textoDeRechazo(r),
         borro: false,
       };
     });

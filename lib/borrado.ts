@@ -76,3 +76,10 @@ export function textoDeFalta({ falta, chatwoot_apagado }: { falta: ParteQueFalta
 const cuenta = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
 export const alcanceEnPalabras = (a: Alcance): string =>
   enumerar([cuenta(a.conversaciones, "conversación", "conversaciones"), cuenta(a.mensajes, "mensaje", "mensajes"), cuenta(a.archivos, "archivo", "archivos")]);
+
+/** Qué pasó con el aviso a la persona cuando se rechaza su pedido. */
+export function textoDeRechazo(r: { aviso_enviado?: boolean; aviso_en_espera?: boolean }): string {
+  if (r.aviso_en_espera) return "Rechazamos el pedido. Le avisamos a la persona apenas termine lo que está conversando con el bot.";
+  if (r.aviso_enviado === false) return "Rechazamos el pedido, pero no pudimos avisarle a la persona. Respondele vos con el código del pedido.";
+  return "Rechazamos el pedido y le avisamos a la persona.";
+}

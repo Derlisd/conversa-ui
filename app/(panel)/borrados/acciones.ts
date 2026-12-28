@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { ErrorApi, apiFetch } from "@/lib/api";
-import { esMotivo, type Alcance, type DetallePedido } from "@/lib/borrado";
+import { esMotivo, textoDeRechazo, type Alcance, type DetallePedido } from "@/lib/borrado";
 import { UUID, type EstadoAccion } from "@/lib/formulario";
 import { irASinAccesoSi403 } from "@/lib/panel";
 import { exigirPersona } from "@/lib/persona-del-panel";
@@ -41,14 +41,14 @@ export async function rechazarBorradoAction(persona: string, id: string, motivo:
   const rechazo = await exigirPersona(persona);
   if (rechazo) return rechazo;
   if (!UUID.test(id) || !esMotivo(motivo)) return { error: NO_VALE };
-  let avisado: boolean | undefined;
+  let r: { aviso_enviado?: boolean; aviso_en_espera?: boolean };
   try {
-    ({ aviso_enviado: avisado } = await apiFetch<{ aviso_enviado?: boolean }>(`/mi-empresa/borrados/${id}/rechazar`, { method: "POST", body: JSON.stringify({ motivo }) }));
+    r = await apiFetch<{ aviso_enviado?: boolean; aviso_en_espera?: boolean }>(`/mi-empresa/borrados/${id}/rechazar`, { method: "POST", body: JSON.stringify({ motivo }) });
   } catch (error) {
     return alFallar(error);
   }
   revalidatePath(RUTA);
-  return { hecho: avisado === false ? "Rechazamos el pedido, pero no pudimos avisarle a la persona. Respondele vos con el código del pedido." : "Rechazamos el pedido y le avisamos a la persona." };
+  return { hecho: textoDeRechazo(r) };
 }
 
 /** Cuánto se borraría: se pide al abrir la confirmación. Si no se puede saber, se confirma igual sin los números. */

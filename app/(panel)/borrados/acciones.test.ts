@@ -30,6 +30,10 @@ describe("confirmar y rechazar", () => {
     mocks.apiFetch.mockResolvedValue({ aviso_enviado: false });
     expect((await rechazarBorradoAction(YO, ID, "OTRO")).hecho).toMatch(/no pudimos avisarle/);
   });
+  it("si el aviso espera a que el bot termine, no dice que falló ni que ya salió", async () => {
+    mocks.apiFetch.mockResolvedValue({ aviso_enviado: false, aviso_en_espera: true });
+    expect((await rechazarBorradoAction(YO, ID, "OTRO")).hecho).toMatch(/apenas termine/);
+  });
   it("un motivo de fuera de la lista o un id raro no llaman a la API", async () => {
     expect((await rechazarBorradoAction(YO, ID, "Juan vive en tal lado")).error).toBeTruthy();
     expect((await confirmarBorradoAction(YO, "x")).error).toBeTruthy();
