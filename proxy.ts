@@ -93,6 +93,8 @@ export const config = {
     "/hosts/:path*",
     "/webhooks",
     "/webhooks/:path*",
+    "/borrados",
+    "/borrados/:path*",
     "/bot",
     "/bot/:path*",
     "/seguimientos",

@@ -92,6 +92,7 @@ const PANTALLAS: { ruta: string; identidad: string[] }[] = [
   { ruta: "/costos/:conversacion", identidad: ["Costos de una conversación — Novasis Conecta", "Respuestas de la conversación"] },
   { ruta: "/empresas/:id/seguimientos", identidad: ["Recordatorios de la empresa — Novasis Conecta"] },
   { ruta: "/mi-empresa/atencion", identidad: ["Mi atención — Novasis Conecta"] },
+  { ruta: "/borrados", identidad: ["Pedidos de borrado — Novasis Conecta"] },
   { ruta: "/seguimientos", identidad: ["Recordatorios — Novasis Conecta"] },
   { ruta: "/ruteo", identidad: ["Ruteo — Novasis Conecta"] },
   { ruta: "/ruteo/ausencias", identidad: ["Ausencias — Novasis Conecta"] },
