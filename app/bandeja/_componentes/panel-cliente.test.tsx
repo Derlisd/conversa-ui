@@ -201,3 +201,11 @@ describe("PanelCliente", () => {
     expect(enlace).toHaveAttribute("target", "_blank");
   });
 });
+
+describe("el panel de una persona borrada", () => {
+  it("dice «Datos borrados» y no explica teléfonos", () => {
+    render(<Panel id="c7" d={detalle("c7", { estado: "CERRADA", contacto: { id: "p", nombre: null, telefono_e164: null }, canal: { tipo: "INSTAGRAM" }, ultimo_mensaje: { borrado: true } })} />);
+    expect(screen.getByRole("heading", { level: 2, name: "Datos borrados" })).toBeInTheDocument();
+    expect(screen.queryByText(/no da el teléfono/)).toBeNull();
+  });
+});

@@ -5,7 +5,7 @@ import { useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } f
 import { flushSync } from "react-dom";
 import { Avatar, Button, EmptyState } from "@/components/ui";
 import { IconoCanal } from "@/componentes/canal";
-import { nombreDeContacto, usuarioDeRed } from "@/lib/contacto";
+import { datosBorrados, nombreDeConversacion, usuarioDeRed } from "@/lib/contacto";
 import { escucharEnvios, itemDeEnvio, type Envio } from "@/lib/bandeja/envio";
 import { ErrorBandeja } from "@/lib/bandeja/errores";
 import { useConversacion, type ItemConFecha } from "@/lib/bandeja/hilo";
@@ -24,6 +24,11 @@ import { Hilo } from "./hilo";
 import { PresenciaEnHilo } from "./presencia";
 import { Redactor, type RefRedactor } from "./redactor";
 import { SinEnviar } from "./sin-enviar";
+
+const sinPermisos = (d: DetalleConversacion): DetalleConversacion => ({
+  ...d,
+  permisos: { puede_tomar: false, puede_reasignar: false, puede_devolver: false, puede_responder: false, puede_resolver: false, puede_reabrir: false, puede_escribir: false },
+});
 
 /** Lo que piden los atajos y el tiempo real de la conversación abierta. */
 export type RefConversacion = RefRedactor & ConversacionViva & { accion(accion: IdAccion): void; refrescar(): void };
@@ -99,11 +104,13 @@ export function Conversacion({ id, nombre, contexto, nombres, onCambio, onLeida,
   const entrada = useEntrada(llave);
   const { envio, falloEnHilo } = entrada;
   const ventana = detalle && ventanaVigente(plantillas.ventana, detalle.ventana);
-  const puedeEscribir = Boolean(detalle?.permisos.puede_escribir) && !contexto.soloLectura;
+  // De una persona borrada no queda a quién escribirle ni qué hacer con la conversación.
+  const borrada = Boolean(detalle && datosBorrados(detalle));
+  const puedeEscribir = Boolean(detalle?.permisos.puede_escribir) && !contexto.soloLectura && !borrada;
   const { brief, preparando, actualizar } = useBrief({ detalle, activo: puedeEscribir, refrescar });
   const puedeUsar = puedeEscribir && sePuedeSugerir({ ...detalle!, brief }, ventana!) && !cerradaPorLaApi(entrada, detalle!.ultimo_entrante_id);
-  useSenalViendo(id, Boolean(detalle) && !contexto.soloLectura);
-  useSenalEscribiendo(id, llave, Boolean(detalle?.permisos.puede_responder && detalle.permisos.puede_escribir) && !contexto.soloLectura);
+  useSenalViendo(id, Boolean(detalle) && !contexto.soloLectura && !borrada);
+  useSenalEscribiendo(id, llave, Boolean(detalle?.permisos.puede_responder && detalle.permisos.puede_escribir) && !contexto.soloLectura && !borrada);
   const pendiente = useMemo(() => {
     // De uno anterior a recargar la página no queda el texto: lo cuenta el redactor.
     if (!envio || envio.recuperado) return null;
@@ -159,7 +166,7 @@ export function Conversacion({ id, nombre, contexto, nombres, onCambio, onLeida,
     );
   }
 
-  const titulo = detalle ? nombreDeContacto({ nombre: detalle.contacto.nombre, telefono: detalle.contacto.telefono_e164 }, detalle.canal.tipo) : (nombre ?? "Conversación");
+  const titulo = detalle ? nombreDeConversacion(detalle) : (nombre ?? "Conversación");
   const usuario = detalle && usuarioDeRed(detalle.contacto);
   return (
     <div data-conversacion={id} className="@container flex min-h-0 flex-1 flex-col">
@@ -195,7 +202,7 @@ export function Conversacion({ id, nombre, contexto, nombres, onCambio, onLeida,
         {detalle && (
           <AccionesConversacion
             ref={acciones}
-            detalle={detalle}
+            detalle={borrada ? sinPermisos(detalle) : detalle}
             yo={yo}
             soloLectura={contexto.soloLectura}
             onCambio={() => {
@@ -210,9 +217,10 @@ export function Conversacion({ id, nombre, contexto, nombres, onCambio, onLeida,
         )}
       </div>
       <FranjaBrief brief={brief} preparando={preparando} onActualizar={puedeEscribir ? actualizar : undefined} onUsar={puedeUsar ? (accion) => redactor.current?.sugerir(comoIndicacion(accion)) : undefined} />
-      <Hilo conversacion={conversacion} yo={yo} nombres={nombres} pendiente={pendiente} onVisto={(f) => setVistoHasta((v) => (v && Date.parse(v) >= Date.parse(f) ? v : f))} onLeida={() => onLeida(id)} onCambio={onCambio} />
-      {!contexto.soloLectura && <PresenciaEnHilo id={id} />}
-      {detalle && !contexto.soloLectura && <Redactor key={llave} llave={llave} yo={yo} detalle={detalle} ventana={ventana!} plantillas={plantillas} vistoHasta={vistoHasta} onEnviado={onCambio} ref={redactor} />}
+      <Hilo conversacion={conversacion} yo={yo} nombres={nombres} pendiente={pendiente} onVisto={(f) => setVistoHasta((v) => (v && Date.parse(v) >= Date.parse(f) ? v : f))} onLeida={() => onLeida(id)} onCambio={onCambio} borrada={borrada} />
+      {!contexto.soloLectura && !borrada && <PresenciaEnHilo id={id} />}
+      {borrada && <p className="shrink-0 border-t border-line bg-muted px-4 py-3 text-sm text-muted-foreground">Se borraron los datos de esta persona: no se puede escribir.</p>}
+      {detalle && !contexto.soloLectura && !borrada && <Redactor key={llave} llave={llave} yo={yo} detalle={detalle} ventana={ventana!} plantillas={plantillas} vistoHasta={vistoHasta} onEnviado={onCambio} ref={redactor} />}
       {(contexto.soloLectura || (!detalle && conversacion.fase === "error")) && <SinEnviar llave={llave} />}
     </div>
   );

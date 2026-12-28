@@ -5,6 +5,7 @@ import { memo, useEffect, useRef, useState, type ReactNode } from "react";
 import { Button, cn } from "@/components/ui";
 import { autorVisible, fraseDeEvento } from "@/lib/bandeja/frases";
 import type { Nombres } from "@/lib/bandeja/nombres";
+import { DATOS_BORRADOS } from "@/lib/contacto";
 import { notaLegible } from "@/lib/bandeja/nota-derivacion";
 import { ahoraDelServidor } from "@/lib/bandeja/reloj";
 import type { EstadoMensaje, ItemHilo, MensajeHilo, NotaHilo } from "@/lib/bandeja/tipos";
@@ -139,7 +140,7 @@ const APP_DE_ORIGEN = { INSTAGRAM: "Desde Instagram", FACEBOOK: "Desde Facebook"
 
 const Hora = ({ fecha }: { fecha: string }) => <time dateTime={fecha}>{formatearHora(new Date(fecha))}</time>;
 
-function Burbuja({ m, yo, local, onVencido }: { m: MensajeHilo; yo: string; local?: string; onVencido(): void }) {
+function Burbuja({ m, yo, local, borrada, onVencido }: { m: MensajeHilo; yo: string; local?: string; borrada?: boolean; onVencido(): void }) {
   const sale = m.direccion === "SALIENTE";
   const { texto: entrega, Icono, clase } = ENTREGA[m.estado];
   const incierto = sale && m.estado === "FALLIDO" && m.envio_incierto === true;
@@ -181,7 +182,7 @@ function Burbuja({ m, yo, local, onVencido }: { m: MensajeHilo; yo: string; loca
           <p className="break-words whitespace-pre-wrap">{m.transcripcion}</p>
         </div>
       )}
-      {borrado && <p className="text-muted-foreground italic">La persona borró este mensaje</p>}
+      {borrado && <p className="text-muted-foreground italic">{borrada ? DATOS_BORRADOS : "La persona borró este mensaje"}</p>}
       {nada && <p className="text-muted-foreground italic">Este tipo de mensaje no se puede mostrar acá</p>}
       <p className={cn("flex items-center gap-1 self-end text-[11px]", sale ? "text-ink/75" : "text-muted-foreground", sale && clase, incierto && "text-warn-ink")}>
         {m.editado_en && !borrado && <span>Editado</span>}
@@ -247,6 +248,7 @@ type Props = {
   local?: string;
   onReintentar(m: MensajeHilo): void;
   onVencido(mensajeId: string): void;
+  borrada?: boolean;
 };
 
 const iguales = (a: Props, b: Props) =>
@@ -259,11 +261,12 @@ const iguales = (a: Props, b: Props) =>
   a.reintento?.aviso === b.reintento?.aviso &&
   a.reintento?.hecho === b.reintento?.hecho &&
   a.local === b.local &&
+  a.borrada === b.borrada &&
   a.onReintentar === b.onReintentar &&
   a.onVencido === b.onVencido;
 
 /** Un ítem del hilo. Memorizado: escribir o desplazarse no vuelve a dibujar el historial. */
-export const Mensaje = memo(function Mensaje({ item, yo, nombres, reintento, local, onReintentar, onVencido }: Props) {
+export const Mensaje = memo(function Mensaje({ item, yo, nombres, reintento, local, onReintentar, onVencido, borrada }: Props) {
   if (item.clase === "ciclo") return <Centrado fuerte>{item.texto}</Centrado>;
   if (item.clase === "evento") {
     return (
@@ -275,7 +278,7 @@ export const Mensaje = memo(function Mensaje({ item, yo, nombres, reintento, loc
   if (item.clase === "nota") return <Nota n={item} yo={yo} local={local} />;
   return (
     <>
-      <Burbuja m={item} yo={yo} local={local} onVencido={() => onVencido(item.id)} />
+      <Burbuja m={item} yo={yo} local={local} borrada={borrada} onVencido={() => onVencido(item.id)} />
       {reintento?.hecho && <p className="self-end text-[11px] text-muted-foreground">Se volvió a enviar</p>}
       {reintento?.aviso && (
         <p role="alert" className="max-w-[min(85%,36rem)] self-end text-right text-xs text-bad-ink">

@@ -16,3 +16,23 @@ const SIN_NOMBRE: Record<string, string> = { INSTAGRAM: "Cliente de Instagram", 
 export function usuarioDeRed({ usuario_red }: { usuario_red?: string | null }): string | null {
   return usuario_red ? `@${usuario_red.replace(/^@+/, "")}` : null;
 }
+
+type Rastro = {
+  estado: string;
+  contacto: { nombre: string | null; telefono?: string | null; telefono_e164?: string | null; usuario_red?: string | null };
+  ultimo_mensaje?: { borrado?: boolean } | null;
+};
+
+/**
+ * ¿A esta persona se le borraron los datos? La API de la bandeja no lo dice: se reconoce por cómo queda (sin nombre, teléfono ni
+ * usuario, la conversación cerrada y sus mensajes borrados). `DATOS_BORRADOS` es como se la nombra entonces.
+ */
+export function datosBorrados({ estado, contacto: c, ultimo_mensaje: ultimo }: Rastro): boolean {
+  return estado === "CERRADA" && Boolean(ultimo?.borrado) && !c.nombre && !c.telefono && !c.telefono_e164 && !c.usuario_red;
+}
+
+/** El nombre de quien está en una conversación de la bandeja (de la lista o del detalle). */
+export function nombreDeConversacion(f: Rastro & { canal?: { tipo?: string } | null }): string {
+  const { nombre, telefono, telefono_e164 } = f.contacto;
+  return datosBorrados(f) ? DATOS_BORRADOS : nombreDeContacto({ nombre, telefono: telefono ?? telefono_e164 }, f.canal?.tipo);
+}

@@ -4,7 +4,7 @@ import { CircleCheck, MessagesSquare } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { EmptyState } from "@/components/ui";
-import { nombreDeContacto } from "@/lib/contacto";
+import { nombreDeConversacion } from "@/lib/contacto";
 import { useAtajos, type Atajo } from "@/lib/bandeja/atajos";
 import { leerPreferencias } from "@/lib/bandeja/avisos";
 import { recuperarEnvios } from "@/lib/bandeja/envio";
@@ -221,9 +221,10 @@ function Aplicacion({ contexto }: { contexto: Contexto }) {
   );
 
   const [noticia, setNoticia] = useState<Noticia | null>(null);
-  function alTomar({ id, contacto, canal }: FilaBandeja, seguir: boolean) {
+  function alTomar(fila: FilaBandeja, seguir: boolean) {
+    const { id } = fila;
     if (seguir) abrir(id);
-    else setNoticia({ id, nombre: nombreDeContacto(contacto, canal.tipo), texto: `Tomaste la conversación de ${nombreDeContacto(contacto, canal.tipo)}.` });
+    else setNoticia({ id, nombre: nombreDeConversacion(fila), texto: `Tomaste la conversación de ${nombreDeConversacion(fila)}.` });
     alCambiar();
   }
 
@@ -394,7 +395,7 @@ function Aplicacion({ contexto }: { contexto: Contexto }) {
                 key={url.conversacion}
                 ref={conversacion}
                 id={url.conversacion}
-                nombre={fila && nombreDeContacto(fila.contacto, fila.canal.tipo)}
+                nombre={fila && nombreDeConversacion(fila)}
                 contexto={contexto}
                 nombres={nombresHilo}
                 onCambio={trasCambio}

@@ -5,7 +5,7 @@ import { useContext, useRef, useState } from "react";
 import { Button, cn, DialogoConfirmar, EmptyState, Etiqueta, Skeleton } from "@/components/ui";
 import { pedir } from "@/lib/bandeja/cliente";
 import { nombreDeCanalCorto } from "@/lib/canal";
-import { nombreDeContacto, usuarioDeRed } from "@/lib/contacto";
+import { datosBorrados, nombreDeConversacion, usuarioDeRed } from "@/lib/contacto";
 import { mensajeDeError } from "@/lib/bandeja/errores";
 import type { Panel } from "@/lib/bandeja/panel";
 import { aTarjeta, TITULOS_TARJETA, type DatosTarjeta, type LineaTarjeta } from "@/lib/bandeja/tarjetas";
@@ -35,11 +35,13 @@ function Cabecera({ detalle }: { detalle: DetalleConversacion }) {
   const telefono = contacto.telefono_e164;
   const usuario = usuarioDeRed(contacto);
   const tipo = detalle.canal?.tipo;
+  const borrada = datosBorrados(detalle);
   return (
     <div className="flex flex-col gap-1 border-b border-line pb-3">
-      <h2 tabIndex={-1} className="text-[15px] font-bold break-words outline-none focus-visible:ring-2 focus-visible:ring-primary/40">{nombreDeContacto({ nombre: contacto.nombre, telefono }, tipo)}</h2>
+      <h2 tabIndex={-1} className="text-[15px] font-bold break-words outline-none focus-visible:ring-2 focus-visible:ring-primary/40">{nombreDeConversacion(detalle)}</h2>
+      {borrada && <p className="text-xs text-muted-foreground">Las conversaciones quedan sin contenido, para que los informes sigan cuadrando.</p>}
       {usuario && <p className="text-xs break-words text-muted-foreground">{usuario}</p>}
-      {!telefono && (tipo === "INSTAGRAM" || tipo === "MESSENGER") && (
+      {!borrada && !telefono && (tipo === "INSTAGRAM" || tipo === "MESSENGER") && (
         <p className="text-xs text-muted-foreground">{nombreDeCanalCorto(tipo)} no da el teléfono: no se puede llamar ni buscar al cliente por su número.</p>
       )}
       {telefono && (

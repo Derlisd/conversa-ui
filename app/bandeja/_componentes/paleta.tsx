@@ -2,7 +2,7 @@
 
 import { PaletaComandos, type Comando } from "@/components/ui";
 import { IconoCanal } from "@/componentes/canal";
-import { nombreDeContacto, usuarioDeRed } from "@/lib/contacto";
+import { nombreDeConversacion, usuarioDeRed } from "@/lib/contacto";
 import { ATAJOS, type Atajo } from "@/lib/bandeja/atajos";
 import { pedir } from "@/lib/bandeja/cliente";
 import { sePuedeSugerir } from "@/lib/bandeja/redactor";
@@ -32,7 +32,7 @@ const teclaDe = (atajo: string) => ATAJOS.find((a) => a.atajo === atajo)?.tecla;
 const buscarEn = (pestania: Pestania, orden: string, q: string) =>
   pedir<PaginaBandeja>("conversaciones", { consulta: new URLSearchParams({ pestania, orden, q: q.slice(0, 100), tamanio: String(RESULTADOS) }) });
 
-const comoTitulo = (f: FilaBandeja) => [nombreDeContacto(f.contacto, f.canal.tipo), usuarioDeRed(f.contacto), f.canal.nombre, f.estado === "CERRADA" && "Cerrada"].filter(Boolean).join(" · ");
+const comoTitulo = (f: FilaBandeja) => [nombreDeConversacion(f), usuarioDeRed(f.contacto), f.canal.nombre, f.estado === "CERRADA" && "Cerrada"].filter(Boolean).join(" · ");
 
 /** Ctrl K: ir a una conversación, cambiar de pestaña o vista, y lo que se puede hacer con la abierta. */
 export function Paleta({ abierta, onCambio, yo, soloLectura, detalle, vistas, onAbrir, onPestania, onVista, onAccion, onAtajo }: Props) {

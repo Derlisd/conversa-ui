@@ -263,3 +263,19 @@ describe("Conversacion", () => {
     expect(screen.queryByRole("textbox")).toBeNull();
   });
 });
+
+describe("una persona borrada", () => {
+  it("la cabecera y el hilo dicen «Datos borrados», sin redactor", async () => {
+    const borrado = { ...mensaje("1", "a", ""), texto: null, borrado_en: "2026-12-02T10:00:00.000Z" };
+    responder = (r) =>
+      r.endsWith("/hilo")
+        ? { items: [borrado], siguiente: null, leido_hasta: null }
+        : detalle("a", { estado: "CERRADA", contacto: { id: "p", nombre: null, telefono_e164: null }, ultimo_mensaje: { borrado: true } });
+    render(<Conversacion key="a" id="a" {...props} />);
+    expect(await screen.findByRole("heading", { level: 2, name: "Datos borrados" })).toBeInTheDocument();
+    expect(await screen.findByRole("log")).toHaveTextContent("Datos borrados");
+    expect(screen.queryByText("La persona borró este mensaje")).toBeNull();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.getByText("Se borraron los datos de esta persona: no se puede escribir.")).toBeInTheDocument();
+  });
+});
