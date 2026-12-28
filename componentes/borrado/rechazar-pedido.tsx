@@ -20,7 +20,7 @@ export function RechazarPedido({ abierto, nombre, enviando, error, bloqueado, on
   const [motivo, setMotivo] = useState("");
   return (
     <Dialog open={abierto} onOpenChange={(a) => !a && !enviando && onCerrar()}>
-      <DialogContent onCloseAutoFocus={alCerrarFoco}>
+      <DialogContent onCloseAutoFocus={alCerrarFoco} className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
         <form
           className="flex flex-col gap-4"
           onSubmit={(e) => {
