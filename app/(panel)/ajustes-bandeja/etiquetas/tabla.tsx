@@ -1,28 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { Campo, cn, Input } from "@/components/ui";
+import { Campo, Input } from "@/components/ui";
 import type { Etiqueta } from "@/lib/bandeja/tipos";
 import type { EstadoAccion } from "@/lib/formulario";
 import type { Consulta, Pagina } from "@/lib/listado";
+import { COLOR, PALETA, SelectorDeColor } from "../color";
 import { Formulario, ListaAjustes } from "../lista";
 import { crearEtiquetaAction, editarEtiquetaAction, eliminarEtiquetaAction } from "./acciones";
 import { CONFIG_ETIQUETAS, RUTA_ETIQUETAS } from "./consulta";
-
-/** Son datos que se guardan con la etiqueta, no colores del tema. */
-const PALETA = [
-  ["azul", "#2563eb"],
-  ["celeste", "#0891b2"],
-  ["verde", "#16a34a"],
-  ["oliva", "#65a30d"],
-  ["amarillo", "#ca8a04"],
-  ["naranja", "#ea580c"],
-  ["rojo", "#dc2626"],
-  ["rosa", "#db2777"],
-  ["violeta", "#7c3aed"],
-  ["gris", "#64748b"],
-] as const;
-const COLOR = /^#[0-9a-fA-F]{6}$/;
 
 const Muestra = ({ color }: { color: string }) => <span aria-hidden className="size-3.5 shrink-0 rounded-full" style={{ backgroundColor: color }} />;
 
@@ -46,22 +32,7 @@ function FormularioEtiqueta({ etiqueta, alTerminar, alCancelar }: { etiqueta?: E
       <Campo etiqueta="Nombre" requerido>
         <Input value={nombre} onChange={(e) => setNombre(e.target.value)} maxLength={40} autoComplete="off" />
       </Campo>
-      <div role="group" aria-label="Color" className="flex flex-wrap gap-2">
-        {PALETA.map(([n, c]) => (
-          <button
-            key={c}
-            type="button"
-            aria-label={`Color ${n}`}
-            aria-pressed={color.toLowerCase() === c}
-            onClick={() => setColor(c)}
-            style={{ backgroundColor: c }}
-            className={cn("size-8 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-primary/60", color.toLowerCase() === c && "ring-2 ring-ink ring-offset-2 ring-offset-surface")}
-          />
-        ))}
-      </div>
-      <Campo etiqueta="Código de color" ayuda="Para usar un color propio.">
-        <Input value={color} onChange={(e) => setColor(e.target.value.trim())} maxLength={7} autoComplete="off" spellCheck={false} />
-      </Campo>
+      <SelectorDeColor color={color} onColor={setColor} />
     </Formulario>
   );
 }

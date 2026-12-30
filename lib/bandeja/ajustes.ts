@@ -61,7 +61,7 @@ export async function leerEstadoIa(): Promise<IaDeLaEmpresa | null> {
 export type Resultado<T> = { ok: true; datos: T } | { ok: false; error: string; recargar?: boolean };
 
 /** El paso común de las acciones: de quién es la pantalla, una llamada a `/bandeja/<ruta>` y el rechazo de la API dicho con su texto. */
-export async function llamarBandeja<T = unknown>(persona: string, metodo: "POST" | "PATCH" | "DELETE", ruta: string, cuerpo: unknown, fallo: string): Promise<Resultado<T>> {
+export async function llamarBandeja<T = unknown>(persona: string, metodo: "POST" | "PUT" | "PATCH" | "DELETE", ruta: string, cuerpo: unknown, fallo: string): Promise<Resultado<T>> {
   const rechazo = await exigirPersona(persona);
   if (rechazo) return { ok: false, ...rechazo };
   try {

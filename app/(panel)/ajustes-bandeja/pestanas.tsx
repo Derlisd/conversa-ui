@@ -7,6 +7,7 @@ import { cn } from "@/components/ui";
 const PESTANAS = [
   { href: "/ajustes-bandeja", nombre: "General" },
   { href: "/ajustes-bandeja/etiquetas", nombre: "Etiquetas" },
+  { href: "/ajustes-bandeja/etapas", nombre: "Etapas del tablero" },
   { href: "/ajustes-bandeja/respuestas", nombre: "Respuestas rápidas" },
   { href: "/ajustes-bandeja/resultados", nombre: "Resultados" },
   { href: "/ajustes-bandeja/vistas", nombre: "Vistas" },
