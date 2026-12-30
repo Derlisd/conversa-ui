@@ -328,3 +328,27 @@ describe("la conversación al costado y el celular", () => {
     expect(col("Nuevo")).toHaveClass("hidden");
   });
 });
+
+/** Ana ya pasada a «Armando pedido», como la devuelve la API después de moverla. */
+const movida = () => [columna(NUEVO, [tarjeta(C2, "Bruno")]), columna(ARMANDO, [ana(), tarjeta(C3, "Carla")]), columna(PERDIDO, [])];
+
+describe("cruces entre lo que hace la persona y lo que llega", () => {
+  it("si otra persona la mueve mientras la arrastro, al soltar no la piso: mando de dónde la veía", async () => {
+    escribir = () => Promise.reject(new ErrorBandeja(409, "ETAPA_CAMBIO", "cambió"));
+    await montar();
+    const dataTransfer = transferencia();
+    fireEvent.dragStart(li(C1), { dataTransfer });
+    await evento({ tipo: "conversacion.etapa", conversacionId: C1, datos: { etapa_id: E3, anterior_id: E1, origen: "PERSONA" } });
+    fireEvent.drop(col("Armando pedido"), { dataTransfer });
+    expect(puts()).toEqual([[`conversaciones/${C1}/etapa`, { etapa_id: E2, desde_etapa_id: E1 }]]);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Alguien la movió antes");
+  });
+
+  it("lo mismo si la mueven mientras escribo el motivo de la pérdida", async () => {
+    await montar();
+    await moverA("Ana", "Perdido");
+    await evento({ tipo: "conversacion.etapa", conversacionId: C1, datos: { etapa_id: E2, anterior_id: E1, origen: "AUTO", motivo: "PAGO" } });
+    await userEvent.click(screen.getByRole("button", { name: "Pasar a Perdido" }));
+    expect(puts()).toEqual([[`conversaciones/${C1}/etapa`, { etapa_id: E3, desde_etapa_id: E1 }]]);
+  });
+});

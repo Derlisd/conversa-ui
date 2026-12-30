@@ -96,7 +96,7 @@ export function VistaTablero({ tablero, abierta, puedeMover, onAbrir, hayFiltros
   const [arrastrada, setArrastrada] = useState<string | null>(null);
   const [sobre, setSobre] = useState<string | null>(null);
   const [menu, setMenu] = useState<string | null>(null);
-  const [perdida, setPerdida] = useState<{ id: string; destino: Etapa } | null>(null);
+  const [perdida, setPerdida] = useState<{ id: string; desde: string; destino: Etapa } | null>(null);
   const [aviso, setAviso] = useState<Aviso | null>(null);
   const [anuncio, setAnuncio] = useState("");
   const porEnfocar = useRef<string | null>(null);
@@ -127,11 +127,12 @@ export function VistaTablero({ tablero, abierta, puedeMover, onAbrir, hayFiltros
   }, []);
   const etapaDe = (id: string) => actual.current.columnas?.find((c) => c.etapa.id === id)?.etapa;
 
-  async function hacer(id: string, destino: Etapa, motivo?: string) {
+  /** `desde`: la columna donde la persona la veía al decidir; si ya no está ahí, la API contesta que no en vez de pisar. */
+  async function hacer(id: string, desde: string, destino: Etapa, motivo?: string) {
     const nombre = nombreDe(id);
     setAviso(null);
     setAnuncio(`Moviste la conversación de ${nombre} a ${destino.nombre}.`);
-    const r = await actual.current.mover(id, destino.id, motivo);
+    const r = await actual.current.mover(id, destino.id, motivo, desde);
     if (!r) return;
     if (r.ok) setAviso({ texto: `${nombre} pasó a ${destino.nombre}.`, deshacer: { id, de: destino.id, a: r.anterior } });
     else {
@@ -145,8 +146,9 @@ export function VistaTablero({ tablero, abierta, puedeMover, onAbrir, hayFiltros
     const etapa = actual.current.columnas?.find((c) => c.etapa.id === destino)?.etapa;
     if (!origen || !etapa || origen.etapa.id === destino) return;
     porEnfocar.current = id;
-    if (etapa.tipo === "PERDIDA") setPerdida({ id, destino: etapa });
-    else void hacer(id, etapa);
+    // `actual` es lo dibujado: lo que llegó durante el arrastre todavía no cuenta.
+    if (etapa.tipo === "PERDIDA") setPerdida({ id, desde: origen.etapa.id, destino: etapa });
+    else void hacer(id, origen.etapa.id, etapa);
     // `hacer` solo usa refs y setters.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -338,10 +340,10 @@ export function VistaTablero({ tablero, abierta, puedeMover, onAbrir, hayFiltros
             setTimeout(() => enfocar(id));
           }}
           onConfirmar={(motivo) => {
-            const { id, destino } = perdida;
+            const { id, desde, destino } = perdida;
             setPerdida(null);
             porEnfocar.current = id;
-            void hacer(id, destino, motivo || undefined);
+            void hacer(id, desde, destino, motivo || undefined);
           }}
         />
       )}

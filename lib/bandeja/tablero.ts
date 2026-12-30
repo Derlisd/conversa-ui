@@ -200,12 +200,13 @@ export function useTablero(clave: string, activo: boolean) {
 
   /** Mueve ya en la pantalla y lo guarda. Con `null` no se hizo nada (no está, ya está ahí o se está guardando). */
   const mover = useCallback(
-    async (id: string, destino: string, motivo?: string): Promise<ResultadoMover | null> => {
+    async (id: string, destino: string, motivo?: string, visto?: string): Promise<ResultadoMover | null> => {
       const columnas = actual.current.columnas;
       const origen = columnas && columnaDe(columnas, id);
       if (!origen || origen.etapa.id === destino || guardando.current.has(id)) return null;
       const antes = origen.items.find((t) => t.id === id)!;
-      const desde = origen.etapa.id;
+      const estaba = origen.etapa.id;
+      const desde = visto ?? estaba;
       guardando.current.set(id, destino);
       // Lo que ya salió a pedirse es de antes del cambio.
       enCurso.current?.control.abort();
@@ -218,7 +219,7 @@ export function useTablero(clave: string, activo: boolean) {
         return { ok: true, anterior: r.anterior_id ?? desde };
       } catch (error) {
         guardando.current.delete(id);
-        cambiar((e) => (e.columnas ? { ...e, columnas: moverTarjeta(e.columnas, id, desde, { etapa: antes.etapa }) } : e));
+        cambiar((e) => (e.columnas ? { ...e, columnas: moverTarjeta(e.columnas, id, estaba, { etapa: antes.etapa }) } : e));
         void ponerAlDia();
         const cambio = error instanceof ErrorBandeja && error.codigo === "ETAPA_CAMBIO";
         return { ok: false, cambio, error: cambio ? "Alguien la movió antes. Te mostramos dónde quedó." : mensajeDeError(error) };
