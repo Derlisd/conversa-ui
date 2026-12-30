@@ -408,8 +408,8 @@ function Aplicacion({ contexto }: { contexto: Contexto }) {
                 hayFiltros={Object.values({ ...filtros, estado: undefined }).some(Boolean)}
                 onLimpiar={limpiar}
               >
-                <div className="flex items-center gap-2">
-                  <div className="min-w-0 flex-1 @3xl:max-w-80">
+                <div className="flex items-center gap-2 @3xl:w-[32rem]">
+                  <div className="min-w-0 flex-1">
                     <Buscador q={url.filtros.q ?? ""} onBuscar={buscar} />
                   </div>
                   {!contexto.soloLectura && (
@@ -419,7 +419,7 @@ function Aplicacion({ contexto }: { contexto: Contexto }) {
                   )}
                   <PanelFiltros sinEstado filtros={{ ...filtros, estado: undefined }} nombres={nombres} onCambio={alFiltrar} onLimpiar={limpiar} />
                 </div>
-                <FiltrosActivos filtros={{ ...filtros, estado: undefined }} nombres={nombres} onCambio={alFiltrar} vista={vista?.nombre} onSoltarVista={() => elegirVista(null)} onLimpiar={limpiar} />
+                <FiltrosActivos className="min-w-0 border-0 py-0 @3xl:flex-1" filtros={{ ...filtros, estado: undefined }} nombres={nombres} onCambio={alFiltrar} vista={vista?.nombre} onSoltarVista={() => elegirVista(null)} onLimpiar={limpiar} />
               </VistaTablero>
             ) : undefined
           }

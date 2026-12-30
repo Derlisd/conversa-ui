@@ -3,7 +3,7 @@
 import { ChevronDown, ListFilter, X } from "lucide-react";
 import { useCallback, useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
 import { IconoCanal } from "@/componentes/canal";
-import { Button, Hoja, Input, Label, Switch } from "@/components/ui";
+import { Button, cn, Hoja, Input, Label, Switch } from "@/components/ui";
 import { pedir } from "@/lib/bandeja/cliente";
 import type { CanalBandeja, Equipo, EstadoConversacion, FiltrosBandeja, Paginado, Persona } from "@/lib/bandeja/tipos";
 import { Pulsador, SelectorEquipo, SelectorEtiquetas, SelectorPersona, useLectura, type Opcion } from "./selectores";
@@ -126,13 +126,14 @@ type ActivosProps = {
   vista?: string;
   onSoltarVista(): void;
   onLimpiar(): void;
+  className?: string;
 };
 
 /** Debajo de la búsqueda: los filtros rápidos y, como pastillas, todo lo demás que está puesto. */
-export function FiltrosActivos({ filtros, nombres, onCambio, vista, onSoltarVista, onLimpiar }: ActivosProps) {
+export function FiltrosActivos({ filtros, nombres, onCambio, vista, onSoltarVista, onLimpiar, className }: ActivosProps) {
   const pastillas = describir(filtros, nombres).filter((a) => !a.rapido);
   return (
-    <div className="flex shrink-0 flex-col gap-0.5 border-b border-line py-1.5">
+    <div className={cn("flex shrink-0 flex-col gap-0.5 border-b border-line py-1.5", className)}>
       <Linea nombre="Filtros rápidos">
         {RAPIDOS.map(({ nombre, campo, valor }) => (
           <Pulsador key={campo} apretado={filtros[campo] === valor} onClick={() => onCambio(alternar(filtros, campo, valor))} className="gap-0.5 px-2 text-[11px]">

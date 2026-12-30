@@ -113,7 +113,7 @@ const VISTAS = [
   ["tablero", "Tablero", Columns3],
 ] as const;
 
-/** Las dos maneras de ver la bandeja. */
+/** Las dos maneras de ver la bandeja. En el teléfono no entran las dos: queda el botón de la otra. */
 function Conmutador({ vista, onVista }: { vista: VistaBandeja; onVista(v: VistaBandeja): void }) {
   return (
     <div role="group" aria-label="Ver como" className="flex shrink-0 rounded-lg bg-muted p-0.5 ring-1 ring-line">
@@ -124,7 +124,7 @@ function Conmutador({ vista, onVista }: { vista: VistaBandeja; onVista(v: VistaB
           aria-label={texto}
           aria-pressed={vista === clave}
           onClick={() => vista !== clave && onVista(clave)}
-          className={cn("flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-semibold outline-none focus-visible:ring-2 focus-visible:ring-primary/50 [&_svg]:size-3.5", vista === clave ? "bg-surface text-ink shadow-sm" : "text-muted-foreground hover:text-ink")}
+          className={cn("flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-semibold outline-none focus-visible:ring-2 focus-visible:ring-primary/50 [&_svg]:size-3.5", vista === clave ? "hidden bg-surface text-ink shadow-sm @3xl:flex" : "text-muted-foreground hover:text-ink")}
         >
           <Icono aria-hidden />
           <span className="hidden @3xl:inline">{texto}</span>
