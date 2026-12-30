@@ -33,7 +33,7 @@ const VOLVER_DESPUES = "Para volver a usarla después, la habilita Novasis.";
 const SIN_TOPE = "Tu empresa no tiene un límite mensual de IA: el gasto no se frena solo. Pedile a quien te da el servicio que ponga uno.";
 
 const VISIBILIDAD: Record<ConfigBandeja["visibilidad_agente"], string> = {
-  PROPIAS: "Solo las suyas y las sin asignar de sus equipos",
+  PROPIAS: "Solo las suyas, las que atiende el bot y las sin asignar (sin equipo o de sus equipos)",
   EQUIPO: "También las de su equipo",
   TODAS: "Todas",
 };
