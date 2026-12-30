@@ -146,3 +146,11 @@ export const textoDeHoras = (horas: readonly number[]): string => horas.join(", 
 // ---- el mes del resumen -----------------------------------------------------------------------------------------------
 
 export const MES = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+/** Por qué hoy «Carrito sin cerrar» no puede salir: el bot no arma carritos. `null` si los arma o no se sabe. */
+export function avisoDeCarrito(bot: { herramientas: string[]; herramientas_disponibles: { nombre: string; disponible: boolean }[] } | null): string | null {
+  const h = bot?.herramientas_disponibles.find((x) => x.nombre === "agregar_al_carrito");
+  if (!bot || !h) return null;
+  if (!h.disponible) return "Hoy no sale ninguno: para armar carritos hace falta el ERP vinculado con la tienda a la venta.";
+  return bot.herramientas.includes(h.nombre) ? null : "Hoy no sale ninguno: el bot no arma carritos. Prendé «Agregar al carrito» en Bot, en Herramientas.";
+}

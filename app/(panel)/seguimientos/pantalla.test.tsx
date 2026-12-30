@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("./acciones", () => ({ guardarConfigAction: vi.fn(), reactivarMotivoAction: vi.fn(), cancelarSeguimientoAction: vi.fn(), registrarMarketingAction: vi.fn() }));
 
-import type { ConfigSeguimiento } from "@/lib/seguimiento";
+import { avisoDeCarrito, type ConfigSeguimiento } from "@/lib/seguimiento";
 import { ConfigSeguimientoForm } from "./config";
 import { CanalesYPlantillas, FranjaDelMes } from "./resumen";
 
@@ -93,5 +93,21 @@ describe("configuración", () => {
     const h = html(<ConfigSeguimientoForm config={config({ motivos: [{ clave: "LO_PIENSA", nombre: "Lo está pensando", activo: false, disponible: false, intentos_horas: [3, 22], pausado: null }] })} />);
     expect(h).toContain("Todavía no está disponible");
     expect(h).not.toContain("motivo_LO_PIENSA_editable");
+  });
+});
+
+describe("«Carrito sin cerrar» sin herramientas de carrito", () => {
+  const bot = (herramientas: string[], disponible = true) => ({ herramientas, herramientas_disponibles: [{ nombre: "agregar_al_carrito", disponible }] });
+  const pantalla = (b: Parameters<typeof avisoDeCarrito>[0], c = config()) => html(<ConfigSeguimientoForm config={c} avisoCarrito={avisoDeCarrito(b)} />);
+
+  it("avisa si el bot no arma carritos, con qué hacer", () => {
+    expect(pantalla(bot([]))).toContain("Prendé «Agregar al carrito»");
+    expect(pantalla(bot(["agregar_al_carrito"], false))).toContain("ERP vinculado con la tienda a la venta");
+  });
+  it("con la herramienta, sin el dato o con el recordatorio apagado no avisa", () => {
+    expect(pantalla(bot(["agregar_al_carrito"]))).not.toContain("Hoy no sale");
+    expect(pantalla(null)).not.toContain("Hoy no sale");
+    const apagado = config({ motivos: [{ clave: "CARRITO", nombre: "Carrito sin terminar", activo: false, disponible: true, intentos_horas: [3], pausado: null }] });
+    expect(pantalla(bot([]), apagado)).not.toContain("Hoy no sale");
   });
 });

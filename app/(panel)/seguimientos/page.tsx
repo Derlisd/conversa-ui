@@ -1,9 +1,10 @@
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { PageHeader } from "@/components/ui";
+import { leerSiSePuede } from "@/lib/alcance-servidor";
 import { mesActual } from "@/lib/costos";
 import { leerConsulta } from "@/lib/listado";
-import { CONFIG_SEGUIMIENTOS, MES } from "@/lib/seguimiento";
+import { avisoDeCarrito, CONFIG_SEGUIMIENTOS, MES } from "@/lib/seguimiento";
 import { hrefDeListado } from "@/lib/listado";
 import { esAdministrador, leerConfigSeguimiento, leerResumenSeguimiento, leerSeguimientos } from "@/lib/seguimiento-servidor";
 import { PantallaDeLaPersona } from "../pantalla-de-la-persona";
@@ -32,6 +33,8 @@ export default async function Seguimientos({ searchParams }: { searchParams: Pro
     ? await Promise.all([leerConfigSeguimiento(), leerResumenSeguimiento(mes), leerSeguimientos(consulta)])
     : [null, null, await leerSeguimientos(consulta)];
   if ((admin && !config) || !lista) notFound();
+  // Solo para avisar que «Carrito sin cerrar» hoy no puede salir.
+  const bot = admin ? await leerSiSePuede<Parameters<typeof avisoDeCarrito>[0]>("/panel/bot") : null;
   // Una página que ya no existe (otra búsqueda, una URL vieja): se va a la última, no se pinta una tabla vacía.
   const ultima = Math.max(1, Math.ceil(lista.total / consulta.tamanio));
   if (lista.total > 0 && consulta.pagina > ultima) redirect(hrefDeListado("/seguimientos", consulta, { pagina: ultima }, CONFIG_SEGUIMIENTOS));
@@ -45,7 +48,7 @@ export default async function Seguimientos({ searchParams }: { searchParams: Pro
           acciones={admin ? <SelectorDeMesSeguimiento mes={mes} actual={actual} /> : undefined}
         />
         {resumen ? <FranjaDelMes r={resumen} mes={mes} /> : null}
-        {config ? <ConfigSeguimientoForm config={config} /> : null}
+        {config ? <ConfigSeguimientoForm config={config} avisoCarrito={avisoDeCarrito(bot)} /> : null}
         {config ? <CanalesYPlantillas config={config} /> : null}
         <section aria-labelledby="recordatorios-t" id="recordatorios" className="flex scroll-mt-4 flex-col gap-3">
           <div>

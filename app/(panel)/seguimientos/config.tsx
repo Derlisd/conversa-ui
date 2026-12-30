@@ -34,7 +34,7 @@ function AvisoDePausa({ motivo }: { motivo: MotivoConfig }) {
   );
 }
 
-function Motivo({ m }: { m: MotivoConfig }) {
+function Motivo({ m, aviso }: { m: MotivoConfig; aviso: string | null }) {
   const editable = m.disponible !== false && !m.pausado && !m.requiere;
   const [activo, setActivo] = useState(m.activo);
   const id = `seg-motivo-${m.clave}`;
@@ -51,6 +51,7 @@ function Motivo({ m }: { m: MotivoConfig }) {
           {m.nombre}
         </Label>
       </div>
+      {editable && activo && aviso ? <Nota tono="warn">{aviso}</Nota> : null}
       {m.disponible === false ? <p className="ps-11 text-xs text-muted-foreground">Todavía no está disponible.</p> : null}
       {m.disponible !== false && m.requiere ? <p className="ps-11 text-xs text-muted-foreground">Requiere {m.requiere.nombre}: prendé esa habilidad en Bot › Habilidades.</p> : null}
       {m.pausado ? <p className="ps-11 text-xs text-muted-foreground">Pausado: reactivalo con el botón de arriba.</p> : null}
@@ -66,7 +67,7 @@ function Motivo({ m }: { m: MotivoConfig }) {
 }
 
 /** La configuración de los recordatorios: por motivo (encendido y horas), horario y tope por cliente. */
-export function ConfigSeguimientoForm({ config }: { config: ConfigSeguimiento }) {
+export function ConfigSeguimientoForm({ config, avisoCarrito = null }: { config: ConfigSeguimiento; avisoCarrito?: string | null }) {
   const [estado, enviar] = useActionState<EstadoConfig, FormData>(useAccionDeLaPersona(guardarConfigAction), {});
   const [guardando, empezar] = useTransition();
   /**
@@ -96,7 +97,7 @@ export function ConfigSeguimientoForm({ config }: { config: ConfigSeguimiento })
           </div>
         ) : null}
         {config.motivos.map((m) => (
-          <Motivo key={m.clave} m={m} />
+          <Motivo key={m.clave} m={m} aviso={m.clave === "CARRITO" ? avisoCarrito : null} />
         ))}
 
         <fieldset className="flex flex-col gap-3">
