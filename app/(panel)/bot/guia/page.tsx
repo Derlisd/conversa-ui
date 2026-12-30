@@ -13,20 +13,22 @@ export default async function GuiaDeVentaPagina() {
   const guia = await leerMiGuiaDeVenta();
   return (
     <PantallaDeLaPersona>
-      <PageHeader
-        eyebrow="Bot"
-        titulo="Guía de venta"
-        descripcion="Vos decidís qué pregunta el bot y qué ofrece primero en cada categoría. Usa solo lo que configurás y encendés."
-        acciones={
-          <Button asChild variant="outline">
-            <Link href="/bot">
-              <ArrowLeft aria-hidden />
-              Volver al bot
-            </Link>
-          </Button>
-        }
-      />
-      <PantallaGuia guia={guia} />
-    </PantallaDeLaPersona>
+        <div className="flex flex-col gap-6">
+        <PageHeader
+          eyebrow="Bot"
+          titulo="Guía de venta"
+          descripcion="Vos decidís qué pregunta el bot y qué ofrece primero en cada categoría. Usa solo lo que configurás y encendés."
+          acciones={
+            <Button asChild variant="outline">
+              <Link href="/bot">
+                <ArrowLeft aria-hidden />
+                Volver al bot
+              </Link>
+            </Button>
+          }
+        />
+        <PantallaGuia guia={guia} />
+        </div>
+      </PantallaDeLaPersona>
   );
 }

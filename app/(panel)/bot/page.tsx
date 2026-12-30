@@ -29,18 +29,20 @@ export default async function Bot() {
   const [bot, plantillas, pagos] = await Promise.all([leerMiBot(), leerPlantillasOpcionales(), leerPagosOpcionales(leerPagosDelBot)]);
   return (
     <PantallaDeLaPersona>
-      <PageHeader eyebrow="Configuración" titulo="Bot" descripcion="Un asistente que responde las consultas de tus clientes y te pasa la conversación cuando hace falta una persona." />
-      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-card p-4">
-        <BookOpenCheck aria-hidden className="size-5 shrink-0 text-primary" />
-        <div className="min-w-0 flex-1 basis-56 text-sm">
-          <p className="font-semibold">Guía de venta</p>
-          <p className="text-muted-foreground">Qué pregunta el bot y qué ofrece primero en cada categoría de tu tienda.</p>
+        <div className="flex flex-col gap-6">
+        <PageHeader eyebrow="Configuración" titulo="Bot" descripcion="Un asistente que responde las consultas de tus clientes y te pasa la conversación cuando hace falta una persona." />
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-card p-4">
+          <BookOpenCheck aria-hidden className="size-5 shrink-0 text-primary" />
+          <div className="min-w-0 flex-1 basis-56 text-sm">
+            <p className="font-semibold">Guía de venta</p>
+            <p className="text-muted-foreground">Qué pregunta el bot y qué ofrece primero en cada categoría de tu tienda.</p>
+          </div>
+          <Button asChild variant="outline">
+            <Link href="/bot/guia">Configurar la guía</Link>
+          </Button>
         </div>
-        <Button asChild variant="outline">
-          <Link href="/bot/guia">Configurar la guía</Link>
-        </Button>
-      </div>
-      <FormularioBot bot={bot} plantillas={plantillas} pagos={pagos.pagos} avisoSinErp={pagos.sinErp} guardar={guardarBotAction.bind(null, persona)} />
-    </PantallaDeLaPersona>
+        <FormularioBot bot={bot} plantillas={plantillas} pagos={pagos.pagos} avisoSinErp={pagos.sinErp} guardar={guardarBotAction.bind(null, persona)} />
+        </div>
+      </PantallaDeLaPersona>
   );
 }
