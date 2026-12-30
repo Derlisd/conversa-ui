@@ -165,7 +165,14 @@ export function useTablero(clave: string, activo: boolean) {
         const q = new URLSearchParams(consulta);
         q.set("cursor", cursor);
         const pagina = await pedir<{ items: Tarjeta[]; siguiente: string | null }>(`tablero/${etapa}`, { consulta: q });
-        delServidor(() => terminar((c) => ({ ...c, items: sinRepetir([...c.items, ...pagina.items]), siguiente: pagina.siguiente }), { error: undefined }));
+        delServidor(() => {
+          // Las que mientras tanto pasaron a otra columna ya están allá.
+          const enOtras = new Set(tarjetasDe(actual.current.columnas?.filter((c) => c.etapa.id !== etapa) ?? null).map((t) => t.id));
+          const nuevas = pagina.items.filter((t) => !enOtras.has(t.id));
+          terminar((c) => ({ ...c, items: sinRepetir([...c.items, ...nuevas]), siguiente: pagina.siguiente }), { error: undefined });
+          // La relectura en curso contó las tarjetas sin esta página: la pisaría.
+          if (enCurso.current && !enCurso.current.fin) void cargar();
+        });
       } catch (error) {
         terminar((c) => c, { error: mensajeDeError(error) });
         // Un cursor que venció se arregla trayendo todo de nuevo.

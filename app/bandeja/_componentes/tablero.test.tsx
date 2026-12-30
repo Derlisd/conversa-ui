@@ -426,4 +426,41 @@ describe("cruces entre lo que hace la persona y lo que llega", () => {
     fireEvent.click(screen.getByRole("button", { name: "Deshacer" }));
     expect(puts().at(-1)).toEqual([`conversaciones/${C1}/etapa`, { etapa_id: E1, desde_etapa_id: E2 }]);
   });
+
+  it("la página siguiente que llega durante una relectura no se pierde ni duplica tarjetas", async () => {
+    let llega!: () => void;
+    columnas = () => [columna(NUEVO, [ana()], { total: 3, siguiente: "cur" }), columna(ARMANDO, [tarjeta(C3, "Carla")])];
+    // La página trae también una que mientras tanto pasó a otra columna.
+    paginas = () => new Promise((listo) => (llega = () => listo({ items: [tarjeta(C2, "Bruno"), tarjeta(C3, "Carla")], siguiente: null })));
+    await montar();
+    fireEvent.click(screen.getByRole("button", { name: "Ver más" }));
+    await act(async () => llega());
+    expect(nombresEn("Nuevo")).toEqual([C1, C2]);
+    expect(nombresEn("Armando pedido")).toEqual([C3]);
+  });
+
+  it("la página que llega mientras la relectura trae las anteriores no se pierde", async () => {
+    const D = "55555555-5555-4555-8555-555555555555";
+    columnas = () => [columna(NUEVO, [ana()], { total: 3, siguiente: "cur" }), columna(ARMANDO, [])];
+    let frenar = false;
+    let llega: (() => void) | undefined;
+    paginas = (_, consulta) => {
+      if (consulta.get("cursor") === "cur2") return { items: [tarjeta(D, "Dora")], siguiente: null };
+      const pagina = { items: [tarjeta(C2, "Bruno")], siguiente: "cur2" };
+      if (!frenar) return pagina;
+      frenar = false;
+      return new Promise((listo) => (llega = () => listo(pagina)));
+    };
+    await montar();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    fireEvent.click(screen.getByRole("button", { name: "Ver más" }));
+    expect(await screen.findByText("Bruno")).toBeInTheDocument();
+    frenar = true;
+    await evento({ tipo: "mensaje.nuevo", conversacionId: C1, datos: { direccion: "ENTRANTE" } });
+    await act(() => vi.advanceTimersByTimeAsync(2_000));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Ver más" })));
+    await act(async () => llega!());
+    await act(() => vi.advanceTimersByTimeAsync(2_000));
+    expect(nombresEn("Nuevo")).toEqual([C1, C2, D]);
+  });
 });
