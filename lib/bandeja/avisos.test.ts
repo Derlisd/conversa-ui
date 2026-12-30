@@ -266,3 +266,10 @@ describe("avisos", () => {
     expect(sonar).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("planDeEvento del tablero", () => {
+  it("el cambio de etapa pone al día las tarjetas y, de la abierta, el hilo; los contadores no", () => {
+    expect(plan({ tipo: "conversacion.etapa" })).toEqual({ ...NADA, refrescarHilo: true, refrescarLista: true });
+    expect(plan({ tipo: "conversacion.etapa", conversacionId: "c2" })).toEqual({ ...NADA, refrescarLista: true });
+  });
+});

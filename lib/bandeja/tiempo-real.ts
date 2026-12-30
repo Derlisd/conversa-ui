@@ -6,6 +6,8 @@ import { crearAvisador, planDeEvento, prepararSonido, tituloDePestania, usePrefe
 import type { EstadoConexion, EventoCliente } from "./eventos";
 import type { useListaBandeja } from "./lista";
 import type { Presencia } from "./presencia";
+import type { ControlTablero } from "./tablero";
+import { tarjetasDe } from "./columnas";
 import { accionesPropias, compartirPropias } from "./propias";
 import { agruparRecargas, type Fallas, type Recargas } from "./recargas";
 import { TAMANIO } from "./url";
@@ -21,6 +23,8 @@ export type ConversacionViva = { /** Termina con el error, si falló. */ ponerAl
 const rutaDe = (p: Parte) => (p.startsWith("mensaje ") ? `hilo ${p.split(" ")[1]}` : p);
 
 const TIEMPOS = { quieto: 500, maximo: 1500 };
+/** Cuánto hay que volver a traer al recargar. En el tablero, cada columna trae su primera página en el mismo pedido. */
+const filasCargadas = ({ lista, tablero }: Opciones) => (tablero ? Math.max(0, ...(tablero.estado.columnas?.map((c) => c.items.length) ?? [])) : lista.estado.items.length);
 /** La API admite 120 lecturas por minuto y por ruta: con muchas filas cargadas, cada recarga son varias. */
 const PAUSA_POR_PAGINA_MS = 750;
 
@@ -32,6 +36,8 @@ type Opciones = {
   /** Lo último que cargó de ella. */
   detalle: DetalleConversacion | null;
   lista: Lista;
+  /** Con el tablero a la vista, lo que se pone al día es él y no la lista. */
+  tablero?: ControlTablero;
   noLeidas: number;
   recargarContadores(): Promise<unknown>;
   conversacion: RefObject<ConversacionViva | null>;
@@ -78,9 +84,9 @@ export function useTiempoReal(o: Opciones): TiempoReal {
   useEffect(() => {
     const recargas = agruparRecargas<Parte>(
       async (partes) => {
-        const { lista: l, recargarContadores, conversacion, presencia, abierta } = actual.current;
+        const { lista: l, tablero, recargarContadores, conversacion, presencia, abierta } = actual.current;
         const traer = (parte: Parte): Promise<unknown> | undefined => {
-          if (parte === "lista") return l.ponerAlDia(() => encima.current || actual.current.lista.estado.seleccion.size > 0);
+          if (parte === "lista") return tablero ? tablero.ponerAlDia() : l.ponerAlDia(() => encima.current || actual.current.lista.estado.seleccion.size > 0);
           if (parte === "contadores") return recargarContadores();
           if (parte === "presencia") return void presencia.reiniciar();
           const [, conv, mensaje] = parte.split(" ");
@@ -89,7 +95,7 @@ export function useTiempoReal(o: Opciones): TiempoReal {
         const fallas: Fallas<Parte> = await Promise.all([...partes].map(async (p) => [p, await traer(p)] as const));
         return fallas.filter(([, error]) => error);
       },
-      { ...TIEMPOS, pausa: () => Math.ceil(actual.current.lista.estado.items.length / TAMANIO) * PAUSA_POR_PAGINA_MS, ruta: rutaDe },
+      { ...TIEMPOS, pausa: () => Math.ceil(filasCargadas(actual.current) / TAMANIO) * PAUSA_POR_PAGINA_MS, ruta: rutaDe },
     );
     const avisador = crearAvisador({ abrir: (id) => actual.current.onAbrir(id), abierta: () => actual.current.abierta });
     motor.current = { recargas, avisador };
@@ -117,9 +123,10 @@ export function useTiempoReal(o: Opciones): TiempoReal {
   const onEvento = useCallback((e: EventoCliente) => {
     if (!motor.current) return;
     const { recargas, avisador } = motor.current;
-    const { yo, soloLectura, abierta, lista: l, conversacion, presencia } = actual.current;
+    const { yo, soloLectura, abierta, lista: l, tablero, conversacion, presencia } = actual.current;
     if (e.tipo.startsWith("presencia.")) return presencia.aplicar(e);
-    const mias = new Set(l.estado.items.flatMap((f) => (f.asignado?.usuario_id === yo ? [f.id] : [])));
+    const filas = tablero ? tarjetasDe(tablero.estado.columnas) : l.estado.items;
+    const mias = new Set(filas.flatMap((f) => (f.asignado?.usuario_id === yo ? [f.id] : [])));
     // Lo que dijo el último evento es más nuevo que la fila, y también vale para las que no están en la lista.
     for (const [id, mia] of sabidas.current) {
       if (mia) mias.add(id);
@@ -127,9 +134,17 @@ export function useTiempoReal(o: Opciones): TiempoReal {
     }
     if (e.asignadoA !== undefined) sabidas.current.set(e.conversacionId, e.asignadoA === yo);
     else if (e.tipo === "conversacion.oculta") sabidas.current.set(e.conversacionId, false);
+    if (tablero && e.tipo === "conversacion.etapa") {
+      const d = e.datos ?? {};
+      const etapa = d.etapa_id ?? d.etapaId;
+      if (typeof etapa === "string") {
+        tablero.porEtapa({ id: e.conversacionId, etapa_id: etapa, origen: d.origen === "PERSONA" ? "PERSONA" : "AUTO", motivo: typeof d.motivo === "string" ? d.motivo : null });
+      }
+    }
     const plan = planDeEvento(e, { abierta, yo, mias, accionesPropias: accionesPropias() });
     if (plan.quitar) {
-      l.despachar({ tipo: "quitar", id: plan.quitar });
+      if (tablero) tablero.quitar(plan.quitar);
+      else l.despachar({ tipo: "quitar", id: plan.quitar });
       if (plan.quitar === abierta) conversacion.current?.ocultar();
       // Una recarga que ya salió puede traerla todavía: la que sigue la saca.
       recargas.pedir("lista");

@@ -172,7 +172,8 @@ const relevo = (otro: { control: AbortController; promesa: Promise<unknown> } | 
 
 const esAborto = (e: unknown) => (e as { name?: unknown } | null)?.name === "AbortError";
 
-export function useListaBandeja(url: EstadoUrl) {
+/** `activa`: con el tablero a la vista la lista no se pide. */
+export function useListaBandeja(url: EstadoUrl, activa = true) {
   // La conversación abierta no entra en la consulta: abrirla no recarga la lista.
   const clave = consultaDeLista(url).toString();
   const [estado, despachar] = useReducer(reducirLista, LISTA_VACIA);
@@ -234,9 +235,10 @@ export function useListaBandeja(url: EstadoUrl) {
 
   useEffect(() => {
     vigente.current = clave;
+    if (!activa) return;
     desdeElPrincipio();
     return () => enCurso.current?.control.abort();
-  }, [clave, desdeElPrincipio]);
+  }, [clave, activa, desdeElPrincipio]);
 
   /** Trae tantas filas como había y las cambia de una vez. */
   const retraer = useCallback(

@@ -30,6 +30,9 @@ export function planDeEvento(e: EventoCliente, { abierta, yo, mias, accionesProp
     case "mensaje.estado":
       // Uno que falló puede ser el primero de un canal caído, que se avisa con los contadores.
       return { ...NADA, refrescarContadores: e.datos?.estado === "FALLIDO", releerMensaje: enHilo && typeof e.datos?.mensajeId === "string" ? e.datos.mensajeId : null };
+    // Los contadores no cambian con la etapa; el hilo sí, que la anota.
+    case "conversacion.etapa":
+      return { ...NADA, refrescarHilo: enHilo, refrescarLista: true };
     case "nota.nueva":
       return { ...NADA, refrescarHilo: enHilo };
     case "mencion":
