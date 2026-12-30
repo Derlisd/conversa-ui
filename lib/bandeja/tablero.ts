@@ -165,6 +165,8 @@ export function useTablero(clave: string, activo: boolean) {
     ({ id, etapa_id, origen, motivo }: CambioEnVivo) =>
       delServidor(() => {
         const columnas = actual.current.columnas;
+        // Una etapa que esta pantalla no conoce (cambiaron las etapas, que no avisa): se relee todo, sin perder la tarjeta.
+        if (columnas && !columnas.some((c) => c.etapa.id === etapa_id)) return void ponerAlDia();
         const origenColumna = columnas && columnaDe(columnas, id);
         // Ya está ahí (la movió esta misma persona) o no está cargada: no hay nada que deslizar.
         if (!columnas || !origenColumna || origenColumna.etapa.id === etapa_id || guardando.current.has(id)) return;
@@ -185,7 +187,7 @@ export function useTablero(clave: string, activo: boolean) {
         }, MARCA_MS);
         relojes.current.add(reloj);
       }),
-    [cambiar, delServidor],
+    [cambiar, delServidor, ponerAlDia],
   );
 
   const arrastre = useCallback((activo_: boolean) => {

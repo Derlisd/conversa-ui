@@ -134,6 +134,17 @@ describe("lista o tablero", () => {
     await waitFor(() => expect(String(llamadas("tablero").at(-1)![1].consulta)).toContain("asignado=yo"));
   });
 
+  it("con una vista guardada manda sus filtros, sin pestaña, orden ni la vista", async () => {
+    const V = "55555555-5555-4555-8555-555555555555";
+    const normal = mocks.pedir.getMockImplementation()!;
+    mocks.pedir.mockImplementation(async (ruta: string, o) =>
+      ruta === "vistas" ? [{ id: V, nombre: "Urgentes", filtros: { pestania: "todas", sin_responder: true }, orden_lista: "antiguas", de_empresa: true, equipo_id: null }] : normal(ruta, o),
+    );
+    window.history.replaceState(null, "", `/bandeja?modo=tablero&p=todas&orden=recientes&vista=${V}`);
+    await montar();
+    expect(llamadas("tablero").map(([, o]) => String(o.consulta))).toEqual(["sin_responder=true"]);
+  });
+
   it("si no carga lo dice y se puede reintentar", async () => {
     fallaDeLectura = new ErrorBandeja(400, "X", "Ese filtro no vale.");
     render(<AplicacionBandeja persona="empresa:yo" contexto={ADMIN} />);
@@ -252,6 +263,21 @@ describe("en vivo", () => {
     columnas = () => [columna(NUEVO, [tarjeta(C2, "Bruno")]), columna(ARMANDO, [ana(), tarjeta(C3, "Carla")]), columna(PERDIDO, [])];
     await act(() => vi.advanceTimersByTimeAsync(7_000));
     expect(screen.queryByText("Armó un carrito")).not.toBeInTheDocument();
+  });
+
+  it("con una etapa que no conoce relee el tablero en vez de perder la tarjeta", async () => {
+    await montar();
+    const NUEVA = etapa("44444444-4444-4444-8444-444444444444", "Presupuesto");
+    columnas = () => [columna(NUEVO, [tarjeta(C2, "Bruno")]), columna(NUEVA, [ana()]), columna(ARMANDO, []), columna(PERDIDO, [])];
+    await evento({ tipo: "conversacion.etapa", conversacionId: C1, datos: { etapa_id: NUEVA.id, origen: "AUTO", motivo: "PAGO" } });
+    expect(await screen.findByRole("region", { name: /^Presupuesto,/ })).toBeInTheDocument();
+    expect(nombresEn("Presupuesto")).toEqual([C1]);
+  });
+
+  it("si la movió otra persona el motivo no viaja: la marca lo dice sin quedar vacía", async () => {
+    await montar();
+    await evento({ tipo: "conversacion.etapa", conversacionId: C1, datos: { etapa_id: E2, origen: "PERSONA", motivo: null } });
+    expect(within(li(C1)).getByText("La movió una persona")).toBeInTheDocument();
   });
 
   it("mientras se arrastra no se mueve nada bajo el cursor", async () => {
