@@ -18,6 +18,15 @@ export const tarjetasDe = (columnas: readonly ColumnaTablero[] | null): Tarjeta[
 
 export const columnaDe = (columnas: readonly ColumnaTablero[], id: string): ColumnaTablero | undefined => columnas.find((c) => c.items.some((t) => t.id === id));
 
+/**
+ * Para espaciar las relecturas como las de la lista: las páginas extra de todas las columnas salen por la misma ruta, así que se
+ * suman. Devuelve cuántas filas equivalen a esos pedidos.
+ */
+export function filasPorRecarga(columnas: readonly ColumnaTablero[], tamanio: number): number {
+  const extra = columnas.reduce((n, c) => n + Math.max(Math.ceil(c.items.length / tamanio) - 1, 0), 0);
+  return tamanio * Math.max(extra, columnas.some((c) => c.items.length) ? 1 : 0);
+}
+
 /** Los montos con `m` sumado o restado. Se redondea a centavos para que no queden colas de la coma flotante. */
 function sumar(montos: MontoBandeja[], m: MontoBandeja | null, signo: 1 | -1): MontoBandeja[] {
   if (!m) return montos;

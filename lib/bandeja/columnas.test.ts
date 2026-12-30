@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { conservarTarjetas, moverTarjeta, quitarTarjeta, textoDeMotivo } from "./columnas";
+import { conservarTarjetas, moverTarjeta, quitarTarjeta, textoDeMotivo, filasPorRecarga } from "./columnas";
 import type { ColumnaTablero, Tarjeta } from "./tipos";
 
 const tarjeta = (id: string, monto: number | null = null): Tarjeta => ({ id, monto: monto === null ? null : { moneda: "PYG", monto }, etapa: null, proxima_accion: null }) as unknown as Tarjeta;
@@ -42,5 +42,16 @@ describe("columnas del tablero", () => {
     expect(textoDeMotivo("ARMO_CARRITO")).toBe("Armó un carrito");
     expect(textoDeMotivo("Compró en otro lado")).toBe("Compró en otro lado");
     expect(textoDeMotivo(null)).toBeNull();
+  });
+});
+
+describe("cuánto pide una relectura del tablero", () => {
+  const con = (...largos: number[]) => largos.map((n) => ({ items: Array.from({ length: n }) })) as never;
+
+  it("cuenta las páginas extra de todas las columnas, que salen por la misma ruta", () => {
+    expect(filasPorRecarga(con(0, 0), 30)).toBe(0);
+    expect(filasPorRecarga(con(30, 12), 30)).toBe(30);
+    // Tres columnas con dos páginas de más cada una: seis pedidos por relectura, no dos.
+    expect(filasPorRecarga(con(90, 90, 61, 5), 30)).toBe(180);
   });
 });

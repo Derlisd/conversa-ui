@@ -7,7 +7,7 @@ import type { EstadoConexion, EventoCliente } from "./eventos";
 import type { useListaBandeja } from "./lista";
 import type { Presencia } from "./presencia";
 import type { ControlTablero } from "./tablero";
-import { tarjetasDe } from "./columnas";
+import { filasPorRecarga, tarjetasDe } from "./columnas";
 import { accionesPropias, compartirPropias } from "./propias";
 import { agruparRecargas, type Fallas, type Recargas } from "./recargas";
 import { TAMANIO } from "./url";
@@ -23,8 +23,8 @@ export type ConversacionViva = { /** Termina con el error, si falló. */ ponerAl
 const rutaDe = (p: Parte) => (p.startsWith("mensaje ") ? `hilo ${p.split(" ")[1]}` : p);
 
 const TIEMPOS = { quieto: 500, maximo: 1500 };
-/** Cuánto hay que volver a traer al recargar. En el tablero, cada columna trae su primera página en el mismo pedido. */
-const filasCargadas = ({ lista, tablero }: Opciones) => (tablero ? Math.max(0, ...(tablero.estado.columnas?.map((c) => c.items.length) ?? [])) : lista.estado.items.length);
+/** Cuánto hay que volver a traer al recargar. En el tablero, la primera página de cada columna va en el mismo pedido. */
+const filasCargadas = ({ lista, tablero }: Opciones) => (tablero ? filasPorRecarga(tablero.estado.columnas ?? [], TAMANIO) : lista.estado.items.length);
 /** La API admite 120 lecturas por minuto y por ruta: con muchas filas cargadas, cada recarga son varias. */
 const PAUSA_POR_PAGINA_MS = 750;
 
