@@ -320,3 +320,51 @@ export interface Paginado<T> {
   pagina: number;
   tamanio: number;
 }
+
+/* El tablero de ventas. */
+
+export type TipoEtapa = "ABIERTA" | "GANADA" | "PERDIDA";
+export type OrigenEtapa = "AUTO" | "PERSONA";
+export type MotivoEtapa = "CONSULTO_PRODUCTO" | "ARMO_CARRITO" | "CONFIRMO_COMPRA" | "PAGO";
+
+export interface Etapa {
+  id: string;
+  nombre: string;
+  color: string;
+  orden: number;
+  tipo: TipoEtapa;
+  /** Ata las reglas automáticas aunque la etapa se renombre. */
+  clave: "NUEVA" | "INTERESADO" | "ARMANDO_PEDIDO" | "ESPERANDO_PAGO" | "GANADA" | "PERDIDA" | null;
+}
+
+export interface EtapaDeConversacion {
+  id: string;
+  en: string | null;
+  origen: OrigenEtapa | null;
+  /** Automático: un `MotivoEtapa`; de una persona, lo que escribió. */
+  motivo: string | null;
+}
+
+export interface MontoBandeja {
+  moneda: string;
+  monto: string | number;
+}
+
+export type Tarjeta = FilaBandeja & { etapa: EtapaDeConversacion | null; monto: MontoBandeja | null; proxima_accion: string | null };
+
+export interface ColumnaTablero {
+  etapa: Etapa;
+  total: number;
+  montos: MontoBandeja[];
+  items: Tarjeta[];
+  siguiente: string | null;
+}
+
+export interface Tablero {
+  columnas: ColumnaTablero[];
+}
+
+export interface CambioDeEtapa {
+  etapa: EtapaDeConversacion;
+  anterior_id: string | null;
+}

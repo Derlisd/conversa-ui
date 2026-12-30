@@ -31,7 +31,7 @@ beforeEach(() => {
 });
 
 const PERMITIDAS: [Metodo, string][] = [
-  ...["conversaciones", "contadores", "vistas", "respuestas", "etiquetas", "resultados", "personas", "equipos", "presencia", "canales"].map((r): [Metodo, string] => ["GET", r]),
+  ...["conversaciones", "contadores", "vistas", "respuestas", "etiquetas", "resultados", "personas", "equipos", "presencia", "canales", "etapas", "tablero"].map((r): [Metodo, string] => ["GET", r]),
   ...["", "/hilo", "/panel", "/plantillas"].map((r): [Metodo, string] => ["GET", `conversaciones/${ID}${r}`]),
   ...["tomar", "asignar", "devolver-al-bot", "reabrir", "deshacer-cierre", "posponer", "resolver", "mensajes", "adjuntos", "plantilla", "notas", "leida", `respuestas/${ID}/aplicar`, `seguimientos/${ID}/cancelar`].map(
     (r): [Metodo, string] => ["POST", `conversaciones/${ID}/${r}`],
@@ -42,6 +42,8 @@ const PERMITIDAS: [Metodo, string][] = [
   ["POST", "vistas"],
   ["PUT", `conversaciones/${ID}/etiquetas`],
   ["PUT", "presencia"],
+  ["PUT", `conversaciones/${ID}/etapa`],
+  ["GET", `tablero/${ID}`],
   ["PATCH", `vistas/${ID}`],
   ["DELETE", `conversaciones/${ID}/posponer`],
   ["DELETE", `vistas/${ID}`],

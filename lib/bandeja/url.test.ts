@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { consultaDeLista, escribirUrl, leerUrl, type EstadoUrl } from "./url";
+import { consultaDeLista, consultaDeTablero, escribirUrl, leerUrl, type EstadoUrl } from "./url";
 
 const A = "b5d2cc4e-8c60-42ca-baa5-edd41f0ce7e1";
 const B = "12b0c291-6d93-44f6-823a-6d30d696fbff";
@@ -77,5 +77,19 @@ describe("leerUrl: fechas que la API rechazaría", () => {
 
   it.each(["2028-02-29", "1970-01-01", "9000-12-31"])("%s vale", (f) => {
     expect(leerUrl(new URLSearchParams({ desde: f })).filtros.desde).toBe(f);
+  });
+});
+
+describe("tablero", () => {
+  it("el modo va y vuelve por la URL; lo que no es «tablero» no cuenta", () => {
+    expect(leer("modo=tablero").modo).toBe("tablero");
+    expect(leer("modo=otro")).toEqual(DEFECTO);
+    expect(escribirUrl({ ...DEFECTO, modo: "tablero" })).toBe("/bandeja?modo=tablero");
+    expect(escribirUrl(DEFECTO)).toBe("/bandeja");
+  });
+
+  it("la consulta del tablero son los filtros de la lista sin el estado", () => {
+    const q = consultaDeTablero({ estado: ["CERRADA"], asignado: "yo", etiqueta_ids: [A, B], q: "hola" });
+    expect([...q]).toEqual([["asignado", "yo"], ["etiqueta_ids", A], ["etiqueta_ids", B], ["q", "hola"]]);
   });
 });

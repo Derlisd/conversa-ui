@@ -1,7 +1,7 @@
 /** La conversación abierta y los filtros viven en la URL. Funciones puras; lo que no vale se ignora. */
 import type { FiltrosBandeja, OrdenLista, Pestania } from "./tipos";
 
-export type EstadoUrl = { pestania: Pestania; vista: string | null; orden: OrdenLista; filtros: FiltrosBandeja; conversacion: string | null };
+export type EstadoUrl = { pestania: Pestania; vista: string | null; orden: OrdenLista; filtros: FiltrosBandeja; conversacion: string | null; /** Solo en el tablero; la lista no lo lleva. */ modo?: "tablero" };
 
 const PESTANIAS: readonly Pestania[] = ["mias", "sin_asignar", "equipo", "todas", "bot", "pospuestas", "cerradas"];
 const ORDENES: readonly OrdenLista[] = ["prioridad", "antiguas", "recientes"];
@@ -63,7 +63,8 @@ export function leerUrl(p: URLSearchParams): EstadoUrl {
     const v = p.get(clave);
     return v && UUID.test(v) ? v : null;
   };
-  return { pestania, vista: id("vista"), orden: ordenValido(pestania, orden), filtros: filtros as FiltrosBandeja, conversacion: id("c") };
+  const estado: EstadoUrl = { pestania, vista: id("vista"), orden: ordenValido(pestania, orden), filtros: filtros as FiltrosBandeja, conversacion: id("c") };
+  return p.get("modo") === "tablero" ? { ...estado, modo: "tablero" } : estado;
 }
 
 function ponerFiltros(q: URLSearchParams, filtros: FiltrosBandeja) {
@@ -77,6 +78,7 @@ function ponerFiltros(q: URLSearchParams, filtros: FiltrosBandeja) {
 /** La ruta completa (`/bandeja…`), lista para `history.pushState`: nunca vacía, que dejaría la URL anterior. */
 export function escribirUrl(e: EstadoUrl): string {
   const q = new URLSearchParams();
+  if (e.modo) q.set("modo", e.modo);
   if (e.pestania !== "mias") q.set("p", e.pestania);
   if (e.vista) q.set("vista", e.vista);
   if (e.orden !== ordenPorDefecto(e.pestania)) q.set("orden", e.orden);
@@ -94,5 +96,12 @@ export function consultaDeLista(e: EstadoUrl, cursor?: string): URLSearchParams 
   if (cursor) q.set("cursor", cursor);
   q.set("tamanio", String(TAMANIO));
   ponerFiltros(q, e.filtros);
+  return q;
+}
+
+/** La query de `GET tablero`: los mismos filtros que la lista, sin `estado` (lo que se ve lo deciden las columnas). */
+export function consultaDeTablero(filtros: FiltrosBandeja): URLSearchParams {
+  const q = new URLSearchParams();
+  ponerFiltros(q, { ...filtros, estado: undefined });
   return q;
 }

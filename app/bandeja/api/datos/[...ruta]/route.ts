@@ -13,7 +13,7 @@ const CONV = `conversaciones/${ID}`;
 
 const exacta = (...rutas: string[]) => new RegExp(`^(?:${rutas.join("|")})$`);
 const PERMITIDAS: Record<string, RegExp> = {
-  GET: exacta("conversaciones", "contadores", CONV, `${CONV}/(?:hilo|panel|plantillas)`, "vistas", "respuestas", "etiquetas", "resultados", "personas", "equipos", "presencia", "canales"),
+  GET: exacta("conversaciones", "contadores", CONV, `${CONV}/(?:hilo|panel|plantillas)`, "vistas", "respuestas", "etiquetas", "resultados", "personas", "equipos", "presencia", "canales", "etapas", "tablero", `tablero/${ID}`),
   POST: exacta(
     `${CONV}/(?:tomar|asignar|devolver-al-bot|reabrir|deshacer-cierre|posponer|resolver|mensajes|adjuntos|plantilla|notas|leida)`,
     `${CONV}/respuestas/${ID}/aplicar`,
@@ -23,7 +23,7 @@ const PERMITIDAS: Record<string, RegExp> = {
     "masivo",
     "vistas",
   ),
-  PUT: exacta(`${CONV}/etiquetas`, "presencia"),
+  PUT: exacta(`${CONV}/etiquetas`, `${CONV}/etapa`, "presencia"),
   PATCH: exacta(`vistas/${ID}`),
   DELETE: exacta(`${CONV}/posponer`, `vistas/${ID}`),
 };
