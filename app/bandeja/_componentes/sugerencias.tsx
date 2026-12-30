@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Avatar, cn, Skeleton } from "@/components/ui";
 import { pedir } from "@/lib/bandeja/cliente";
@@ -42,6 +43,9 @@ export function useSugerencias(token: Token | null): { fase: "cargando" | "listo
 type Props = {
   id: string;
   tipo: Token["tipo"];
+  /** Todavía no se escribió nada después del signo: una lista vacía es que no hay ninguna. */
+  sinBuscar: boolean;
+  administra: boolean;
   fase: "cargando" | "listo" | "error";
   items: Sugerencia[];
   activa: number;
@@ -51,17 +55,29 @@ type Props = {
 export const idDeOpcion = (id: string, s: Sugerencia) => `${id}-${idDe(s)}`;
 
 /** La lista sobre el redactor. El foco no sale del texto: la opción activa se anuncia con `aria-activedescendant`. */
-export function Sugerencias({ id, tipo, fase, items, activa, onElegir }: Props) {
+export function Sugerencias({ id, tipo, sinBuscar, administra, fase, items, activa, onElegir }: Props) {
   const lista = useRef<HTMLUListElement>(null);
   useEffect(() => {
     lista.current?.children[activa]?.scrollIntoView({ block: "nearest" });
   }, [activa]);
-  const nada = tipo === "rapida" ? "Ninguna respuesta rápida coincide" : "Ninguna persona coincide";
+  const ninguna = tipo === "rapida" && sinBuscar;
+  const nada = ninguna ? "Todavía no hay respuestas rápidas." : tipo === "rapida" ? "Ninguna respuesta rápida coincide" : "Ninguna persona coincide";
   return (
     <div className="absolute inset-x-0 bottom-full z-20 mb-1 overflow-hidden rounded-xl border border-line bg-popover text-popover-foreground shadow-lg">
       {!items.length && (
         <p role="status" className="px-3 py-2.5 text-sm text-muted-foreground">
           {fase === "cargando" ? <Skeleton className="h-4 w-40" /> : fase === "error" ? "No pudimos buscar. Seguí escribiendo para probar de nuevo." : nada}
+          {fase === "listo" && ninguna &&
+            (administra ? (
+              <>
+                {" "}
+                <Link href="/ajustes-bandeja/respuestas" className="font-medium text-primary underline-offset-4 hover:underline">
+                  Crear la primera
+                </Link>
+              </>
+            ) : (
+              " Las crea un administrador, en Ajustes de la bandeja."
+            ))}
         </p>
       )}
       <ul ref={lista} id={id} role="listbox" aria-label={tipo === "rapida" ? "Respuestas rápidas" : "Personas"} aria-busy={fase === "cargando"} className={cn("max-h-[min(16rem,35dvh)] overflow-y-auto overscroll-contain p-1", !items.length && "hidden")}>

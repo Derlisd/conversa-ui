@@ -220,7 +220,7 @@ export function Conversacion({ id, nombre, contexto, nombres, onCambio, onLeida,
       <Hilo conversacion={conversacion} yo={yo} nombres={nombres} pendiente={pendiente} onVisto={(f) => setVistoHasta((v) => (v && Date.parse(v) >= Date.parse(f) ? v : f))} onLeida={() => onLeida(id)} onCambio={onCambio} borrada={borrada} />
       {!contexto.soloLectura && !borrada && <PresenciaEnHilo id={id} />}
       {borrada && <p className="shrink-0 border-t border-line bg-muted px-4 py-3 text-sm text-muted-foreground">Se borraron los datos de esta persona: no se puede escribir.</p>}
-      {detalle && !contexto.soloLectura && !borrada && <Redactor key={llave} llave={llave} yo={yo} detalle={detalle} ventana={ventana!} plantillas={plantillas} vistoHasta={vistoHasta} onEnviado={onCambio} ref={redactor} />}
+      {detalle && !contexto.soloLectura && !borrada && <Redactor key={llave} llave={llave} yo={yo} administra={contexto.rol === "ADMIN"} detalle={detalle} ventana={ventana!} plantillas={plantillas} vistoHasta={vistoHasta} onEnviado={onCambio} ref={redactor} />}
       {(contexto.soloLectura || (!detalle && conversacion.fase === "error")) && <SinEnviar llave={llave} />}
     </div>
   );

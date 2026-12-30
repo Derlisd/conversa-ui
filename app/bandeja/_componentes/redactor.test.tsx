@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { act, createEvent, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, createEvent, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { createRef } from "react";
+import { createRef, cloneElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ErrorBandeja } from "@/lib/bandeja/errores";
 import type { DetalleConversacion, PermisosDetalle } from "@/lib/bandeja/tipos";
@@ -417,6 +417,17 @@ describe("respuestas rápidas", () => {
     escribir(mensaje(), "/env");
     enter(mensaje());
     expect(envios()).toHaveLength(0);
+  });
+
+  it("sin ninguna respuesta rápida creada, «/» lo dice y a quien administra le da el enlace", async () => {
+    rutas.respuestas = () => ({ items: [], total: 0, pagina: 1, tamanio: 8 });
+    montar();
+    escribir(mensaje(), "/");
+    expect(await screen.findByText(/Todavía no hay respuestas rápidas/)).toHaveTextContent("Las crea un administrador");
+    cleanup();
+    render(cloneElement(ui(), { administra: true }));
+    escribir(mensaje(), "/");
+    expect(await screen.findByRole("link", { name: "Crear la primera" })).toHaveAttribute("href", "/ajustes-bandeja/respuestas");
   });
 
   it("«/algo» que no existe no sale con el primer Enter; con el segundo, sí", async () => {

@@ -31,6 +31,8 @@ type Props = {
   /** La persona y la conversación: de quién es el borrador. */
   llave: string;
   yo: string;
+  /** Puede crear respuestas rápidas. */
+  administra?: boolean;
   detalle: DetalleConversacion;
   ventana: Ventana;
   plantillas: LecturaPlantillas;
@@ -98,7 +100,7 @@ function comoSale(texto: string, conArchivo: boolean, { texto_max_bytes, pie_en_
 }
 
 /** Donde se escribe: al cliente o, con otro color y en otro campo, una nota para el equipo. Se monta con `key={llave}`. */
-export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, onEnviado, ref }: Props) {
+export function Redactor({ llave, yo, administra = false, detalle, ventana, plantillas, vistoHasta, onEnviado, ref }: Props) {
   const entrada = useEntrada(llave);
   const { borrador, plantilla, envio, aviso, validacion, porRevisar, deIa } = entrada;
   const { capacidades } = detalle.canal;
@@ -485,7 +487,7 @@ export function Redactor({ llave, yo, detalle, ventana, plantillas, vistoHasta, 
           encima && "border-primary ring-2 ring-primary/40",
         )}
       >
-        {token && <Sugerencias id={idLista} tipo={token.tipo} fase={fase} items={items} activa={elegida} onElegir={(s) => void elegir(s, token)} />}
+        {token && <Sugerencias id={idLista} tipo={token.tipo} sinBuscar={!token.q} administra={administra} fase={fase} items={items} activa={elegida} onElegir={(s) => void elegir(s, token)} />}
         <div role="group" aria-label="A quién le escribís" className="flex items-center gap-1 px-2 pt-2">
           <Button type="button" variant="ghost" size="sm" aria-pressed={!esNota} disabled={!puedeResponder} onClick={() => enfocar("respuesta")} className={cn("font-semibold", !esNota && "bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary")}>
             Responder
