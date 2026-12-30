@@ -160,7 +160,7 @@ export function VistaTablero({ tablero, abierta, puedeMover, onAbrir, hayFiltros
     const tarde = "Alguien la movió después: la dejamos donde está.";
     if (!etapa || (donde && donde !== de)) return setAviso({ texto: tarde, mal: true });
     porEnfocar.current = id;
-    const r = await actual.current.mover(id, a);
+    const r = await actual.current.mover(id, a, undefined, de);
     if (!r) return;
     if (r.ok) setAnuncio(`Deshecho: la conversación volvió a ${etapa.nombre}.`);
     else setAviso({ texto: r.cambio ? tarde : r.error, mal: true });

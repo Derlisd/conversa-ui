@@ -138,9 +138,11 @@ export function useTiempoReal(o: Opciones): TiempoReal {
       const d = e.datos ?? {};
       const etapa = d.etapa_id ?? d.etapaId;
       if (typeof etapa === "string") {
-        tablero.porEtapa({ id: e.conversacionId, etapa_id: etapa, origen: d.origen === "PERSONA" ? "PERSONA" : "AUTO", motivo: typeof d.motivo === "string" ? d.motivo : null });
+        tablero.porEtapa({ id: e.conversacionId, etapa_id: etapa, anterior_id: typeof d.anterior_id === "string" ? d.anterior_id : undefined, origen: d.origen === "PERSONA" ? "PERSONA" : "AUTO", motivo: typeof d.motivo === "string" ? d.motivo : null });
       }
     }
+    // Pasó algo más con ella (se cerró, cambió de dueño…): vale lo que traiga la relectura. Leerla no cuenta.
+    if (e.tipo !== "conversacion.etapa" && e.datos?.cambio !== "lectura") tablero?.soltarFijada(e.conversacionId);
     const plan = planDeEvento(e, { abierta, yo, mias, accionesPropias: accionesPropias() });
     if (plan.quitar) {
       if (tablero) tablero.quitar(plan.quitar);
@@ -163,6 +165,7 @@ export function useTiempoReal(o: Opciones): TiempoReal {
   const onRecargar = useCallback(() => {
     // Pudieron perderse eventos: vale lo que traiga la lista.
     sabidas.current.clear();
+    actual.current.tablero?.soltarFijada();
     motor.current?.recargas.reanudar();
     motor.current?.recargas.pedir("lista", "contadores", "presencia");
     const { abierta } = actual.current;

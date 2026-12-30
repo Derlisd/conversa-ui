@@ -379,4 +379,51 @@ describe("cruces entre lo que hace la persona y lo que llega", () => {
     expect(nombresEn("Armando pedido")).toContain(C1);
     expect(nombresEn("Nuevo")).not.toContain(C1);
   });
+
+  it("el evento atrasado de un movimiento anterior no la hace volver", async () => {
+    await montar();
+    columnas = movida;
+    await moverA("Ana", "Armando pedido");
+    await screen.findByRole("button", { name: "Deshacer" });
+    // Llega el aviso de un cambio de antes (salía de «Armando pedido» y la dejaba en «Nuevo»).
+    await evento({ tipo: "conversacion.etapa", conversacionId: C1, datos: { etapa_id: E3, anterior_id: E1, origen: "PERSONA" } });
+    expect(nombresEn("Armando pedido")).toContain(C1);
+  });
+
+  /** La columna de destino tiene más de una página y, al releer, la movida queda afuera de la primera. */
+  const conDestinoLargo = () => [columna(NUEVO, [tarjeta(C2, "Bruno")]), columna(ARMANDO, [tarjeta(C3, "Carla"), tarjeta("55555555-5555-4555-8555-555555555555", "Dora")], { total: 40, siguiente: "cur" }), columna(PERDIDO, [])];
+
+  it("la que moví no desaparece porque la relectura la deje fuera de la primera página, y se puede deshacer", async () => {
+    await montar();
+    columnas = conDestinoLargo;
+    await moverA("Ana", "Armando pedido");
+    await screen.findByRole("button", { name: "Deshacer" });
+    await waitFor(() => expect(col("Armando pedido")).toHaveAccessibleName("Armando pedido, 40 conversaciones"));
+    expect(nombresEn("Armando pedido")).toContain(C1);
+    await userEvent.click(screen.getByRole("button", { name: "Deshacer" }));
+    expect(puts().at(-1)).toEqual([`conversaciones/${C1}/etapa`, { etapa_id: E1, desde_etapa_id: E2 }]);
+  });
+
+  it("si después se cerró o cambió, ya no se la retiene", async () => {
+    await montar();
+    columnas = conDestinoLargo;
+    await moverA("Ana", "Armando pedido");
+    await screen.findByRole("button", { name: "Deshacer" });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await evento({ tipo: "conversacion.cambio", conversacionId: C1, datos: { cambio: "estado" } });
+    await act(() => vi.advanceTimersByTimeAsync(3_000));
+    expect(li(C1)).toBeNull();
+  });
+
+  it("«Deshacer» funciona aunque la tarjeta ya no esté cargada", async () => {
+    await montar();
+    columnas = conDestinoLargo;
+    await moverA("Ana", "Armando pedido");
+    await screen.findByRole("button", { name: "Deshacer" });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await evento({ tipo: "conversacion.cambio", conversacionId: C1, datos: { cambio: "etiquetas" } });
+    await act(() => vi.advanceTimersByTimeAsync(3_000));
+    fireEvent.click(screen.getByRole("button", { name: "Deshacer" }));
+    expect(puts().at(-1)).toEqual([`conversaciones/${C1}/etapa`, { etapa_id: E1, desde_etapa_id: E2 }]);
+  });
 });

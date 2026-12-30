@@ -4,7 +4,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { pedir } from "./cliente";
-import { cambiarTarjeta, columnaDe, conservarTarjetas, moverTarjeta, quitarTarjeta, textoDeMotivo } from "./columnas";
+import { cambiarTarjeta, columnaDe, conservarTarjetas, moverTarjeta, quitarTarjeta, tarjetasDe, textoDeMotivo } from "./columnas";
 import { ErrorBandeja, fallaDe, mensajeDeError, type Falla } from "./errores";
 import type { CambioDeEtapa, ColumnaTablero, OrigenEtapa, Tablero, Tarjeta } from "./tipos";
 
@@ -24,7 +24,7 @@ export type EstadoTablero = {
   clave: string;
 };
 
-export type CambioEnVivo = { id: string; etapa_id: string; origen: OrigenEtapa | null; motivo: string | null };
+export type CambioEnVivo = { id: string; etapa_id: string; anterior_id?: string; origen: OrigenEtapa | null; motivo: string | null };
 export type ResultadoMover = { ok: true; anterior: string } | { ok: false; error: string; cambio: boolean };
 
 const MARCA_MS = 6_000;
@@ -56,6 +56,11 @@ export function useTablero(clave: string, activo: boolean) {
   const antesDeMover = useRef<((id: string) => void) | null>(null);
   /** Las que se están guardando: una respuesta anterior no las devuelve a su lugar viejo. */
   const guardando = useRef(new Map<string, string>());
+  /**
+   * Las que movió esta persona: una columna de más de una página puede dejarlas afuera al releer, y lo recién movido no puede
+   * desaparecer. Se sueltan en cuanto se sabe algo más de la conversación. De cada una, a qué columna se la movió.
+   */
+  const fijadas = useRef(new Map<string, string>());
   const enCurso = useRef<{ control: AbortController; fin: boolean; promesa: Promise<unknown> } | null>(null);
   const vigente = useRef(clave);
   const relojes = useRef(new Set<ReturnType<typeof setTimeout>>());
@@ -90,6 +95,16 @@ export function useTablero(clave: string, activo: boolean) {
         cambiar((e) => {
           let nuevas = conservarTarjetas(e.columnas, completas);
           for (const [id, destino] of guardando.current) nuevas = moverTarjeta(nuevas, id, destino);
+          for (const [id, destino] of fijadas.current) {
+            const donde = columnaDe(nuevas, id);
+            if (donde) {
+              if (donde.etapa.id !== destino) fijadas.current.delete(id);
+              continue;
+            }
+            const previa = tarjetasDe(e.columnas).find((t) => t.id === id);
+            // Los totales que mandó la API ya la cuentan.
+            if (previa) nuevas = nuevas.map((c) => (c.etapa.id === destino && c.siguiente ? { ...c, items: [previa, ...c.items] } : c));
+          }
           return { ...e, columnas: nuevas, fase: "listo", error: undefined, codigo: undefined, sesionVencida: false, caida: undefined, clave: consulta };
         });
       });
@@ -109,7 +124,10 @@ export function useTablero(clave: string, activo: boolean) {
   useEffect(() => {
     vigente.current = clave;
     if (!activo) return;
-    if (actual.current.clave !== clave) cambiar(() => vacio(clave));
+    if (actual.current.clave !== clave) {
+      fijadas.current.clear();
+      cambiar(() => vacio(clave));
+    }
     void cargar();
     return () => enCurso.current?.control.abort();
   }, [clave, activo, cargar, cambiar]);
@@ -157,20 +175,33 @@ export function useTablero(clave: string, activo: boolean) {
     [cambiar, cargar, delServidor],
   );
 
-  const quitar = useCallback((id: string) => delServidor(() => cambiar((e) => (e.columnas ? { ...e, columnas: quitarTarjeta(e.columnas, id) } : e))), [cambiar, delServidor]);
+  /** Sin `id`, todas. */
+  const soltarFijada = useCallback((id?: string) => void (id === undefined ? fijadas.current.clear() : fijadas.current.delete(id)), []);
+
+  const quitar = useCallback(
+    (id: string) => {
+      soltarFijada(id);
+      delServidor(() => cambiar((e) => (e.columnas ? { ...e, columnas: quitarTarjeta(e.columnas, id) } : e)));
+    },
+    [cambiar, delServidor, soltarFijada],
+  );
 
   const parchear = useCallback((id: string, parche: Partial<Tarjeta>) => cambiar((e) => (e.columnas ? { ...e, columnas: cambiarTarjeta(e.columnas, id, parche) } : e)), [cambiar]);
 
   /** `conversacion.etapa`: se mueve con lo que trae el evento; los totales exactos llegan con la recarga. */
   const porEtapa = useCallback(
-    ({ id, etapa_id, origen, motivo }: CambioEnVivo) =>
+    ({ id, etapa_id, anterior_id, origen, motivo }: CambioEnVivo) =>
       delServidor(() => {
+        // Otro la llevó a otra parte: deja de retenerse donde la había puesto esta persona.
+        if (fijadas.current.get(id) !== etapa_id && !guardando.current.has(id)) fijadas.current.delete(id);
         const columnas = actual.current.columnas;
         // Una etapa que esta pantalla no conoce (cambiaron las etapas, que no avisa): se relee todo, sin perder la tarjeta.
         if (columnas && !columnas.some((c) => c.etapa.id === etapa_id)) return void ponerAlDia();
         const origenColumna = columnas && columnaDe(columnas, id);
         // Ya está ahí (la movió esta misma persona) o no está cargada: no hay nada que deslizar.
         if (!columnas || !origenColumna || origenColumna.etapa.id === etapa_id || guardando.current.has(id)) return;
+        // Salía de otra columna: es un aviso atrasado (o faltó uno). Lo resuelve la relectura que pide el mismo evento.
+        if (anterior_id && anterior_id !== origenColumna.etapa.id) return;
         antesDeMover.current?.(id);
         const texto = textoDeMotivo(motivo) ?? (origen === "PERSONA" ? "La movió una persona" : "Se movió sola");
         cambiar((e) => ({
@@ -199,15 +230,19 @@ export function useTablero(clave: string, activo: boolean) {
     pendientes.forEach((f) => f());
   }, []);
 
-  /** Mueve ya en la pantalla y lo guarda. Con `null` no se hizo nada (no está, ya está ahí o se está guardando). */
+  /**
+   * Mueve ya en la pantalla y lo guarda. Con `null` no se hizo nada (no está, ya está ahí o se está guardando). Con `visto` se
+   * guarda aunque la tarjeta ya no esté cargada.
+   */
   const mover = useCallback(
     async (id: string, destino: string, motivo?: string, visto?: string): Promise<ResultadoMover | null> => {
       const columnas = actual.current.columnas;
       const origen = columnas && columnaDe(columnas, id);
-      if (!origen || origen.etapa.id === destino || guardando.current.has(id)) return null;
-      const antes = origen.items.find((t) => t.id === id)!;
-      const estaba = origen.etapa.id;
+      const estaba = origen?.etapa.id;
       const desde = visto ?? estaba;
+      if (!columnas || !desde || estaba === destino || guardando.current.has(id)) return null;
+      const antes = origen?.items.find((t) => t.id === id);
+      fijadas.current.set(id, destino);
       guardando.current.set(id, destino);
       // Lo que ya salió a pedirse es de antes del cambio.
       enCurso.current?.control.abort();
@@ -221,7 +256,8 @@ export function useTablero(clave: string, activo: boolean) {
         return { ok: true, anterior: r.anterior_id ?? desde };
       } catch (error) {
         guardando.current.delete(id);
-        cambiar((e) => (e.columnas ? { ...e, columnas: moverTarjeta(e.columnas, id, estaba, { etapa: antes.etapa }) } : e));
+        fijadas.current.delete(id);
+        if (estaba) cambiar((e) => (e.columnas ? { ...e, columnas: moverTarjeta(e.columnas, id, estaba, { etapa: antes!.etapa }) } : e));
         void cargar();
         const cambio = error instanceof ErrorBandeja && error.codigo === "ETAPA_CAMBIO";
         return { ok: false, cambio, error: cambio ? "Alguien la movió antes. Te mostramos dónde quedó." : mensajeDeError(error) };
@@ -230,7 +266,7 @@ export function useTablero(clave: string, activo: boolean) {
     [cambiar, parchear, cargar],
   );
 
-  const acciones = useMemo(() => ({ ponerAlDia, reintentar, cargarMas, quitar, parchear, porEtapa, arrastre, mover, antesDeMover }), [ponerAlDia, reintentar, cargarMas, quitar, parchear, porEtapa, arrastre, mover]);
+  const acciones = useMemo(() => ({ ponerAlDia, reintentar, cargarMas, quitar, soltarFijada, parchear, porEtapa, arrastre, mover, antesDeMover }), [ponerAlDia, reintentar, cargarMas, quitar, soltarFijada, parchear, porEtapa, arrastre, mover]);
   // Entre que cambian los filtros y corre el efecto, lo cargado es de otra consulta: no se muestra.
   return { estado: estado.clave === clave ? estado : vacio(clave), ...acciones };
 }
