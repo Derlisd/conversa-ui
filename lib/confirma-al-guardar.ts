@@ -1,3 +1,6 @@
+/** Los que necesita el identificador de acceso de un número de WhatsApp. */
+export const PERMISOS_WHATSAPP = ["whatsapp_business_management", "whatsapp_business_messaging"];
+
 /** Instagram y Messenger salen por una página de Facebook: comparten el token. */
 export const esDeRedes = (proveedor: string) => proveedor === "META_INSTAGRAM" || proveedor === "META_MESSENGER";
 

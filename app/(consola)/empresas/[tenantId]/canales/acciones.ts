@@ -9,7 +9,7 @@ import { textoDe, type EstadoAccion } from "../../../accion";
 import { MOTIVO_MAX, MOTIVO_MIN, motivoValido } from "../webhooks/motivo";
 import type { PlantillaAviso } from "@/lib/operador";
 import { CAMPOS, PROVEEDORES_POR_TIPO, esProveedor, esTipo, type Proveedor } from "./campos";
-import { errorDeRenovacion, type RespuestaRenovar } from "@/lib/error-de-renovacion";
+import { errorDeRenovacion, guiaDeRenovacion, type GuiaMeta, type RespuestaRenovar } from "@/lib/error-de-renovacion";
 import { errorDePagina } from "@/lib/errores-de-pagina";
 
 /**
@@ -47,7 +47,7 @@ export type EstadoAltaWhatsapp = {
   hecho?: { telefono: string; nombre_verificado: string | null; resultado: "CREADO" | "ACTUALIZADO" | "REACTIVADO"; avisos: string[] };
 };
 
-export type EstadoRenovar = { error?: string; hecho?: boolean; avisos?: string[] };
+export type EstadoRenovar = { error?: string; hecho?: boolean; avisos?: string[]; guia?: GuiaMeta };
 
 export type EstadoVerifyToken = {
   error?: string;
@@ -156,7 +156,8 @@ export async function renovarCredenciales(_previo: EstadoRenovar, formData: Form
     });
     return { hecho: true, avisos: r?.avisos ?? [] };
   } catch (error) {
-    return { error: mensajeDeRenovar(error, proveedor) };
+    const guia = guiaDeRenovacion(error, proveedor);
+    return { error: mensajeDeRenovar(error, proveedor), ...(guia ? { guia } : {}) };
   }
 }
 
