@@ -208,6 +208,21 @@ export interface MensajeHilo {
   /** Lo borraron en la red: sin texto ni archivo. */
   borrado_en?: string | null;
   editado_en?: string | null;
+  /** Solo en la respuesta del bot que buscó o mostró productos. Una API anterior no lo manda. */
+  criterio?: CriterioBot | null;
+}
+
+/** Con qué datos el bot recomendó en ese turno. */
+export interface CriterioBot {
+  busco: string | null;
+  necesita: string | null;
+  precio_min: number | null;
+  precio_max: number | null;
+  moneda: string | null;
+  encontrados: number;
+  mostrados: number;
+  guia: string | null;
+  priorizo: string | null;
 }
 
 export interface NotaHilo {

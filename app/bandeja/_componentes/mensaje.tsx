@@ -2,13 +2,15 @@
 
 import { Bot, Check, CheckCheck, CircleAlert, Clock3, FileText, FileX2, Lock, MapPin, RotateCw, Zap } from "lucide-react";
 import { memo, useEffect, useRef, useState, type ReactNode } from "react";
+import Link from "next/link";
 import { Button, cn } from "@/components/ui";
+import { frasesDeCriterio } from "@/lib/bandeja/criterio";
 import { autorVisible, fraseDeEvento } from "@/lib/bandeja/frases";
 import type { Nombres } from "@/lib/bandeja/nombres";
 import { DATOS_BORRADOS } from "@/lib/contacto";
 import { notaLegible } from "@/lib/bandeja/nota-derivacion";
 import { ahoraDelServidor } from "@/lib/bandeja/reloj";
-import type { EstadoMensaje, ItemHilo, MensajeHilo, NotaHilo } from "@/lib/bandeja/tipos";
+import type { CriterioBot, EstadoMensaje, ItemHilo, MensajeHilo, NotaHilo } from "@/lib/bandeja/tipos";
 import { formatearHora } from "@/lib/formato";
 
 /** Solo direcciones web (o un archivo de esta misma pestaña): el resto, `javascript:` incluido, no llega a ser un enlace. */
@@ -215,6 +217,25 @@ function Burbuja({ m, yo, local, borrada, onVencido }: { m: MensajeHilo; yo: str
   );
 }
 
+/** Plegado, bajo la respuesta del bot: con qué datos recomendó. `<details>`: se abre con el teclado sin nada más. */
+function PorQue({ criterio, administra }: { criterio: CriterioBot; administra?: boolean }) {
+  return (
+    <details className="max-w-[min(85%,36rem)] self-end text-xs">
+      <summary className="cursor-pointer rounded-md px-1 py-1 text-right font-medium text-primary outline-none select-none focus-visible:ring-2 focus-visible:ring-primary pointer-coarse:py-3">¿Por qué recomendó esto?</summary>
+      <div className="mt-1 rounded-xl border border-line bg-muted px-3 py-2 leading-relaxed break-words">
+        <p>{frasesDeCriterio(criterio).join(" ")}</p>
+        {administra && (
+          <p className="mt-1">
+            <Link href="/bot/guia" className="font-medium text-primary underline underline-offset-2">
+              Cambiar la guía de venta
+            </Link>
+          </p>
+        )}
+      </div>
+    </details>
+  );
+}
+
 /** El texto de la nota con las menciones resaltadas (la más larga primero: «Ana María» antes que «Ana»). */
 function conMenciones(texto: string, nombres: string[]): ReactNode[] {
   const [nombre, ...resto] = [...new Set(nombres.filter(Boolean))].sort((a, b) => b.length - a.length);
@@ -263,6 +284,8 @@ type Props = {
   onReintentar(m: MensajeHilo): void;
   onVencido(mensajeId: string): void;
   borrada?: boolean;
+  /** Puede cambiar la guía de venta: se le ofrece el enlace. */
+  administra?: boolean;
 };
 
 const iguales = (a: Props, b: Props) =>
@@ -276,11 +299,12 @@ const iguales = (a: Props, b: Props) =>
   a.reintento?.hecho === b.reintento?.hecho &&
   a.local === b.local &&
   a.borrada === b.borrada &&
+  a.administra === b.administra &&
   a.onReintentar === b.onReintentar &&
   a.onVencido === b.onVencido;
 
 /** Un ítem del hilo. Memorizado: escribir o desplazarse no vuelve a dibujar el historial. */
-export const Mensaje = memo(function Mensaje({ item, yo, nombres, reintento, local, onReintentar, onVencido, borrada }: Props) {
+export const Mensaje = memo(function Mensaje({ item, yo, nombres, reintento, local, onReintentar, onVencido, borrada, administra }: Props) {
   if (item.clase === "ciclo") return <Centrado fuerte>{item.texto}</Centrado>;
   if (item.clase === "evento") {
     return (
@@ -293,6 +317,7 @@ export const Mensaje = memo(function Mensaje({ item, yo, nombres, reintento, loc
   return (
     <>
       <Burbuja m={item} yo={yo} local={local} borrada={borrada} onVencido={() => onVencido(item.id)} />
+      {item.criterio && !item.borrado_en && !borrada && <PorQue criterio={item.criterio} administra={administra} />}
       {reintento?.hecho && <p className="self-end text-[11px] text-muted-foreground">Se volvió a enviar</p>}
       {reintento?.aviso && (
         <p role="alert" className="max-w-[min(85%,36rem)] self-end text-right text-xs text-bad-ink">

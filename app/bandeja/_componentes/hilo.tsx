@@ -45,6 +45,8 @@ type Props = {
   onCambio(): void;
   /** Se borraron los datos de la persona: nada de lo vacío «lo borró ella», y no hay qué reintentar. */
   borrada?: boolean;
+  /** Es ADMIN: en «¿Por qué recomendó esto?» se le ofrece cambiar la guía. */
+  administra?: boolean;
 };
 
 const visible = () => document.visibilityState === "visible";
@@ -108,7 +110,7 @@ function useReintentos({ conversacion: { detalle, items, agregar, refrescar }, y
 }
 
 /** El historial: de viejo a nuevo, sin mover nunca lo que se está leyendo. */
-export function Hilo({ conversacion, yo, nombres, pendiente, onVisto, onLeida, onCambio, borrada }: Props) {
+export function Hilo({ conversacion, yo, nombres, pendiente, onVisto, onLeida, onCambio, borrada, administra }: Props) {
   const { detalle, items, fase, error, sesionVencida, siguiente, leidoHasta, cargarAnteriores, refrescar, releer } = conversacion;
   const enCaida = useContext(EnCaida) && Boolean(conversacion.caida);
   const id = detalle?.id;
@@ -339,7 +341,7 @@ export function Hilo({ conversacion, yo, nombres, pendiente, onVisto, onLeida, o
               {cambiaDia && <Separador>{d}</Separador>}
               {clave === nuevosDesde && <Separador nuevos>Nuevos</Separador>}
               <div data-item={clave} data-fecha={tieneFecha(i) ? i.fecha : undefined} tabIndex={-1} className="flex flex-col gap-1 rounded-2xl outline-none focus:ring-2 focus:ring-primary/40">
-                <Mensaje item={i} borrada={borrada} yo={yo} nombres={nombres} version={version} reintento={reintentoDe(i)} onReintentar={alReintentar} onVencido={releer} />
+                <Mensaje item={i} borrada={borrada} administra={administra} yo={yo} nombres={nombres} version={version} reintento={reintentoDe(i)} onReintentar={alReintentar} onVencido={releer} />
               </div>
             </Fragment>
           );

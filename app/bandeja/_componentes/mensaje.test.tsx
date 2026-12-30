@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { crearNombres } from "@/lib/bandeja/nombres";
 import type { MensajeHilo } from "@/lib/bandeja/tipos";
 import { Mensaje } from "./mensaje";
+
+afterEach(cleanup);
 
 const msj = (extra: Partial<MensajeHilo>): MensajeHilo => ({
   clase: "mensaje",
@@ -76,5 +78,33 @@ describe("lo que pasa en Instagram y Messenger", () => {
   it("sin esos datos no dice nada de más", () => {
     montar({ direccion: "SALIENTE", autor: { tipo: "bot" } });
     expect(screen.queryByText(/Editado|Desde|borró/)).toBeNull();
+  });
+});
+
+describe("«¿Por qué recomendó esto?»", () => {
+  const criterio = { busco: "mochilas", necesita: null, precio_min: null, precio_max: null, moneda: null, encontrados: 4, mostrados: 3, guia: "Mochilas", priorizo: "OFERTA" };
+  const delBot = { direccion: "SALIENTE", autor: { tipo: "bot" }, criterio } as const;
+
+  it("aparece plegado y dice los datos en una frase", () => {
+    montar(delBot);
+    const resumen = screen.getByText("¿Por qué recomendó esto?");
+    const detalle = resumen.closest("details")!;
+    expect(detalle.open).toBe(false);
+    resumen.click();
+    expect(detalle.open).toBe(true);
+    expect(screen.getByText("Buscó «mochilas». Había 4 opciones y mostró 3. Usó la guía «Mochilas». Puso primero lo que está en oferta.")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Cambiar la guía de venta" })).toBeNull();
+  });
+  it("al ADMIN le ofrece cambiar la guía", () => {
+    render(<Mensaje item={msj(delBot)} yo="yo" nombres={crearNombres()} version={0} onReintentar={vi.fn()} onVencido={vi.fn()} administra />);
+    expect(screen.getByText("Cambiar la guía de venta")).toHaveAttribute("href", "/bot/guia");
+  });
+  it.each([
+    ["sin el dato", { criterio: undefined }],
+    ["con null", { criterio: null }],
+    ["en un mensaje borrado", { criterio, borrado_en: "2026-12-01T11:00:00.000Z" }],
+  ])("%s no aparece", (_, extra) => {
+    montar({ direccion: "SALIENTE", autor: { tipo: "bot" }, ...extra });
+    expect(screen.queryByText("¿Por qué recomendó esto?")).toBeNull();
   });
 });
