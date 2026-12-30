@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { BotonEnviar, Button, Campo, Card, CardContent, CardDescription, CardHeader, CardTitle, Input, Label, Nota, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Switch, Textarea } from "@/components/ui";
 import { TextoDeError } from "@/componentes/aviso-de-accion";
@@ -7,6 +8,7 @@ import { conservarLoEscrito } from "@/componentes/conservar-lo-escrito";
 import { DATOS_CLIENTE_POR_DEFECTO, DIAS_DEL_BOT, PAGO_SUGERIDO_POR_DEFECTO, RUBROS_DEL_BOT } from "@/lib/bot-constantes";
 import type { BotDelPanel, MedioDePagoDeLaTienda, MetodoOnlineDelBot, DiaDelBot, FacturaDelBot, UbicacionDelBot, HerramientaDelBot, PlantillaDelBot, RubroDelBot } from "@/lib/panel";
 import { HabilidadesBot } from "@/componentes/habilidades-bot";
+import { canalesDelBot, soloSinTelefono, type CanalDeLaEmpresa } from "@/lib/alcance";
 import type { EstadoBot } from "@/lib/bot-cuerpo";
 import { MAX_INFORMACION, MAX_INSTRUCCIONES, MAX_PEDIDOS_24H, MENSAJE_TOPE_PEDIDOS, METODOS_ONLINE_DEL_BOT, MIN_PEDIDOS_24H, PEDIDOS_24H_POR_DEFECTO, FOTOS_POR_DEFECTO, FOTOS_SUGERIDAS, MAX_FOTOS, MENSAJE_MAX_FOTOS, MIN_FOTOS, leerMaxFotos, leerTopePedidos } from "@/lib/bot-limites";
 
@@ -29,6 +31,9 @@ const NOMBRE_DEL_METODO: Record<MetodoOnlineDelBot, string> = { qr: "QR", tarjet
 const NINGUNO = "__ninguno__";
 const SIN_PREFERENCIA = "__sin_preferencia__";
 
+/** Las que necesitan un teléfono para reconocer al cliente. */
+const SOLO_CON_TELEFONO = ["verificar_identidad", "estado_de_cuenta"];
+
 /** Formas online que el medio ofrece y el bot sabe recomendar; vacío si no hay medio o es manual. */
 function formasDelMedio(medio: MedioDePagoDeLaTienda | undefined): MetodoOnlineDelBot[] {
   if (!medio || medio.tipo !== "online") return [];
@@ -39,7 +44,8 @@ function formasDelMedio(medio: MedioDePagoDeLaTienda | undefined): MetodoOnlineD
 /** `guardar` es la acción de servidor que recibe el formulario: la del panel (`PUT /panel/bot`) o la de la consola del operador. */
 export type GuardarBot = (previo: EstadoBot, formData: FormData) => Promise<EstadoBot>;
 
-export function FormularioBot({ bot, plantillas, pagos, avisoSinErp, guardar }: { bot: BotDelPanel; plantillas: Partial<Record<RubroDelBot, PlantillaDelBot>>; pagos: MedioDePagoDeLaTienda[] | null; avisoSinErp: string | null; guardar: GuardarBot }) {
+/** `canales` y `capturaLeads` son solo para avisar qué opción hoy no tiene efecto; sin el dato (`null`) no hay aviso. */
+export function FormularioBot({ bot, plantillas, pagos, avisoSinErp, guardar, canales = null, capturaLeads = null }: { bot: BotDelPanel; plantillas: Partial<Record<RubroDelBot, PlantillaDelBot>>; pagos: MedioDePagoDeLaTienda[] | null; avisoSinErp: string | null; guardar: GuardarBot; canales?: CanalDeLaEmpresa[] | null; capturaLeads?: boolean | null }) {
   const [estado, accion, enviando] = useActionState<EstadoBot, FormData>(guardar, {});
   const [activo, setActivo] = useState(bot.activo);
   const [rubro, setRubro] = useState<RubroDelBot>(bot.rubro);
@@ -111,6 +117,10 @@ export function FormularioBot({ bot, plantillas, pagos, avisoSinErp, guardar }: 
       setErrorFotos(MENSAJE_MAX_FOTOS);
     }
   };
+  const sinCanalDelBot = canales !== null && canalesDelBot(canales).length === 0;
+  const sinTelefono = canales !== null && soloSinTelefono(canales);
+  const deFotos = bot.herramientas_disponibles.find((h) => h.nombre === "mostrar_productos");
+  const faltaMostrar = deFotos !== undefined && (!deFotos.disponible || !prendidas.includes(deFotos.nombre));
   const interruptor = (h: HerramientaDelBot) => {
     const marcada = prendidas.includes(h.nombre);
     const id = `bot-herramienta-${h.nombre}`;
@@ -128,7 +138,15 @@ export function FormularioBot({ bot, plantillas, pagos, avisoSinErp, guardar }: 
           <Label variante="opcion" htmlFor={id}>
             {h.etiqueta}
           </Label>
-          <p className="mt-1 text-xs text-muted-foreground">{h.descripcion}</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {h.descripcion}
+            {SOLO_CON_TELEFONO.includes(h.nombre) ? " No funciona en Instagram ni en Messenger." : null}
+          </p>
+          {marcada && sinTelefono && SOLO_CON_TELEFONO.includes(h.nombre) ? (
+            <div className="mt-2">
+              <Nota tono="warn">Hoy no tiene efecto: el bot solo atiende por Instagram o Messenger. Conectá WhatsApp (API de Meta) en <Link href="/canales" className="font-medium underline">Canales</Link>.</Nota>
+            </div>
+          ) : null}
         </div>
       </div>
     );
@@ -147,18 +165,25 @@ export function FormularioBot({ bot, plantillas, pagos, avisoSinErp, guardar }: 
       <Card>
         <CardHeader>
           <CardTitle>Estado y horario</CardTitle>
-          <CardDescription>Cuándo responde el bot y a qué horas hay alguien del equipo.</CardDescription>
+          <CardDescription>Si el bot responde y a qué horas hay alguien de tu equipo.</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-5">
-          <div className="flex items-center gap-3">
-            {activo ? <input type="hidden" name="activo" value="on" /> : null}
-            <Switch id="bot-activo" checked={activo} onCheckedChange={setActivo} />
-            <Label variante="opcion" htmlFor="bot-activo">
-              Bot activo
-            </Label>
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center gap-3">
+              {activo ? <input type="hidden" name="activo" value="on" /> : null}
+              <Switch id="bot-activo" checked={activo} onCheckedChange={setActivo} />
+              <Label variante="opcion" htmlFor="bot-activo">
+                Bot activo
+              </Label>
+            </div>
+            <p className="text-xs text-muted-foreground">Responde en WhatsApp (API de Meta), Instagram y Messenger. En los demás canales no.</p>
+            {activo && sinCanalDelBot ? (
+              <Nota tono="warn">Hoy no responde: no tenés ninguno de esos canales. Conectá uno en <Link href="/canales" className="font-medium underline">Canales</Link>.</Nota>
+            ) : null}
           </div>
           <fieldset className="flex flex-col gap-3">
             <legend className="mb-2 font-mono text-[11px] font-medium tracking-[0.12em] text-muted-foreground uppercase">Horario de atención</legend>
+            <p className="text-xs text-muted-foreground">Es el horario de tu equipo. El bot responde siempre, a cualquier hora.</p>
             {DIAS_DEL_BOT.every((d) => cerrados[d]) ? <p className="text-xs text-muted-foreground">Sin días cargados, el bot considera que siempre hay alguien del equipo.</p> : null}
             {DIAS_DEL_BOT.map((dia) => {
               const rangos = bot.horario[dia]?.length ? bot.horario[dia] : [{ desde: "08:00", hasta: "17:00" }];
@@ -215,7 +240,7 @@ export function FormularioBot({ bot, plantillas, pagos, avisoSinErp, guardar }: 
               Usar plantilla
             </Button>
           </div>
-          <p className="-mt-2 text-xs text-muted-foreground">Rellena las instrucciones, la información y las herramientas con una propuesta del rubro. No se guarda hasta que toques «Guardar cambios».</p>
+          <p className="-mt-2 text-xs text-muted-foreground">El rubro no cambia cómo responde el bot. Sirve para la plantilla y los equipos sugeridos de Ruteo; en Salud, los resúmenes no guardan detalles. «Usar plantilla» rellena las instrucciones, la información y las herramientas. No se guarda hasta que toques «Guardar cambios».</p>
           <Campo etiqueta="Información del negocio" ayuda={`${informacion.length}/${MAX_INFORMACION}`}>
             <Textarea name="informacion" rows={10} maxLength={MAX_INFORMACION} value={informacion} onChange={(e) => setInformacion(e.target.value)} />
           </Campo>
@@ -246,7 +271,7 @@ export function FormularioBot({ bot, plantillas, pagos, avisoSinErp, guardar }: 
         </CardContent>
       </Card>
 
-      {bot.habilidades_disponibles ? <HabilidadesBot disponibles={bot.habilidades_disponibles} guardadas={bot.habilidades} error={aviso.campo === "habilidades" ? aviso.error : undefined} enlace={aviso.campo === "habilidades" ? aviso.enlace : undefined} /> : null}
+      {bot.habilidades_disponibles ? <HabilidadesBot disponibles={bot.habilidades_disponibles} guardadas={bot.habilidades} sinTelefono={sinTelefono} capturaLeads={capturaLeads} error={aviso.campo === "habilidades" ? aviso.error : undefined} enlace={aviso.campo === "habilidades" ? aviso.enlace : undefined} /> : null}
 
       <Card>
         <CardHeader>
@@ -283,10 +308,10 @@ export function FormularioBot({ bot, plantillas, pagos, avisoSinErp, guardar }: 
             <CardTitle>Fotos de productos</CardTitle>
             <CardDescription>Cuántas fotos de productos puede mandar el bot en cada respuesta.</CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="flex flex-col gap-3">
             <Campo
               etiqueta="Fotos de productos por respuesta"
-              ayuda={`Cada foto es un mensaje más. Te sugerimos ${FOTOS_SUGERIDAS}. Con 0, el bot no manda fotos.`}
+              ayuda={`Cada foto es un mensaje más. Te sugerimos ${FOTOS_SUGERIDAS}. Con 0, el bot no manda fotos. Solo rige con «Mostrar productos con imagen» prendida.`}
               error={errorFotos}
               className="max-w-xs"
             >
@@ -304,6 +329,11 @@ export function FormularioBot({ bot, plantillas, pagos, avisoSinErp, guardar }: 
                 }}
               />
             </Campo>
+            {Number(fotos) > 0 && faltaMostrar ? (
+              <Nota tono="warn">
+                {deFotos.disponible ? "Hoy no manda fotos: prendé «Mostrar productos con imagen» en Herramientas." : "Hoy no manda fotos: «Mostrar productos con imagen» necesita el ERP vinculado con la tienda a la venta."}
+              </Nota>
+            ) : null}
           </CardContent>
         </Card>
       ) : null}
@@ -339,7 +369,7 @@ export function FormularioBot({ bot, plantillas, pagos, avisoSinErp, guardar }: 
               </SelectContent>
             </Select>
           </Campo>
-          <Campo etiqueta="Ubicación para delivery" ayuda="Si es obligatoria, el bot no cierra un pedido a domicilio sin que el cliente comparta su ubicación." className="max-w-xs">
+          <Campo etiqueta="Ubicación para delivery" ayuda="Si es obligatoria, el bot no cierra un pedido a domicilio sin la ubicación. En Instagram y Messenger solo la pide: no frena el pedido." className="max-w-xs">
             {trae ? <input type="hidden" name="dc_ubicacion" value={ubicacion} /> : null}
             <Select value={ubicacion} onValueChange={(v) => setUbicacion(v as UbicacionDelBot)}>
               <SelectTrigger className="w-full">
@@ -354,6 +384,7 @@ export function FormularioBot({ bot, plantillas, pagos, avisoSinErp, guardar }: 
               </SelectContent>
             </Select>
           </Campo>
+          {ubicacion === "obligatoria" && sinTelefono ? <Nota tono="warn">Hoy no frena ningún pedido: el bot solo atiende por Instagram o Messenger.</Nota> : null}
         </CardContent>
       </Card>
 

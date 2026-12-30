@@ -13,7 +13,7 @@ const AYUDA: Record<string, Partial<Record<LibertadDelBot, string>>> = {
     HACE: "Además toma el pedido con ese precio.",
   },
   cuotas: {
-    INFORMA: "Cuenta en cuántas cuotas se puede pagar y de cuánto es cada una.",
+    INFORMA: "Cuenta en cuántas cuotas se puede pagar y de cuánto es cada una. No funciona en Instagram ni en Messenger.",
     PROPONE: "Deja la solicitud de crédito preparada y una persona la aprueba.",
   },
   fotos: {
@@ -28,7 +28,7 @@ const AYUDA: Record<string, Partial<Record<LibertadDelBot, string>>> = {
     HACE: "Aplica solo el margen que elegiste en el ERP; por encima, pide aprobación.",
   },
   oportunidades: {
-    HACE: "Mueve las oportunidades del CRM del ERP por lo que pasa en la conversación.",
+    HACE: "Mueve las oportunidades del CRM del ERP por lo que pasa en la conversación. Necesita «Captura de leads», en Integración con el CRM.",
   },
 };
 
@@ -36,7 +36,7 @@ const AYUDA: Record<string, Partial<Record<LibertadDelBot, string>>> = {
  * Tarjetas de las habilidades del bot: encendido y «Qué puede hacer». Lo que viaja sale de campos ocultos (`hab_<clave>_libertad`,
  * `hab_<clave>_activa`), como el resto del formulario. Una habilidad que exige otra no se puede encender (y se apaga) si la otra está apagada.
  */
-export function HabilidadesBot({ disponibles, guardadas, error, enlace }: { disponibles: HabilidadDelBot[]; guardadas: HabilidadesGuardadas | undefined; error?: string; enlace?: string }) {
+export function HabilidadesBot({ disponibles, guardadas, error, enlace, sinTelefono = false, capturaLeads = null }: { disponibles: HabilidadDelBot[]; guardadas: HabilidadesGuardadas | undefined; error?: string; enlace?: string; sinTelefono?: boolean; capturaLeads?: boolean | null }) {
   const [estado, setEstado] = useState<HabilidadesGuardadas>(() =>
     Object.fromEntries(disponibles.map((h) => [h.clave, { activa: guardadas?.[h.clave]?.activa === true, libertad: guardadas?.[h.clave]?.libertad ?? h.libertades[0] }])),
   );
@@ -108,6 +108,12 @@ export function HabilidadesBot({ disponibles, guardadas, error, enlace }: { disp
               ) : null}
               {h.clave === "descuento_especial" && !activa("seguimiento") && h.falta?.codigo !== "REQUIERE_SEGUIMIENTO" ? (
                 <Nota tono="warn">Activá Recordatorios para que el bot le recuerde al cliente un descuento aprobado que no usó.</Nota>
+              ) : null}
+              {h.clave === "cuotas" && activa(h.clave) && sinTelefono ? <Nota tono="warn">Hoy no tiene efecto: el bot solo atiende por Instagram o Messenger. Conectá WhatsApp (API de Meta) en Canales.</Nota> : null}
+              {h.clave === "oportunidades" && activa(h.clave) && capturaLeads === false ? (
+                <Nota tono="warn">
+                  Hoy no mueve nada: falta «Captura de leads». Prendela en <Link href="/integracion-crm" className="font-medium underline">Integración con el CRM</Link>.
+                </Nota>
               ) : null}
               {aviso ? <Nota tono="warn">{aviso}</Nota> : null}
             </div>

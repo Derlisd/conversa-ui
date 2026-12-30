@@ -3,6 +3,7 @@ import { unstable_rethrow } from "next/navigation";
 import { connection } from "next/server";
 import { BookOpenCheck } from "lucide-react";
 import { Button, PageHeader } from "@/components/ui";
+import { leerCanalesSiSePuede, leerSiSePuede } from "@/lib/alcance-servidor";
 import { leerPagosOpcionales } from "@/lib/bot-pagos";
 import { leerMiBot, leerPagosDelBot, leerPlantillasDelBot } from "@/lib/panel";
 import { FormularioBot } from "@/componentes/formulario-bot";
@@ -26,7 +27,14 @@ async function leerPlantillasOpcionales(): Promise<Awaited<ReturnType<typeof lee
 export default async function Bot() {
   await connection();
   const persona = await leerPersona();
-  const [bot, plantillas, pagos] = await Promise.all([leerMiBot(), leerPlantillasOpcionales(), leerPagosOpcionales(leerPagosDelBot)]);
+  const [bot, plantillas, pagos, canales, crm] = await Promise.all([
+    leerMiBot(),
+    leerPlantillasOpcionales(),
+    leerPagosOpcionales(leerPagosDelBot),
+    // Estas dos son solo para avisar qué opción hoy no tiene efecto.
+    leerCanalesSiSePuede(),
+    leerSiSePuede<{ captura_leads?: boolean }>("/panel/integracion-crm"),
+  ]);
   return (
     <PantallaDeLaPersona>
         <div className="flex flex-col gap-6">
@@ -41,7 +49,7 @@ export default async function Bot() {
             <Link href="/bot/guia">Configurar la guía</Link>
           </Button>
         </div>
-        <FormularioBot bot={bot} plantillas={plantillas} pagos={pagos.pagos} avisoSinErp={pagos.sinErp} guardar={guardarBotAction.bind(null, persona)} />
+        <FormularioBot bot={bot} plantillas={plantillas} pagos={pagos.pagos} avisoSinErp={pagos.sinErp} guardar={guardarBotAction.bind(null, persona)} canales={canales} capturaLeads={crm?.captura_leads ?? null} />
         </div>
       </PantallaDeLaPersona>
   );
