@@ -29,6 +29,8 @@ export type RequisitoFaltante = "chatwoot_cuenta_lista" | "webhook_cuenta" | "eq
 export type EstadoRuteo = {
   activo: boolean;
   habilitado_servidor: boolean;
+  /** Atiende en la bandeja de Conecta: Chatwoot no interviene. Una API anterior no lo manda. */
+  bandeja_propia?: boolean;
   requisitos: { ok: boolean; faltan: RequisitoFaltante[] };
   webhook: { registrado: boolean; verificado: boolean };
 };
@@ -37,7 +39,7 @@ export type EstadoRuteo = {
 export const TEXTO_REQUISITO: Record<RequisitoFaltante, string> = {
   chatwoot_cuenta_lista: "Falta preparar la bandeja de Chatwoot de tu empresa (se prepara con el soporte de Novasis Conecta).",
   webhook_cuenta: "Falta registrar el aviso de cambios de Chatwoot. Se registra solo al activar.",
-  equipo_o_vinculo: "Falta al menos un equipo o un vendedor vinculado a una persona.",
+  equipo_o_vinculo: "Falta al menos un equipo con miembros o un vendedor vinculado a una persona.",
   verificado_en: "Falta verificar el aviso de Chatwoot: mové una conversación en Chatwoot (por ejemplo, asignala a otra persona) y esperá unos segundos.",
 };
 export const textoRequisito = (r: string): string => (TEXTO_REQUISITO as Record<string, string>)[r] ?? "Falta un requisito de la configuración.";

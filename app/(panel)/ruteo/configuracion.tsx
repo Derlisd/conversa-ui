@@ -1,7 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useActionState, useState, useTransition } from "react";
+import { useActionState, useState, useTransition, type ReactNode } from "react";
 import { BotonEnviar, Button, Campo, Card, CardContent, CardHeader, CardTitle, DialogoConfirmar, Etiqueta, Input, Nota } from "@/components/ui";
 import { TextoDeError } from "@/componentes/aviso-de-accion";
 import { conservarLoEscrito } from "@/componentes/conservar-lo-escrito";
@@ -44,7 +45,7 @@ export function EstadoDelAviso({ webhook }: { webhook: EstadoRuteo["webhook"] })
   );
 }
 
-function Interruptor({ activo, activar, desactivar, deshabilitado }: { activo: boolean; activar: Accion; desactivar: Accion; deshabilitado: boolean }) {
+function Interruptor({ activo, activar, desactivar, deshabilitado, bandejaPropia }: { activo: boolean; activar: Accion; desactivar: Accion; deshabilitado: boolean; bandejaPropia: boolean }) {
   const [resultado, setResultado] = useState<EstadoAccion>({});
   const [enviando, iniciar] = useTransition();
   const [pidiendo, setPidiendo] = useState(false);
@@ -69,7 +70,7 @@ function Interruptor({ activo, activar, desactivar, deshabilitado }: { activo: b
       <DialogoConfirmar
         abierto={pidiendo}
         titulo={activo ? "Desactivar el ruteo" : "Activar el ruteo"}
-        mensaje={activo ? "Las conversaciones derivadas dejan de repartirse por vendedor, equipo o área y vuelven a llegar como antes, para todos los clientes." : "Desde ahora, cada conversación que el bot derive se asigna según esta configuración. Se registra el aviso de Chatwoot si falta."}
+        mensaje={activo ? "Las conversaciones derivadas dejan de repartirse por vendedor, equipo o área y vuelven a llegar como antes, para todos los clientes." : `Desde ahora, cada conversación que el bot derive se asigna según esta configuración.${bandejaPropia ? "" : " Se registra el aviso de Chatwoot si falta."}`}
         textoConfirmar={activo ? "Desactivar" : "Activar"}
         textoEnviando={activo ? "Desactivando…" : "Activando…"}
         destructivo={activo}
@@ -82,6 +83,17 @@ function Interruptor({ activo, activar, desactivar, deshabilitado }: { activo: b
 }
 
 const aFecha = diaEnParaguay;
+
+/** Una casilla que, marcada, muestra por qué hoy no tiene efecto (`aviso`, o `null` si lo tiene). */
+function CasillaConAviso({ aviso, ...casilla }: { nombre: string; etiqueta: string; ayuda: string; defecto: boolean; aviso: ReactNode }) {
+  const [marcada, setMarcada] = useState(casilla.defecto);
+  return (
+    <div className="flex flex-col gap-2">
+      <Casilla {...casilla} onCambio={setMarcada} />
+      {marcada && aviso ? <Nota tono="warn">{aviso}</Nota> : null}
+    </div>
+  );
+}
 
 /** Con esto marcado y nadie conectado, las conversaciones se quedan sin asignar: se dice en el momento de marcarlo. */
 function SoloEnLinea({ defecto }: { defecto: boolean }) {
@@ -101,6 +113,8 @@ export function FormularioConfig({
   guardar,
   activar,
   desactivar,
+  sinMiembros = false,
+  sinNombreVisible = false,
 }: {
   config: ConfigRuteo;
   estado: EstadoRuteo;
@@ -108,6 +122,10 @@ export function FormularioConfig({
   guardar: Guardar;
   activar: Accion;
   desactivar: Accion;
+  /** Ningún equipo activo tiene miembros. */
+  sinMiembros?: boolean;
+  /** Nadie tiene «Mostrar su nombre al cliente». */
+  sinNombreVisible?: boolean;
 }) {
   const [resultado, accion] = useActionState<EstadoAccion, FormData>(guardar, {});
   const [nombrar, setNombrar] = useState(config.nombrar_al_agente);
@@ -136,11 +154,13 @@ export function FormularioConfig({
               </ul>
             </Nota>
           ) : null}
-          <div>
-            <h3 className="mb-1.5 text-sm font-semibold text-ink">Aviso de Chatwoot</h3>
-            <EstadoDelAviso webhook={estado.webhook} />
-          </div>
-          <Interruptor activo={estado.activo} activar={activar} desactivar={desactivar} deshabilitado={!estado.habilitado_servidor} />
+          {estado.bandeja_propia ? null : (
+            <div>
+              <h3 className="mb-1.5 text-sm font-semibold text-ink">Aviso de Chatwoot</h3>
+              <EstadoDelAviso webhook={estado.webhook} />
+            </div>
+          )}
+          <Interruptor activo={estado.activo} activar={activar} desactivar={desactivar} deshabilitado={!estado.habilitado_servidor} bandejaPropia={estado.bandeja_propia === true} />
         </CardContent>
       </Card>
 
@@ -158,9 +178,21 @@ export function FormularioConfig({
             </CardTitle>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
-            <Casilla nombre="duenio_erp" defecto={config.duenio_erp} etiqueta="Al vendedor dueño del cliente" ayuda="El vendedor asignado al cliente en Novasis. Si no está, va a su respaldo o al equipo del área." />
-            <Casilla nombre="por_equipo" defecto={config.por_equipo} etiqueta="Al equipo del área" ayuda="Si el bot detecta de qué se trata (ventas, cobranzas, soporte…), la conversación va al equipo de esa área." />
-            <Casilla nombre="por_nombre" defecto={config.por_nombre} etiqueta="A la persona que el cliente nombra" ayuda="Si el cliente dice «quiero hablar con Juan», el bot lo pasa con Juan." />
+            <Casilla nombre="duenio_erp" defecto={config.duenio_erp} etiqueta="Al vendedor dueño del cliente" ayuda="El vendedor que el cliente tiene en Novasis. Si la apagás, solo se deja de mirar ese dato: quien ya lo atendió y el vendedor del enlace siguen contando." />
+            <CasillaConAviso
+              nombre="por_equipo"
+              defecto={config.por_equipo}
+              etiqueta="Al equipo del área"
+              ayuda="Si el bot detecta de qué se trata (ventas, cobranzas, soporte…), la conversación va al equipo de esa área."
+              aviso={sinMiembros ? <>Hoy no tiene efecto: ningún equipo tiene miembros. Cargalos en <Link href="/ruteo/equipos" className="font-medium underline">Equipos</Link>.</> : null}
+            />
+            <CasillaConAviso
+              nombre="por_nombre"
+              defecto={config.por_nombre}
+              etiqueta="A la persona que el cliente nombra"
+              ayuda="Si el cliente dice «quiero hablar con Juan», el bot lo pasa con Juan. Solo con quienes tienen «Mostrar su nombre al cliente»."
+              aviso={sinNombreVisible ? <>Hoy no tiene efecto: nadie tiene «Mostrar su nombre al cliente». Prendelo en <Link href="/mi-empresa/atencion" className="font-medium underline">Mi atención</Link>, persona por persona.</> : null}
+            />
             <Campo etiqueta="Equipo por defecto" ayuda="A donde van las conversaciones que no tienen dueño ni área reconocida.">
               <Seleccion name="equipo_defecto_id" defaultValue={config.equipo_defecto_id ?? ""}>
                 <option value="">Ninguno (quedan sin asignar)</option>
@@ -181,7 +213,7 @@ export function FormularioConfig({
               </Seleccion>
             </Campo>
             <SoloEnLinea defecto={config.exigir_en_linea} />
-            <Campo etiqueta="Tope de conversaciones abiertas por persona" ayuda="Vacío = sin tope (1 a 200).">
+            <Campo etiqueta="Tope de conversaciones abiertas por persona" ayuda="Vacío = sin tope (1 a 200). Vale al repartir en un equipo o pasar a un respaldo. El vendedor dueño del cliente no tiene tope.">
               <Input name="tope_abiertas_por_persona" type="number" inputMode="numeric" min={1} max={200} defaultValue={config.tope_abiertas_por_persona ?? ""} />
             </Campo>
           </CardContent>
@@ -222,7 +254,7 @@ export function FormularioConfig({
             </CardTitle>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
-            <Campo etiqueta="Plazo (minutos)" ayuda="Cuánto puede esperar un cliente a que le contesten (2 a 240). Vacío = no se controla.">
+            <Campo etiqueta="Plazo (minutos)" ayuda="Cuánto puede esperar un cliente a que le contesten (2 a 240). Vacío = no se controla. No corre en las conversaciones que asigna una persona a mano.">
               <Input name="sla_minutos" type="number" inputMode="numeric" min={2} max={240} defaultValue={config.sla_minutos ?? ""} />
             </Campo>
             <Campo etiqueta="Si se vence el plazo">

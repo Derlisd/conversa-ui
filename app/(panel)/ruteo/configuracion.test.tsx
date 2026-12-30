@@ -22,7 +22,7 @@ const montar = (e: EstadoRuteo, activar = vi.fn(async () => ({ hecho: "ok" }))) 
 describe("configuración del ruteo", () => {
   it("muestra cada requisito que falta, en texto", () => {
     montar(estado({ requisitos: { ok: false, faltan: ["equipo_o_vinculo", "verificado_en"] } }));
-    expect(screen.getByText(/al menos un equipo o un vendedor vinculado/)).toBeTruthy();
+    expect(screen.getByText(/al menos un equipo con miembros o un vendedor vinculado/)).toBeTruthy();
     expect(screen.getAllByText(/mové una conversación en Chatwoot/).length).toBeGreaterThan(0);
   });
   it("webhook registrado sin verificar: dice cómo verificarlo", () => {
@@ -61,5 +61,40 @@ describe("«Solo a personas en línea»", () => {
     expect(screen.queryByText(/ninguna conversación se asigna/)).toBeNull();
     await userEvent.click(screen.getByRole("checkbox", { name: /Sólo a personas en línea/ }));
     expect(screen.getByText(/ninguna conversación se asigna/)).toBeTruthy();
+  });
+});
+
+describe("avisos de lo que hoy no rige", () => {
+  const con = (props: { sinMiembros?: boolean; sinNombreVisible?: boolean }, c: Partial<ConfigRuteo> = {}) =>
+    render(<FormularioConfig config={{ ...config, por_nombre: true, ...c }} estado={estado({})} equipos={[]} guardar={vi.fn(async () => ({}))} activar={vi.fn(async () => ({}))} desactivar={vi.fn(async () => ({}))} {...props} />);
+
+  it("equipo del área sin miembros: avisa; con miembros o apagado, no", async () => {
+    const aviso = /ningún equipo tiene miembros/;
+    con({ sinMiembros: true });
+    expect(screen.getByText(aviso)).toBeTruthy();
+    await userEvent.click(screen.getByRole("checkbox", { name: /Al equipo del área/ }));
+    expect(screen.queryByText(aviso)).toBeNull();
+    cleanup();
+    con({});
+    expect(screen.queryByText(aviso)).toBeNull();
+  });
+  it("pedido por nombre sin nadie visible: avisa; si hay alguien o está apagado, no", () => {
+    const aviso = /nadie tiene «Mostrar su nombre al cliente»/;
+    con({ sinNombreVisible: true });
+    expect(screen.getByText(aviso)).toBeTruthy();
+    cleanup();
+    con({});
+    expect(screen.queryByText(aviso)).toBeNull();
+    cleanup();
+    con({ sinNombreVisible: true }, { por_nombre: false });
+    expect(screen.queryByText(aviso)).toBeNull();
+  });
+  it("con bandeja propia no muestra el aviso de Chatwoot y la lista de faltantes es la de la API", () => {
+    montar(estado({ bandeja_propia: true, requisitos: { ok: false, faltan: ["equipo_o_vinculo"] } }));
+    expect(screen.queryByText("Aviso de Chatwoot")).toBeNull();
+    expect(screen.getByText(/al menos un equipo con miembros/)).toBeTruthy();
+    cleanup();
+    montar(estado({}));
+    expect(screen.getByText("Aviso de Chatwoot")).toBeTruthy();
   });
 });

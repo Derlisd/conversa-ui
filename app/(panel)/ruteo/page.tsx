@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import { PageHeader } from "@/components/ui";
-import { leerRuteo } from "@/lib/ruteo";
-import type { ConfigRuteo, Equipo, EstadoRuteo, Pagina } from "@/lib/ruteo-tipos";
+import { leerOpcional, leerRuteo } from "@/lib/ruteo";
+import type { AtencionPersona, ConfigRuteo, Equipo, EstadoRuteo, Pagina } from "@/lib/ruteo-tipos";
 import { leerPersona } from "@/lib/persona-del-panel";
 import { PantallaDeLaPersona } from "../pantalla-de-la-persona";
 import { activarAction, desactivarAction, guardarConfigAction } from "./acciones";
@@ -16,11 +16,14 @@ export const metadata = { title: "Ruteo — Novasis Conecta" };
 export default async function Ruteo() {
   await connection();
   const persona = await leerPersona();
-  const [config, estado, equipos] = await Promise.all([
+  const [config, estado, equipos, personas] = await Promise.all([
     leerRuteo<ConfigRuteo>("config", { soloAdmin: true }),
     leerRuteo<EstadoRuteo>("estado", { soloAdmin: true }),
     leerRuteo<Pagina<Equipo>>("equipos?activo=true&orden=nombre&tamanio=100", { soloAdmin: true }),
+    // Solo para avisar; con más de una página no se puede asegurar que no haya nadie, y no se avisa.
+    leerOpcional<Pagina<AtencionPersona>>("personas?tamanio=100&pagina=1"),
   ]);
+  const todos = <T,>(p: Pagina<T>) => p.total <= p.items.length;
   return (
     <PantallaDeLaPersona>
       <PageHeader
@@ -35,6 +38,8 @@ export default async function Ruteo() {
         guardar={guardarConfigAction.bind(null, persona)}
         activar={activarAction.bind(null, persona)}
         desactivar={desactivarAction.bind(null, persona)}
+        sinMiembros={todos(equipos) && !equipos.items.some((e) => e.miembros?.length)}
+        sinNombreVisible={personas !== null && todos(personas) && !personas.items.some((p) => p.visible_para_clientes)}
       />
     </PantallaDeLaPersona>
   );
