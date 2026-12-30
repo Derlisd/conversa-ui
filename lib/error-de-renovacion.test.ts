@@ -9,11 +9,11 @@ describe("errorDeRenovacion: TOKEN_SIN_PERMISOS", () => {
     const t = texto({ codigo: "TOKEN_SIN_PERMISOS", faltan: ["whatsapp_business_messaging", "<script>"] });
     expect(t).toContain("le falta el permiso whatsapp_business_messaging.");
     expect(t).not.toContain("script");
-    expect(t).not.toContain("asignada");
+    expect(t).not.toContain("asignadas");
   });
 
   it("si los permisos están, manda a asignar la cuenta de WhatsApp al usuario del sistema", () => {
-    expect(texto({ codigo: "TOKEN_SIN_PERMISOS" })).toContain("no tiene asignada la cuenta de WhatsApp");
+    expect(texto({ codigo: "TOKEN_SIN_PERMISOS" })).toContain("la de WhatsApp y la de mensajes");
   });
 });
 

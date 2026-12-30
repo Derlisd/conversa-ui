@@ -7,7 +7,7 @@ const TEXTOS: Record<string, string> = {
   TOKEN_INVALIDO: "Meta dice que ese identificador de acceso no es válido o ya venció. Generá uno nuevo y pegalo completo.",
   SECRETO_NO_COINCIDE: "El identificador de acceso y la clave secreta no son de la misma app de Meta. Generá el identificador de acceso en la app que ya usa este canal.",
   APP_SIN_SUSCRIPCION: "Ese identificador de acceso es de una app de Meta que no recibe los mensajes de este número: podrías enviar, pero no te llegarían. Generalo en la app que ya usa este canal.",
-  TOKEN_SIN_PERMISOS: "El identificador de acceso es válido, pero el usuario del sistema que lo generó no tiene asignada la cuenta de WhatsApp de este número. Asignásela y generá otro: abajo está cada paso.",
+  TOKEN_SIN_PERMISOS: "El identificador de acceso es válido, pero el usuario del sistema que lo generó no tiene asignadas las dos cuentas de este número en Meta: la de WhatsApp y la de mensajes. Fijate cuál falta: abajo está cada paso.",
   NUMERO_NO_ENCONTRADO: "Ese identificador de acceso no llega al número de este canal. Generalo en la cuenta de Meta que tiene el número.",
   NUMERO_DE_OTRA_WABA: "El número de este canal no está en la cuenta de WhatsApp que tiene registrada.",
   META_NO_RESPONDE: "Meta no respondió y no pudimos comprobar las credenciales. Probá de nuevo en un momento.",
