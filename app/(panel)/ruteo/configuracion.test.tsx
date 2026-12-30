@@ -89,6 +89,17 @@ describe("avisos de lo que hoy no rige", () => {
     con({ sinNombreVisible: true }, { por_nombre: false });
     expect(screen.queryByText(aviso)).toBeNull();
   });
+  it("decir con quién habla sin nadie visible: avisa; si hay alguien o está apagado, no", () => {
+    const aviso = /nadie eligió mostrar su nombre/;
+    con({ sinNombreVisible: true }, { nombrar_al_agente: true });
+    expect(screen.getByText(aviso)).toBeTruthy();
+    cleanup();
+    con({}, { nombrar_al_agente: true });
+    expect(screen.queryByText(aviso)).toBeNull();
+    cleanup();
+    con({ sinNombreVisible: true }, { nombrar_al_agente: false });
+    expect(screen.queryByText(aviso)).toBeNull();
+  });
   it("con bandeja propia no muestra el aviso de Chatwoot y la lista de faltantes es la de la API", () => {
     montar(estado({ bandeja_propia: true, requisitos: { ok: false, faltan: ["equipo_o_vinculo"] } }));
     expect(screen.queryByText("Aviso de Chatwoot")).toBeNull();

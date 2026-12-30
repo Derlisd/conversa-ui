@@ -230,9 +230,10 @@ export function FormularioConfig({
               <input type="checkbox" name="nombrar_al_agente" checked={nombrar} onChange={(e) => setNombrar(e.target.checked)} className="mt-1 size-4 accent-[var(--primary)]" />
               <span className="flex flex-col gap-0.5">
                 <span className="font-medium text-ink">Decirle con quién habla</span>
-                <span className="text-xs text-muted-foreground">Usa el nombre que la persona eligió mostrar (o su primer nombre). Sin esto, el aviso no nombra a nadie.</span>
+                <span className="text-xs text-muted-foreground">Usa el nombre que la persona eligió mostrar (o su primer nombre). Solo nombra a quienes tienen «Mostrar su nombre al cliente»; del resto dice el equipo o un texto general.</span>
               </span>
             </label>
+            {nombrar && sinNombreVisible ? <Nota tono="warn">Hoy no nombra a ninguna persona: nadie eligió mostrar su nombre. Se prende en <Link href="/mi-empresa/atencion" className="font-medium underline">Mi atención</Link>, persona por persona.</Nota> : null}
             <div className="rounded-xl border border-line bg-muted/40 p-3 text-sm">
               <p className="mb-2 text-xs font-medium text-muted-foreground">{nombrar ? "Así lo va a leer el cliente:" : "Con la opción apagada el cliente recibe un aviso general. Con ella prendida, recibiría:"}</p>
               <ul className="flex flex-col gap-1.5">
@@ -274,7 +275,7 @@ export function FormularioConfig({
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <Campo etiqueta="Fin de la transición" ayuda="Hasta cuándo se acepta el código de migración en el primer mensaje del cliente. Vacío = 30 días desde que empiece.">
+            <Campo etiqueta="Fin de la transición" ayuda="Hasta cuándo se acepta el código de migración en el primer mensaje del cliente. Vacío = 30 días desde que llegue el primer cliente con un código. Después, el código ya no asigna.">
               <Input name="transicion_hasta" type="date" defaultValue={aFecha(config.transicion_hasta)} />
             </Campo>
           </CardContent>
