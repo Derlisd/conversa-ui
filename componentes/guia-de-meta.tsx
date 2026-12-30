@@ -34,9 +34,17 @@ export function GuiaDeMeta({ guia }: { guia?: GuiaMeta }) {
           Arriba a la derecha, al lado de «Revocar identificadores», tocá <b>⋯</b> y después <b>Asignar activos</b>.{asignar ? null : " Si ya tiene la cuenta y la aplicación asignadas, seguí de largo."}
         </li>
         <li>
-          Elegí <b>Cuentas de WhatsApp</b>, marcá la de este número
-          {guia?.cuenta ? <> (identificador <b className="select-all font-mono">{guia.cuenta}</b>)</> : null} y activá el acceso total. Si también figura en <b>Cuentas de mensajes</b>, marcala ahí.
-          La de un número de prueba suele llamarse «Test WhatsApp Business Account».
+          Marcá la cuenta de este número en <b>los dos lugares</b>, con acceso total. Meta las separó y hacen falta las dos:
+          <ul className="mt-1.5 flex list-disc flex-col gap-1 pl-5">
+            <li>
+              <b>Cuentas de WhatsApp</b>: para usar el número.
+            </li>
+            <li>
+              <b>Messaging accounts</b> (Cuentas de mensajes), en «Linked accounts» o «Standalone accounts»: para recibir los mensajes y usar plantillas
+              {guia?.cuenta ? <>. Es la <b className="select-all font-mono">{guia.cuenta}</b></> : null}.
+            </li>
+          </ul>
+          La de un número de prueba suele llamarse «Test WhatsApp Account».
         </li>
         <li>
           Tocá <b>Generar identificador</b>, elegí la aplicación que ya usa este canal, caducidad <b>Nunca</b>, y marcá{" "}
