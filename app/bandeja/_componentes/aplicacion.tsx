@@ -3,7 +3,7 @@
 import { CircleCheck, MessagesSquare } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { EmptyState } from "@/components/ui";
+import { Button, EmptyState } from "@/components/ui";
 import { nombreDeConversacion } from "@/lib/contacto";
 import { useAtajos, type Atajo } from "@/lib/bandeja/atajos";
 import { leerPreferencias } from "@/lib/bandeja/avisos";
@@ -17,8 +17,11 @@ import { compartirPersona, usarPersona, usePantallaDejada } from "@/lib/bandeja/
 import { ContextoPresencia, crearPresencia } from "@/lib/bandeja/presencia";
 import { hayTextoSinEnviar, useAvisoAlSalir } from "@/lib/bandeja/redactor";
 import { useTiempoReal } from "@/lib/bandeja/tiempo-real";
+import { useTablero } from "@/lib/bandeja/tablero";
+import { tarjetasDe } from "@/lib/bandeja/columnas";
+import { recordarVistaBandeja, useVistaRecordada, type VistaBandeja } from "@/lib/bandeja/vista-bandeja";
 import type { DetalleConversacion, FilaBandeja, FiltrosBandeja, OrdenLista, Pestania, RolUsuario, Vista } from "@/lib/bandeja/tipos";
-import { escribirUrl, leerUrl, type EstadoUrl } from "@/lib/bandeja/url";
+import { consultaDeTablero, escribirUrl, leerUrl, type EstadoUrl } from "@/lib/bandeja/url";
 import { CanalesCaidos } from "./canales-caidos";
 import { AvisosEnvios } from "./avisos-envios";
 import { AyudaAtajos } from "./ayuda-atajos";
@@ -27,12 +30,13 @@ import { Cabecera } from "./cabecera";
 import { AvisoConexion } from "./conexion";
 import { Conversacion, type RefConversacion } from "./conversacion";
 import { FiltrosActivos, PanelFiltros, useNombres } from "./filtros";
-import { Lista } from "./lista";
+import { Buscador, Lista } from "./lista";
 import { MarcoBandeja } from "./marco";
 import { NavegacionBandeja } from "./navegacion-bandeja";
 import { Paleta } from "./paleta";
 import { PanelCliente } from "./panel-cliente";
 import { NoticiaDe, Resuelta, type Noticia } from "./resuelta";
+import { VistaTablero } from "./tablero";
 import { filtrosDe, pestaniaDe, useVistas, VistasGuardadas } from "./vistas";
 
 export type Contexto = { yo: string; rol: RolUsuario; soloLectura: boolean };
@@ -100,6 +104,12 @@ function elegirVista(vista: Vista | null) {
   reemplazar({ ...e, pestania, orden, vista: vista.id, filtros: {} });
 }
 
+function verComo(vista: VistaBandeja) {
+  recordarVistaBandeja(vista);
+  const { modo: _, ...e } = urlActual();
+  reemplazar(vista === "tablero" ? { ...e, modo: "tablero" } : e);
+}
+
 /** En `porEnfocar`, cuando no se abre ninguna. */
 const LA_LISTA = "lista";
 
@@ -154,7 +164,17 @@ function Aplicacion({ contexto }: { contexto: Contexto }) {
   const parametros = useSearchParams();
   const url = leerUrl(new URLSearchParams(parametros.toString()));
   const router = useRouter();
-  const lista = useListaBandeja(url);
+  // La URL manda; sin ella, lo que esta persona eligió la última vez (que entonces se escribe en la URL).
+  const recordada = useVistaRecordada();
+  const enTablero = (url.modo ?? recordada) === "tablero";
+  const faltaEnUrl = enTablero && !url.modo;
+  useEffect(() => {
+    if (!faltaEnUrl) return;
+    // Después de que Next empiece a escuchar `history`.
+    const espera = setTimeout(() => reemplazar({ ...urlActual(), modo: "tablero" }));
+    return () => clearTimeout(espera);
+  }, [faltaEnUrl]);
+  const lista = useListaBandeja(url, !enTablero);
   const { contadores, recargar: recargarContadores } = useContadores();
   const { recargar: recargarLista, estado, despachar } = lista;
   const [nombresHilo] = useState(crearNombres);
@@ -231,12 +251,14 @@ function Aplicacion({ contexto }: { contexto: Contexto }) {
   }
 
   function alCambiar() {
-    recargarLista();
+    if (enTablero) void tablero.ponerAlDia();
+    else recargarLista();
     recargarContadores();
   }
 
   /** La fila deja de estar en negrita ya, sin recargar la lista. */
   function alLeer(id: string) {
+    if (enTablero) tablero.parchear(id, { no_leidos: 0, menciones_sin_leer: 0 });
     const leida = estado.items.find((f) => f.id === id);
     if (leida) despachar({ tipo: "fila", fila: { ...leida, no_leidos: 0, menciones_sin_leer: 0 } });
     recargarContadores();
@@ -255,7 +277,20 @@ function Aplicacion({ contexto }: { contexto: Contexto }) {
   const conversacion = useRef<RefConversacion>(null);
   const [presencia] = useState(() => crearPresencia(contexto.yo));
   const compartido = useMemo(() => (contexto.soloLectura ? null : { presencia, nombres: nombresHilo }), [contexto.soloLectura, presencia, nombresHilo]);
+  const vistas = useVistas();
+  const vista = vistas.vistas?.find((v) => v.id === url.vista);
+  // Lo mismo que aplica la API: los filtros de la vista más los de la URL, que ganan.
+  const filtros = { ...filtrosDe(vista), ...url.filtros };
+  // Con una vista en la URL todavía sin leer no se sabe qué filtrar: se espera.
+  const faltaLaVista = Boolean(url.vista) && !vistas.vistas && !vistas.error;
+  const tablero = useTablero(consultaDeTablero(filtros).toString(), enTablero && !faltaLaVista);
+  const tarjetas = tarjetasDe(tablero.estado.columnas);
+  const cambioDeModoEnTablero = enTablero && esCambioDeModo(tablero.estado.codigo);
+  useEffect(() => {
+    if (cambioDeModoEnTablero) router.refresh();
+  }, [cambioDeModoEnTablero, router]);
   const vivo = useTiempoReal({
+    tablero: enTablero ? tablero : undefined,
     ...contexto,
     abierta: url.conversacion,
     detalle,
@@ -268,10 +303,6 @@ function Aplicacion({ contexto }: { contexto: Contexto }) {
     onSinAcceso: () => router.refresh(),
   });
 
-  const vistas = useVistas();
-  const vista = vistas.vistas?.find((v) => v.id === url.vista);
-  // Lo mismo que aplica la API: los filtros de la vista más los de la URL, que ganan.
-  const filtros = { ...filtrosDe(vista), ...url.filtros };
   const nombres = useNombres(filtros);
   const alFiltrar = (f: FiltrosBandeja) => filtrar(f, vista);
   const alElegirVista = (v: Vista | null) => {
@@ -280,7 +311,7 @@ function Aplicacion({ contexto }: { contexto: Contexto }) {
     if (v && urlActual().conversacion && enAngosto()) setTimeout(volver);
   };
 
-  const fila = estado.items.find((f) => f.id === url.conversacion);
+  const fila: FilaBandeja | undefined = (enTablero ? tarjetas : estado.items).find((f) => f.id === url.conversacion);
 
   const [hilo, setHilo] = useState<{ id: string; estado: ParteDeLaPantalla["estado"] } | null>(null);
   const alEstadoDelHilo = useCallback((id: string, como: ParteDeLaPantalla["estado"]) => setHilo({ id, estado: como }), []);
@@ -306,11 +337,13 @@ function Aplicacion({ contexto }: { contexto: Contexto }) {
   }
   function alResolver(id: string, nombre: string) {
     if (!leerPreferencias().siguiente || urlActual().conversacion !== id) return;
-    const siguiente = enAngosto() ? null : siguienteDe(id);
+    // En el tablero se vuelve a las columnas: elegir la que sigue es de la persona.
+    const siguiente = enAngosto() || enTablero ? null : siguienteDe(id);
     despachar({ tipo: "quitar", id });
+    if (enTablero) tablero.quitar(id);
     setResuelta({ id, nombre, sinEnviar: hayTextoSinEnviar(`${contexto.yo}:${id}`) });
     if (siguiente) return irA(siguiente);
-    porEnfocar.current = LA_LISTA;
+    if (!enTablero) porEnfocar.current = LA_LISTA;
     volver();
   }
   const sinNinguna = resuelta !== null && estado.fase === "listo" && !estado.items.length;
@@ -361,7 +394,33 @@ function Aplicacion({ contexto }: { contexto: Contexto }) {
         <MarcoBandeja
           vistaElegida={url.vista}
           abierta={url.conversacion !== null}
-          cabecera={<Cabecera contexto={contexto} onBuscar={() => setPaleta(true)} />}
+          cabecera={<Cabecera contexto={contexto} onBuscar={() => setPaleta(true)} vista={enTablero ? "tablero" : "lista"} onVista={verComo} />}
+          onCerrar={volver}
+          tablero={
+            enTablero ? (
+              <VistaTablero
+                tablero={tablero}
+                abierta={url.conversacion}
+                puedeMover={!contexto.soloLectura}
+                onAbrir={abrir}
+                hayFiltros={Object.values(filtros).some(Boolean)}
+                onLimpiar={limpiar}
+              >
+                <div className="flex items-center gap-2">
+                  <div className="min-w-0 flex-1 @3xl:max-w-80">
+                    <Buscador q={url.filtros.q ?? ""} onBuscar={buscar} />
+                  </div>
+                  {!contexto.soloLectura && (
+                    <Button type="button" variant="outline" size="sm" aria-pressed={filtros.asignado === "yo"} className={filtros.asignado === "yo" ? "border-primary bg-primary/10" : undefined} onClick={() => alFiltrar({ ...filtros, asignado: filtros.asignado === "yo" ? undefined : "yo" })}>
+                      Solo las mías
+                    </Button>
+                  )}
+                  <PanelFiltros sinEstado filtros={{ ...filtros, estado: undefined }} nombres={nombres} onCambio={alFiltrar} onLimpiar={limpiar} />
+                </div>
+                <FiltrosActivos filtros={{ ...filtros, estado: undefined }} nombres={nombres} onCambio={alFiltrar} vista={vista?.nombre} onSoltarVista={() => elegirVista(null)} onLimpiar={limpiar} />
+              </VistaTablero>
+            ) : undefined
+          }
           aviso={
             <>
               {caida.enCaida && <BandaCaida cargando={caida.cargando} onReintentar={caida.reintentar} />}
@@ -372,9 +431,16 @@ function Aplicacion({ contexto }: { contexto: Contexto }) {
             </>
           }
           navegacion={
-            <NavegacionBandeja pestania={url.pestania} contadores={contadores} onElegir={alElegirPestania}>
-              <VistasGuardadas url={url} filtros={filtros} nombres={nombres} rol={contexto.rol} estado={vistas} onElegir={alElegirVista} />
-            </NavegacionBandeja>
+            enTablero ? (
+              // Las pestañas son de la lista; en el tablero valen las vistas guardadas, por sus filtros.
+              <div className="p-2">
+                <VistasGuardadas url={url} filtros={filtros} nombres={nombres} rol={contexto.rol} estado={vistas} onElegir={alElegirVista} />
+              </div>
+            ) : (
+              <NavegacionBandeja pestania={url.pestania} contadores={contadores} onElegir={alElegirPestania}>
+                <VistasGuardadas url={url} filtros={filtros} nombres={nombres} rol={contexto.rol} estado={vistas} onElegir={alElegirVista} />
+              </NavegacionBandeja>
+            )
           }
           lista={
             <Lista
@@ -414,6 +480,7 @@ function Aplicacion({ contexto }: { contexto: Contexto }) {
                 onNoDisponible={(id) => {
                   setSinAcceso(id);
                   despachar({ tipo: "quitar", id });
+                  tablero.quitar(id);
                 }}
                 onModo={() => router.refresh()}
                 onVolver={volver}

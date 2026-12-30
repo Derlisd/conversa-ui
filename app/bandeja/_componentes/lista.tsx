@@ -43,7 +43,7 @@ const VACIOS: Record<Pestania, [titulo: string, descripcion: string]> = {
 const DE_FILTROS = ["FILTROS_INVALIDOS", "ORDEN_INVALIDO", "VISTA_NO_ENCONTRADA"];
 
 /** El instante para «hace cuánto»: avanza cada minuto y cada vez que llegan filas. */
-function useAhora(filas: FilaBandeja[]) {
+export function useAhora(filas: unknown) {
   const [ahora, setAhora] = useState(() => Date.now());
   useEffect(() => {
     const tic = () => setAhora(Date.now());
@@ -58,7 +58,7 @@ function useAhora(filas: FilaBandeja[]) {
 }
 
 /** Escribe `q` 300 ms después de la última tecla. Si la URL cambia por fuera (Atrás, «Limpiar filtros»), la caja la sigue. */
-function Buscador({ q, onBuscar }: { q: string; onBuscar(q: string): void }) {
+export function Buscador({ q, onBuscar }: { q: string; onBuscar(q: string): void }) {
   const [texto, setTexto] = useState(q);
   const [visto, setVisto] = useState(q);
   if (q !== visto) {

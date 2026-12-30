@@ -246,10 +246,10 @@ function Canales({ elegido, onElegir }: { elegido?: string; onElegir(canal: Opci
   );
 }
 
-type PanelProps = { filtros: FiltrosBandeja; nombres: Nombres; onCambio(filtros: FiltrosBandeja): void; onLimpiar(): void };
+type PanelProps = { filtros: FiltrosBandeja; nombres: Nombres; onCambio(filtros: FiltrosBandeja): void; onLimpiar(): void; /** En el tablero el estado lo deciden las columnas. */ sinEstado?: boolean };
 
 /** El botón «Filtros» y su cajón. Todo se aplica al tocarlo: la lista responde detrás. */
-export function PanelFiltros({ filtros, nombres, onCambio, onLimpiar }: PanelProps) {
+export function PanelFiltros({ filtros, nombres, onCambio, onLimpiar, sinEstado }: PanelProps) {
   const [abierto, setAbierto] = useState(false);
   const cuantos = describir(filtros, nombres).length;
   const estado = filtros.estado ?? [];
@@ -275,15 +275,17 @@ export function PanelFiltros({ filtros, nombres, onCambio, onLimpiar }: PanelPro
       </Button>
       <Hoja abierta={abierto} onCambio={setAbierto} titulo="Filtros">
         <div className="flex flex-col gap-4">
-          <Grupo titulo="Estado">
-            <Fichas>
-              {(Object.keys(ESTADOS) as EstadoConversacion[]).map((e) => (
-                <Pulsador key={e} apretado={estado.includes(e)} onClick={() => onCambio(con(filtros, "estado", estado.includes(e) ? estado.filter((x) => x !== e) : [...estado, e]))}>
-                  {ESTADOS[e]}
-                </Pulsador>
-              ))}
-            </Fichas>
-          </Grupo>
+          {!sinEstado && (
+            <Grupo titulo="Estado">
+              <Fichas>
+                {(Object.keys(ESTADOS) as EstadoConversacion[]).map((e) => (
+                  <Pulsador key={e} apretado={estado.includes(e)} onClick={() => onCambio(con(filtros, "estado", estado.includes(e) ? estado.filter((x) => x !== e) : [...estado, e]))}>
+                    {ESTADOS[e]}
+                  </Pulsador>
+                ))}
+              </Fichas>
+            </Grupo>
+          )}
           <Grupo titulo="Asignado">
             <Fichas>
               <Pulsador apretado={filtros.asignado === "yo"} onClick={() => onCambio(alternar(filtros, "asignado", "yo"))}>

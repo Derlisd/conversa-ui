@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, BellOff, BellRing, LayoutDashboard, Search } from "lucide-react";
+import { Bell, BellOff, BellRing, Columns3, LayoutDashboard, List, Search } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Button, cn, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, Tecla } from "@/components/ui";
@@ -8,6 +8,7 @@ import { activarAvisos, cambiarPreferencia, prepararSonido, usePreferencias } fr
 import { pedir } from "@/lib/bandeja/cliente";
 import { mensajeDeError } from "@/lib/bandeja/errores";
 import type { EstadoPresencia } from "@/lib/bandeja/tipos";
+import type { VistaBandeja } from "@/lib/bandeja/vista-bandeja";
 import type { Contexto } from "./aplicacion";
 import { BotonSalir } from "./salir";
 
@@ -107,11 +108,38 @@ function BotonAvisos() {
   );
 }
 
-export function Cabecera({ contexto: { rol, soloLectura }, onBuscar }: { contexto: Contexto; onBuscar(): void }) {
+const VISTAS = [
+  ["lista", "Lista", List],
+  ["tablero", "Tablero", Columns3],
+] as const;
+
+/** Las dos maneras de ver la bandeja. */
+function Conmutador({ vista, onVista }: { vista: VistaBandeja; onVista(v: VistaBandeja): void }) {
+  return (
+    <div role="group" aria-label="Ver como" className="flex shrink-0 rounded-lg bg-muted p-0.5 ring-1 ring-line">
+      {VISTAS.map(([clave, texto, Icono]) => (
+        <button
+          key={clave}
+          type="button"
+          aria-label={texto}
+          aria-pressed={vista === clave}
+          onClick={() => vista !== clave && onVista(clave)}
+          className={cn("flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-semibold outline-none focus-visible:ring-2 focus-visible:ring-primary/50 [&_svg]:size-3.5", vista === clave ? "bg-surface text-ink shadow-sm" : "text-muted-foreground hover:text-ink")}
+        >
+          <Icono aria-hidden />
+          <span className="hidden @3xl:inline">{texto}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function Cabecera({ contexto: { rol, soloLectura }, onBuscar, vista, onVista }: { contexto: Contexto; onBuscar(): void; vista: VistaBandeja; onVista(v: VistaBandeja): void }) {
   return (
     <>
       {/* En el teléfono no entra con todos los botones, y abajo ya está el nombre de la pestaña. */}
       <h1 className="sr-only font-display text-base font-bold @3xl:not-sr-only">Bandeja</h1>
+      <Conmutador vista={vista} onVista={onVista} />
       <Button
         type="button"
         variant="ghost"
