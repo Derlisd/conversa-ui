@@ -28,7 +28,7 @@ export type MotivoDerivacion =
   | "CLAVE_IA_RECHAZADA"
   | "FUERA_DEL_PLAN"
   | "COMPROBANTE_PAGO";
-export type TipoEventoHilo = "DERIVADA" | "ASIGNADA" | "TOMADA" | "DEVUELTA_AL_BOT" | "POSPUESTA" | "REAPARECIO" | "RESUELTA" | "REABIERTA" | "ETIQUETADA";
+export type TipoEventoHilo = "DERIVADA" | "ASIGNADA" | "TOMADA" | "DEVUELTA_AL_BOT" | "POSPUESTA" | "REAPARECIO" | "RESUELTA" | "REABIERTA" | "ETIQUETADA" | "ETAPA_CAMBIADA";
 
 export interface FiltrosBandeja {
   estado?: EstadoConversacion[];

@@ -1,5 +1,6 @@
 /** Cómo se dice en el hilo cada evento y quién escribió cada mensaje. Puro. */
 import { etiquetaHabilidad } from "../costos";
+import { textoDeMotivo } from "./columnas";
 import { formatearFecha, formatearHora } from "../formato";
 import type { IdsPorClase, Nombres } from "./nombres";
 import type { AutorMensaje, EventoHilo, MotivoDerivacion } from "./tipos";
@@ -82,6 +83,13 @@ export function fraseDeEvento(e: EventoHilo, nombre: Nombres["nombre"]): string 
     case "REABIERTA":
       if (d.deshacer) return quien ? `${quien} deshizo el cierre` : "Se deshizo el cierre";
       return quien ? `${quien} reabrió la conversación` : "La conversación se reabrió";
+    // Los nombres de las etapas vienen en el evento: valen aunque después se renombren o se borren.
+    case "ETAPA_CAMBIADA": {
+      const a = texto(d.a_nombre) ?? "otra etapa";
+      const motivo = textoDeMotivo(texto(d.motivo));
+      if (d.origen === "PERSONA") return `${quien ?? "Una persona"} la pasó a ${a}${motivo ? `: ${motivo}` : ""}`;
+      return `Pasó a ${a}${motivo ? `: ${motivo.charAt(0).toLowerCase()}${motivo.slice(1)}` : ""}`;
+    }
     case "ETIQUETADA": {
       const [agregadas, quitadas] = [lista(d.agregadas), lista(d.quitadas)];
       const partes = [agregadas.length > 0 && `agregó ${etiquetas(agregadas)}`, quitadas.length > 0 && `quitó ${etiquetas(quitadas)}`].filter(Boolean);
