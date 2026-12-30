@@ -307,24 +307,41 @@ export function useListaBandeja(url: EstadoUrl) {
   return { estado: estado.clave === clave ? estado : LISTA_VACIA, despachar, cargarMas, recargar, ponerAlDia };
 }
 
+const REPASO_CONTADORES_MS = 60_000;
+
 /** `recargar` termina con el error, si falló. */
 export function useContadores(): { contadores: ContadoresBandeja | null; recargar(): Promise<unknown> } {
   const [contadores, setContadores] = useState<ContadoresBandeja | null>(null);
   const enCurso = useRef<{ control: AbortController; promesa: Promise<unknown> } | null>(null);
+  const fallo = useRef(false);
   const recargar = useCallback((): Promise<unknown> => {
     enCurso.current?.control.abort();
     const control = new AbortController();
     const promesa = pedir<ContadoresBandeja>("contadores", { signal: control.signal }).then(
-      (c) => (control.signal.aborted ? relevo(enCurso.current) : setContadores(c)),
+      (c) => {
+        if (control.signal.aborted) return relevo(enCurso.current);
+        fallo.current = false;
+        setContadores(c);
+      },
       // Sin contadores nuevos quedan los últimos; la sesión vencida la dice la lista.
-      (error: unknown) => (control.signal.aborted ? relevo(enCurso.current) : error),
+      (error: unknown) => {
+        if (control.signal.aborted) return relevo(enCurso.current);
+        fallo.current = true;
+        return error;
+      },
     );
     enCurso.current = { control, promesa };
     return promesa;
   }, []);
   useEffect(() => {
     void recargar();
-    return () => enCurso.current?.control.abort();
+    // Que un canal se caiga o se arregle no llega como evento: es de la empresa, no de una conversación. Si la última lectura falló no
+    // insiste: de recuperarse se ocupa el tiempo real.
+    const cada = setInterval(() => document.visibilityState === "visible" && !fallo.current && void recargar(), REPASO_CONTADORES_MS);
+    return () => {
+      clearInterval(cada);
+      enCurso.current?.control.abort();
+    };
   }, [recargar]);
   return { contadores, recargar };
 }

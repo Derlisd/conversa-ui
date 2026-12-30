@@ -16,6 +16,7 @@ describe("planDeEvento", () => {
   it("mensaje.estado de la abierta relee el mensaje entero; de otra, nada", () => {
     expect(plan({ tipo: "mensaje.estado", datos: { mensajeId: "m1", estado: "ENVIADO" } })).toEqual({ ...NADA, releerMensaje: "m1" });
     expect(plan({ tipo: "mensaje.estado", conversacionId: "c2", datos: { mensajeId: "m1" } })).toEqual(NADA);
+    expect(plan({ tipo: "mensaje.estado", conversacionId: "c2", datos: { mensajeId: "m1", estado: "FALLIDO" } })).toEqual({ ...NADA, refrescarContadores: true });
   });
 
   it("una nota solo cambia el hilo abierto", () => {

@@ -170,6 +170,8 @@ export interface PaginaBandeja {
 
 export type ContadoresBandeja = Record<Exclude<Pestania, "cerradas">, number> & {
   no_leidas_mias: number;
+  /** Los que dejaron de funcionar porque les rechazaron las credenciales. Una API anterior no lo manda. */
+  canales_caidos?: (CanalBandeja & { de_meta: boolean })[];
   /** Los dos, también sin mirar ninguna conversación. Una API anterior no los manda: la pantalla queda como si se pudiera. */
   modo?: "CHATWOOT" | "CONECTA";
   permisos?: Pick<PermisosDetalle, "puede_tomar" | "puede_reasignar">;
@@ -192,6 +194,8 @@ export interface MensajeHilo {
   texto: string | null;
   transcripcion: string | null;
   adjunto: { mime: string; url: string | null } | null;
+  /** El archivo que se está tratando de traer, o que ya no se va a poder. Una API anterior no lo manda. */
+  adjunto_faltante?: { estado: "PENDIENTE" | "PERDIDO"; mime: string | null } | null;
   ubicacion: { latitud: number; longitud: number } | null;
   estado: EstadoMensaje;
   error_legible: string | null;

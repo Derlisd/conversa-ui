@@ -1,6 +1,6 @@
 "use client";
 
-import { Bot, Check, CheckCheck, CircleAlert, Clock3, FileText, Lock, MapPin, RotateCw, Zap } from "lucide-react";
+import { Bot, Check, CheckCheck, CircleAlert, Clock3, FileText, FileX2, Lock, MapPin, RotateCw, Zap } from "lucide-react";
 import { memo, useEffect, useRef, useState, type ReactNode } from "react";
 import { Button, cn } from "@/components/ui";
 import { autorVisible, fraseDeEvento } from "@/lib/bandeja/frases";
@@ -128,6 +128,19 @@ function Adjunto({ adjunto, onVencido }: { adjunto: NonNullable<MensajeHilo["adj
   );
 }
 
+const FAMILIAS: Record<string, string> = { image: "la foto", audio: "el audio", video: "el video" };
+
+function Faltante({ falta, sale }: { falta: NonNullable<MensajeHilo["adjunto_faltante"]>; sale: boolean }) {
+  const pendiente = falta.estado === "PENDIENTE";
+  const Icono = pendiente ? Clock3 : FileX2;
+  return (
+    <p className="flex items-center gap-2 text-muted-foreground">
+      <Icono aria-hidden className="size-4 shrink-0" />
+      <span>{pendiente ? `Estamos trayendo ${FAMILIAS[falta.mime?.split("/")[0] ?? ""] ?? "el archivo"}…` : `No se pudo traer el archivo${sale ? "" : ": pedile que lo mande de nuevo"}`}</span>
+    </p>
+  );
+}
+
 const ENTREGA: Record<EstadoMensaje, { texto: string; Icono: typeof Check; clase?: string }> = {
   ENCOLADO: { texto: "Enviando", Icono: Clock3 },
   ENVIADO: { texto: "Enviado", Icono: Check },
@@ -145,7 +158,7 @@ function Burbuja({ m, yo, local, borrada, onVencido }: { m: MensajeHilo; yo: str
   const { texto: entrega, Icono, clase } = ENTREGA[m.estado];
   const incierto = sale && m.estado === "FALLIDO" && m.envio_incierto === true;
   const borrado = Boolean(m.borrado_en);
-  const nada = !borrado && !m.texto && !m.adjunto && !m.ubicacion && !m.transcripcion;
+  const nada = !borrado && !m.texto && !m.adjunto && !m.adjunto_faltante && !m.ubicacion && !m.transcripcion;
   return (
     <div
       className={cn(
@@ -165,6 +178,7 @@ function Burbuja({ m, yo, local, borrada, onVencido }: { m: MensajeHilo; yo: str
         <span className="sr-only">Cliente:</span>
       )}
       {m.adjunto && <Adjunto adjunto={m.adjunto} onVencido={onVencido} />}
+      {!m.adjunto && m.adjunto_faltante && <Faltante falta={m.adjunto_faltante} sale={sale} />}
       {m.ubicacion && (
         <a
           href={`https://www.google.com/maps?q=${m.ubicacion.latitud},${m.ubicacion.longitud}`}

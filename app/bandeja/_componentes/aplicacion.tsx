@@ -19,6 +19,7 @@ import { hayTextoSinEnviar, useAvisoAlSalir } from "@/lib/bandeja/redactor";
 import { useTiempoReal } from "@/lib/bandeja/tiempo-real";
 import type { DetalleConversacion, FilaBandeja, FiltrosBandeja, OrdenLista, Pestania, RolUsuario, Vista } from "@/lib/bandeja/tipos";
 import { escribirUrl, leerUrl, type EstadoUrl } from "@/lib/bandeja/url";
+import { CanalesCaidos } from "./canales-caidos";
 import { AvisosEnvios } from "./avisos-envios";
 import { AyudaAtajos } from "./ayuda-atajos";
 import { BandaCaida, EnCaida, estadoDe, useCaida, type ParteDeLaPantalla } from "./caida";
@@ -366,6 +367,7 @@ function Aplicacion({ contexto }: { contexto: Contexto }) {
               {caida.enCaida && <BandaCaida cargando={caida.cargando} onReintentar={caida.reintentar} />}
               {!(caida.enCaida && vivo.estado === "reconectando") && <AvisoConexion estado={vivo.estado} sesionAvisada={Boolean(estado.sesionVencida)} onReconectar={vivo.reconectar} />}
               {contexto.soloLectura && <p className="shrink-0 bg-info-soft px-4 py-2 text-sm font-medium text-info-ink">Solo lectura: las conversaciones se atienden en otra herramienta</p>}
+              <CanalesCaidos canales={contadores?.canales_caidos} rol={contexto.rol} />
               <AvisosEnvios yo={contexto.yo} abierta={url.conversacion} onIr={abrir} />
             </>
           }

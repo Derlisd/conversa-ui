@@ -204,6 +204,17 @@ describe("cambia el modo con la pantalla abierta", () => {
   });
 });
 
+it("un canal que se cae se avisa sin que llegue ningún evento, y el aviso se va cuando lo arreglan", async () => {
+  await abrir("/bandeja", { rol: "AGENTE" });
+  expect(screen.queryByText(/dejó de funcionar/)).toBeNull();
+  contadores = { ...contadores, canales_caidos: [{ id: "k1", nombre: "+15550001111", tipo: "WHATSAPP", de_meta: true }] };
+  await pasar(61_000);
+  expect(screen.getByText(/WhatsApp \+15550001111 dejó de funcionar/)).toBeInTheDocument();
+  contadores = { ...contadores, canales_caidos: [] };
+  await pasar(61_000);
+  expect(screen.queryByText(/dejó de funcionar/)).toBeNull();
+});
+
 it("si lo que mandé falló, la conversación vuelve a «sin responder» en la lista y en los contadores abiertos", async () => {
   await abrir(`/bandeja?c=${C1}`);
   filas = [fila(C1, "Cliente uno", { prioridad: { puntaje: 10_004, motivo: "ESPERANDO", texto: "Esperando hace 4 min" } }), filas[1]];

@@ -28,7 +28,8 @@ export function planDeEvento(e: EventoCliente, { abierta, yo, mias, accionesProp
     case "mensaje.nuevo":
       return { ...todo, avisar: e.datos?.direccion === "ENTRANTE" && e.asignadoA === yo ? "mensaje" : null };
     case "mensaje.estado":
-      return { ...NADA, releerMensaje: enHilo && typeof e.datos?.mensajeId === "string" ? e.datos.mensajeId : null };
+      // Uno que falló puede ser el primero de un canal caído, que se avisa con los contadores.
+      return { ...NADA, refrescarContadores: e.datos?.estado === "FALLIDO", releerMensaje: enHilo && typeof e.datos?.mensajeId === "string" ? e.datos.mensajeId : null };
     case "nota.nueva":
       return { ...NADA, refrescarHilo: enHilo };
     case "mencion":
