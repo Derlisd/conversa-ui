@@ -85,6 +85,7 @@ export const ETIQUETA_USO_IA: Record<string, string> = {
   COPILOTO_CONTEXTO: "Copiloto (contexto)",
   COPILOTO_SUGERENCIA: "Copiloto (sugerencias)",
   TRANSCRIPCION: "Transcripción",
+  GUIA_VENTA: "Sugerencias de la guía de venta",
   VALIDADOR_REINTENTO: "Validador (reintentos)",
 };
 
