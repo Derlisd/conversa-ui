@@ -19,7 +19,7 @@ import { hayTextoSinEnviar, useAvisoAlSalir } from "@/lib/bandeja/redactor";
 import { useTiempoReal } from "@/lib/bandeja/tiempo-real";
 import { useTablero } from "@/lib/bandeja/tablero";
 import { tarjetasDe } from "@/lib/bandeja/columnas";
-import { recordarVistaBandeja, useVistaRecordada, type VistaBandeja } from "@/lib/bandeja/vista-bandeja";
+import { leerVistaBandeja, recordarVistaBandeja, useVistaRecordada, type VistaBandeja } from "@/lib/bandeja/vista-bandeja";
 import type { DetalleConversacion, FilaBandeja, FiltrosBandeja, OrdenLista, Pestania, RolUsuario, Vista } from "@/lib/bandeja/tipos";
 import { consultaDeTablero, escribirUrl, leerUrl, type EstadoUrl } from "@/lib/bandeja/url";
 import { CanalesCaidos } from "./canales-caidos";
@@ -234,6 +234,8 @@ function Aplicacion({ contexto }: { contexto: Contexto }) {
 
   const alElegirPestania = useCallback(
     (p: Pestania) => {
+      // Las pestañas son de la lista: elegir una desde la paleta la trae.
+      if (urlActual().modo || leerVistaBandeja() === "tablero") verComo("lista");
       elegirPestania(p);
       // En el celular la lista elegida quedaría tapada por la conversación.
       if (urlActual().conversacion && enAngosto()) setTimeout(volver);
@@ -403,7 +405,7 @@ function Aplicacion({ contexto }: { contexto: Contexto }) {
                 abierta={url.conversacion}
                 puedeMover={!contexto.soloLectura}
                 onAbrir={abrir}
-                hayFiltros={Object.values(filtros).some(Boolean)}
+                hayFiltros={Object.values({ ...filtros, estado: undefined }).some(Boolean)}
                 onLimpiar={limpiar}
               >
                 <div className="flex items-center gap-2">
