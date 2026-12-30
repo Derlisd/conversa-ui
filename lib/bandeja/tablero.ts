@@ -85,7 +85,8 @@ export function useTablero(clave: string, activo: boolean) {
       );
       signal.throwIfAborted();
       delServidor(() => {
-        if (vigente.current !== consulta) return;
+        // Retenida por un arrastre, pudo quedar vieja: la que la reemplazó es la que vale.
+        if (signal.aborted || vigente.current !== consulta) return;
         cambiar((e) => {
           let nuevas = conservarTarjetas(e.columnas, completas);
           for (const [id, destino] of guardando.current) nuevas = moverTarjeta(nuevas, id, destino);
@@ -215,17 +216,18 @@ export function useTablero(clave: string, activo: boolean) {
         const r = await pedir<CambioDeEtapa>(`conversaciones/${id}/etapa`, { metodo: "PUT", cuerpo: { etapa_id: destino, desde_etapa_id: desde, ...(motivo ? { motivo } : {}) } });
         guardando.current.delete(id);
         parchear(id, { etapa: r.etapa });
-        void ponerAlDia();
+        // No se espera a la que esté en curso: pudo leer antes del cambio y la devolvería a la columna vieja.
+        void cargar();
         return { ok: true, anterior: r.anterior_id ?? desde };
       } catch (error) {
         guardando.current.delete(id);
         cambiar((e) => (e.columnas ? { ...e, columnas: moverTarjeta(e.columnas, id, estaba, { etapa: antes.etapa }) } : e));
-        void ponerAlDia();
+        void cargar();
         const cambio = error instanceof ErrorBandeja && error.codigo === "ETAPA_CAMBIO";
         return { ok: false, cambio, error: cambio ? "Alguien la movió antes. Te mostramos dónde quedó." : mensajeDeError(error) };
       }
     },
-    [cambiar, parchear, ponerAlDia],
+    [cambiar, parchear, cargar],
   );
 
   const acciones = useMemo(() => ({ ponerAlDia, reintentar, cargarMas, quitar, parchear, porEtapa, arrastre, mover, antesDeMover }), [ponerAlDia, reintentar, cargarMas, quitar, parchear, porEtapa, arrastre, mover]);

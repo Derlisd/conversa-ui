@@ -351,4 +351,32 @@ describe("cruces entre lo que hace la persona y lo que llega", () => {
     await userEvent.click(screen.getByRole("button", { name: "Pasar a Perdido" }));
     expect(puts()).toEqual([[`conversaciones/${C1}/etapa`, { etapa_id: E3, desde_etapa_id: E1 }]]);
   });
+
+  it("una lectura que salió antes de guardarse no la devuelve a la columna vieja", async () => {
+    let contestar!: () => void;
+    const normal = escribir;
+    escribir = (ruta, cuerpo) => new Promise((listo) => (contestar = () => listo(normal(ruta, cuerpo))));
+    await montar();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await moverA("Ana", "Armando pedido");
+    // Mientras se guarda sale una lectura, que todavía la ve en «Nuevo» y contesta tarde.
+    let tarde!: () => void;
+    const viejas = inicial();
+    const anterior = mocks.pedir.getMockImplementation()!;
+    let frenar = true;
+    mocks.pedir.mockImplementation((ruta: string, o) => {
+      if (ruta !== "tablero") return anterior(ruta, o);
+      // La de después no contesta: se mira lo que deja la vieja.
+      if (!frenar) return new Promise(() => undefined);
+      frenar = false;
+      return new Promise((listo) => (tarde = () => listo({ columnas: viejas })));
+    });
+    await evento({ tipo: "mensaje.nuevo", conversacionId: C2, datos: { direccion: "ENTRANTE" } });
+    await act(() => vi.advanceTimersByTimeAsync(2_000));
+    columnas = movida;
+    await act(async () => contestar());
+    await act(async () => tarde());
+    expect(nombresEn("Armando pedido")).toContain(C1);
+    expect(nombresEn("Nuevo")).not.toContain(C1);
+  });
 });
