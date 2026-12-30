@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { MOTIVOS_CAPACIDADES_API } from "@/lib/capacidades-motivo.fixture";
 import type { IntegracionCrm, MotivoCapacidades } from "@/lib/integracion-crm";
-import { FormularioIntegracionCrm } from "./formulario-integracion-crm";
+import { FormularioIntegracionCrm, type EmpresaDelCrm } from "./formulario-integracion-crm";
 
 const datos: IntegracionCrm = {
   resumenes: true,
@@ -25,10 +26,12 @@ const montar = (parcial: Partial<IntegracionCrm> = {}, soloLectura = false, guar
   render(<FormularioIntegracionCrm datos={{ ...datos, ...parcial }} guardar={guardar} soloLectura={soloLectura} />);
 
 describe("FormularioIntegracionCrm", () => {
-  it("no promete que funcione en Instagram ni en Messenger", () => {
+  it("dice en qué canales funciona cada pieza", () => {
     montar();
-    expect(screen.queryByText(/Funcionan igual/)).toBeNull();
-    expect(screen.getByText(/En Instagram y Messenger todavía no/)).toBeInTheDocument();
+    expect(screen.queryByText(/Instagram y Messenger todavía no/)).toBeNull();
+    expect(screen.getByText(/solo llegan los de WhatsApp/)).toBeInTheDocument();
+    expect(screen.getByText(/notas de voz de cualquier canal/)).toBeInTheDocument();
+    expect(screen.getByText(/también si es una derivación/)).toBeInTheDocument();
   });
 
   it("valida rangos antes de enviar", () => {
@@ -84,5 +87,67 @@ describe("FormularioIntegracionCrm", () => {
   it("con todo apagado invita a activar la integración de la empresa", () => {
     montar({ resumenes: false, captura_leads: false, copiloto: false, transcripcion: false });
     expect(screen.getByText("Activá la integración para esta empresa")).toBeInTheDocument();
+  });
+});
+
+const WA = [{ tipo: "WHATSAPP", proveedor: "META_CLOUD" }];
+const IG = [{ tipo: "INSTAGRAM", proveedor: "META_INSTAGRAM" }];
+const conEmpresa = (empresa: Partial<EmpresaDelCrm> = {}, parcial: Partial<IntegracionCrm> = {}) =>
+  render(<FormularioIntegracionCrm datos={{ ...datos, ...parcial }} guardar={vi.fn().mockResolvedValue({})} empresa={{ modo: "CHATWOOT", canales: WA, bot: { activo: true, habilidades: {} }, ...empresa }} />);
+
+describe("FormularioIntegracionCrm: avisos de lo que hoy no rige", () => {
+  it.each([/ningún resumen llega a Novasis/, /no registra a nadie/])("sin WhatsApp avisa %s; con WhatsApp no", (aviso) => {
+    const { unmount } = conEmpresa({ canales: IG });
+    expect(screen.getByText(aviso)).toBeInTheDocument();
+    unmount();
+    conEmpresa();
+    expect(screen.queryByText(aviso)).toBeNull();
+  });
+
+  it("copiloto: avisa con la bandeja propia y enlaza sus ajustes; con Chatwoot o apagado no", () => {
+    const aviso = /Hoy no tiene efecto: atendés en la bandeja/;
+    const a = conEmpresa({ modo: "CONECTA" });
+    expect(screen.getByText(aviso)).toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: "Ajustes de la bandeja" })[0]).toHaveAttribute("href", "/ajustes-bandeja");
+    a.unmount();
+    const b = conEmpresa();
+    expect(screen.queryByText(aviso)).toBeNull();
+    b.unmount();
+    conEmpresa({ modo: "CONECTA" }, { copiloto: false });
+    expect(screen.queryByText(aviso)).toBeNull();
+  });
+
+  it("validador: antes de guardar avisa qué habilidades se apagan", () => {
+    const bot = { activo: true, habilidades: { condiciones_comerciales: { activa: true }, cuotas: { activa: true } } };
+    const a = conEmpresa({ bot }, { validador: "APLICAR" });
+    expect(screen.queryByText(/deja de usar/)).toBeNull();
+    a.unmount();
+    const b = conEmpresa({ bot }, { validador: "OBSERVAR" });
+    expect(screen.getByText("Hoy el bot no usa «Condiciones comerciales», «Cuotas». Para que rijan, poné el validador en «Aplicar».")).toBeInTheDocument();
+    b.unmount();
+    conEmpresa({}, { validador: "OBSERVAR" });
+    expect(screen.queryByText(/«Cuotas»/)).toBeNull();
+  });
+
+  it("validador: al bajarlo desde «Aplicar» avisa antes de guardar", async () => {
+    conEmpresa({ bot: { activo: true, habilidades: { condiciones_comerciales: { activa: true } } } }, { validador: "APLICAR" });
+    await userEvent.click(screen.getByRole("combobox"));
+    await userEvent.click(screen.getByRole("option", { name: "Observar" }));
+    expect(screen.getByText(/Si guardás así, el bot deja de usar «Condiciones comerciales»/)).toBeInTheDocument();
+  });
+
+  it("aviso de privacidad: avisa con el bot apagado o sin canal del bot; si no, o sin texto, no", () => {
+    const con = { aviso_privacidad: "Cuidamos tus datos." };
+    const a = conEmpresa({ bot: { activo: false } }, con);
+    expect(screen.getByText(/Hoy no sale: el bot está apagado/)).toBeInTheDocument();
+    a.unmount();
+    const b = conEmpresa({ canales: [{ tipo: "WHATSAPP", proveedor: "EVOLUTION_CLOUD" }] }, con);
+    expect(screen.getByText(/Hoy no sale: no tenés un canal/)).toBeInTheDocument();
+    b.unmount();
+    const c = conEmpresa({}, con);
+    expect(screen.queryByText(/Hoy no sale/)).toBeNull();
+    c.unmount();
+    conEmpresa({ bot: { activo: false } });
+    expect(screen.queryByText(/Hoy no sale/)).toBeNull();
   });
 });

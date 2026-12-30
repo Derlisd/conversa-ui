@@ -2,6 +2,7 @@ import { unstable_rethrow } from "next/navigation";
 import { connection } from "next/server";
 import { PageHeader } from "@/components/ui";
 import { FormularioIntegracionCrm } from "@/componentes/formulario-integracion-crm";
+import { leerCanalesSiSePuede, leerSiSePuede } from "@/lib/alcance-servidor";
 import { ErrorApi, apiFetch } from "@/lib/api";
 import { leerMiIntegracionCrm } from "@/lib/panel";
 import { leerPersona } from "@/lib/persona-del-panel";
@@ -29,11 +30,18 @@ async function esAdministrador(): Promise<boolean> {
 export default async function IntegracionCrm() {
   await connection();
   const persona = await leerPersona();
-  const [datos, admin] = await Promise.all([leerMiIntegracionCrm(), esAdministrador()]);
+  const [datos, admin, bandeja, canales, bot] = await Promise.all([
+    leerMiIntegracionCrm(),
+    esAdministrador(),
+    // Estas tres son solo para avisar qué opción hoy no tiene efecto.
+    leerSiSePuede<{ modo?: "CHATWOOT" | "CONECTA" }>("/bandeja/ajustes"),
+    leerCanalesSiSePuede(),
+    leerSiSePuede<{ activo: boolean; habilidades?: Record<string, { activa: boolean }> }>("/panel/bot"),
+  ]);
   return (
     <PantallaDeLaPersona>
       <PageHeader eyebrow="Configuración" titulo="Integración con el CRM" descripcion="Qué hace Novasis Conecta con los datos de tus conversaciones: resúmenes, leads, copiloto, transcripción y validador de números." />
-      <FormularioIntegracionCrm datos={datos} guardar={guardarIntegracionCrmAction.bind(null, persona)} soloLectura={!admin} />
+      <FormularioIntegracionCrm datos={datos} guardar={guardarIntegracionCrmAction.bind(null, persona)} soloLectura={!admin} empresa={{ modo: bandeja?.modo ?? null, canales, bot }} />
     </PantallaDeLaPersona>
   );
 }
