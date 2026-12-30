@@ -1,7 +1,7 @@
 "use client";
 
 import { Undo2, X } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
+import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
 import { Button, cn, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, ErrorState, Skeleton, Textarea } from "@/components/ui";
 import { nombreDeConversacion } from "@/lib/contacto";
 import { columnaDe, textoDeMonto } from "@/lib/bandeja/columnas";
@@ -9,6 +9,7 @@ import { tiempoRelativo } from "@/lib/bandeja/lista";
 import type { ControlTablero } from "@/lib/bandeja/tablero";
 import type { ColumnaTablero, Etapa } from "@/lib/bandeja/tipos";
 import { AvisoSesion } from "./aviso-sesion";
+import { EnCaida } from "./caida";
 import { useAhora } from "./lista";
 import { Tarjeta } from "./tarjeta";
 
@@ -89,6 +90,8 @@ export function VistaTablero({ tablero, abierta, puedeMover, onAbrir, hayFiltros
   const { estado, mover, arrastre, cargarMas, reintentar, antesDeMover } = tablero;
   const { columnas } = estado;
   const ahora = useAhora(columnas);
+  /** Con la banda de sin conexión arriba no se repite el aviso. */
+  const enCaida = useContext(EnCaida) && Boolean(estado.caida);
   const angosto = useAngosto();
   const raiz = useRef<HTMLDivElement>(null);
   useVuelo(raiz, antesDeMover);
@@ -233,7 +236,7 @@ export function VistaTablero({ tablero, abierta, puedeMover, onAbrir, hayFiltros
     <div ref={raiz} className="relative flex min-h-0 flex-1 flex-col">
       <div className="flex shrink-0 flex-col gap-2 border-b border-line bg-surface px-3 py-2 @3xl:flex-row @3xl:flex-wrap @3xl:items-center">{children}</div>
       {estado.sesionVencida && <AvisoSesion />}
-      {estado.error && columnas && !estado.sesionVencida && !estado.caida && (
+      {estado.error && columnas && !estado.sesionVencida && !enCaida && (
         <p role="alert" className="shrink-0 bg-bad-soft px-4 py-2 text-sm text-bad-ink">
           {estado.error}
         </p>

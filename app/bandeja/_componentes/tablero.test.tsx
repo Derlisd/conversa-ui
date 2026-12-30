@@ -481,4 +481,15 @@ describe("cruces entre lo que hace la persona y lo que llega", () => {
     await evento({ tipo: "conversacion.etapa", conversacionId: C1, datos: { etapa_id: E2, anterior_id: E1, origen: "AUTO", motivo: "PAGO" } });
     expect(document.activeElement).toBe(boton());
   });
+
+  it("sin conexión el tablero no queda viejo en silencio", async () => {
+    await montar();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    fallaDeLectura = new ErrorBandeja(0, null, "Sin conexión");
+    const anterior = mocks.pedir.getMockImplementation()!;
+    mocks.pedir.mockImplementation((ruta: string, o) => (ruta === "contadores" ? Promise.reject(fallaDeLectura) : anterior(ruta, o)));
+    await evento({ tipo: "mensaje.nuevo", conversacionId: C1, datos: { direccion: "ENTRANTE" } });
+    await act(() => vi.advanceTimersByTimeAsync(3_000));
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+  });
 });

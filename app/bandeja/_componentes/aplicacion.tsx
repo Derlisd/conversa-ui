@@ -317,8 +317,10 @@ function Aplicacion({ contexto }: { contexto: Contexto }) {
 
   const [hilo, setHilo] = useState<{ id: string; estado: ParteDeLaPantalla["estado"] } | null>(null);
   const alEstadoDelHilo = useCallback((id: string, como: ParteDeLaPantalla["estado"]) => setHilo({ id, estado: como }), []);
+  // Lo principal es lo que se está mirando: con el tablero a la vista la lista ni se pide.
+  const principal = enTablero ? tablero.estado : estado;
   const caida = useCaida([
-    { estado: estadoDe(estado.caida, estado.fase === "cargando"), reintentar: recargarLista },
+    { estado: estadoDe(principal.caida, principal.fase === "cargando"), reintentar: enTablero ? tablero.reintentar : recargarLista },
     { estado: hilo && hilo.id === url.conversacion ? hilo.estado : "bien", reintentar: () => conversacion.current?.refrescar() },
     { estado: estadoDe(panel.caida, panel.cargando), reintentar: recargarPanel },
     { estado: estadoDe(vistas.caida, vistas.cargando), reintentar: vistas.recargar },
@@ -426,7 +428,7 @@ function Aplicacion({ contexto }: { contexto: Contexto }) {
           aviso={
             <>
               {caida.enCaida && <BandaCaida cargando={caida.cargando} onReintentar={caida.reintentar} />}
-              {!(caida.enCaida && vivo.estado === "reconectando") && <AvisoConexion estado={vivo.estado} sesionAvisada={Boolean(estado.sesionVencida)} onReconectar={vivo.reconectar} />}
+              {!(caida.enCaida && vivo.estado === "reconectando") && <AvisoConexion estado={vivo.estado} sesionAvisada={Boolean(principal.sesionVencida)} onReconectar={vivo.reconectar} />}
               {contexto.soloLectura && <p className="shrink-0 bg-info-soft px-4 py-2 text-sm font-medium text-info-ink">Solo lectura: las conversaciones se atienden en otra herramienta</p>}
               <CanalesCaidos canales={contadores?.canales_caidos} rol={contexto.rol} />
               <AvisosEnvios yo={contexto.yo} abierta={url.conversacion} onIr={abrir} />
