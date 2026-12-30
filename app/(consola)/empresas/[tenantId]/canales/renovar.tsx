@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { ChevronRight } from "lucide-react";
 import { BotonEnviar, Campo, Input, Nota, useRemontarAlOcultarse } from "@/components/ui";
+import { GuiaDeMeta } from "@/componentes/guia-de-meta";
 import { conservarLoEscrito } from "@/componentes/conservar-lo-escrito";
 import { confirmaAlGuardar, textoDeComprobacion } from "@/lib/confirma-al-guardar";
 import { renovarCredenciales, type EstadoRenovar } from "./acciones";
@@ -37,6 +38,7 @@ function Renovar({ tenantId, canalId, proveedor }: { tenantId: string; canalId: 
             : "Reemplaza todas las credenciales del canal: completá todos los campos. Lo anterior no se muestra ni se conserva."}
         </p>
         {estado.error ? <Nota tono="bad">{estado.error}</Nota> : null}
+        {proveedor === "META_CLOUD" && !estado.hecho ? <GuiaDeMeta key={estado.guia?.paso ?? "cerrada"} guia={estado.guia} /> : null}
         {estado.hecho ? (
           <div role="status">
             <Nota tono="ok">{confirma ? "Credenciales guardadas. Meta las aceptó." : "Credenciales guardadas. La consola no las probó contra el proveedor."}</Nota>

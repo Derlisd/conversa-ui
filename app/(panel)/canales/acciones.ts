@@ -6,7 +6,7 @@ import { etiquetaDeClave } from "@/lib/credenciales";
 import { texto, UUID } from "@/lib/formulario";
 import { leerMisCanales } from "@/lib/panel";
 import { exigirPersona } from "@/lib/persona-del-panel";
-import { errorDeRenovacion, type RespuestaRenovar } from "@/lib/error-de-renovacion";
+import { errorDeRenovacion, guiaDeRenovacion, type GuiaMeta, type RespuestaRenovar } from "@/lib/error-de-renovacion";
 
 /**
  * Renovar las credenciales de un canal de la propia empresa. Reglas del archivo:
@@ -24,7 +24,7 @@ import { errorDeRenovacion, type RespuestaRenovar } from "@/lib/error-de-renovac
  * ventana de milisegundos entre la lectura y el PATCH: ahí el texto es genérico a propósito ("cambió"), porque
  * adivinar cuál de los dos motivos fue sería decir algo que no sabemos.
  */
-export type EstadoRenovar = { error?: string; recargar?: boolean; hecho?: boolean; avisos?: string[] };
+export type EstadoRenovar = { error?: string; recargar?: boolean; hecho?: boolean; avisos?: string[]; guia?: GuiaMeta };
 
 export async function renovarCredencialesAction(persona: string, canalId: string, _previo: EstadoRenovar, formData: FormData): Promise<EstadoRenovar> {
   const rechazo = await exigirPersona(persona);
@@ -58,7 +58,8 @@ export async function renovarCredencialesAction(persona: string, canalId: string
     const r = await apiFetch<RespuestaRenovar>(`/mi-empresa/canales/${canalId}/credenciales`, { method: "PATCH", body: JSON.stringify({ credenciales }) });
     avisos = r?.avisos ?? [];
   } catch (error) {
-    return { error: errorDeRenovacion(error, canal.proveedor) ?? mensajeDeError(error) };
+    const guia = guiaDeRenovacion(error, canal.proveedor);
+    return { error: errorDeRenovacion(error, canal.proveedor) ?? mensajeDeError(error), ...(guia ? { guia } : {}) };
   }
   // Re-lee la pantalla: el estado del canal es del servidor, no de lo que acabamos de mandar.
   revalidatePath("/canales");

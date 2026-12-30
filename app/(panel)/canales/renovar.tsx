@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import { BotonEnviar, Campo, Input, Nota, useRemontarAlOcultarse } from "@/components/ui";
 import { TextoDeError } from "@/componentes/aviso-de-accion";
+import { GuiaDeMeta } from "@/componentes/guia-de-meta";
 import { conservarLoEscrito } from "@/componentes/conservar-lo-escrito";
 import { esClaveSecreta, etiquetaDeClave } from "@/lib/credenciales";
 import { confirmaAlGuardar, textoDeComprobacion } from "@/lib/confirma-al-guardar";
@@ -57,6 +58,7 @@ function Renovar({ canalId, claves, conservables, proveedor }: { canalId: string
           )}
         </p>
         {estado.error ? <Nota tono="bad"><TextoDeError estado={{ error: estado.error, recargar: estado.recargar }} /></Nota> : null}
+        {proveedor === "META_CLOUD" && !estado.hecho ? <GuiaDeMeta key={estado.guia?.paso ?? "cerrada"} guia={estado.guia} /> : null}
         {estado.hecho ? (
           <div role="status">
             <Nota tono="ok">{confirma ? "Guardamos las credenciales nuevas. Meta las aceptó." : "Guardamos las credenciales nuevas. Todavía no sabemos si funcionan: lo vas a ver arriba cuando se mida de nuevo."}</Nota>
