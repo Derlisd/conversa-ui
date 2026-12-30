@@ -133,7 +133,12 @@ export function VistaTablero({ tablero, abierta, puedeMover, onAbrir, hayFiltros
     setAviso(null);
     setAnuncio(`Moviste la conversación de ${nombre} a ${destino.nombre}.`);
     const r = await actual.current.mover(id, destino.id, motivo, desde);
-    if (!r) return;
+    if (!r) {
+      // Todavía se está guardando el cambio anterior, o ya no está: lo anunciado no pasó.
+      const texto = `No movimos la conversación de ${nombre}: probá de nuevo en un momento.`;
+      setAnuncio(texto);
+      return setAviso({ texto, mal: true });
+    }
     if (r.ok) setAviso({ texto: `${nombre} pasó a ${destino.nombre}.`, deshacer: { id, de: destino.id, a: r.anterior } });
     else {
       setAnuncio(`No se movió la conversación de ${nombre}. ${r.error}`);

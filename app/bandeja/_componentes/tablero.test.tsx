@@ -463,4 +463,14 @@ describe("cruces entre lo que hace la persona y lo que llega", () => {
     await act(() => vi.advanceTimersByTimeAsync(2_000));
     expect(nombresEn("Nuevo")).toEqual([C1, C2, D]);
   });
+
+  it("con dos avisos seguidos de la misma tarjeta no anuncia un movimiento que no hizo", async () => {
+    escribir = () => new Promise(() => undefined);
+    await montar();
+    const boton = () => document.querySelector<HTMLElement>(`[data-fila="${C1}"]`)!;
+    fireEvent.keyDown(boton(), { key: "ArrowRight", shiftKey: true });
+    await act(async () => void fireEvent.keyDown(boton(), { key: "ArrowLeft", shiftKey: true }));
+    expect(puts()).toHaveLength(1);
+    expect(screen.queryByText("Moviste la conversación de Ana a Nuevo.")).not.toBeInTheDocument();
+  });
 });
