@@ -245,6 +245,15 @@ describe("mover de etapa", () => {
     expect(await screen.findByRole("menuitem", { name: "Nuevo" })).toBeInTheDocument();
   });
 
+  it("Enter abre la conversación, y el importe del carrito no se repite en la etiqueta", async () => {
+    columnas = () => [columna(NUEVO, [tarjeta(C1, "Ana", { monto: { moneda: "PYG", monto: 250000 }, prioridad: { puntaje: 1, motivo: "MONTO", texto: "Carrito Gs. 250.000" } })]), columna(PERDIDO, [])];
+    await montar();
+    expect(within(li(C1)).queryByText("Carrito Gs. 250.000")).not.toBeInTheDocument();
+    const boton = document.querySelector<HTMLElement>(`[data-fila="${C1}"]`)!;
+    fireEvent.keyDown(boton, { key: "Enter" });
+    await waitFor(() => expect(boton).toHaveAttribute("aria-current", "true"));
+  });
+
   it("en solo lectura no se mueve nada", async () => {
     await montar({ soloLectura: true });
     expect(screen.queryByRole("button", { name: /^Mover la conversación/ })).not.toBeInTheDocument();

@@ -69,7 +69,8 @@ export type PropsTarjeta = {
 export const Tarjeta = memo(function Tarjeta({ tarjeta: t, etapaId, etapas, abierta, hace, ahora, marca, puedeMover, arrastrable, arrastrada, menuAbierto, onMenu, onAbrir, onMover, onTecla, onArrastre }: PropsTarjeta) {
   const nombre = nombreDeConversacion(t);
   const sinLeer = Math.min(t.no_leidos, 99);
-  const espera = t.prioridad.texto === "Esperando hace 0 min" ? "Recién" : t.prioridad.texto;
+  // El importe ya va en grande: la etiqueta «Carrito Gs. …» lo diría dos veces.
+  const espera = t.prioridad.motivo === "MONTO" && t.monto ? null : t.prioridad.texto === "Esperando hace 0 min" ? "Recién" : t.prioridad.texto;
   const tono = t.prioridad.motivo === "ESPERANDO" ? "warn" : tonoDePrioridad(t.prioridad.motivo);
   const alArrastrar = (e: DragEvent) => {
     e.dataTransfer.effectAllowed = "move";
@@ -96,13 +97,19 @@ export const Tarjeta = memo(function Tarjeta({ tarjeta: t, etapaId, etapas, abie
           {marca}
         </p>
       )}
-      <button
-        type="button"
+      {/* No es un `<button>`: Firefox no deja empezar un arrastre desde adentro de uno. */}
+      <div
+        role="button"
+        tabIndex={0}
         data-fila={t.id}
         aria-current={abierta || undefined}
         aria-keyshortcuts={puedeMover ? "Shift+ArrowLeft Shift+ArrowRight M" : undefined}
         onClick={() => onAbrir(t.id)}
-        onKeyDown={(e) => onTecla(e, t.id)}
+        onKeyDown={(e) => {
+          if (e.key !== "Enter" && e.key !== " ") return onTecla(e, t.id);
+          e.preventDefault();
+          if (!e.repeat) onAbrir(t.id);
+        }}
         className="flex w-full flex-col gap-2 px-3 pt-2.5 pb-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:ring-inset"
       >
         <span className={cn("flex items-center gap-2", puedeMover && "pr-7")}>
@@ -161,7 +168,7 @@ export const Tarjeta = memo(function Tarjeta({ tarjeta: t, etapaId, etapas, abie
             "Sin asignar"
           )}
         </span>
-      </button>
+      </div>
       {puedeMover && (
         <DropdownMenu open={menuAbierto} onOpenChange={(a) => onMenu(a ? t.id : null)} modal={false}>
           <DropdownMenuTrigger asChild>
