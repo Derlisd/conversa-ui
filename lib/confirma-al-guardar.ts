@@ -7,5 +7,5 @@ export const confirmaAlGuardar = (proveedor: string) => proveedor === "META_CLOU
 /** Qué pasa al renovar, dicho antes de mandar un canal que la API comprueba con Meta. */
 export const textoDeComprobacion = (proveedor: string) =>
   esDeRedes(proveedor)
-    ? "Pegá el access token nuevo. Antes de guardarlo le preguntamos a Meta si sirve para esta página; si no sirve, queda el anterior. Se cambia a la vez en Instagram y Messenger de la página."
-    : "Pegá el access token nuevo. Antes de guardarlo le preguntamos a Meta si sirve para este número; si no sirve, queda el anterior.";
+    ? "Pegá el identificador de acceso nuevo que generaste en Meta. Antes de guardarlo le preguntamos a Meta si sirve para esta página; si no sirve, queda el anterior. Se cambia a la vez en Instagram y Messenger de la página."
+    : "Pegá el identificador de acceso nuevo que generaste en Meta. Antes de guardarlo le preguntamos a Meta si sirve para este número; si no sirve, queda el anterior.";

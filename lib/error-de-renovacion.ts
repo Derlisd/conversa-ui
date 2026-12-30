@@ -4,11 +4,11 @@ import { errorDePagina } from "./errores-de-pagina";
 
 /** Por qué Meta no aceptó las credenciales nuevas de un canal. La API comprueba antes de guardar: con cualquiera de estos no guardó nada. */
 const TEXTOS: Record<string, string> = {
-  TOKEN_INVALIDO: "Meta dice que ese access token no es válido o ya venció. Generá uno nuevo y pegalo completo.",
-  SECRETO_NO_COINCIDE: "El access token y el App secret no son de la misma app de Meta. Generá el access token en la app que ya usa este canal.",
-  APP_SIN_SUSCRIPCION: "Ese access token es de una app de Meta que no recibe los mensajes de este número: podrías enviar, pero no te llegarían. Generalo en la app que ya usa este canal.",
-  TOKEN_SIN_PERMISOS: "Ese access token no tiene permiso sobre la cuenta de WhatsApp de este número. Le hacen falta whatsapp_business_management y whatsapp_business_messaging.",
-  NUMERO_NO_ENCONTRADO: "Ese access token no llega al número de este canal. Generalo en la cuenta de Meta que tiene el número.",
+  TOKEN_INVALIDO: "Meta dice que ese identificador de acceso no es válido o ya venció. Generá uno nuevo y pegalo completo.",
+  SECRETO_NO_COINCIDE: "El identificador de acceso y la clave secreta no son de la misma app de Meta. Generá el identificador de acceso en la app que ya usa este canal.",
+  APP_SIN_SUSCRIPCION: "Ese identificador de acceso es de una app de Meta que no recibe los mensajes de este número: podrías enviar, pero no te llegarían. Generalo en la app que ya usa este canal.",
+  TOKEN_SIN_PERMISOS: "Ese identificador de acceso no tiene permiso sobre la cuenta de WhatsApp de este número. Le hacen falta whatsapp_business_management y whatsapp_business_messaging.",
+  NUMERO_NO_ENCONTRADO: "Ese identificador de acceso no llega al número de este canal. Generalo en la cuenta de Meta que tiene el número.",
   NUMERO_DE_OTRA_WABA: "El número de este canal no está en la cuenta de WhatsApp que tiene registrada.",
   META_NO_RESPONDE: "Meta no respondió y no pudimos comprobar las credenciales. Probá de nuevo en un momento.",
 };

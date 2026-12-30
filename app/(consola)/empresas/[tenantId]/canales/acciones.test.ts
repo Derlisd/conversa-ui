@@ -85,7 +85,7 @@ describe("alta de canal", () => {
 
   it("META_CLOUD exige el phone_number_id; y todas las credenciales", async () => {
     expect((await altaCanal({}, formulario({ ...altaMeta, identificador_externo: "" }))).error).toContain("phone_number_id");
-    expect((await altaCanal({}, formulario({ ...altaMeta, cred_app_secret: "  " }))).error).toContain("«App secret»");
+    expect((await altaCanal({}, formulario({ ...altaMeta, cred_app_secret: "  " }))).error).toContain("«Clave secreta de la aplicación (App secret)»");
     expect(mocks.apiFetch).not.toHaveBeenCalled();
   });
 

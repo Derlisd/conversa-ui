@@ -38,11 +38,11 @@ export type Campo = {
 
 /** Todos los campos son obligatorios en el alta; al renovar, los `conservable` pueden quedar vacíos. */
 export const CAMPOS: Record<Proveedor, readonly Campo[]> = {
-  META_INSTAGRAM: [{ clave: "access_token", etiqueta: "Access token", secreto: true }],
-  META_MESSENGER: [{ clave: "access_token", etiqueta: "Access token", secreto: true }],
+  META_INSTAGRAM: [{ clave: "access_token", etiqueta: "Identificador de acceso (Access token)", secreto: true }],
+  META_MESSENGER: [{ clave: "access_token", etiqueta: "Identificador de acceso (Access token)", secreto: true }],
   META_CLOUD: [
-    { clave: "access_token", etiqueta: "Access token", secreto: true },
-    { clave: "app_secret", etiqueta: "App secret", secreto: true, conservable: true },
+    { clave: "access_token", etiqueta: "Identificador de acceso (Access token)", secreto: true },
+    { clave: "app_secret", etiqueta: "Clave secreta de la aplicación (App secret)", secreto: true, conservable: true },
   ],
   EVOLUTION_CLOUD: [
     { clave: "base_url", etiqueta: "URL base", secreto: false },

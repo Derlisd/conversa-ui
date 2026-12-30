@@ -54,10 +54,10 @@ export function AltaWhatsapp({ tenantId, onCancelar }: { tenantId: string; onCan
       ) : null}
       <input type="hidden" name="tenant_id" value={tenantId} />
       <SeccionFormulario titulo="Número de WhatsApp (Meta)">
-        <Campo etiqueta="Id de la cuenta de WhatsApp (WABA)" requerido>
+        <Campo etiqueta="Identificador de la cuenta de mensajes (WABA)" requerido>
           <Input name="waba_id" inputMode="numeric" required autoComplete="off" spellCheck={false} defaultValue={estado.valores?.waba_id ?? ""} aria-invalid={invalido("waba_id")} className="font-mono" />
         </Campo>
-        <Campo etiqueta="Id del número" requerido>
+        <Campo etiqueta="Phone Number ID (id del número)" requerido>
           <Input
             name="phone_number_id"
             inputMode="numeric"
@@ -69,7 +69,7 @@ export function AltaWhatsapp({ tenantId, onCancelar }: { tenantId: string; onCan
             className="font-mono"
           />
         </Campo>
-        <Campo etiqueta="Token del negocio del cliente" requerido ayuda="Se comprueba con Meta y se guarda cifrado; no se vuelve a mostrar.">
+        <Campo etiqueta="Identificador de acceso (Access token)" requerido ayuda="El del negocio del cliente. Se comprueba con Meta y se guarda cifrado; no se vuelve a mostrar.">
           <Input name="access_token" type="password" required autoComplete="new-password" spellCheck={false} aria-invalid={invalido("access_token")} className="font-mono" />
         </Campo>
       </SeccionFormulario>

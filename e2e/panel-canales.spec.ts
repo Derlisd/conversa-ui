@@ -180,7 +180,7 @@ test("con los valores EN el formulario, la respuesta de la acción no los lleva 
     const cuerpo = await respuesta.text();
     // Controles de que el testigo mira algo: el pedido SÍ llevó el token y la respuesta es la de la acción (el error).
     expect((respuesta.request().postData() ?? "").includes(TOKEN)).toBe(true);
-    expect(cuerpo.includes("Faltan: Access token")).toBe(true);
+    expect(cuerpo.includes("Faltan: Identificador de acceso (Access token)")).toBe(true);
     expect(cuerpo.includes(TOKEN)).toBe(false);
   } finally {
     await page.goto("about:blank");

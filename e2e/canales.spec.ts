@@ -143,9 +143,9 @@ test("con WhatsApp/META_CLOUD el alta es la guiada: id de la cuenta, id del núm
   // WhatsApp y META_CLOUD son lo que viene elegido; no se envía nada a Meta.
   await expect(page.getByLabel("Tipo", { exact: true }).locator("visible=true")).toContainText("WhatsApp");
   await expect(page.getByLabel("Proveedor", { exact: true }).locator("visible=true")).toContainText("WhatsApp (Meta)");
-  await expect(page.getByLabel("Id de la cuenta de WhatsApp (WABA)").locator("visible=true")).toHaveAttribute("name", "waba_id");
+  await expect(page.getByLabel("Identificador de la cuenta de mensajes (WABA)").locator("visible=true")).toHaveAttribute("name", "waba_id");
   await expect(page.getByLabel("Id del número").locator("visible=true")).toHaveAttribute("name", "phone_number_id");
-  await expect(page.getByLabel("Token del negocio del cliente").locator("visible=true")).toHaveAttribute("type", "password");
+  await expect(page.getByLabel("Identificador de acceso (Access token)").locator("visible=true")).toHaveAttribute("type", "password");
   await expect(page.getByRole("button", { name: "Conectar el número" }).locator("visible=true")).toBeVisible();
   // Y ya no pide las credenciales a mano.
   await expect(page.getByLabel("App secret")).toHaveCount(0);

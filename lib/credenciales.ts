@@ -7,8 +7,8 @@
  * por defecto). Un campo que no se dibuja sería un callejón sin salida: la API exige una clave que el cliente no puede dar.
  */
 const ETIQUETAS: Record<string, string> = {
-  access_token: "Access token",
-  app_secret: "App secret",
+  access_token: "Identificador de acceso (Access token)",
+  app_secret: "Clave secreta de la aplicación (App secret)",
   account_sid: "Account SID",
   auth_token: "Auth token",
   from: "Número de origen",

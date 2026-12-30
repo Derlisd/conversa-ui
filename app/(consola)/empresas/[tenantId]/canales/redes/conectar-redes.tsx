@@ -94,7 +94,7 @@ function Conectar({ tenantId, nombreEmpresa, slug, ruc }: Props) {
             <Campo etiqueta="Id de la página" requerido ayuda="En la página de Facebook: Información, Transparencia de la página.">
               <Input name="pagina_id" inputMode="numeric" required autoComplete="off" spellCheck={false} value={paginaId} onChange={escribir(setPaginaId)} className="font-mono" />
             </Campo>
-            <Campo etiqueta="Token de acceso" requerido ayuda="De un usuario de sistema del negocio, que no vence. Se comprueba con Meta y se guarda cifrado; no se vuelve a mostrar.">
+            <Campo etiqueta="Identificador de acceso (Access token)" requerido ayuda="De un usuario de sistema del negocio, que no vence. Se comprueba con Meta y se guarda cifrado; no se vuelve a mostrar.">
               <Input name="access_token" type="password" required autoComplete="new-password" spellCheck={false} value={token} onChange={escribir(setToken)} className="font-mono" />
             </Campo>
           </SeccionFormulario>
