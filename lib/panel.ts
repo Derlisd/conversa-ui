@@ -209,3 +209,6 @@ export const leerPlantillasDelBot = () => leerSeccionDelPanel<Partial<Record<Rub
 
 /** `GET /panel/integracion-crm`: la configuración de la integración con el CRM (cualquier miembro la lee, sólo ADMIN guarda). */
 export const leerMiIntegracionCrm = () => leerSeccionDelPanel<import("./integracion-crm").IntegracionCrm>("/panel/integracion-crm");
+
+/** `GET /panel/bot/guia`: la guía de venta del bot. Mismos permisos que su configuración. */
+export const leerMiGuiaDeVenta = () => leerSeccionDelPanel<import("./guia-venta").GuiaDeVenta>("/panel/bot/guia");
