@@ -473,4 +473,12 @@ describe("cruces entre lo que hace la persona y lo que llega", () => {
     expect(puts()).toHaveLength(1);
     expect(screen.queryByText("Moviste la conversación de Ana a Nuevo.")).not.toBeInTheDocument();
   });
+
+  it("la tarjeta enfocada que se mueve sola no pierde el foco", async () => {
+    await montar();
+    const boton = () => document.querySelector<HTMLElement>(`[data-fila="${C1}"]`)!;
+    boton().focus();
+    await evento({ tipo: "conversacion.etapa", conversacionId: C1, datos: { etapa_id: E2, anterior_id: E1, origen: "AUTO", motivo: "PAGO" } });
+    expect(document.activeElement).toBe(boton());
+  });
 });

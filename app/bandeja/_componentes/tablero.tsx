@@ -31,12 +31,12 @@ function useAngosto() {
 
 /** La tarjeta que se movió sola viaja desde donde estaba: una copia por encima, para que ninguna columna la recorte. */
 function useVuelo(raiz: React.RefObject<HTMLElement | null>, antesDeMover: ControlTablero["antesDeMover"]) {
-  const vuelo = useRef<{ id: string; desde: DOMRect } | null>(null);
+  const vuelo = useRef<{ id: string; desde: DOMRect; conFoco: boolean } | null>(null);
   const buscar = useCallback((id: string) => raiz.current?.querySelector<HTMLElement>(`[data-tarjeta="${id}"]`), [raiz]);
   useEffect(() => {
     antesDeMover.current = (id) => {
       const el = buscar(id);
-      vuelo.current = el ? { id, desde: el.getBoundingClientRect() } : null;
+      vuelo.current = el ? { id, desde: el.getBoundingClientRect(), conFoco: el.contains(document.activeElement) } : null;
     };
     return () => {
       antesDeMover.current = null;
@@ -47,6 +47,8 @@ function useVuelo(raiz: React.RefObject<HTMLElement | null>, antesDeMover: Contr
     if (!pendiente) return;
     vuelo.current = null;
     const el = buscar(pendiente.id);
+    // En otra columna es otro nodo: quien la tenía enfocada con el teclado no vuelve al principio de la página.
+    if (pendiente.conFoco) el?.querySelector<HTMLElement>("[data-fila]")?.focus({ preventScroll: true });
     if (!el || !el.animate || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
     const { desde } = pendiente;
     const hasta = el.getBoundingClientRect();
