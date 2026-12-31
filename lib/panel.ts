@@ -186,6 +186,9 @@ export type BotDelPanel = {
   habilidades?: HabilidadesGuardadas;
   /** Habilidades configurables, con el requisito que falta. Una API vieja no lo manda: no se muestra nada y no se envía `habilidades`. */
   habilidades_disponibles?: HabilidadDelBot[];
+  /** Reglas propias, en orden. Una API vieja no las manda: no se muestra la tarjeta y no se envían. */
+  reglas?: import("./reglas-bot").ReglaDelBot[];
+  reglas_equipos?: import("./reglas-bot").EquiposParaReglas;
 };
 export type LibertadDelBot = "INFORMA" | "PROPONE" | "HACE";
 export type HabilidadesGuardadas = Record<string, { activa: boolean; libertad: LibertadDelBot }>;
@@ -204,7 +207,7 @@ export type PagoSugeridoDelBot = { medio_id: string | null; metodo: MetodoOnline
 export type MedioDePagoDeLaTienda = { id: string; nombre: string; tipo: "online" | "manual"; metodos?: (MetodoOnlineDelBot | "transferencia")[] };
 export type FuncionDelBot = { clave: string; nombre: string; descripcion: string; instrucciones: string; herramientas: string[]; sugerida: boolean };
 export type DatoDelNegocio = { clave: string; etiqueta: string; ejemplo: string; funciones: string[]; fuente?: "horario" | "pagos" | "entregas" };
-export type PlantillaDelBot = { nombre: string; instrucciones: string; herramientas: string[]; informacion: string; base: string; funciones: FuncionDelBot[]; datos: DatoDelNegocio[] };
+export type PlantillaDelBot = { nombre: string; instrucciones: string; herramientas: string[]; informacion: string; base: string; funciones: FuncionDelBot[]; datos: DatoDelNegocio[]; reglas?: import("./reglas-bot").ReglaSugerida[] };
 export const leerMiBot = () => leerSeccionDelPanel<BotDelPanel>("/panel/bot");
 export const leerPagosDelBot = () => leerSeccionDelPanel<{ pagos: MedioDePagoDeLaTienda[]; entregas?: string[] }>("/panel/bot/pagos");
 export const leerPlantillasDelBot = () => leerSeccionDelPanel<Partial<Record<RubroDelBot, PlantillaDelBot>>>("/panel/bot/plantillas");

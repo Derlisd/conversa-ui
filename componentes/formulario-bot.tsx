@@ -9,6 +9,7 @@ import { DATOS_CLIENTE_POR_DEFECTO, DIAS_DEL_BOT, PAGO_SUGERIDO_POR_DEFECTO, RUB
 import type { BotDelPanel, MedioDePagoDeLaTienda, MetodoOnlineDelBot, DiaDelBot, FacturaDelBot, UbicacionDelBot, HerramientaDelBot, PlantillaDelBot, RubroDelBot } from "@/lib/panel";
 import { AsistenteTextosBot, type TextosArmados } from "@/componentes/asistente-textos-bot";
 import { ProbarBot, type ProbarBot as ProbarBotFn } from "@/componentes/probar-bot";
+import { ReglasBot } from "@/componentes/reglas-bot";
 import { HabilidadesBot } from "@/componentes/habilidades-bot";
 import { canalesDelBot, soloSinTelefono, type CanalDeLaEmpresa } from "@/lib/alcance";
 import type { EstadoBot } from "@/lib/bot-cuerpo";
@@ -276,6 +277,8 @@ export function FormularioBot({ bot, plantillas, pagos, avisoSinErp, guardar, ca
         </CardContent>
       </Card>
 
+      {bot.reglas ? <ReglasBot iniciales={bot.reglas} sugeridas={plantilla?.reglas ?? []} equipos={bot.reglas_equipos ?? { ruteo: false, equipos: [] }} rubro={NOMBRE_DEL_RUBRO[rubro]} {...(probar ? { alProbar: () => setProbando(true) } : {})} /> : null}
+
       <Card>
         <CardHeader>
           <CardTitle>Herramientas</CardTitle>
@@ -489,7 +492,7 @@ export function FormularioBot({ bot, plantillas, pagos, avisoSinErp, guardar, ca
         </BotonEnviar>
       </div>
     </form>
-    {probar && probando ? <ProbarBot probar={probar} leerFormulario={() => { const f = document.getElementById(idFormulario); return f instanceof HTMLFormElement ? new FormData(f) : null; }} alCerrar={() => setProbando(false)} /> : null}
+    {probar && probando ? <ProbarBot equipos={bot.reglas_equipos?.ruteo ? bot.reglas_equipos.equipos : []} probar={probar} leerFormulario={() => { const f = document.getElementById(idFormulario); return f instanceof HTMLFormElement ? new FormData(f) : null; }} alCerrar={() => setProbando(false)} /> : null}
     </>
   );
 }

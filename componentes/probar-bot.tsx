@@ -11,6 +11,7 @@ export type RespuestaDePrueba = {
   compra?: CompraDePrueba;
   texto: string | null;
   deriva: boolean;
+  regla?: { cuando: string; equipo: string | null } | null;
   aviso: string | null;
   fotos: { url: string | null; texto: string }[];
   usadas: { nombre: string; etiqueta: string; simulada: boolean }[];
@@ -39,7 +40,7 @@ export const paraEnviar = (charla: Entrada[]): MensajeDePrueba[] =>
  * Chat de prueba al costado del formulario: cada mensaje viaja con lo que está escrito en pantalla en ese momento, sin guardarlo.
  * No es un diálogo modal: se puede seguir editando mientras está abierto. Va fuera del `<form>`.
  */
-export function ProbarBot({ leerFormulario, probar, alCerrar }: { leerFormulario: () => FormData | null; probar: ProbarBot; alCerrar: () => void }) {
+export function ProbarBot({ leerFormulario, probar, alCerrar, equipos = [] }: { /** Vacío si el reparto por equipo está apagado: la prueba no promete un equipo que no rige. */ equipos?: { clave: string; nombre: string }[]; leerFormulario: () => FormData | null; probar: ProbarBot; alCerrar: () => void }) {
   const [charla, setCharla] = useState<Entrada[]>([]);
   const [texto, setTexto] = useState("");
   const [esperando, setEsperando] = useState(false);
@@ -116,7 +117,7 @@ export function ProbarBot({ leerFormulario, probar, alCerrar }: { leerFormulario
           e.de === "cliente" ? (
             <p key={i} className="max-w-[85%] self-end rounded-xl bg-primary px-3 py-2 text-sm whitespace-pre-wrap text-primary-foreground [overflow-wrap:anywhere]">{e.texto}</p>
           ) : (
-            <RespuestaDelBot key={i} r={e.r} />
+            <RespuestaDelBot key={i} r={e.r} equipos={equipos} />
           ),
         )}
         {esperando ? <p className="text-sm text-muted-foreground">Escribiendo…</p> : null}
@@ -140,8 +141,9 @@ export function ProbarBot({ leerFormulario, probar, alCerrar }: { leerFormulario
 /** La negrita de WhatsApp: `*así*`. */
 const conNegrita = (texto: string) => texto.split(/(?<![\p{L}\p{N}*])\*(\S(?:[^*\n]*\S)?)\*(?![\p{L}\p{N}*])/u).map((parte, i) => (i % 2 ? <strong key={i} className="font-semibold">{parte}</strong> : parte));
 
-function RespuestaDelBot({ r }: { r: RespuestaDePrueba }) {
-  const consultadas = r.usadas.filter((u) => !u.simulada).map((u) => u.etiqueta);
+function RespuestaDelBot({ r, equipos }: { r: RespuestaDePrueba; equipos: { clave: string; nombre: string }[] }) {
+  const consultadas = r.usadas.filter((u) => !u.simulada && !u.nombre.startsWith("derivar_")).map((u) => u.etiqueta);
+  const equipo = equipos.find((e) => e.clave === r.regla?.equipo)?.nombre;
   const simuladas = r.usadas.filter((u) => u.simulada).map((u) => u.etiqueta);
   return (
     <div className="flex max-w-[90%] flex-col gap-2 self-start">
@@ -156,7 +158,8 @@ function RespuestaDelBot({ r }: { r: RespuestaDePrueba }) {
       {r.texto ? <p className="rounded-xl border border-line bg-card px-3 py-2 text-sm whitespace-pre-wrap [overflow-wrap:anywhere]">{conNegrita(r.texto)}</p> : null}
       {r.aviso ? <p className="rounded-xl border border-dashed border-line px-3 py-2 text-sm text-muted-foreground">{r.aviso}</p> : null}
       <div className="flex flex-col gap-1 text-xs text-muted-foreground">
-        {r.deriva ? <p>Acá la conversación pasa a una persona.</p> : null}
+        {r.regla ? <p className="font-medium text-ink">Se cumplió tu regla: cuando el cliente {r.regla.cuando}.</p> : null}
+        {r.deriva ? <p>Acá la conversación pasa a una persona{equipo ? ` del equipo ${equipo}` : ""}.</p> : null}
         {consultadas.length > 0 ? <p>Consultó: {consultadas.join(", ")}</p> : null}
         {simuladas.length > 0 ? <p>Simulado, no se hizo: {simuladas.join(", ")}</p> : null}
         {r.sin_respaldo.length > 0 ? <p className="font-medium text-warn-ink">Revisá: {r.sin_respaldo.join(", ")} no sale de tu tienda ni de tus textos.</p> : null}

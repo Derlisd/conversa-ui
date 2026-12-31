@@ -56,6 +56,19 @@ describe("probar el bot antes de guardar", () => {
     expect(screen.getByText(/a 2\*3/)).toBeInTheDocument();
   });
 
+  it("dice qué regla se cumplió, y nombra el equipo solo si el reparto por equipo está prendido", async () => {
+    const r = { ...R, deriva: true, regla: { cuando: "se queja", equipo: "soporte" }, usadas: [{ nombre: "derivar_a_humano", etiqueta: "Derivar a una persona", simulada: false }] };
+    for (const ruteo of [true, false]) {
+      const { unmount } = render(<FormularioBot bot={{ ...BOT, reglas: [], reglas_equipos: { ruteo, equipos: [{ clave: "soporte", nombre: "Soporte" }] } }} plantillas={{}} pagos={null} avisoSinErp={null} guardar={vi.fn()} probar={vi.fn().mockResolvedValue({ respuesta: r }) as never} />);
+      fireEvent.click(screen.getByRole("button", { name: "Probar antes de guardar" }));
+      escribir("vino roto");
+      expect(await screen.findByText(/Se cumplió tu regla: cuando el cliente se queja/)).toBeInTheDocument();
+      expect(screen.queryByText(/del equipo Soporte/) !== null).toBe(ruteo);
+      expect(screen.queryByText(/Consultó/)).toBeNull();
+      unmount();
+    }
+  });
+
   it("si falla, avisa y devuelve el mensaje al campo", async () => {
     abrir(vi.fn().mockResolvedValue({ error: "Se alcanzó el tope" }));
     escribir("hola");
