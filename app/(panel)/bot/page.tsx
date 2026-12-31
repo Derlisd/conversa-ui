@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { connection } from "next/server";
-import { BookOpenCheck } from "lucide-react";
+import { BookOpenCheck, MessageCircleQuestion } from "lucide-react";
 import { Button, PageHeader } from "@/components/ui";
 import { leerCanalesSiSePuede, leerSiSePuede } from "@/lib/alcance-servidor";
 import { leerPagosOpcionales } from "@/lib/bot-pagos";
@@ -47,6 +47,16 @@ export default async function Bot() {
           </div>
           <Button asChild variant="outline">
             <Link href="/bot/guia">Configurar la guía</Link>
+          </Button>
+        </div>
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-card p-4">
+          <MessageCircleQuestion aria-hidden className="size-5 shrink-0 text-primary" />
+          <div className="min-w-0 flex-1 basis-56 text-sm">
+            <p className="font-semibold">Lo que el bot no supo</p>
+            <p className="text-muted-foreground">Preguntas reales que terminaron en una persona, con una respuesta sugerida para agregar.</p>
+          </div>
+          <Button asChild variant="outline">
+            <Link href="/bot/aprender">Revisar</Link>
           </Button>
         </div>
         <FormularioBot bot={bot} plantillas={plantillas} pagos={pagos.pagos} avisoSinErp={pagos.sinErp} entregas={pagos.entregas} guardar={guardarBotAction.bind(null, persona)} probar={probarBotAction.bind(null, persona)} canales={canales} capturaLeads={crm?.captura_leads ?? null} />
