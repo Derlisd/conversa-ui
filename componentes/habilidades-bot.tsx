@@ -13,7 +13,7 @@ const AYUDA: Record<string, Partial<Record<LibertadDelBot, string>>> = {
     HACE: "Además toma el pedido con ese precio.",
   },
   cuotas: {
-    INFORMA: "Cuenta en cuántas cuotas se puede pagar y de cuánto es cada una. No funciona en Instagram ni en Messenger.",
+    INFORMA: "Cuenta en cuántas cuotas se puede pagar y de cuánto es cada una. Solo a clientes con ficha en Novasis que verifican su cédula o RUC en el chat; al resto le ofrece una persona. No funciona en Instagram ni en Messenger.",
     PROPONE: "Deja la solicitud de crédito preparada y una persona la aprueba.",
   },
   fotos: {
