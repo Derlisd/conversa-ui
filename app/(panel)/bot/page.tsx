@@ -9,7 +9,7 @@ import { leerMiBot, leerPagosDelBot, leerPlantillasDelBot } from "@/lib/panel";
 import { FormularioBot } from "@/componentes/formulario-bot";
 import { leerPersona } from "@/lib/persona-del-panel";
 import { PantallaDeLaPersona } from "../pantalla-de-la-persona";
-import { guardarBotAction } from "./acciones";
+import { guardarBotAction, probarBotAction } from "./acciones";
 
 export const metadata = { title: "Bot — Novasis Conecta" };
 
@@ -49,7 +49,7 @@ export default async function Bot() {
             <Link href="/bot/guia">Configurar la guía</Link>
           </Button>
         </div>
-        <FormularioBot bot={bot} plantillas={plantillas} pagos={pagos.pagos} avisoSinErp={pagos.sinErp} entregas={pagos.entregas} guardar={guardarBotAction.bind(null, persona)} canales={canales} capturaLeads={crm?.captura_leads ?? null} />
+        <FormularioBot bot={bot} plantillas={plantillas} pagos={pagos.pagos} avisoSinErp={pagos.sinErp} entregas={pagos.entregas} guardar={guardarBotAction.bind(null, persona)} probar={probarBotAction.bind(null, persona)} canales={canales} capturaLeads={crm?.captura_leads ?? null} />
         </div>
       </PantallaDeLaPersona>
   );

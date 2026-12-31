@@ -94,6 +94,7 @@ const VALIDOS: Record<string, [args: unknown[], metodo: string | undefined, ruta
   "borrados › rechazarBorradoAction": [[ID, "OTRO"], "POST", `/mi-empresa/borrados/${ID}/rechazar`],
   "borrados › verAlcanceAction": [[ID], undefined, `/mi-empresa/borrados/${ID}`],
   "bot › guardarBotAction": [[{}, form({ activo: "on" })], "PUT", "/panel/bot"],
+  "bot › probarBotAction": [[form({}), [{ de: "cliente", texto: "hola" }]], "POST", "/panel/bot/probar"],
   "bot/guia › activarGuiaDeVentaAction": [[true], "PATCH", "/panel/bot/guia"],
   "bot/guia › guardarAjustesDeGuiaAction": [[{ max_opciones: 3, preguntar_antes: true, max_preguntas: 2 }], "PATCH", "/panel/bot/guia"],
   "bot/guia › activarCategoriaAction": [["general", true], "PATCH", "/panel/bot/guia/general"],

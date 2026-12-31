@@ -17,6 +17,7 @@
 @import "tw-animate-css";
 @source "../app";
 @source "../components";
+@source "../componentes";
 
 /* dark: = el tema oscuro, sea por elección (data-theme) o por defecto (todo lo que no sea prefers light). */
 @custom-variant dark {

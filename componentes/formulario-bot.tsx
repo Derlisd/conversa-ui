@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { useActionState, useId, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { BotonEnviar, Button, Campo, Card, CardContent, CardDescription, CardHeader, CardTitle, Input, Label, Nota, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Switch, Textarea } from "@/components/ui";
 import { TextoDeError } from "@/componentes/aviso-de-accion";
 import { conservarLoEscrito } from "@/componentes/conservar-lo-escrito";
 import { DATOS_CLIENTE_POR_DEFECTO, DIAS_DEL_BOT, PAGO_SUGERIDO_POR_DEFECTO, RUBROS_DEL_BOT } from "@/lib/bot-constantes";
 import type { BotDelPanel, MedioDePagoDeLaTienda, MetodoOnlineDelBot, DiaDelBot, FacturaDelBot, UbicacionDelBot, HerramientaDelBot, PlantillaDelBot, RubroDelBot } from "@/lib/panel";
 import { AsistenteTextosBot, type TextosArmados } from "@/componentes/asistente-textos-bot";
+import { ProbarBot, type ProbarBot as ProbarBotFn } from "@/componentes/probar-bot";
 import { HabilidadesBot } from "@/componentes/habilidades-bot";
 import { canalesDelBot, soloSinTelefono, type CanalDeLaEmpresa } from "@/lib/alcance";
 import type { EstadoBot } from "@/lib/bot-cuerpo";
@@ -46,7 +47,7 @@ function formasDelMedio(medio: MedioDePagoDeLaTienda | undefined): MetodoOnlineD
 export type GuardarBot = (previo: EstadoBot, formData: FormData) => Promise<EstadoBot>;
 
 /** `canales` y `capturaLeads` son solo para avisar qué opción hoy no tiene efecto; sin el dato (`null`) no hay aviso. */
-export function FormularioBot({ bot, plantillas, pagos, avisoSinErp, guardar, canales = null, capturaLeads = null, entregas = [] }: { entregas?: string[]; bot: BotDelPanel; plantillas: Partial<Record<RubroDelBot, PlantillaDelBot>>; pagos: MedioDePagoDeLaTienda[] | null; avisoSinErp: string | null; guardar: GuardarBot; canales?: CanalDeLaEmpresa[] | null; capturaLeads?: boolean | null }) {
+export function FormularioBot({ bot, plantillas, pagos, avisoSinErp, guardar, canales = null, capturaLeads = null, entregas = [], probar }: { entregas?: string[]; /** Sin ella no hay chat de prueba (la consola del operador). */ probar?: ProbarBotFn; bot: BotDelPanel; plantillas: Partial<Record<RubroDelBot, PlantillaDelBot>>; pagos: MedioDePagoDeLaTienda[] | null; avisoSinErp: string | null; guardar: GuardarBot; canales?: CanalDeLaEmpresa[] | null; capturaLeads?: boolean | null }) {
   const [estado, accion, enviando] = useActionState<EstadoBot, FormData>(guardar, {});
   const [activo, setActivo] = useState(bot.activo);
   const [rubro, setRubro] = useState<RubroDelBot>(bot.rubro);
@@ -96,6 +97,8 @@ export function FormularioBot({ bot, plantillas, pagos, avisoSinErp, guardar, ca
   }, []);
   const aviso = avisoVisto === estado ? {} : estado;
   const plantilla = plantillas[rubro];
+  const [probando, setProbando] = useState(false);
+  const idFormulario = useId();
   const [asistente, setAsistente] = useState(false);
   // Lo que había antes de escribir los textos, para «Deshacer».
   const [previo, setPrevio] = useState<{ instrucciones: string; informacion: string; prendidas: string[] } | null>(null);
@@ -166,7 +169,8 @@ export function FormularioBot({ bot, plantillas, pagos, avisoSinErp, guardar, ca
   const disponibles = bot.herramientas_disponibles.filter((h) => h.disponible);
   const sinErp = bot.herramientas_disponibles.filter((h) => !h.disponible);
   return (
-    <form action={accion} {...conservarLoEscrito(estado.recargar)} onSubmit={validarAntesDeEnviar} noValidate className="mt-6 flex flex-col gap-6">
+    <>
+    <form id={idFormulario} action={accion} {...conservarLoEscrito(estado.recargar)} onSubmit={validarAntesDeEnviar} noValidate className={`mt-6 flex flex-col gap-6 ${probando ? "xl:pr-96" : ""}`}>
       {aviso.error && aviso.campo !== "habilidades" ? <Nota tono="bad"><TextoDeError estado={aviso} /></Nota> : null}
       {aviso.guardado ? (
         <div role="status">
@@ -259,6 +263,7 @@ export function FormularioBot({ bot, plantillas, pagos, avisoSinErp, guardar, ca
           {previo ? (
             <div role="status" className="flex flex-wrap items-center gap-3">
               <Nota tono="ok">Textos escritos y herramientas actualizadas. Revisalos y tocá «Guardar cambios».</Nota>
+              {probar ? <Button type="button" variant="outline" onClick={() => setProbando(true)}>Probar</Button> : null}
               <Button type="button" variant="outline" onClick={deshacerTextos}>Deshacer</Button>
             </div>
           ) : null}
@@ -473,11 +478,18 @@ export function FormularioBot({ bot, plantillas, pagos, avisoSinErp, guardar, ca
         </CardContent>
       </Card>
 
-      <div className="flex justify-end">
+      <div className="flex flex-wrap justify-end gap-3">
+        {probar ? (
+          <Button type="button" variant="outline" onClick={() => setProbando(true)}>
+            Probar antes de guardar
+          </Button>
+        ) : null}
         <BotonEnviar disabled={enviando}>
           {enviando ? "Guardando…" : "Guardar cambios"}
         </BotonEnviar>
       </div>
     </form>
+    {probar && probando ? <ProbarBot probar={probar} leerFormulario={() => { const f = document.getElementById(idFormulario); return f instanceof HTMLFormElement ? new FormData(f) : null; }} alCerrar={() => setProbando(false)} /> : null}
+    </>
   );
 }
