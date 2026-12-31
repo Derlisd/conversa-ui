@@ -13,7 +13,7 @@ const TITULO = "mb-2 font-mono text-[11px] font-medium tracking-[0.12em] text-mu
  * Escribe «Información del negocio» e «Instrucciones» a partir de lo que la empresa quiere que haga el bot. Sus campos no llevan
  * `name`: no viajan con el formulario; lo que se guarda son los dos textos, a la vista y editables. Va con `key={rubro}`.
  */
-export function AsistenteTextosBot({ plantilla, horario, pagos, entregas, instrucciones, informacion, alArmar }: { plantilla: PlantillaDelBot; horario: BotDelPanel["horario"]; pagos: string[]; entregas: string[]; instrucciones: string; informacion: string; alArmar: (t: TextosArmados) => void }) {
+export function AsistenteTextosBot({ plantilla, horario, pagos, entregas, instrucciones, informacion, conPersonalidad = false, alArmar }: { /** El trato se elige en la tarjeta «Personalidad»: acá no se pregunta. */ conPersonalidad?: boolean; plantilla: PlantillaDelBot; horario: BotDelPanel["horario"]; pagos: string[]; entregas: string[]; instrucciones: string; informacion: string; alArmar: (t: TextosArmados) => void }) {
   const funciones = plantilla.funciones ?? [];
   const [elegidas, setElegidas] = useState<string[]>(() => funciones.filter((f) => f.sugerida).map((f) => f.clave));
   const [trato, setTrato] = useState<Trato>(() => tratoDe(instrucciones));
@@ -22,7 +22,7 @@ export function AsistenteTextosBot({ plantilla, horario, pagos, entregas, instru
   const vacios = datos.filter((d) => !valores[d.clave]?.trim());
   const armar = () =>
     alArmar({
-      instrucciones: armarInstrucciones(plantilla, elegidas, trato),
+      instrucciones: armarInstrucciones(plantilla, elegidas, conPersonalidad ? null : trato),
       informacion: armarInformacion(informacion, datos, valores),
       herramientas: [...new Set(funcionesElegidas(plantilla, elegidas).flatMap((f) => f.herramientas))],
     });
@@ -42,7 +42,7 @@ export function AsistenteTextosBot({ plantilla, horario, pagos, entregas, instru
           ))}
         </div>
       </fieldset>
-      <fieldset className="min-w-0">
+      {conPersonalidad ? null : <fieldset className="min-w-0">
         <legend className={TITULO}>¿Cómo trata al cliente?</legend>
         <div className="flex flex-wrap gap-5">
           {TRATOS.map((t) => (
@@ -52,7 +52,7 @@ export function AsistenteTextosBot({ plantilla, horario, pagos, entregas, instru
             </Label>
           ))}
         </div>
-      </fieldset>
+      </fieldset>}
       <fieldset className="min-w-0">
         <legend className={TITULO}>Datos de tu negocio</legend>
         <p className="mb-3 text-xs text-muted-foreground">Completamos lo que ya sabemos; revisalo. Lo que dejes vacío no se agrega: si se lo preguntan, el bot dice que no tiene el dato y ofrece una persona.</p>

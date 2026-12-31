@@ -189,6 +189,8 @@ export type BotDelPanel = {
   /** Reglas propias, en orden. Una API vieja no las manda: no se muestra la tarjeta y no se envían. */
   reglas?: import("./reglas-bot").ReglaDelBot[];
   reglas_equipos?: import("./reglas-bot").EquiposParaReglas;
+  /** Cómo suena el bot. Una API vieja no la manda: no se muestra la tarjeta y no se envía. */
+  personalidad?: import("./personalidad-bot").PersonalidadDelBot;
 };
 export type LibertadDelBot = "INFORMA" | "PROPONE" | "HACE";
 export type HabilidadesGuardadas = Record<string, { activa: boolean; libertad: LibertadDelBot }>;

@@ -1,3 +1,4 @@
+import { leerPersonalidadDelFormulario } from "@/lib/personalidad-bot";
 import { leerReglasDelFormulario } from "@/lib/reglas-bot";
 import { texto } from "@/lib/formulario";
 import { DIAS_DEL_BOT, HABILIDAD_REQUERIDA, LIBERTADES_DEL_BOT, RUBROS_DEL_BOT } from "@/lib/bot-constantes";
@@ -74,6 +75,8 @@ export function armarCuerpoBot(formData: FormData): { error: string; campo?: "ha
   if ("error" in habilidades) return habilidades;
   const reglas = leerReglasDelFormulario(formData);
   if ("error" in reglas) return reglas;
+  const personalidad = leerPersonalidadDelFormulario(formData);
+  if ("error" in personalidad) return personalidad;
   const herramientas = [...new Set(formData.getAll("herramienta").filter((h): h is string => typeof h === "string" && h !== ""))];
 
   const horario: HorarioDelBot = {};
@@ -93,7 +96,7 @@ export function armarCuerpoBot(formData: FormData): { error: string; campo?: "ha
     if (rangos.length) horario[dia] = rangos;
   }
 
-  return { cuerpo: { activo: formData.get("activo") !== null, rubro, instrucciones, informacion, horario, herramientas, ...(reglas.valor ? { reglas: reglas.valor } : {}), ...(tope === undefined ? {} : { max_pedidos_24h: tope }), ...(maxFotos === undefined ? {} : { max_fotos: maxFotos }), ...(datosCliente ? { datos_cliente: datosCliente } : {}), ...(pagoSugerido ? { pago_sugerido: pagoSugerido } : {}), ...(habilidades.valor ? { habilidades: habilidades.valor } : {}) } };
+  return { cuerpo: { activo: formData.get("activo") !== null, rubro, instrucciones, informacion, horario, herramientas, ...(reglas.valor ? { reglas: reglas.valor } : {}), ...(personalidad.valor ? { personalidad: personalidad.valor } : {}), ...(tope === undefined ? {} : { max_pedidos_24h: tope }), ...(maxFotos === undefined ? {} : { max_fotos: maxFotos }), ...(datosCliente ? { datos_cliente: datosCliente } : {}), ...(pagoSugerido ? { pago_sugerido: pagoSugerido } : {}), ...(habilidades.valor ? { habilidades: habilidades.valor } : {}) } };
 }
 
 type HabilidadesDelCuerpo = Record<string, { activa: boolean; libertad: string }>;

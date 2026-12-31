@@ -51,8 +51,9 @@ export function armarInformacion(actual: string, datos: DatoDelNegocio[], valore
   return lineas.join("\n").trim();
 }
 
-export function armarInstrucciones(plantilla: PlantillaDelBot, elegidas: string[], trato: Trato): string {
-  return [`Tratá siempre al cliente de ${trato}.`, plantilla.base, ...funcionesElegidas(plantilla, elegidas).map((f) => f.instrucciones)].filter(Boolean).join("\n");
+/** `trato: null`: se elige en «Personalidad» y no se repite en el texto. */
+export function armarInstrucciones(plantilla: PlantillaDelBot, elegidas: string[], trato: Trato | null): string {
+  return [trato && `Tratá siempre al cliente de ${trato}.`, plantilla.base, ...funcionesElegidas(plantilla, elegidas).map((f) => f.instrucciones)].filter(Boolean).join("\n");
 }
 
 export const funcionesElegidas = (plantilla: PlantillaDelBot, elegidas: string[]): FuncionDelBot[] => (plantilla.funciones ?? []).filter((f) => elegidas.includes(f.clave));

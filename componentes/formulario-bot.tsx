@@ -9,6 +9,9 @@ import { DATOS_CLIENTE_POR_DEFECTO, DIAS_DEL_BOT, PAGO_SUGERIDO_POR_DEFECTO, RUB
 import type { BotDelPanel, MedioDePagoDeLaTienda, MetodoOnlineDelBot, DiaDelBot, FacturaDelBot, UbicacionDelBot, HerramientaDelBot, PlantillaDelBot, RubroDelBot } from "@/lib/panel";
 import { AsistenteTextosBot, type TextosArmados } from "@/componentes/asistente-textos-bot";
 import { ProbarBot, type ProbarBot as ProbarBotFn } from "@/componentes/probar-bot";
+import { PersonalidadBot } from "@/componentes/personalidad-bot";
+import { DESDE_TRATO, type PersonalidadDelBot } from "@/lib/personalidad-bot";
+import { tratoDe } from "@/lib/textos-bot";
 import { ReglasBot } from "@/componentes/reglas-bot";
 import { HabilidadesBot } from "@/componentes/habilidades-bot";
 import { canalesDelBot, soloSinTelefono, type CanalDeLaEmpresa } from "@/lib/alcance";
@@ -53,6 +56,8 @@ export function FormularioBot({ bot, plantillas, pagos, avisoSinErp, guardar, ca
   const [activo, setActivo] = useState(bot.activo);
   const [rubro, setRubro] = useState<RubroDelBot>(bot.rubro);
   const [instrucciones, setInstrucciones] = useState(bot.instrucciones);
+  // Sin trato elegido todavía rige el de las instrucciones: se muestra ese.
+  const [personalidad, setPersonalidad] = useState<PersonalidadDelBot | undefined>(() => bot.personalidad && { ...bot.personalidad, trato: bot.personalidad.trato ?? DESDE_TRATO[tratoDe(bot.instrucciones)] });
   const [informacion, setInformacion] = useState(bot.informacion);
   const [prendidas, setPrendidas] = useState<string[]>(bot.herramientas);
   const [tope, setTope] = useState(String(bot.max_pedidos_24h ?? PEDIDOS_24H_POR_DEFECTO));
@@ -259,7 +264,7 @@ export function FormularioBot({ bot, plantillas, pagos, avisoSinErp, guardar, ca
           </div>
           <p className="-mt-2 text-xs text-muted-foreground">El rubro no cambia cómo responde el bot. Sirve para sugerir los textos y los equipos de Ruteo; en Salud, los resúmenes no guardan detalles.</p>
           {asistente && plantilla ? (
-            <AsistenteTextosBot key={rubro} plantilla={plantilla} horario={bot.horario} pagos={(pagos ?? []).map((p) => p.nombre)} entregas={entregas} instrucciones={instrucciones} informacion={informacion} alArmar={aplicarTextos} />
+            <AsistenteTextosBot key={rubro} conPersonalidad={!!personalidad} plantilla={plantilla} horario={bot.horario} pagos={(pagos ?? []).map((p) => p.nombre)} entregas={entregas} instrucciones={instrucciones} informacion={informacion} alArmar={aplicarTextos} />
           ) : null}
           {previo ? (
             <div role="status" className="flex flex-wrap items-center gap-3">
@@ -276,6 +281,8 @@ export function FormularioBot({ bot, plantillas, pagos, avisoSinErp, guardar, ca
           </Campo>
         </CardContent>
       </Card>
+
+      {personalidad ? <PersonalidadBot valor={personalidad} alCambiar={setPersonalidad} {...(probar ? { alProbar: () => setProbando(true) } : {})} /> : null}
 
       {bot.reglas ? <ReglasBot iniciales={bot.reglas} sugeridas={plantilla?.reglas ?? []} equipos={bot.reglas_equipos ?? { ruteo: false, equipos: [] }} rubro={NOMBRE_DEL_RUBRO[rubro]} {...(probar ? { alProbar: () => setProbando(true) } : {})} /> : null}
 
