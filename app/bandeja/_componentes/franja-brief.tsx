@@ -46,13 +46,15 @@ type Props = {
   onActualizar?(): void;
   /** Pedir una respuesta con esta indicación. Sin esto no se ofrece. */
   onUsar?(accion: string): void;
+  /** Hacer la próxima acción cuando no es escribirle: reemplaza a «Preparar respuesta». */
+  hacer?: { texto: string; ocupado?: boolean; onHacer(): void };
 };
 
 /**
  * «Lo que tenés que saber»: qué quiere el cliente y qué hacer ahora. Plegada, en una línea; abierta, corta, para dejarle el lugar al
  * hilo: los textos enteros, el motivo y la nota están en «Ver detalle».
  */
-export function FranjaBrief({ brief, preparando, onActualizar, onUsar }: Props) {
+export function FranjaBrief({ brief, preparando, onActualizar, onUsar, hacer }: Props) {
   const plegada = useSyncExternalStore(suscribir, leerPlegada, () => true);
   const [detalle, setDetalle] = useState(false);
   const id = useId();
@@ -65,9 +67,10 @@ export function FranjaBrief({ brief, preparando, onActualizar, onUsar }: Props) 
   const hayDetalle = deIa || Boolean(nota);
   const recorte = detalle ? undefined : "line-clamp-2";
   const enUnaLinea = accion ?? resumen ?? motivo;
-  const usar = accion && onUsar && (
-    <Button type="button" size="sm" variant={plegada ? "ghost" : "default"} className={cn("h-7", plegada && "hidden text-brand-dark hover:text-brand-dark dark:text-brand-light dark:hover:text-brand-light @2xl:inline-flex")} onClick={() => onUsar(accion)}>
-      Usar en la respuesta
+  const boton = hacer ?? (accion && onUsar ? { texto: "Preparar respuesta", ocupado: false, onHacer: () => onUsar(accion) } : null);
+  const usar = accion && boton && (
+    <Button type="button" size="sm" variant={plegada ? "ghost" : "default"} className={cn("h-7", plegada && "hidden text-brand-dark hover:text-brand-dark dark:text-brand-light dark:hover:text-brand-light @2xl:inline-flex")} disabled={boton.ocupado} onClick={boton.onHacer}>
+      {boton.texto}
     </Button>
   );
 

@@ -5,6 +5,7 @@ import { memo, type DragEvent, type KeyboardEvent } from "react";
 import { Avatar, Button, cn, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger, Etiqueta } from "@/components/ui";
 import { IconoCanal } from "@/componentes/canal";
 import { nombreDeConversacion } from "@/lib/contacto";
+import { textoDeAccion } from "@/lib/bandeja/accion-sugerida";
 import { textoDeMonto } from "@/lib/bandeja/columnas";
 import { tonoDePrioridad } from "@/lib/bandeja/lista";
 import type { Etapa, Tarjeta as DatosTarjeta } from "@/lib/bandeja/tipos";
@@ -62,16 +63,21 @@ export type PropsTarjeta = {
   onMenu(id: string | null): void;
   onAbrir(id: string): void;
   onMover(id: string, destino: string): void;
+  /** Hacer lo que se sugiere. */
+  onHacer(id: string): void;
   onTecla(e: KeyboardEvent, id: string): void;
   onArrastre(id: string | null): void;
 };
 
-export const Tarjeta = memo(function Tarjeta({ tarjeta: t, etapaId, etapas, abierta, hace, ahora, marca, puedeMover, arrastrable, arrastrada, menuAbierto, onMenu, onAbrir, onMover, onTecla, onArrastre }: PropsTarjeta) {
+export const Tarjeta = memo(function Tarjeta({ tarjeta: t, etapaId, etapas, abierta, hace, ahora, marca, puedeMover, arrastrable, arrastrada, menuAbierto, onMenu, onAbrir, onMover, onHacer, onTecla, onArrastre }: PropsTarjeta) {
   const nombre = nombreDeConversacion(t);
   const sinLeer = Math.min(t.no_leidos, 99);
   // El importe ya va en grande: la etiqueta «Carrito Gs. …» lo diría dos veces.
   const espera = t.prioridad.motivo === "MONTO" && t.monto ? null : t.prioridad.texto === "Esperando hace 0 min" ? "Recién" : t.prioridad.texto;
   const tono = t.prioridad.motivo === "ESPERANDO" ? "warn" : tonoDePrioridad(t.prioridad.motivo);
+  const { accion } = t;
+  // Pasadas las 24 h la IA no puede preparar una respuesta; y recién movida, ya está en la etapa que se sugería.
+  const seOfrece = puedeMover && accion && (accion.tipo === "RESPONDER" ? !t.ventana.aplica || t.ventana.abierta : accion.tipo !== "ETAPA" || accion.etapa.id !== etapaId);
   const alArrastrar = (e: DragEvent) => {
     e.dataTransfer.effectAllowed = "move";
     e.dataTransfer.setData("text/plain", t.id);
@@ -169,6 +175,13 @@ export const Tarjeta = memo(function Tarjeta({ tarjeta: t, etapaId, etapas, abie
           )}
         </span>
       </div>
+      {seOfrece && (
+        <div className="px-3 pb-3">
+          <Button type="button" variant="outline" size="sm" className="h-auto min-h-8 w-full py-1 whitespace-normal" aria-label={`${textoDeAccion(accion)} (${nombre})`} onClick={() => onHacer(t.id)}>
+            {textoDeAccion(accion)}
+          </Button>
+        </div>
+      )}
       {puedeMover && (
         <DropdownMenu open={menuAbierto} onOpenChange={(a) => onMenu(a ? t.id : null)} modal={false}>
           <DropdownMenuTrigger asChild>

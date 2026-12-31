@@ -185,9 +185,17 @@ function Aplicacion({ persona, contexto }: { persona: string; contexto: Contexto
   /** La abierta que dejó de verse: su panel se cierra con ella. */
   const [sinAcceso, setSinAcceso] = useState<string | null>(null);
   const { recargar: recargarPanel } = panel;
+  const conversacion = useRef<RefConversacion>(null);
+  /** La que se abrió desde el botón de su tarjeta: al llegar se hace lo sugerido, con lo que diga la API en ese momento. */
+  const porHacer = useRef<string | null>(null);
   const alLlegarDetalle = useCallback(
     (d: DetalleConversacion | null) => {
       setDetalle(d);
+      // Otra que llega mientras tanto es que la persona cambió de idea.
+      if (d && porHacer.current && d.id === urlActual().conversacion) {
+        if (porHacer.current === d.id) conversacion.current?.hacer();
+        porHacer.current = null;
+      }
       if (!d || d.id !== sinAcceso) return;
       setSinAcceso(null);
       recargarPanel();
@@ -277,7 +285,6 @@ function Aplicacion({ persona, contexto }: { persona: string; contexto: Contexto
   const trasLeer = useCallback((id: string) => actuales.current.alLeer(id), []);
   const trasResolver = useCallback((id: string, nombre: string) => actuales.current.alResolver(id, nombre), []);
 
-  const conversacion = useRef<RefConversacion>(null);
   const [presencia] = useState(() => crearPresencia(contexto.yo));
   const compartido = useMemo(() => (contexto.soloLectura ? null : { presencia, nombres: nombresHilo }), [contexto.soloLectura, presencia, nombresHilo]);
   const vistas = useVistas();
@@ -351,6 +358,15 @@ function Aplicacion({ persona, contexto }: { persona: string; contexto: Contexto
     if (!enTablero) porEnfocar.current = LA_LISTA;
     volver();
   }
+  const yaEsta = detalle && detalle.id === url.conversacion ? detalle.id : null;
+  const alHacerDesdeTarjeta = useCallback(
+    (id: string) => {
+      if (yaEsta === id) return conversacion.current?.hacer();
+      porHacer.current = id;
+      abrir(id);
+    },
+    [yaEsta],
+  );
   const sinNinguna = resuelta !== null && estado.fase === "listo" && !estado.items.length;
 
   const [paleta, setPaleta] = useState(false);
@@ -408,6 +424,7 @@ function Aplicacion({ persona, contexto }: { persona: string; contexto: Contexto
                 abierta={url.conversacion}
                 puedeMover={!contexto.soloLectura}
                 onAbrir={abrir}
+                onHacer={alHacerDesdeTarjeta}
                 hayFiltros={Object.values({ ...filtros, estado: undefined }).some(Boolean)}
                 onLimpiar={limpiar}
               >

@@ -118,6 +118,12 @@ export interface FilaBandeja {
   pospuesta_hasta_respuesta: boolean;
 }
 
+/** Lo que se puede hacer con un botón. Nada se hace solo: lo toca una persona. */
+export type AccionSugerida =
+  | { tipo: "RESPONDER" }
+  | { tipo: "ETAPA"; etapa: Pick<Etapa, "id" | "nombre" | "color" | "tipo">; desde_etapa_id: string }
+  | { tipo: "RECORDAR"; hasta: string };
+
 export interface BriefPublico {
   estado: "PENDIENTE" | "LISTO" | "SIN_TECHO" | "FALLIDO" | "DESACTIVADO";
   /** Por qué se derivó, ya en palabras. */
@@ -126,6 +132,8 @@ export interface BriefPublico {
   /** Estos dos los escribe la IA: solo en `LISTO`. */
   resumen: string | null;
   proxima_accion: string | null;
+  /** Null si no se puede hacer con un botón, si ya se hizo o si el cliente escribió después. Una API anterior no la manda. */
+  accion?: AccionSugerida | null;
   generado_en: string | null;
   /** El cliente escribió después de lo que leyó el resumen. */
   desactualizado: boolean;
@@ -365,7 +373,7 @@ export interface MontoBandeja {
   monto: string | number;
 }
 
-export type Tarjeta = FilaBandeja & { etapa: EtapaDeConversacion | null; monto: MontoBandeja | null; proxima_accion: string | null };
+export type Tarjeta = FilaBandeja & { etapa: EtapaDeConversacion | null; monto: MontoBandeja | null; proxima_accion: string | null; accion?: AccionSugerida | null };
 
 export interface ColumnaTablero {
   etapa: Etapa;

@@ -37,7 +37,7 @@ describe("FranjaBrief", () => {
     expect(ver).toHaveAccessibleName("Ocultar detalle");
     for (const t of [/Pidió hablar con una persona/, "Quiere llevar todo junto."]) expect(screen.getByText(t)).toBeInTheDocument();
     expect(screen.getByText("Confirmar el descuento").closest("p")).not.toHaveClass("line-clamp-2");
-    fireEvent.click(screen.getByRole("button", { name: "Usar en la respuesta" }));
+    fireEvent.click(screen.getByRole("button", { name: "Preparar respuesta" }));
     expect(onUsar).toHaveBeenCalledWith("Confirmar el descuento");
   });
 
@@ -61,7 +61,7 @@ describe("FranjaBrief", () => {
     fireEvent.click(screen.getByRole("button", { name: "Ver detalle" }));
     expect(screen.getByText("Quiere llevar todo junto.")).toBeInTheDocument();
     expect(screen.queryByText(/IA|resumen|Próxima acción/i)).toBeNull();
-    expect(screen.queryByRole("button", { name: "Usar en la respuesta" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Preparar respuesta" })).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
   });
 

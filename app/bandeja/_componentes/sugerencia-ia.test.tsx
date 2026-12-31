@@ -192,7 +192,7 @@ describe("pedirla", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  it("«Usar en la respuesta» con una pedida a mano en camino avisa, también al lector de pantalla, sin pedir otra", () => {
+  it("«Preparar respuesta» con una pedida a mano en camino avisa, también al lector de pantalla, sin pedir otra", () => {
     borrador = () => new Promise(() => undefined);
     render(ui(ajena));
     act(() => ref.current!.sugerir());

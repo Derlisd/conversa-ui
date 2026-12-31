@@ -16,7 +16,7 @@ import { SelectorEquipo, SelectorEtiquetas, SelectorPersona, SelectorResultado, 
 
 export type IdAccion = "tomar" | "asignar" | "posponer" | "devolver" | "etiquetar" | "resolver" | "reabrir";
 /** Lo mismo que tocar su botón; sin el permiso no hace nada. */
-export type RefAcciones = { elegir(accion: IdAccion): void };
+export type RefAcciones = { elegir(accion: IdAccion): void; /** El diálogo de posponer con esa fecha ya puesta. */ recordar(hasta: string): void };
 
 type Props = {
   detalle: DetalleConversacion;
@@ -36,7 +36,7 @@ type Props = {
 
 /** Lo que la persona tenía a la vista cuando decidió. */
 type Visto = { asignado: string | null; ultimo: string | null };
-type Dialogo = { tipo: "asignar" | "posponer" | "devolver" | "resolver" | "etiquetar"; visto: Visto };
+type Dialogo = { tipo: "asignar" | "posponer" | "devolver" | "resolver" | "etiquetar"; visto: Visto; /** Al posponer, la fecha que se sugiere. */ sugerida?: string };
 type CambioEtiquetas = { quitar: Opcion[]; agregar: Opcion[] };
 type Peticion = { ruta: string; metodo?: OpcionesPedido["metodo"]; cuerpo?: unknown } | { etiquetas: CambioEtiquetas };
 type Aviso = { texto: string; sesion?: boolean; reintentar?: Peticion; tomar?: boolean; resultado?: boolean; /** La conversación a la que se ofrece ir. */ ir?: string };
@@ -187,12 +187,12 @@ export function AccionesConversacion({ detalle, yo, soloLectura, onCambio, onIr,
 
   const botones = soloLectura ? [] : accionesDe(detalle, yo);
 
-  function abrir(tipo: Dialogo["tipo"], desde: HTMLElement | null) {
+  function abrir(tipo: Dialogo["tipo"], desde: HTMLElement | null, sugerida?: string) {
     if (enVuelo.current) return;
     // Con un atajo puede no haber nada enfocado: al cerrar, el foco va al encabezado.
     foco.anotar(desde === document.body ? null : desde);
     setAviso(null);
-    setDialogo({ tipo, visto: vistoDe(detalle) });
+    setDialogo({ tipo, visto: vistoDe(detalle), sugerida });
   }
   async function ejecutar(p: Peticion) {
     if (enVuelo.current) return;
@@ -249,7 +249,11 @@ export function AccionesConversacion({ detalle, yo, soloLectura, onCambio, onIr,
     else if (id === "reabrir") void ejecutar({ ruta: "reabrir" });
     else abrir(id, desde);
   }
-  useImperativeHandle(ref, () => ({ elegir: (id) => botones.some((b) => b.id === id) && elegir(id, document.activeElement as HTMLElement | null) }));
+  const puede = (id: IdAccion) => botones.some((b) => b.id === id);
+  useImperativeHandle(ref, () => ({
+    elegir: (id) => puede(id) && elegir(id, document.activeElement as HTMLElement | null),
+    recordar: (hasta) => puede("posponer") && abrir("posponer", document.activeElement as HTMLElement | null, hasta),
+  }));
 
   const principal = botones.find((b) => b.id === "resolver") ?? botones.find((b) => b.id === "reabrir");
   const enMenu = botones.filter((b) => b !== principal).map((b): { id: string; etiqueta: string } => ({ id: b.id, etiqueta: b.texto }));
@@ -328,8 +332,10 @@ const TITULOS: Record<Dialogo["tipo"], [string, string]> = {
   resolver: ["Resolver la conversación", "Se cierra y deja de estar pendiente."],
 };
 
+const RECORDATORIO = ["Programar un recordatorio", "La conversación sale de tu lista y vuelve en la fecha que elijas. No se le manda nada al cliente."];
+
 function DialogoAccion(props: DialogoProps) {
-  const [titulo, detalle] = TITULOS[props.dialogo.tipo];
+  const [titulo, detalle] = props.dialogo.sugerida ? RECORDATORIO : TITULOS[props.dialogo.tipo];
   const Cuerpo = { asignar: Asignar, posponer: Posponer, devolver: Devolver, etiquetar: Etiquetar, resolver: Resolver }[props.dialogo.tipo];
   return (
     <Dialog open onOpenChange={(abierto) => !abierto && !props.ocupado && props.onCerrar()}>
@@ -407,7 +413,8 @@ const cuando = (fecha: Date) => new Intl.DateTimeFormat("es-PY", { weekday: "lon
 const paraElCampo = (f: Date) => new Date(f.getTime() - f.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 
 function Posponer({ dialogo, detalle, ocupado, aviso, onEjecutar, onCerrar }: DialogoProps) {
-  const [fecha, setFecha] = useState("");
+  const sugerida = dialogo.sugerida ? new Date(dialogo.sugerida) : null;
+  const [fecha, setFecha] = useState(() => (sugerida ? paraElCampo(sugerida) : ""));
   const [opciones] = useState(() => atajos(new Date()));
   const [minimo] = useState(() => paraElCampo(new Date(Date.now() + 5 * 60_000)));
   const posponer = (como: object) => onEjecutar({ ruta: "posponer", cuerpo: { ...como, ultimo_entrante_visto: dialogo.visto.ultimo } });
@@ -426,6 +433,12 @@ function Posponer({ dialogo, detalle, ocupado, aviso, onEjecutar, onCerrar }: Di
         </Nota>
       )}
       <div className="flex flex-col gap-1.5">
+        {sugerida && (
+          <Button type="button" className="h-auto justify-between gap-3 py-2 whitespace-normal" disabled={ocupado} onClick={() => posponer({ hasta: sugerida.toISOString() })}>
+            <span>Lo que sugiere la IA</span>
+            <span className="text-xs font-normal">{cuando(sugerida)}</span>
+          </Button>
+        )}
         {opciones.map(([texto, hasta]) => (
           // La hora se cuenta desde que se toca, no desde que se abrió.
           <Button key={texto} type="button" variant="outline" className="h-auto justify-between gap-3 py-2" disabled={ocupado} onClick={() => posponer({ hasta: (texto === "En 1 hora" ? new Date(Date.now() + HORA) : hasta).toISOString() })}>

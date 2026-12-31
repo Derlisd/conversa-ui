@@ -1,11 +1,12 @@
 "use client";
 
 import { ArrowLeft, MessageSquareOff } from "lucide-react";
-import { useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
+import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref } from "react";
 import { flushSync } from "react-dom";
 import { Avatar, Button, EmptyState } from "@/components/ui";
 import { IconoCanal } from "@/componentes/canal";
 import { datosBorrados, nombreDeConversacion, usuarioDeRed } from "@/lib/contacto";
+import { textoDeAccion } from "@/lib/bandeja/accion-sugerida";
 import { escucharEnvios, itemDeEnvio, type Envio } from "@/lib/bandeja/envio";
 import { ErrorBandeja } from "@/lib/bandeja/errores";
 import { useConversacion, type ItemConFecha } from "@/lib/bandeja/hilo";
@@ -21,6 +22,7 @@ import type { Contexto } from "./aplicacion";
 import { FranjaBrief } from "./franja-brief";
 import { estadoDe, type ParteDeLaPantalla } from "./caida";
 import { Hilo } from "./hilo";
+import { usePasarDeEtapa } from "./pasar-de-etapa";
 import { PresenciaEnHilo } from "./presencia";
 import { Redactor, type RefRedactor } from "./redactor";
 import { SinEnviar } from "./sin-enviar";
@@ -31,7 +33,7 @@ const sinPermisos = (d: DetalleConversacion): DetalleConversacion => ({
 });
 
 /** Lo que piden los atajos y el tiempo real de la conversación abierta. */
-export type RefConversacion = RefRedactor & ConversacionViva & { accion(accion: IdAccion): void; refrescar(): void };
+export type RefConversacion = RefRedactor & ConversacionViva & { accion(accion: IdAccion): void; refrescar(): void; /** Lo que se sugiere, donde la persona lo revisa. Sin nada para hacer, nada. */ hacer(): void };
 
 type Props = {
   id: string;
@@ -91,9 +93,10 @@ export function Conversacion({ id, nombre, contexto, nombres, onCambio, onLeida,
   const redactor = useRef<RefRedactor>(null);
   const acciones = useRef<RefAcciones>(null);
   const encabezado = useRef<HTMLHeadingElement>(null);
+  const alHacer = useRef<() => void>(() => undefined);
   useImperativeHandle(
     ref,
-    () => ({ ponerAlDia, ocultar, refrescar, enfocar: (modo) => redactor.current?.enfocar(modo), insertar: (texto) => redactor.current?.insertar(texto), rapidas: () => redactor.current?.rapidas(), sugerir: (indicacion) => redactor.current?.sugerir(indicacion), accion: (accion) => acciones.current?.elegir(accion) }),
+    () => ({ ponerAlDia, ocultar, refrescar, hacer: () => alHacer.current(), enfocar: (modo) => redactor.current?.enfocar(modo), insertar: (texto) => redactor.current?.insertar(texto), rapidas: () => redactor.current?.rapidas(), sugerir: (indicacion) => redactor.current?.sugerir(indicacion), accion: (accion) => acciones.current?.elegir(accion) }),
     [ponerAlDia, ocultar, refrescar],
   );
 
@@ -136,6 +139,27 @@ export function Conversacion({ id, nombre, contexto, nombres, onCambio, onLeida,
     });
   }, [llave, noDisponible, agregar, refrescar]);
 
+  const titulo = detalle ? nombreDeConversacion(detalle) : (nombre ?? "Conversación");
+  const etapa = usePasarDeEtapa({
+    id,
+    nombre: titulo,
+    onCambio: () => {
+      refrescar();
+      onCambio();
+    },
+  });
+  // Una API anterior no dice cómo hacerla: ahí se ofrece responder, como siempre.
+  const accion = !brief || !puedeEscribir ? null : brief.accion === undefined ? ({ tipo: "RESPONDER" } as const) : brief.accion;
+  const preparar = (texto: string) => redactor.current?.sugerir(comoIndicacion(texto));
+  function hacer() {
+    if (accion?.tipo === "ETAPA") etapa.pasar(accion);
+    else if (accion?.tipo === "RECORDAR") acciones.current?.recordar(accion.hasta);
+    else if (accion && brief?.proxima_accion) preparar(brief.proxima_accion);
+  }
+  useLayoutEffect(() => {
+    alHacer.current = hacer;
+  });
+
   const avisos = useRef({ onNoDisponible, onModo });
   useEffect(() => {
     avisos.current = { onNoDisponible, onModo };
@@ -166,7 +190,6 @@ export function Conversacion({ id, nombre, contexto, nombres, onCambio, onLeida,
     );
   }
 
-  const titulo = detalle ? nombreDeConversacion(detalle) : (nombre ?? "Conversación");
   const usuario = detalle && usuarioDeRed(detalle.contacto);
   return (
     <div data-conversacion={id} className="@container flex min-h-0 flex-1 flex-col">
@@ -216,7 +239,8 @@ export function Conversacion({ id, nombre, contexto, nombres, onCambio, onLeida,
           />
         )}
       </div>
-      <FranjaBrief brief={brief} preparando={preparando} onActualizar={puedeEscribir ? actualizar : undefined} onUsar={puedeUsar ? (accion) => redactor.current?.sugerir(comoIndicacion(accion)) : undefined} />
+      <FranjaBrief brief={brief} preparando={preparando} onActualizar={puedeEscribir ? actualizar : undefined} onUsar={puedeUsar && accion?.tipo === "RESPONDER" ? preparar : undefined} hacer={accion && accion.tipo !== "RESPONDER" ? { texto: textoDeAccion(accion), ocupado: etapa.ocupado, onHacer: hacer } : undefined} />
+      {etapa.aviso}
       <Hilo conversacion={conversacion} yo={yo} nombres={nombres} pendiente={pendiente} onVisto={(f) => setVistoHasta((v) => (v && Date.parse(v) >= Date.parse(f) ? v : f))} onLeida={() => onLeida(id)} onCambio={onCambio} borrada={borrada} administra={contexto.rol === "ADMIN"} />
       {!contexto.soloLectura && !borrada && <PresenciaEnHilo id={id} />}
       {borrada && <p className="shrink-0 border-t border-line bg-muted px-4 py-3 text-sm text-muted-foreground">Se borraron los datos de esta persona: no se puede escribir.</p>}

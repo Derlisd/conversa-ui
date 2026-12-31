@@ -2,7 +2,7 @@
 
 import { Undo2, X } from "lucide-react";
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
-import { Button, cn, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, ErrorState, Skeleton, Textarea } from "@/components/ui";
+import { Button, cn, ErrorState, Skeleton } from "@/components/ui";
 import { nombreDeConversacion } from "@/lib/contacto";
 import { columnaDe, textoDeMonto } from "@/lib/bandeja/columnas";
 import { tiempoRelativo } from "@/lib/bandeja/lista";
@@ -11,10 +11,10 @@ import type { ColumnaTablero, Etapa } from "@/lib/bandeja/tipos";
 import { AvisoSesion } from "./aviso-sesion";
 import { EnCaida } from "./caida";
 import { useAhora } from "./lista";
+import { MotivoDePerdida } from "./motivo-de-perdida";
 import { Tarjeta } from "./tarjeta";
 
 const DESHACER_MS = 8_000;
-const MOTIVO_MAXIMO = 200;
 
 /** Menos de 48rem se ve una columna por vez y no se arrastra (el mismo corte de `MarcoBandeja`). */
 const ANGOSTO = "(max-width: 47.99rem)";
@@ -80,13 +80,15 @@ type Props = {
   /** Falso en solo lectura. */
   puedeMover: boolean;
   onAbrir(id: string): void;
+  /** Abre la conversación y hace ahí lo que se sugiere, donde la persona lo revisa. */
+  onHacer(id: string): void;
   hayFiltros: boolean;
   onLimpiar(): void;
   /** La búsqueda y los filtros. */
   children?: ReactNode;
 };
 
-export function VistaTablero({ tablero, abierta, puedeMover, onAbrir, hayFiltros, onLimpiar, children }: Props) {
+export function VistaTablero({ tablero, abierta, puedeMover, onAbrir, onHacer, hayFiltros, onLimpiar, children }: Props) {
   const { estado, mover, arrastre, cargarMas, reintentar, antesDeMover } = tablero;
   const { columnas } = estado;
   const ahora = useAhora(columnas);
@@ -162,6 +164,15 @@ export function VistaTablero({ tablero, abierta, puedeMover, onAbrir, hayFiltros
     // `hacer` solo usa refs y setters.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const alHacer = useCallback(
+    (id: string) => {
+      const accion = columnaDe(actual.current.columnas ?? [], id)?.items.find((t) => t.id === id)?.accion;
+      if (accion?.tipo === "ETAPA") pedirMover(id, accion.etapa.id);
+      else if (accion) onHacer(id);
+    },
+    [pedirMover, onHacer],
+  );
 
   async function deshacer({ id, de, a }: NonNullable<Aviso["deshacer"]>) {
     setAviso(null);
@@ -314,6 +325,7 @@ export function VistaTablero({ tablero, abierta, puedeMover, onAbrir, hayFiltros
                     onMenu={setMenu}
                     onAbrir={onAbrir}
                     onMover={pedirMover}
+                    onHacer={alHacer}
                     onTecla={alTeclear}
                     onArrastre={alArrastre}
                   />
@@ -413,36 +425,5 @@ function Columna({ columna: { etapa, total, montos, items, siguiente }, visible,
         )}
       </div>
     </section>
-  );
-}
-
-function MotivoDePerdida({ etapa, nombre, onCancelar, onConfirmar }: { etapa: Etapa; nombre: string; onCancelar(): void; onConfirmar(motivo: string): void }) {
-  const [motivo, setMotivo] = useState("");
-  return (
-    <Dialog open onOpenChange={(a) => !a && onCancelar()}>
-      <DialogContent className="sm:max-w-md" onCloseAutoFocus={(e) => e.preventDefault()}>
-        <DialogHeader>
-          <DialogTitle>
-            Pasar a {etapa.nombre} la conversación de {nombre}
-          </DialogTitle>
-          <DialogDescription>Si anotás por qué, después sabés qué mejorar. No se le manda nada al cliente.</DialogDescription>
-        </DialogHeader>
-        <form
-          className="flex flex-col gap-4"
-          onSubmit={(e) => {
-            e.preventDefault();
-            onConfirmar(motivo.trim());
-          }}
-        >
-          <Textarea aria-label="Motivo (opcional)" placeholder="Motivo (opcional): precio, no respondió, compró en otro lado…" maxLength={MOTIVO_MAXIMO} value={motivo} onChange={(e) => setMotivo(e.target.value)} />
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={onCancelar}>
-              Cancelar
-            </Button>
-            <Button type="submit">Pasar a {etapa.nombre}</Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
   );
 }

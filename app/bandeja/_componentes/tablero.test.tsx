@@ -8,7 +8,7 @@ import type { ColumnaTablero, Etapa, Tarjeta } from "@/lib/bandeja/tipos";
 import { AplicacionBandeja, type Contexto } from "./aplicacion";
 import { C1, C2, C3, fila } from "./pruebas-comunes";
 
-const mocks = vi.hoisted(() => ({ pedir: vi.fn(), refresh: vi.fn(), eventos: {} as { onEvento?: (e: unknown) => void } }));
+const mocks = vi.hoisted(() => ({ pedir: vi.fn(), refresh: vi.fn(), hacer: vi.fn(), eventos: {} as { onEvento?: (e: unknown) => void } }));
 vi.mock("@/lib/bandeja/cliente", () => ({ pedir: mocks.pedir }));
 vi.mock("@/app/entrar/acciones", () => ({ salir: vi.fn() }));
 vi.mock("@/lib/bandeja/useEventosBandeja", () => ({
@@ -17,7 +17,17 @@ vi.mock("@/lib/bandeja/useEventosBandeja", () => ({
     return { estado: "conectado", reconectar: () => undefined };
   },
 }));
-vi.mock("./conversacion", () => ({ Conversacion: ({ id }: { id: string }) => <p>hilo de {id}</p> }));
+vi.mock("./conversacion", async () => {
+  const { useEffect, useImperativeHandle } = await import("react");
+  type Falsa = { id: string; ref?: React.Ref<unknown>; onDetalle?(d: unknown): void };
+  return {
+    Conversacion: ({ id, ref, onDetalle }: Falsa) => {
+      useImperativeHandle(ref, () => ({ hacer: () => mocks.hacer(id) }));
+      useEffect(() => onDetalle?.({ id, permisos: {}, contacto: { id: "k" }, etiquetas: [] }), [id, onDetalle]);
+      return <p>hilo de {id}</p>;
+    },
+  };
+});
 vi.mock("./panel-cliente", () => ({ PanelCliente: () => null }));
 vi.mock("next/navigation", async () => {
   const falsa = await (await import("./pruebas-comunes")).navegacionFalsa();
@@ -500,5 +510,49 @@ describe("cruces entre lo que hace la persona y lo que llega", () => {
     await evento({ tipo: "mensaje.nuevo", conversacionId: C1, datos: { direccion: "ENTRANTE" } });
     await act(() => vi.advanceTimersByTimeAsync(3_000));
     expect(screen.getByRole("alert")).toBeInTheDocument();
+  });
+});
+
+describe("la próxima acción desde la tarjeta", () => {
+  const conAccion = (accion: Tarjeta["accion"], extra: Partial<Tarjeta> = {}) => {
+    columnas = () => [columna(NUEVO, [{ ...ana(), accion, ...extra }, tarjeta(C2, "Bruno")]), columna(ARMANDO, []), columna(PERDIDO, [])];
+  };
+  const VENTANA = { aplica: true, abierta: true, vence_en: null };
+  beforeEach(() => mocks.hacer.mockReset());
+
+  it("pasar de etapa la mueve ahí mismo, sin abrirla, y se puede deshacer", async () => {
+    conAccion({ tipo: "ETAPA", etapa: ARMANDO, desde_etapa_id: E1 });
+    await montar();
+    fireEvent.click(screen.getByRole("button", { name: "Pasar a Armando pedido (Ana)" }));
+    expect(within(col("Armando pedido")).getByText("Ana")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Pasar a Armando pedido (Ana)" })).toBeNull();
+    expect(await screen.findByRole("button", { name: "Deshacer" })).toBeInTheDocument();
+    expect(screen.queryByText(`hilo de ${C1}`)).toBeNull();
+  });
+
+  it("preparar respuesta abre la conversación y lo hace ahí, una sola vez", async () => {
+    conAccion({ tipo: "RESPONDER" }, { ventana: VENTANA });
+    await montar();
+    fireEvent.click(screen.getByRole("button", { name: "Preparar respuesta (Ana)" }));
+    expect(await screen.findByText(`hilo de ${C1}`)).toBeInTheDocument();
+    await waitFor(() => expect(mocks.hacer.mock.calls).toEqual([[C1]]));
+  });
+
+  it("abrir la tarjeta sin tocar el botón no hace nada", async () => {
+    conAccion({ tipo: "RESPONDER" }, { ventana: VENTANA });
+    await montar();
+    fireEvent.click(screen.getByText("Ana"));
+    expect(await screen.findByText(`hilo de ${C1}`)).toBeInTheDocument();
+    expect(mocks.hacer).not.toHaveBeenCalled();
+  });
+
+  it("no se ofrece responder con la ventana cerrada, ni nada en solo lectura", async () => {
+    conAccion({ tipo: "RESPONDER" }, { ventana: { ...VENTANA, abierta: false } });
+    const { unmount } = await montar();
+    expect(screen.queryByRole("button", { name: /Preparar respuesta/ })).toBeNull();
+    unmount();
+    conAccion({ tipo: "ETAPA", etapa: ARMANDO, desde_etapa_id: E1 });
+    await montar({ soloLectura: true });
+    expect(screen.queryByRole("button", { name: /Pasar a Armando/ })).toBeNull();
   });
 });

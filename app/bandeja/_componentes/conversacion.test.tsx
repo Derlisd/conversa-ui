@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ErrorBandeja } from "@/lib/bandeja/errores";
 import { crearNombres } from "@/lib/bandeja/nombres";
@@ -215,25 +215,86 @@ describe("Conversacion", () => {
     const brief = { estado: "LISTO", motivo: "Pidió una persona", nota: "", resumen: "Quiere precio.", proxima_accion: "Confirmar el precio. ".repeat(30), generado_en: "g1", desactualizado: false };
     const pedidos = (r: string) => mocks.pedir.mock.calls.filter(([ruta]) => ruta === r);
 
-    it("el brief se pide una vez al abrir, y «Usar en la respuesta» pide un borrador con esa indicación sin escribir nada", async () => {
+    it("el brief se pide una vez al abrir, y «Preparar respuesta» pide un borrador con esa indicación sin escribir nada", async () => {
       responder = (r) => {
         if (r.endsWith("/brief")) return { brief };
         if (r.endsWith("/borrador")) return { borrador: { uso_id: "u", texto: "Te confirmo el precio", no_verificados: [] }, motivo: null };
         return r.endsWith("/hilo") ? vacio : detalle("i1", { brief, asignado: null });
       };
       render(<Conversacion key="i1" id="i1" {...props} />);
-      fireEvent.click(await screen.findByRole("button", { name: "Usar en la respuesta" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Preparar respuesta" }));
       expect(await screen.findByText("Te confirmo el precio")).toBeInTheDocument();
       expect(screen.getByRole("textbox", { name: "Mensaje para el cliente" })).toHaveValue("");
       expect(pedidos("conversaciones/i1/brief")).toHaveLength(1);
       expect(pedidos("conversaciones/i1/borrador")[0][1].cuerpo.indicacion).toBe(brief.proxima_accion.slice(0, 300).trim());
     });
 
+    describe("la próxima acción con un botón", () => {
+      const ETAPA = { tipo: "ETAPA", etapa: { id: "e2", nombre: "Señado", color: "#000000", tipo: "ABIERTA" }, desde_etapa_id: "e1" };
+      const con = (accion: unknown, otras: (r: string, o?: { metodo?: string }) => unknown = () => undefined) => {
+        const b = { ...brief, proxima_accion: "Hacer algo", accion };
+        responder = (r, ...resto) => {
+          const propia = otras(r, ...(resto as [{ metodo?: string }?]));
+          if (propia !== undefined) return propia;
+          if (r.endsWith("/brief")) return { brief: b };
+          return r.endsWith("/hilo") ? vacio : detalle("i1", { brief: b });
+        };
+        render(<Conversacion key="i1" id="i1" {...props} />);
+      };
+      const escrituras = (r: string) => pedidos(r).filter(([, o]) => o?.metodo && o.metodo !== "GET").map(([, o]) => o);
+
+      it("pasar de etapa: con un clic, dice cómo quedó y se deshace", async () => {
+        con(ETAPA, (r) => (r.endsWith("/etapa") ? { etapa: {}, anterior_id: "e1" } : undefined));
+        fireEvent.click(await screen.findByRole("button", { name: "Pasar a Señado" }));
+        expect(await screen.findByText("Pasó a Señado.")).toBeInTheDocument();
+        fireEvent.click(screen.getByRole("button", { name: "Deshacer" }));
+        expect(await screen.findByText("Deshecho: volvió a la etapa anterior.")).toBeInTheDocument();
+        expect(escrituras("conversaciones/i1/etapa").map((o) => o.cuerpo)).toEqual([
+          { etapa_id: "e2", desde_etapa_id: "e1" },
+          { etapa_id: "e1", desde_etapa_id: "e2" },
+        ]);
+      });
+
+      it("pasar a una perdida pregunta el motivo antes", async () => {
+        con({ ...ETAPA, etapa: { ...ETAPA.etapa, nombre: "Perdido", tipo: "PERDIDA" } }, (r) => (r.endsWith("/etapa") ? { etapa: {}, anterior_id: "e1" } : undefined));
+        fireEvent.click(await screen.findByRole("button", { name: "Pasar a Perdido" }));
+        fireEvent.change(await screen.findByRole("textbox", { name: "Motivo (opcional)" }), { target: { value: "Precio" } });
+        expect(escrituras("conversaciones/i1/etapa")).toEqual([]);
+        fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Pasar a Perdido" }));
+        await waitFor(() => expect(escrituras("conversaciones/i1/etapa")[0].cuerpo).toEqual({ etapa_id: "e2", desde_etapa_id: "e1", motivo: "Precio" }));
+      });
+
+      it("si otra persona la movió antes, lo cuenta y no la pisa", async () => {
+        con(ETAPA, (r) => {
+          if (r.endsWith("/etapa")) throw new ErrorBandeja(409, "ETAPA_CAMBIO", "x");
+        });
+        fireEvent.click(await screen.findByRole("button", { name: "Pasar a Señado" }));
+        expect(await screen.findByRole("alert")).toHaveTextContent("Alguien la movió antes: la dejamos donde está.");
+      });
+
+      it("recordar: abre el diálogo con la fecha sugerida, que se puede cambiar", async () => {
+        const hasta = new Date(Date.now() + 2 * 24 * 3_600_000).toISOString();
+        con({ tipo: "RECORDAR", hasta }, (r) => (r.endsWith("/posponer") ? {} : undefined));
+        fireEvent.click(await screen.findByRole("button", { name: /^Recordar el / }));
+        const dialogo = await screen.findByRole("dialog", { name: "Programar un recordatorio" });
+        expect(within(dialogo).getByLabelText("Fecha y hora")).not.toHaveValue("");
+        expect(escrituras("conversaciones/i1/posponer")).toEqual([]);
+        fireEvent.click(within(dialogo).getByRole("button", { name: /^Lo que sugiere la IA/ }));
+        await waitFor(() => expect(escrituras("conversaciones/i1/posponer")[0].cuerpo).toMatchObject({ hasta }));
+      });
+
+      it("si no se puede hacer con un botón, queda solo el texto", async () => {
+        con(null);
+        expect(await screen.findByText("Hacer algo")).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: /Preparar respuesta|^Pasar a|^Recordar/ })).toBeNull();
+      });
+    });
+
     it("al recortar la próxima acción no parte un emoji", async () => {
       const larga = { ...brief, proxima_accion: `${"a".repeat(299)}😀 y más` };
       responder = (r) => (r.endsWith("/brief") ? { brief: larga } : r.endsWith("/borrador") ? { borrador: null, motivo: null } : r.endsWith("/hilo") ? vacio : detalle("i5", { brief: larga, asignado: null }));
       render(<Conversacion key="i5" id="i5" {...props} />);
-      fireEvent.click(await screen.findByRole("button", { name: "Usar en la respuesta" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Preparar respuesta" }));
       await waitFor(() => expect(pedidos("conversaciones/i5/borrador")).toHaveLength(1));
       expect(pedidos("conversaciones/i5/borrador")[0][1].cuerpo.indicacion).toBe("a".repeat(299));
     });
@@ -248,7 +309,7 @@ describe("Conversacion", () => {
         responder = (r) => (r.endsWith("/brief") ? { brief } : r.endsWith("/hilo") ? vacio : detalle(id, { brief, ...extra }));
         const { unmount } = render(<Conversacion key={id} id={id} {...props} contexto={{ ...props.contexto, soloLectura }} />);
         expect(await screen.findByText("Quiere precio.")).toBeInTheDocument();
-        expect(screen.queryByRole("button", { name: "Usar en la respuesta" })).toBeNull();
+        expect(screen.queryByRole("button", { name: "Preparar respuesta" })).toBeNull();
         unmount();
       }
       expect(pedidos("conversaciones/i2/brief")).toHaveLength(0);
