@@ -6,10 +6,11 @@ import { useEffect, useState, useTransition } from "react";
 import { Sparkles } from "lucide-react";
 import { Button, Card, CardContent, EmptyState, Etiqueta, Nota } from "@/components/ui";
 import { Aviso } from "@/componentes/aviso-de-accion";
-import { type AprenderPanel, type Aprendizaje, enConversaciones } from "@/lib/aprender";
+import { type AprenderPanel, type Aprendizaje, enConversaciones, preguntas } from "@/lib/aprender";
 import type { EquiposParaReglas } from "@/lib/reglas-bot";
 import { usePersona } from "../../persona";
-import { analizarAction, recuperarTemaAction, type EstadoAprenderAccion } from "./acciones";
+import { agregarVariasAction, analizarAction, recuperarTemaAction, type EstadoAprenderAccion } from "./acciones";
+import { Materiales } from "./materiales";
 import { TarjetaTema } from "./tarjeta-tema";
 
 const ESPERA_MS = 4_000;
@@ -21,17 +22,23 @@ export function PantallaAprender({ datos, equipos }: { datos: AprenderPanel; equ
   const [aviso, setAviso] = useState<EstadoAprenderAccion>({});
   const [enviando, iniciar] = useTransition();
   const analizando = datos.estado === "ANALIZANDO";
+  const esperando = analizando || datos.fuentes.some((f) => f.estado === "LEYENDO");
   useEffect(() => {
-    if (!analizando) return;
+    if (!esperando) return;
     let vueltas = 0;
     const reloj = setInterval(() => {
       if (++vueltas >= VUELTAS) clearInterval(reloj);
       router.refresh();
     }, ESPERA_MS);
     return () => clearInterval(reloj);
-  }, [analizando, router]);
+  }, [esperando, router]);
 
-  const { nuevas, pendientes, resueltos } = datos;
+  const [avisoVarias, setAvisoVarias] = useState<EstadoAprenderAccion>({});
+  const [agregando, agregar] = useTransition();
+
+  const { nuevas, pendientes, resueltos, fuentes, informacion } = datos;
+  const listas = pendientes.filter((t) => t.tipo === "DATO" && t.respuesta).map((t) => t.id);
+  const casiLleno = informacion.usados > informacion.maximo * 0.85;
   return (
     <div className="flex min-w-0 flex-col gap-6">
       <Card>
@@ -78,14 +85,42 @@ export function PantallaAprender({ datos, equipos }: { datos: AprenderPanel; equ
         </CardContent>
       </Card>
 
+      <Materiales materiales={fuentes} />
+
       <section aria-labelledby="aprender-pendientes" className="flex min-w-0 flex-col gap-3">
-        <h2 id="aprender-pendientes" className="font-display text-lg font-semibold">
-          Para resolver{pendientes.length ? ` (${pendientes.length})` : ""}
-        </h2>
+        <div className="flex flex-wrap items-center gap-3">
+          <h2 id="aprender-pendientes" className="min-w-0 flex-1 basis-48 font-display text-lg font-semibold">
+            Para resolver{pendientes.length ? ` (${pendientes.length})` : ""}
+          </h2>
+          {listas.length > 1 && (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={agregando}
+              onClick={() => {
+                setAvisoVarias({});
+                agregar(async () => setAvisoVarias(await agregarVariasAction(persona, listas)));
+              }}
+            >
+              {agregando ? "Agregando…" : `Agregar las ${preguntas(listas.length)} con respuesta`}
+            </Button>
+          )}
+        </div>
+        {listas.length > 1 && <p className="text-xs text-muted-foreground">Se agregan como las sugirió la IA. Si corregiste alguna, agregala primero desde su tarjeta.</p>}
+        <Aviso estado={avisoVarias} />
+        {casiLleno && (
+          <Nota tono="warn">
+            «Información del negocio» está casi llena ({informacion.usados} de {informacion.maximo} caracteres). Podés acortarla en{" "}
+            <Link href="/bot" className="font-medium underline">
+              Bot
+            </Link>
+            .
+          </Nota>
+        )}
         {pendientes.length ? (
-          pendientes.map((t) => <TarjetaTema key={t.id} tema={t} equipos={equipos} />)
+          pendientes.map((t) => <TarjetaTema key={`${t.id}-${t.respuesta ? 1 : 0}`} tema={t} equipos={equipos} />)
         ) : (
-          <EmptyState titulo="Nada para resolver" descripcion={nuevas > 0 ? "Tocá «Revisar con IA» para ver qué le faltó al bot." : "Cuando el bot no sepa algo, vas a poder verlo acá."} />
+          <EmptyState titulo="Nada para resolver" descripcion={nuevas > 0 ? "Tocá «Revisar con IA» para ver qué le faltó al bot." : "Cuando el bot no sepa algo, vas a poder verlo acá. También podés enseñarle con tu página o tus documentos."} />
         )}
       </section>
 

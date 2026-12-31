@@ -52,11 +52,11 @@ export default async function Bot() {
         <div className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-card p-4">
           <MessageCircleQuestion aria-hidden className="size-5 shrink-0 text-primary" />
           <div className="min-w-0 flex-1 basis-56 text-sm">
-            <p className="font-semibold">Lo que el bot no supo</p>
-            <p className="text-muted-foreground">Preguntas reales que terminaron en una persona, con una respuesta sugerida para agregar.</p>
+            <p className="font-semibold">Enseñale al bot</p>
+            <p className="text-muted-foreground">Con tu página, un PDF o un TXT, y con las preguntas reales que no supo responder.</p>
           </div>
           <Button asChild variant="outline">
-            <Link href="/bot/aprender">Revisar</Link>
+            <Link href="/bot/aprender">Enseñarle</Link>
           </Button>
         </div>
         <FormularioBot bot={bot} plantillas={plantillas} pagos={pagos.pagos} avisoSinErp={pagos.sinErp} entregas={pagos.entregas} guardar={guardarBotAction.bind(null, persona)} probar={probarBotAction.bind(null, persona)} canales={canales} capturaLeads={crm?.captura_leads ?? null} />

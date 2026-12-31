@@ -1,6 +1,6 @@
 /** Topes de los textos del bot. Viven acá y no en `acciones.ts`: un archivo "use server" sólo puede exportar funciones asíncronas. */
 export const MAX_INSTRUCCIONES = 2000;
-export const MAX_INFORMACION = 8000;
+export const MAX_INFORMACION = 20_000;
 
 /** Pedidos por cliente en 24 h por el chat: la misma regla y el mismo texto que la API. */
 export const MIN_PEDIDOS_24H = 1;

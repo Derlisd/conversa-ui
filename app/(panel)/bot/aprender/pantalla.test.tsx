@@ -2,19 +2,20 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { AprenderPanel, Aprendizaje } from "@/lib/aprender";
+import type { AprenderPanel, Aprendizaje, Material } from "@/lib/aprender";
 
-const acciones = vi.hoisted(() => ({ analizarAction: vi.fn(), agregarAlBotAction: vi.fn(), descartarTemaAction: vi.fn(), recuperarTemaAction: vi.fn() }));
+const acciones = vi.hoisted(() => ({ analizarAction: vi.fn(), agregarAlBotAction: vi.fn(), descartarTemaAction: vi.fn(), recuperarTemaAction: vi.fn(), agregarVariasAction: vi.fn(), leerPaginaAction: vi.fn(), leerArchivoAction: vi.fn(), leerTextoAction: vi.fn(), releerMaterialAction: vi.fn(), quitarMaterialAction: vi.fn() }));
 const refresh = vi.hoisted(() => vi.fn());
 vi.mock("./acciones", () => acciones);
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 
 import { PantallaAprender } from "./pantalla";
 
-const tema = (id: string, pregunta: string, extra: Partial<Aprendizaje> = {}): Aprendizaje => ({ id, pregunta, tipo: "DATO", respuesta: null, regla: null, estado: "PENDIENTE", casos: 1, casos_despues: 0, ultimo_caso_en: "2026-12-30T12:00:00Z", conversaciones: ["c1"], ...extra });
+const tema = (id: string, pregunta: string, extra: Partial<Aprendizaje> = {}): Aprendizaje => ({ id, pregunta, tipo: "DATO", respuesta: null, regla: null, estado: "PENDIENTE", casos: 1, casos_despues: 0, ultimo_caso_en: "2026-12-30T12:00:00Z", conversaciones: ["c1"], fuente: null, cita: null, ...extra });
+const material = (id: string, extra: Partial<Material> = {}): Material => ({ id, tipo: "ARCHIVO", nombre: `${id}.pdf`, estado: "LISTA", error: null, temas: 3, paginas: 1, recortado: false, leido_en: null, releer: false, ...extra });
 const REGLA = { cuando: "quiere cambiar un producto", accion: "PERSONA" as const, texto: "", preguntar: "", equipo: null, activa: true };
 const montar = (extra: Partial<AprenderPanel> = {}) =>
-  render(<PantallaAprender equipos={{ ruteo: true, equipos: [{ clave: "ventas", nombre: "Ventas" }] }} datos={{ estado: "LISTA", nuevas: 0, pendientes: [], resueltos: [], ...extra }} />);
+  render(<PantallaAprender equipos={{ ruteo: true, equipos: [{ clave: "ventas", nombre: "Ventas" }] }} datos={{ estado: "LISTA", nuevas: 0, pendientes: [], resueltos: [], fuentes: [], informacion: { usados: 0, maximo: 20_000 }, ...extra }} />);
 const tarjeta = (nombre: string) => within(screen.getByRole("article", { name: nombre }));
 
 beforeEach(() => {
@@ -66,6 +67,53 @@ describe("lo que el bot no supo", () => {
     expect(screen.getAllByText(/Volvió a pasar/)).toHaveLength(1);
     await userEvent.click(screen.getByRole("button", { name: "Recuperar: ¿Precio?" }));
     expect(acciones.recuperarTemaAction).toHaveBeenCalledWith("", "c");
+  });
+
+  it("manda la página, el archivo o el texto; sin archivo no manda nada", async () => {
+    montar();
+    await userEvent.type(screen.getByLabelText("Dirección de tu página"), "www.x.com");
+    await userEvent.click(screen.getByRole("button", { name: "Leer con IA" }));
+    expect(acciones.leerPaginaAction).toHaveBeenCalledWith("", "www.x.com");
+    await userEvent.click(screen.getByRole("button", { name: "PDF o TXT" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Leer con IA" })).toBeEnabled());
+    await userEvent.click(screen.getByRole("button", { name: "Leer con IA" }));
+    expect(screen.getByText("Elegí un archivo PDF o TXT.")).toBeInTheDocument();
+    expect(acciones.leerArchivoAction).not.toHaveBeenCalled();
+    await userEvent.upload(screen.getByLabelText("Archivo"), new File(["hola"], "info.txt", { type: "text/plain" }));
+    await userEvent.click(screen.getByRole("button", { name: "Leer con IA" }));
+    expect(((acciones.leerArchivoAction.mock.calls[0] as [string, FormData])[1].get("archivo") as File).name).toBe("info.txt");
+  });
+
+  it("cada material dice cómo le fue, y solo se reintenta el que se puede", async () => {
+    montar({ fuentes: [material("a"), material("b", { estado: "ERROR", error: "SIN_PRESUPUESTO", releer: true }), material("c", { temas: 0 })] });
+    expect(screen.getByText("3 preguntas")).toBeInTheDocument();
+    expect(screen.getByText(/No queda presupuesto/)).toBeInTheDocument();
+    expect(screen.getByText(/No trajo nada nuevo/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Volver a leer a.pdf" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Reintentar b.pdf" }));
+    expect(acciones.releerMaterialAction).toHaveBeenCalledWith("", "b");
+    await userEvent.click(screen.getByRole("button", { name: "Quitar a.pdf" }));
+    expect(acciones.quitarMaterialAction).toHaveBeenCalledWith("", "a");
+  });
+
+  it("agrega juntas solo las que tienen respuesta, y muestra de dónde salió cada una", async () => {
+    montar({ pendientes: [tema("t1", "¿A?", { respuesta: "a", casos: 0, fuente: "info.pdf", cita: "dice a" }), tema("t2", "¿B?", { respuesta: "b" }), tema("t3", "¿C?"), tema("t4", "D", { tipo: "REGLA", regla: REGLA })] });
+    expect(tarjeta("¿A?").getByText("De info.pdf")).toBeInTheDocument();
+    expect(tarjeta("¿A?").getByText("Dice: «dice a»")).toBeInTheDocument();
+    expect(tarjeta("¿A?").queryByText("0 conversaciones")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Agregar las 2 preguntas con respuesta" }));
+    expect(acciones.agregarVariasAction).toHaveBeenCalledWith("", ["t1", "t2"]);
+  });
+
+  it("mientras lee un material también vuelve a mirar", () => {
+    vi.useFakeTimers();
+    try {
+      montar({ fuentes: [material("a", { estado: "LEYENDO" })] });
+      act(() => void vi.advanceTimersByTime(4_000));
+      expect(refresh).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("mientras revisa vuelve a mirar solo, y deja de hacerlo al irse", () => {

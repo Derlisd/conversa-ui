@@ -62,6 +62,11 @@ for (const ruta of deAcciones) {
   for (const [nombre, f] of Object.entries(modulo)) acciones.push([`${relative(PANEL, ruta).replace(/\/?acciones\.ts$/, "")} › ${nombre}`, f]);
 }
 
+const conArchivo = () => {
+  const f = new FormData();
+  f.set("archivo", new File(["x"], "x.txt"));
+  return f;
+};
 const ETIQUETA = { nombre: "x", color: "#2563eb" };
 const RESPUESTA = { atajo: "x", titulo: "x", texto: "x", equipo_id: null };
 const RESULTADO = { nombre: "x", orden: 1 };
@@ -97,6 +102,12 @@ const VALIDOS: Record<string, [args: unknown[], metodo: string | undefined, ruta
   "bot › probarBotAction": [[form({}), [{ de: "cliente", texto: "hola" }]], "POST", "/panel/bot/probar"],
   "bot/aprender › analizarAction": [[], "POST", "/panel/bot/aprender/analizar"],
   "bot/aprender › agregarAlBotAction": [[ID, { tipo: "DATO", pregunta: "x", respuesta: "y" }], "POST", `/panel/bot/aprender/${ID}/aceptar`],
+  "bot/aprender › agregarVariasAction": [[[ID]], "POST", "/panel/bot/aprender/aceptar-varios"],
+  "bot/aprender › leerPaginaAction": [["www.x.com"], "POST", "/panel/bot/aprender/fuentes/web"],
+  "bot/aprender › leerTextoAction": [["hola"], "POST", "/panel/bot/aprender/fuentes/texto"],
+  "bot/aprender › leerArchivoAction": [[conArchivo()], "POST", "/panel/bot/aprender/fuentes/archivo"],
+  "bot/aprender › releerMaterialAction": [[ID], "POST", `/panel/bot/aprender/fuentes/${ID}/releer`],
+  "bot/aprender › quitarMaterialAction": [[ID], "DELETE", `/panel/bot/aprender/fuentes/${ID}`],
   "bot/aprender › descartarTemaAction": [[ID], "POST", `/panel/bot/aprender/${ID}/descartar`],
   "bot/aprender › recuperarTemaAction": [[ID], "POST", `/panel/bot/aprender/${ID}/recuperar`],
   "bot/guia › activarGuiaDeVentaAction": [[true], "PATCH", "/panel/bot/guia"],

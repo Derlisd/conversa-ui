@@ -36,7 +36,8 @@ export function TarjetaTema({ tema, equipos }: { tema: Aprendizaje; equipos: Equ
     <article aria-label={tema.pregunta} className="flex min-w-0 flex-col gap-4 rounded-xl border border-line bg-card p-4 text-sm">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <h3 className="min-w-0 font-display text-base font-semibold break-words">{tema.pregunta}</h3>
-        <Etiqueta tono="info">{enConversaciones(tema.casos)}</Etiqueta>
+        {tema.casos > 0 && <Etiqueta tono="info">{enConversaciones(tema.casos)}</Etiqueta>}
+        {tema.fuente && <span className="min-w-0 text-xs break-all text-muted-foreground">De {tema.fuente}</span>}
         {tema.conversaciones.length > 0 && (
           <span className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
             {tema.conversaciones.map((c, i) => (
@@ -64,7 +65,7 @@ export function TarjetaTema({ tema, equipos }: { tema: Aprendizaje; equipos: Equ
             <Campo etiqueta="Pregunta">
               <Input value={pregunta} maxLength={MAX_PREGUNTA_APRENDER} onChange={(e) => setPregunta(e.target.value)} />
             </Campo>
-            <Campo etiqueta="Respuesta" ayuda={tema.respuesta ? "Sale de lo que contestó tu equipo. Revisá que valga para todos los clientes." : "Tu equipo todavía no contestó esto de una forma que sirva para todos: escribila vos."}>
+            <Campo etiqueta="Respuesta" ayuda={tema.cita ? `Dice: «${tema.cita}»` : tema.respuesta ? "Sale de lo que contestó tu equipo. Revisá que valga para todos los clientes." : "Tu equipo todavía no contestó esto de una forma que sirva para todos: escribila vos."}>
               <Textarea rows={3} value={respuesta} maxLength={MAX_RESPUESTA_APRENDER} onChange={(e) => setRespuesta(e.target.value)} />
             </Campo>
           </>

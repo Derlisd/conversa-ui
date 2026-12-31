@@ -55,7 +55,7 @@ describe("guardarBotAction", () => {
   });
   it("rechaza rubro desconocido e información larga sin llamar a la API", async () => {
     expect((await guardarBotAction(YO, {}, form([["rubro", "XX"]]))).error).toBeDefined();
-    expect((await guardarBotAction(YO, {}, form([["informacion", "x".repeat(8001)]]))).error).toContain("8000");
+    expect((await guardarBotAction(YO, {}, form([["informacion", "x".repeat(20_001)]]))).error).toContain("20000");
     expect(mocks.apiFetch).not.toHaveBeenCalled();
   });
   it("el tope de pedidos viaja como número en el PUT, y si el formulario no lo manda no viaja", async () => {

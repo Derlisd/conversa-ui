@@ -9,8 +9,9 @@ const nextConfig: NextConfig = {
   // Imagen de producción autocontenida (ver Dockerfile): `.next/standalone` trae solo lo que el servidor necesita.
   output: "standalone",
   cacheComponents: true,
+  // Los materiales del bot (PDF de hasta 10 MB) viajan por una acción, que por defecto corta en 1 MB.
   // El proxy corta el cuerpo de un pedido a los 10 MB y los adjuntos de la bandeja llegan a 16.
-  experimental: { proxyClientMaxBodySize: "17mb" },
+  experimental: { proxyClientMaxBodySize: "17mb", serverActions: { bodySizeLimit: "11mb" } },
   partialPrefetching: true,
   // Quién puede enmarcar la app. `/copiloto` NO se declara acá: `headers()` se congela en el build, y su `frame-ancestors` depende del
   // `CHATWOOT_ORIGEN` del entorno en marcha, así que lo pone `proxy.ts` en cada pedido.

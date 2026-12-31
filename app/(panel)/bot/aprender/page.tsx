@@ -6,7 +6,7 @@ import { leerLoQueNoSupo, leerMiBot } from "@/lib/panel";
 import { PantallaDeLaPersona } from "../../pantalla-de-la-persona";
 import { PantallaAprender } from "./pantalla";
 
-export const metadata = { title: "Lo que el bot no supo — Novasis Conecta" };
+export const metadata = { title: "Enseñale al bot — Novasis Conecta" };
 
 export default async function AprenderPagina() {
   await connection();
@@ -16,8 +16,8 @@ export default async function AprenderPagina() {
       <div className="flex flex-col gap-6">
         <PageHeader
           eyebrow="Bot"
-          titulo="Lo que el bot no supo"
-          descripcion="Preguntas reales de tus clientes que terminaron en una persona o sin respuesta. Completá lo que falta y el bot lo contesta la próxima vez."
+          titulo="Enseñale al bot"
+          descripcion="Con lo que tus clientes preguntaron y no supo, y con lo que ya tenés escrito. Nada cambia hasta que lo agregás."
           acciones={
             <Button asChild variant="outline">
               <Link href="/bot">

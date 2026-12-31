@@ -13,15 +13,41 @@ export type Aprendizaje = {
   casos_despues: number;
   ultimo_caso_en: string;
   conversaciones: string[];
+  /** Material del que salió la respuesta, y el fragmento textual que la respalda. */
+  fuente: string | null;
+  cita: string | null;
+};
+export type Material = {
+  id: string;
+  tipo: "WEB" | "ARCHIVO" | "TEXTO";
+  nombre: string;
+  estado: "LEYENDO" | "LISTA" | "ERROR";
+  error: string | null;
+  temas: number;
+  paginas: number | null;
+  recortado: boolean;
+  leido_en: string | null;
+  releer: boolean;
 };
 export type EstadoAprender = "LISTA" | "ANALIZANDO" | "SIN_PRESUPUESTO" | "NO_DISPONIBLE";
-export type AprenderPanel = { estado: EstadoAprender; nuevas: number; pendientes: Aprendizaje[]; resueltos: Aprendizaje[] };
+export type AprenderPanel = { estado: EstadoAprender; nuevas: number; pendientes: Aprendizaje[]; resueltos: Aprendizaje[]; fuentes: Material[]; informacion: { usados: number; maximo: number } };
 
 export type AceptarAprendizaje = { tipo: "DATO"; pregunta: string; respuesta: string } | { tipo: "REGLA"; regla: ReglaDelBot };
 
 export const MAX_PREGUNTA_APRENDER = 200;
 export const MAX_RESPUESTA_APRENDER = 600;
 
+export const MAX_ARCHIVO_MB = 10;
+export const MAX_TEXTO_PEGADO = 60_000;
+
+export const ERROR_DE_MATERIAL: Record<string, string> = {
+  NO_SE_PUDO_LEER: "No pudimos leer esa página. Revisá que la dirección abra en el navegador; si está bien, copiá el texto y pegalo.",
+  SIN_TEXTO: "No encontramos texto ahí. Si la página se arma al abrirla, copiá el texto y pegalo.",
+  SIN_PRESUPUESTO: "No queda presupuesto de IA este mes. Cuando haya, tocá «Reintentar».",
+  NO_DISPONIBLE: "La lectura se cortó. Lo que ya encontró está en la lista; tocá «Reintentar» para seguir.",
+};
+
+export const preguntas = (n: number): string => (n === 1 ? "1 pregunta" : `${n} preguntas`);
 export const enConversaciones = (n: number): string => (n === 1 ? "1 conversación" : `${n} conversaciones`);
 
 /** Qué falta para poder agregarlo; `null` = nada. */
