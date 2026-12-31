@@ -9,6 +9,7 @@ import { hayRecordatorios } from "@/lib/seguimiento-servidor";
 import { MarcoApp } from "@/components/shell/marco-app";
 import { Button } from "@/components/ui";
 import { LogOut } from "lucide-react";
+import { AvisosDelBotEnElPanel } from "@/componentes/avisos-del-bot";
 import { RielDelPanel, RielDelPanelVacio } from "./riel";
 
 /**
@@ -25,6 +26,7 @@ async function ExigirSesion({ children }: { children: React.ReactNode }) {
   return (
     <>
       <AnunciarPersona persona={personaDe(sesion)} />
+      <AvisosDelBotEnElPanel persona={personaDe(sesion)} />
       {children}
     </>
   );

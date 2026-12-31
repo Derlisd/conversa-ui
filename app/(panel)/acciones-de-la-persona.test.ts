@@ -100,6 +100,8 @@ const VALIDOS: Record<string, [args: unknown[], metodo: string | undefined, ruta
   "borrados › verAlcanceAction": [[ID], undefined, `/mi-empresa/borrados/${ID}`],
   "bot › guardarBotAction": [[{}, form({ activo: "on" })], "PUT", "/panel/bot"],
   "bot › probarBotAction": [[form({}), [{ de: "cliente", texto: "hola" }]], "POST", "/panel/bot/probar"],
+  "bot/avisos- › guardarAvisosBotAction": [[{}, form({ por_email: "si", emails: "a@prueba.example" })], "PUT", "/panel/bot/avisos"],
+  "bot/avisos- › probarAvisosBotAction": [[], "POST", "/panel/bot/avisos/prueba"],
   "bot/aprender › analizarAction": [[], "POST", "/panel/bot/aprender/analizar"],
   "bot/aprender › agregarAlBotAction": [[ID, { tipo: "DATO", pregunta: "x", respuesta: "y" }], "POST", `/panel/bot/aprender/${ID}/aceptar`],
   "bot/aprender › actualizarRespuestaAction": [[ID, "x"], "POST", `/panel/bot/aprender/${ID}/actualizar`],

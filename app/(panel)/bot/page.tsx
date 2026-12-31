@@ -10,6 +10,8 @@ import { FormularioBot } from "@/componentes/formulario-bot";
 import { leerPersona } from "@/lib/persona-del-panel";
 import { PantallaDeLaPersona } from "../pantalla-de-la-persona";
 import { esDiagnostico } from "@/lib/diagnostico-bot";
+import { esAvisosBotPanel } from "@/lib/avisos-bot";
+import { AjustesDeAvisos } from "./avisos";
 import { DiagnosticoDelBot } from "./diagnostico";
 import { guardarBotAction, probarBotAction } from "./acciones";
 
@@ -29,7 +31,7 @@ async function leerPlantillasOpcionales(): Promise<Awaited<ReturnType<typeof lee
 export default async function Bot() {
   await connection();
   const persona = await leerPersona();
-  const [bot, plantillas, pagos, cambios, canales, crm, diagnostico] = await Promise.all([
+  const [bot, plantillas, pagos, cambios, canales, crm, diagnostico, avisos] = await Promise.all([
     leerMiBot(),
     leerPlantillasOpcionales(),
     leerPagosOpcionales(leerPagosDelBot),
@@ -38,6 +40,7 @@ export default async function Bot() {
     leerCanalesSiSePuede(),
     leerSiSePuede<{ captura_leads?: boolean }>("/panel/integracion-crm"),
     leerSiSePuede<unknown>("/panel/bot/diagnostico"),
+    leerSiSePuede<unknown>("/panel/bot/avisos"),
   ]);
   return (
     <PantallaDeLaPersona>
@@ -65,6 +68,7 @@ export default async function Bot() {
             <Link href="/bot/aprender">Enseñarle</Link>
           </Button>
         </div>
+        {esAvisosBotPanel(avisos) && <AjustesDeAvisos datos={avisos} />}
         <FormularioBot bot={bot} plantillas={plantillas} pagos={pagos.pagos} avisoSinErp={pagos.sinErp} entregas={pagos.entregas} guardar={guardarBotAction.bind(null, persona)} probar={probarBotAction.bind(null, persona)} canales={canales} capturaLeads={crm?.captura_leads ?? null} />
         </div>
       </PantallaDeLaPersona>

@@ -22,6 +22,7 @@ import { tarjetasDe } from "@/lib/bandeja/columnas";
 import { leerVistaBandeja, recordarVistaBandeja, useVistaRecordada, type VistaBandeja } from "@/lib/bandeja/vista-bandeja";
 import type { DetalleConversacion, FilaBandeja, FiltrosBandeja, OrdenLista, Pestania, RolUsuario, Vista } from "@/lib/bandeja/tipos";
 import { consultaDeTablero, escribirUrl, leerUrl, type EstadoUrl } from "@/lib/bandeja/url";
+import { AvisosDelBot } from "@/componentes/avisos-del-bot";
 import { CanalesCaidos } from "./canales-caidos";
 import { AvisosEnvios } from "./avisos-envios";
 import { AyudaAtajos } from "./ayuda-atajos";
@@ -157,10 +158,10 @@ export function AplicacionBandeja({ persona, contexto }: { persona: string; cont
   useState(() => usarPersona(persona));
   const dejada = usePantallaDejada();
   useEffect(() => compartirPersona(persona), [persona]);
-  return dejada ? null : <Aplicacion contexto={contexto} />;
+  return dejada ? null : <Aplicacion persona={persona} contexto={contexto} />;
 }
 
-function Aplicacion({ contexto }: { contexto: Contexto }) {
+function Aplicacion({ persona, contexto }: { persona: string; contexto: Contexto }) {
   const parametros = useSearchParams();
   const url = leerUrl(new URLSearchParams(parametros.toString()));
   const router = useRouter();
@@ -431,6 +432,7 @@ function Aplicacion({ contexto }: { contexto: Contexto }) {
               {!(caida.enCaida && vivo.estado === "reconectando") && <AvisoConexion estado={vivo.estado} sesionAvisada={Boolean(principal.sesionVencida)} onReconectar={vivo.reconectar} />}
               {contexto.soloLectura && <p className="shrink-0 bg-info-soft px-4 py-2 text-sm font-medium text-info-ink">Solo lectura: las conversaciones se atienden en otra herramienta</p>}
               <CanalesCaidos canales={contadores?.canales_caidos} rol={contexto.rol} />
+              {contexto.rol === "ADMIN" && <AvisosDelBot persona={persona} sinCanales />}
               <AvisosEnvios yo={contexto.yo} abierta={url.conversacion} onIr={abrir} />
             </>
           }
