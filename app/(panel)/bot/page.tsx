@@ -5,7 +5,7 @@ import { BookOpenCheck, MessageCircleQuestion } from "lucide-react";
 import { Button, PageHeader } from "@/components/ui";
 import { leerCanalesSiSePuede, leerSiSePuede } from "@/lib/alcance-servidor";
 import { leerPagosOpcionales } from "@/lib/bot-pagos";
-import { leerMiBot, leerPagosDelBot, leerPlantillasDelBot } from "@/lib/panel";
+import { cambiosPorDecidir, leerMiBot, leerPagosDelBot, leerPlantillasDelBot } from "@/lib/panel";
 import { FormularioBot } from "@/componentes/formulario-bot";
 import { leerPersona } from "@/lib/persona-del-panel";
 import { PantallaDeLaPersona } from "../pantalla-de-la-persona";
@@ -27,10 +27,11 @@ async function leerPlantillasOpcionales(): Promise<Awaited<ReturnType<typeof lee
 export default async function Bot() {
   await connection();
   const persona = await leerPersona();
-  const [bot, plantillas, pagos, canales, crm] = await Promise.all([
+  const [bot, plantillas, pagos, cambios, canales, crm] = await Promise.all([
     leerMiBot(),
     leerPlantillasOpcionales(),
     leerPagosOpcionales(leerPagosDelBot),
+    cambiosPorDecidir(),
     // Estas dos son solo para avisar qué opción hoy no tiene efecto.
     leerCanalesSiSePuede(),
     leerSiSePuede<{ captura_leads?: boolean }>("/panel/integracion-crm"),
@@ -53,6 +54,7 @@ export default async function Bot() {
           <MessageCircleQuestion aria-hidden className="size-5 shrink-0 text-primary" />
           <div className="min-w-0 flex-1 basis-56 text-sm">
             <p className="font-semibold">Enseñale al bot</p>
+            {cambios > 0 && <p className="font-medium text-warn-ink">Tu página cambió: {cambios === 1 ? "hay 1 respuesta" : `hay ${cambios} respuestas`} para actualizar.</p>}
             <p className="text-muted-foreground">Con tu página, un PDF o un TXT, y con las preguntas reales que no supo responder.</p>
           </div>
           <Button asChild variant="outline">

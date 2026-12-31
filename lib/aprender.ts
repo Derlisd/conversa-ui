@@ -16,6 +16,8 @@ export type Aprendizaje = {
   /** Material del que salió la respuesta, y el fragmento textual que la respalda. */
   fuente: string | null;
   cita: string | null;
+  /** La página ahora dice otra cosa; `respuesta: null` = ya no lo dice. */
+  cambio: { respuesta: string | null; cita: string | null; en: string } | null;
 };
 export type Material = {
   id: string;
@@ -28,9 +30,12 @@ export type Material = {
   recortado: boolean;
   leido_en: string | null;
   releer: boolean;
+  revisar: boolean;
+  revisada_en: string | null;
+  revision_error: string | null;
 };
 export type EstadoAprender = "LISTA" | "ANALIZANDO" | "SIN_PRESUPUESTO" | "NO_DISPONIBLE";
-export type AprenderPanel = { estado: EstadoAprender; nuevas: number; pendientes: Aprendizaje[]; resueltos: Aprendizaje[]; fuentes: Material[]; informacion: { usados: number; maximo: number } };
+export type AprenderPanel = { estado: EstadoAprender; nuevas: number; pendientes: Aprendizaje[]; resueltos: Aprendizaje[]; cambios: Aprendizaje[]; fuentes: Material[]; informacion: { usados: number; maximo: number } };
 
 export type AceptarAprendizaje = { tipo: "DATO"; pregunta: string; respuesta: string } | { tipo: "REGLA"; regla: ReglaDelBot };
 

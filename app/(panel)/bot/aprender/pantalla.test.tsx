@@ -4,18 +4,18 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AprenderPanel, Aprendizaje, Material } from "@/lib/aprender";
 
-const acciones = vi.hoisted(() => ({ analizarAction: vi.fn(), agregarAlBotAction: vi.fn(), descartarTemaAction: vi.fn(), recuperarTemaAction: vi.fn(), agregarVariasAction: vi.fn(), leerPaginaAction: vi.fn(), leerArchivoAction: vi.fn(), leerTextoAction: vi.fn(), releerMaterialAction: vi.fn(), quitarMaterialAction: vi.fn() }));
+const acciones = vi.hoisted(() => ({ analizarAction: vi.fn(), agregarAlBotAction: vi.fn(), descartarTemaAction: vi.fn(), recuperarTemaAction: vi.fn(), agregarVariasAction: vi.fn(), leerPaginaAction: vi.fn(), leerArchivoAction: vi.fn(), leerTextoAction: vi.fn(), releerMaterialAction: vi.fn(), quitarMaterialAction: vi.fn(), actualizarRespuestaAction: vi.fn(), mantenerRespuestaAction: vi.fn(), revisarCadaSemanaAction: vi.fn() }));
 const refresh = vi.hoisted(() => vi.fn());
 vi.mock("./acciones", () => acciones);
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 
 import { PantallaAprender } from "./pantalla";
 
-const tema = (id: string, pregunta: string, extra: Partial<Aprendizaje> = {}): Aprendizaje => ({ id, pregunta, tipo: "DATO", respuesta: null, regla: null, estado: "PENDIENTE", casos: 1, casos_despues: 0, ultimo_caso_en: "2026-12-30T12:00:00Z", conversaciones: ["c1"], fuente: null, cita: null, ...extra });
-const material = (id: string, extra: Partial<Material> = {}): Material => ({ id, tipo: "ARCHIVO", nombre: `${id}.pdf`, estado: "LISTA", error: null, temas: 3, paginas: 1, recortado: false, leido_en: null, releer: false, ...extra });
+const tema = (id: string, pregunta: string, extra: Partial<Aprendizaje> = {}): Aprendizaje => ({ id, pregunta, tipo: "DATO", respuesta: null, regla: null, estado: "PENDIENTE", casos: 1, casos_despues: 0, ultimo_caso_en: "2026-12-30T12:00:00Z", conversaciones: ["c1"], fuente: null, cita: null, cambio: null, ...extra });
+const material = (id: string, extra: Partial<Material> = {}): Material => ({ id, tipo: "ARCHIVO", nombre: `${id}.pdf`, estado: "LISTA", error: null, temas: 3, paginas: 1, recortado: false, leido_en: null, releer: false, revisar: false, revisada_en: null, revision_error: null, ...extra });
 const REGLA = { cuando: "quiere cambiar un producto", accion: "PERSONA" as const, texto: "", preguntar: "", equipo: null, activa: true };
 const montar = (extra: Partial<AprenderPanel> = {}) =>
-  render(<PantallaAprender equipos={{ ruteo: true, equipos: [{ clave: "ventas", nombre: "Ventas" }] }} datos={{ estado: "LISTA", nuevas: 0, pendientes: [], resueltos: [], fuentes: [], informacion: { usados: 0, maximo: 20_000 }, ...extra }} />);
+  render(<PantallaAprender equipos={{ ruteo: true, equipos: [{ clave: "ventas", nombre: "Ventas" }] }} datos={{ estado: "LISTA", nuevas: 0, pendientes: [], resueltos: [], cambios: [], fuentes: [], informacion: { usados: 0, maximo: 20_000 }, ...extra }} />);
 const tarjeta = (nombre: string) => within(screen.getByRole("article", { name: nombre }));
 
 beforeEach(() => {
@@ -103,6 +103,33 @@ describe("lo que el bot no supo", () => {
     expect(tarjeta("¿A?").queryByText("0 conversaciones")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Agregar las 2 preguntas con respuesta" }));
     expect(acciones.agregarVariasAction).toHaveBeenCalledWith("", ["t1", "t2"]);
+  });
+
+  it("un cambio de la página muestra antes y ahora: se actualiza, corregido o no, o se deja", async () => {
+    montar({ cambios: [tema("a", "¿Garantía?", { estado: "APLICADO", respuesta: "12 meses", cambio: { respuesta: "18 meses", cita: "ahora 18 meses", en: "2026-12-31T00:00:00Z" } })] });
+    const t = tarjeta("Cambio: ¿Garantía?");
+    expect(t.getByText("12 meses")).toBeInTheDocument();
+    expect(t.getByText("Tu página dice: «ahora 18 meses»")).toBeInTheDocument();
+    await userEvent.type(t.getByLabelText("Pasaría a contestar"), " completos");
+    await userEvent.click(t.getByRole("button", { name: "Actualizar" }));
+    expect(acciones.actualizarRespuestaAction).toHaveBeenCalledWith("", "a", "18 meses completos");
+    await waitFor(() => expect(t.getByRole("button", { name: "Dejar como está" })).toBeEnabled());
+    await userEvent.click(t.getByRole("button", { name: "Dejar como está" }));
+    expect(acciones.mantenerRespuestaAction).toHaveBeenCalledWith("", "a");
+  });
+
+  it("si la página ya no lo dice, ofrece quitarlo", async () => {
+    montar({ cambios: [tema("a", "¿Garantía?", { estado: "APLICADO", respuesta: "12 meses", cambio: { respuesta: null, cita: null, en: "2026-12-31T00:00:00Z" } })] });
+    await userEvent.click(screen.getByRole("button", { name: "Quitar del bot" }));
+    expect(acciones.actualizarRespuestaAction).toHaveBeenCalledWith("", "a", null);
+  });
+
+  it("la revisión semanal se apaga por página, y no se ofrece en un archivo", async () => {
+    montar({ fuentes: [material("a"), material("b", { tipo: "WEB", nombre: "https://x.com/", revisar: true, revision_error: "NO_SE_PUDO_LEER" })] });
+    expect(screen.getAllByRole("switch")).toHaveLength(1);
+    expect(screen.getByText(/no pudimos leer la página/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("switch"));
+    expect(acciones.revisarCadaSemanaAction).toHaveBeenCalledWith("", "b", false);
   });
 
   it("mientras lee un material también vuelve a mirar", () => {

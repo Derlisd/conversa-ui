@@ -2,11 +2,12 @@
 
 import { useRef, useState, useTransition, type FormEvent } from "react";
 import { FileText, Globe, Type } from "lucide-react";
-import { Button, Campo, Card, CardContent, CardDescription, CardHeader, CardTitle, Etiqueta, Input, Textarea, cn } from "@/components/ui";
+import { Button, Campo, Card, CardContent, CardDescription, CardHeader, CardTitle, Etiqueta, Input, Label, Switch, Textarea, cn } from "@/components/ui";
 import { Aviso } from "@/componentes/aviso-de-accion";
 import { ERROR_DE_MATERIAL, type Material, MAX_ARCHIVO_MB, MAX_TEXTO_PEGADO, preguntas } from "@/lib/aprender";
+import { formatearFecha } from "@/lib/formato";
 import { usePersona } from "../../persona";
-import { leerArchivoAction, leerPaginaAction, leerTextoAction, quitarMaterialAction, releerMaterialAction, type EstadoAprenderAccion } from "./acciones";
+import { leerArchivoAction, leerPaginaAction, leerTextoAction, quitarMaterialAction, releerMaterialAction, revisarCadaSemanaAction, type EstadoAprenderAccion } from "./acciones";
 
 const FORMAS = [
   { clave: "WEB", nombre: "Página web", Icono: Globe },
@@ -125,6 +126,16 @@ function FilaMaterial({ material: m }: { material: Material }) {
       </div>
       {m.estado === "ERROR" && <p className="text-xs text-warn-ink">{ERROR_DE_MATERIAL[m.error ?? ""] ?? ERROR_DE_MATERIAL.NO_DISPONIBLE}</p>}
       {m.estado === "LISTA" && m.temas === 0 && <p className="text-xs text-muted-foreground">No trajo nada nuevo que tus clientes pregunten.</p>}
+      {m.tipo === "WEB" && m.estado === "LISTA" && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+          <Switch id={`revisar-${m.id}`} checked={m.revisar} disabled={ocupado} onCheckedChange={(on) => correr(() => revisarCadaSemanaAction(persona, m.id, on))} />
+          <Label variante="opcion" htmlFor={`revisar-${m.id}`} className="text-xs font-normal">
+            Revisar cada semana y avisarme si cambia algo que el bot ya usa
+          </Label>
+          {m.revisar && m.revisada_en && !m.revision_error && <span>Última revisión: {formatearFecha(m.revisada_en)}</span>}
+        </div>
+      )}
+      {m.revisar && m.revision_error && m.estado === "LISTA" && <p className="text-xs text-warn-ink">{m.revision_error === "SIN_PRESUPUESTO" ? "La última revisión no se completó: no queda presupuesto de IA este mes." : "En la última revisión no pudimos leer la página. Volvemos a probar la semana que viene."}</p>}
       {m.recortado && <p className="text-xs text-muted-foreground">Es muy largo: leímos el principio.</p>}
       <Aviso estado={aviso} />
     </li>

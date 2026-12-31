@@ -1,5 +1,5 @@
 import "server-only";
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import { porcentajeDeTecho, type CanalTablero } from "./alertas";
 import { apiFetch, ErrorApi } from "./api";
 import { DIAS_DEL_BOT, RUBROS_DEL_BOT } from "./bot-constantes";
@@ -217,6 +217,17 @@ export const leerMiIntegracionCrm = () => leerSeccionDelPanel<import("./integrac
 
 /** `GET /panel/bot/aprender`: lo que el bot no supo responder. Mismos permisos que su configuración. */
 export const leerLoQueNoSupo = () => leerSeccionDelPanel<import("./aprender").AprenderPanel>("/panel/bot/aprender");
+
+/** Cuántos cambios de la página esperan una decisión, para el menú. Solo lo sabe un ADMIN; ante cualquier falla, 0: el menú nunca se rompe. */
+export async function cambiosPorDecidir(): Promise<number> {
+  try {
+    const n = (await apiFetch<{ cambios?: unknown }>("/panel/bot/aprender/resumen"))?.cambios;
+    return typeof n === "number" ? n : 0;
+  } catch (error) {
+    unstable_rethrow(error);
+    return 0;
+  }
+}
 
 /** `GET /panel/bot/guia`: la guía de venta del bot. Mismos permisos que su configuración. */
 export const leerMiGuiaDeVenta = () => leerSeccionDelPanel<import("./guia-venta").GuiaDeVenta>("/panel/bot/guia");

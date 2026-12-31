@@ -8,6 +8,8 @@ export interface SeccionNav {
   icono: LucideIcon;
   /** Pegada al pie de la barra lateral (ej. «Tu cuenta»). */
   abajo?: boolean;
+  /** Cosas que esperan una decisión ahí. `que` lo completa para lectores de pantalla. */
+  pendientes?: { cuantos: number; que: string };
 }
 
 /** Una sección está activa en su ruta y en las de abajo (`/empresas` marca `/empresas/x/canales`). */
@@ -21,7 +23,7 @@ export const esActiva = (ruta: string, href: string) => ruta === href || ruta.st
 export function Navegacion({ etiqueta, secciones, ruta }: { etiqueta: string; secciones: readonly SeccionNav[]; ruta?: string }) {
   return (
     <nav aria-label={etiqueta} className="flex min-w-0 flex-1 gap-1 overflow-x-auto px-2 py-2 md:flex-col md:overflow-visible md:px-3 md:py-3">
-      {secciones.map(({ href, nombre, icono: Icono, abajo }) => (
+      {secciones.map(({ href, nombre, icono: Icono, abajo, pendientes }) => (
         <Link
           key={href}
           href={href}
@@ -35,6 +37,12 @@ export function Navegacion({ etiqueta, secciones, ruta }: { etiqueta: string; se
         >
           <Icono className="size-[18px] shrink-0" aria-hidden />
           {nombre}
+          {pendientes && pendientes.cuantos > 0 && (
+            <span className="relative rounded-full bg-primary px-1.5 text-[11px] leading-[18px] font-semibold text-primary-foreground tabular-nums md:ml-auto">
+              {pendientes.cuantos}
+              <span className="sr-only"> {pendientes.que}</span>
+            </span>
+          )}
         </Link>
       ))}
     </nav>

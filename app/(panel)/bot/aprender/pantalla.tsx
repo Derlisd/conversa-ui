@@ -10,6 +10,7 @@ import { type AprenderPanel, type Aprendizaje, enConversaciones, preguntas } fro
 import type { EquiposParaReglas } from "@/lib/reglas-bot";
 import { usePersona } from "../../persona";
 import { agregarVariasAction, analizarAction, recuperarTemaAction, type EstadoAprenderAccion } from "./acciones";
+import { Cambios } from "./cambios";
 import { Materiales } from "./materiales";
 import { TarjetaTema } from "./tarjeta-tema";
 
@@ -36,11 +37,12 @@ export function PantallaAprender({ datos, equipos }: { datos: AprenderPanel; equ
   const [avisoVarias, setAvisoVarias] = useState<EstadoAprenderAccion>({});
   const [agregando, agregar] = useTransition();
 
-  const { nuevas, pendientes, resueltos, fuentes, informacion } = datos;
+  const { nuevas, pendientes, resueltos, cambios, fuentes, informacion } = datos;
   const listas = pendientes.filter((t) => t.tipo === "DATO" && t.respuesta).map((t) => t.id);
   const casiLleno = informacion.usados > informacion.maximo * 0.85;
   return (
     <div className="flex min-w-0 flex-col gap-6">
+      <Cambios cambios={cambios} />
       <Card>
         <CardContent className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-3">

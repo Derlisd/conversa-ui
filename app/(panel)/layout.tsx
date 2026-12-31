@@ -4,6 +4,7 @@ import { Cargando } from "@/componentes/cargando";
 import { AnunciarPersona, FormularioSalir } from "@/app/entrar/salir";
 import { personaDe } from "@/lib/bandeja/persona-servidor";
 import { leerSesion } from "@/lib/sesion";
+import { cambiosPorDecidir } from "@/lib/panel";
 import { hayRecordatorios } from "@/lib/seguimiento-servidor";
 import { MarcoApp } from "@/components/shell/marco-app";
 import { Button } from "@/components/ui";
@@ -37,8 +38,8 @@ export const metadata = { description: "El panel de tu empresa en Novasis Conect
  * se dibuja igual y `ExigirSesion` manda a entrar.
  */
 async function RielConRecordatorios() {
-  const con = (await leerSesion()) ? await hayRecordatorios() : true;
-  return <RielDelPanel sinRecordatorios={!con} />;
+  const [con, cambios] = (await leerSesion()) ? await Promise.all([hayRecordatorios(), cambiosPorDecidir()]) : [true, 0];
+  return <RielDelPanel sinRecordatorios={!con} cambiosDelBot={cambios} />;
 }
 
 export default function LayoutPanel({ children }: { children: React.ReactNode }) {

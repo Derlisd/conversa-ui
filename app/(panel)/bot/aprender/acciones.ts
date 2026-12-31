@@ -13,7 +13,7 @@ export type EstadoAprenderAccion = { error?: string; hecho?: string; recargar?: 
 const ID = /^[0-9a-f-]{36}$/i;
 const INVALIDO: EstadoAprenderAccion = { error: "Ese tema no es válido. Recargá la página." };
 
-async function escribir(persona: string, ruta: string, cuerpo: unknown, hecho: string, method: "POST" | "DELETE" = "POST"): Promise<EstadoAprenderAccion> {
+async function escribir(persona: string, ruta: string, cuerpo: unknown, hecho: string, method: "POST" | "PATCH" | "DELETE" = "POST"): Promise<EstadoAprenderAccion> {
   const rechazo = await exigirPersona(persona);
   if (rechazo) return rechazo;
   try {
@@ -98,4 +98,20 @@ export async function agregarVariasAction(persona: string, ids: string[]): Promi
   revalidatePath("/bot", "layout");
   const hecho = `Agregamos ${preguntas(r.agregadas)}: el bot ya las usa.`;
   return r.sin_lugar ? { error: `${r.agregadas ? `${hecho} ` : ""}${preguntas(r.sin_lugar)} no entraron: «Información del negocio» está llena. Acortala en Bot.` } : { hecho };
+}
+
+/** `respuesta: null`: la página ya no lo dice y se le quita al bot. */
+export async function actualizarRespuestaAction(persona: string, id: string, respuesta: string | null): Promise<EstadoAprenderAccion> {
+  if (!ID.test(id)) return INVALIDO;
+  return escribir(persona, `${id}/actualizar`, respuesta === null ? {} : { respuesta }, "Listo: el bot ya contesta lo nuevo.");
+}
+
+export async function mantenerRespuestaAction(persona: string, id: string): Promise<EstadoAprenderAccion> {
+  if (!ID.test(id)) return INVALIDO;
+  return escribir(persona, `${id}/mantener`, undefined, "");
+}
+
+export async function revisarCadaSemanaAction(persona: string, id: string, revisar: boolean): Promise<EstadoAprenderAccion> {
+  if (!ID.test(id)) return INVALIDO;
+  return escribir(persona, `fuentes/${id}`, { revisar: revisar === true }, "", "PATCH");
 }

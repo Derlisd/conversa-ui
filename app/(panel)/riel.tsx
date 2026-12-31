@@ -39,8 +39,9 @@ const ETIQUETA = "Panel de tu empresa";
 /** Sin recordatorios en la API (404), la sección no se ofrece. */
 export const seccionesVisibles = (sinRecordatorios: boolean) => (sinRecordatorios ? SECCIONES_DEL_PANEL.filter((s) => s.href !== "/seguimientos") : SECCIONES_DEL_PANEL);
 
-export function RielDelPanel({ sinRecordatorios = false }: { sinRecordatorios?: boolean }) {
-  return <Navegacion etiqueta={ETIQUETA} secciones={seccionesVisibles(sinRecordatorios)} ruta={usePathname()} />;
+export function RielDelPanel({ sinRecordatorios = false, cambiosDelBot = 0 }: { sinRecordatorios?: boolean; cambiosDelBot?: number }) {
+  const secciones = seccionesVisibles(sinRecordatorios).map((s) => (s.href === "/bot" ? { ...s, pendientes: { cuantos: cambiosDelBot, que: cambiosDelBot === 1 ? "cambio para decidir" : "cambios para decidir" } } : s));
+  return <Navegacion etiqueta={ETIQUETA} secciones={secciones} ruta={usePathname()} />;
 }
 
 /** Lo que se ve mientras `usePathname()` se resuelve: la misma navegación sin la sección marcada, para que el marco no salte. */
