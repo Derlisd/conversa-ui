@@ -49,7 +49,7 @@ export default async function Bot() {
             <Link href="/bot/guia">Configurar la guía</Link>
           </Button>
         </div>
-        <FormularioBot bot={bot} plantillas={plantillas} pagos={pagos.pagos} avisoSinErp={pagos.sinErp} guardar={guardarBotAction.bind(null, persona)} canales={canales} capturaLeads={crm?.captura_leads ?? null} />
+        <FormularioBot bot={bot} plantillas={plantillas} pagos={pagos.pagos} avisoSinErp={pagos.sinErp} entregas={pagos.entregas} guardar={guardarBotAction.bind(null, persona)} canales={canales} capturaLeads={crm?.captura_leads ?? null} />
         </div>
       </PantallaDeLaPersona>
   );

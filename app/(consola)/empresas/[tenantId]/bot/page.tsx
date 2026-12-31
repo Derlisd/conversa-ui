@@ -40,7 +40,7 @@ export default async function BotDeEmpresa({ params }: { params: Promise<{ tenan
         }
       />
       <PestanasEmpresa tenantId={empresa.id} actual="bot" />
-      <FormularioBotDeEmpresa tenantId={empresa.id} bot={bot} plantillas={plantillas} pagos={pagos.pagos} avisoSinErp={pagos.sinErp} />
+      <FormularioBotDeEmpresa tenantId={empresa.id} bot={bot} plantillas={plantillas} pagos={pagos.pagos} avisoSinErp={pagos.sinErp} entregas={pagos.entregas} />
     </div>
   );
 }

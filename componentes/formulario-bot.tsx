@@ -7,6 +7,7 @@ import { TextoDeError } from "@/componentes/aviso-de-accion";
 import { conservarLoEscrito } from "@/componentes/conservar-lo-escrito";
 import { DATOS_CLIENTE_POR_DEFECTO, DIAS_DEL_BOT, PAGO_SUGERIDO_POR_DEFECTO, RUBROS_DEL_BOT } from "@/lib/bot-constantes";
 import type { BotDelPanel, MedioDePagoDeLaTienda, MetodoOnlineDelBot, DiaDelBot, FacturaDelBot, UbicacionDelBot, HerramientaDelBot, PlantillaDelBot, RubroDelBot } from "@/lib/panel";
+import { AsistenteTextosBot, type TextosArmados } from "@/componentes/asistente-textos-bot";
 import { HabilidadesBot } from "@/componentes/habilidades-bot";
 import { canalesDelBot, soloSinTelefono, type CanalDeLaEmpresa } from "@/lib/alcance";
 import type { EstadoBot } from "@/lib/bot-cuerpo";
@@ -45,7 +46,7 @@ function formasDelMedio(medio: MedioDePagoDeLaTienda | undefined): MetodoOnlineD
 export type GuardarBot = (previo: EstadoBot, formData: FormData) => Promise<EstadoBot>;
 
 /** `canales` y `capturaLeads` son solo para avisar qué opción hoy no tiene efecto; sin el dato (`null`) no hay aviso. */
-export function FormularioBot({ bot, plantillas, pagos, avisoSinErp, guardar, canales = null, capturaLeads = null }: { bot: BotDelPanel; plantillas: Partial<Record<RubroDelBot, PlantillaDelBot>>; pagos: MedioDePagoDeLaTienda[] | null; avisoSinErp: string | null; guardar: GuardarBot; canales?: CanalDeLaEmpresa[] | null; capturaLeads?: boolean | null }) {
+export function FormularioBot({ bot, plantillas, pagos, avisoSinErp, guardar, canales = null, capturaLeads = null, entregas = [] }: { entregas?: string[]; bot: BotDelPanel; plantillas: Partial<Record<RubroDelBot, PlantillaDelBot>>; pagos: MedioDePagoDeLaTienda[] | null; avisoSinErp: string | null; guardar: GuardarBot; canales?: CanalDeLaEmpresa[] | null; capturaLeads?: boolean | null }) {
   const [estado, accion, enviando] = useActionState<EstadoBot, FormData>(guardar, {});
   const [activo, setActivo] = useState(bot.activo);
   const [rubro, setRubro] = useState<RubroDelBot>(bot.rubro);
@@ -95,14 +96,25 @@ export function FormularioBot({ bot, plantillas, pagos, avisoSinErp, guardar, ca
   }, []);
   const aviso = avisoVisto === estado ? {} : estado;
   const plantilla = plantillas[rubro];
-  const usarPlantilla = () => {
-    if (!plantilla) return;
-    setInstrucciones(plantilla.instrucciones);
-    setInformacion(plantilla.informacion);
-    // Las que la plantilla sugiere pero no están disponibles no se prenden; las no disponibles ya prendidas se conservan.
+  const [asistente, setAsistente] = useState(false);
+  // Lo que había antes de escribir los textos, para «Deshacer».
+  const [previo, setPrevio] = useState<{ instrucciones: string; informacion: string; prendidas: string[] } | null>(null);
+  const aplicarTextos = (t: TextosArmados) => {
+    setPrevio({ instrucciones, informacion, prendidas });
+    setInstrucciones(t.instrucciones);
+    setInformacion(t.informacion);
+    // Las sugeridas que no están disponibles no se prenden; las no disponibles ya prendidas se conservan.
     const disponibles = new Set(bot.herramientas_disponibles.filter((h) => h.disponible).map((h) => h.nombre));
     const conservadas = bot.herramientas_disponibles.filter((h) => !h.disponible && prendidas.includes(h.nombre)).map((h) => h.nombre);
-    setPrendidas([...plantilla.herramientas.filter((n) => disponibles.has(n)), ...conservadas]);
+    setPrendidas([...t.herramientas.filter((n) => disponibles.has(n)), ...conservadas]);
+    setAsistente(false);
+  };
+  const deshacerTextos = () => {
+    if (!previo) return;
+    setInstrucciones(previo.instrucciones);
+    setInformacion(previo.informacion);
+    setPrendidas(previo.prendidas);
+    setPrevio(null);
   };
   const [cerrados, setCerrados] = useState<Record<string, boolean>>(() =>
     Object.fromEntries(DIAS_DEL_BOT.map((d) => [d, !bot.horario[d]?.length])),
@@ -115,7 +127,7 @@ export function FormularioBot({ bot, plantillas, pagos, avisoSinErp, guardar, ca
     } else if (traeFotos && leerMaxFotos(fotos) === null) {
       e.preventDefault();
       setErrorFotos(MENSAJE_MAX_FOTOS);
-    }
+    } else setPrevio(null);
   };
   const sinCanalDelBot = canales !== null && canalesDelBot(canales).length === 0;
   const sinTelefono = canales !== null && soloSinTelefono(canales);
@@ -236,11 +248,20 @@ export function FormularioBot({ bot, plantillas, pagos, avisoSinErp, guardar, ca
                 </SelectContent>
               </Select>
             </Campo>
-            <Button type="button" variant="outline" onClick={usarPlantilla} disabled={!plantilla}>
-              Usar plantilla
+            <Button type="button" variant="outline" aria-expanded={asistente && !!plantilla} onClick={() => setAsistente((a) => !a)} disabled={!plantilla}>
+              {asistente && plantilla ? "Cerrar la ayuda" : "Escribir los textos por mí"}
             </Button>
           </div>
-          <p className="-mt-2 text-xs text-muted-foreground">El rubro no cambia cómo responde el bot. Sirve para la plantilla y los equipos sugeridos de Ruteo; en Salud, los resúmenes no guardan detalles. «Usar plantilla» rellena las instrucciones, la información y las herramientas. No se guarda hasta que toques «Guardar cambios».</p>
+          <p className="-mt-2 text-xs text-muted-foreground">El rubro no cambia cómo responde el bot. Sirve para sugerir los textos y los equipos de Ruteo; en Salud, los resúmenes no guardan detalles.</p>
+          {asistente && plantilla ? (
+            <AsistenteTextosBot key={rubro} plantilla={plantilla} horario={bot.horario} pagos={(pagos ?? []).map((p) => p.nombre)} entregas={entregas} instrucciones={instrucciones} informacion={informacion} alArmar={aplicarTextos} />
+          ) : null}
+          {previo ? (
+            <div role="status" className="flex flex-wrap items-center gap-3">
+              <Nota tono="ok">Textos escritos y herramientas actualizadas. Revisalos y tocá «Guardar cambios».</Nota>
+              <Button type="button" variant="outline" onClick={deshacerTextos}>Deshacer</Button>
+            </div>
+          ) : null}
           <Campo etiqueta="Información del negocio" ayuda={`${informacion.length}/${MAX_INFORMACION}`}>
             <Textarea name="informacion" rows={10} maxLength={MAX_INFORMACION} value={informacion} onChange={(e) => setInformacion(e.target.value)} />
           </Campo>

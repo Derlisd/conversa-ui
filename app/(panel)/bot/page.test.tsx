@@ -26,11 +26,11 @@ beforeEach(() => {
 });
 
 describe("pantalla Bot", () => {
-  it("si fallan las plantillas, la pantalla se muestra y «Usar plantilla» queda deshabilitado", async () => {
+  it("si fallan las plantillas, la pantalla se muestra y «Escribir los textos por mí» queda deshabilitado", async () => {
     mocks.leerPlantillasDelBot.mockRejectedValue(new Error("500"));
     const html = await render();
-    expect(html).toContain("Usar plantilla");
-    expect(html).toMatch(/<button[^>]*disabled[^>]*>\s*Usar plantilla/);
+    expect(html).toContain("Escribir los textos por mí");
+    expect(html).toMatch(/<button[^>]*disabled[^>]*>\s*Escribir los textos por mí/);
   });
   it("sin días cargados avisa que el bot considera que siempre hay alguien", async () => {
     mocks.leerPlantillasDelBot.mockResolvedValue({});

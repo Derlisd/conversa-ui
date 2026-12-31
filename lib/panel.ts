@@ -202,9 +202,11 @@ export type MetodoOnlineDelBot = "qr" | "tarjeta" | "billetera";
 export type PagoSugeridoDelBot = { medio_id: string | null; metodo: MetodoOnlineDelBot | null };
 /** Un medio de pago de la tienda (`GET /panel/bot/pagos`). `metodos` sólo viene en los online. */
 export type MedioDePagoDeLaTienda = { id: string; nombre: string; tipo: "online" | "manual"; metodos?: (MetodoOnlineDelBot | "transferencia")[] };
-export type PlantillaDelBot = { nombre: string; instrucciones: string; herramientas: string[]; informacion: string };
+export type FuncionDelBot = { clave: string; nombre: string; descripcion: string; instrucciones: string; herramientas: string[]; sugerida: boolean };
+export type DatoDelNegocio = { clave: string; etiqueta: string; ejemplo: string; funciones: string[]; fuente?: "horario" | "pagos" | "entregas" };
+export type PlantillaDelBot = { nombre: string; instrucciones: string; herramientas: string[]; informacion: string; base: string; funciones: FuncionDelBot[]; datos: DatoDelNegocio[] };
 export const leerMiBot = () => leerSeccionDelPanel<BotDelPanel>("/panel/bot");
-export const leerPagosDelBot = () => leerSeccionDelPanel<{ pagos: MedioDePagoDeLaTienda[] }>("/panel/bot/pagos");
+export const leerPagosDelBot = () => leerSeccionDelPanel<{ pagos: MedioDePagoDeLaTienda[]; entregas?: string[] }>("/panel/bot/pagos");
 export const leerPlantillasDelBot = () => leerSeccionDelPanel<Partial<Record<RubroDelBot, PlantillaDelBot>>>("/panel/bot/plantillas");
 
 /** `GET /panel/integracion-crm`: la configuración de la integración con el CRM (cualquier miembro la lee, sólo ADMIN guarda). */

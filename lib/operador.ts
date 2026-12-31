@@ -394,7 +394,7 @@ async function leerDelBotDeEmpresa<T>(tenantId: string, sufijo: string): Promise
   }
 }
 export const leerBotDeEmpresa = (tenantId: string) => leerDelBotDeEmpresa<BotDelPanel>(tenantId, "");
-export const leerPagosDelBotDeEmpresa = (tenantId: string) => leerDelBotDeEmpresa<{ pagos: MedioDePagoDeLaTienda[] }>(tenantId, "/pagos");
+export const leerPagosDelBotDeEmpresa = (tenantId: string) => leerDelBotDeEmpresa<{ pagos: MedioDePagoDeLaTienda[]; entregas?: string[] }>(tenantId, "/pagos");
 export const leerPlantillasDelBotDeEmpresa = (tenantId: string) => leerDelBotDeEmpresa<Partial<Record<RubroDelBot, PlantillaDelBot>>>(tenantId, "/plantillas");
 
 /** Lecturas de la integración con el CRM de UNA empresa (espejo de `/panel/integracion-crm`, más métricas y la muestra del validador). */
