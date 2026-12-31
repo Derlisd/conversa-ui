@@ -80,7 +80,7 @@ export function MarcoBandeja({ cabecera, aviso, navegacion, lista, hilo, panel, 
     if (enCajon) raiz.current?.querySelector<HTMLElement>("[data-cajon]")?.focus();
   }, [enCajon]);
   return (
-    <div ref={raiz} className="group/marco @container/marco flex h-dvh flex-col overflow-hidden bg-canvas text-ink">
+    <div ref={raiz} className="group/marco @container/marco flex h-dvh flex-col overflow-clip bg-canvas text-ink">
       <header className={cn("flex min-h-14 shrink-0 items-center gap-2 border-b border-line bg-surface px-3 py-2", abierta && "hidden @3xl:flex", CEDE_AL_TECLADO)}>
         <Button type="button" variant="ghost" size="icon-sm" aria-label="Vistas" className={tablero ? undefined : "@5xl:hidden"} onClick={() => setVistas(true)}>
           <Menu aria-hidden />
