@@ -31,7 +31,7 @@ export function ReglasBot({ iniciales, sugeridas, equipos, rubro, alProbar }: { 
     if (e.key === "Enter") e.preventDefault();
   };
   return (
-    <Card>
+    <Card id="bot-reglas" className="scroll-mt-4">
       <CardHeader>
         <CardTitle>Reglas</CardTitle>
         <CardDescription>«Cuando el cliente… el bot…». Mandan sobre las instrucciones. Si se cumplen varias, vale la primera.</CardDescription>

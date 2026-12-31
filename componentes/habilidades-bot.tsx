@@ -54,7 +54,7 @@ export function HabilidadesBot({ disponibles, guardadas, error, enlace, sinTelef
   const activa = (clave: string) => estado[clave]?.activa === true && !requiereFaltante(clave);
 
   return (
-    <Card>
+    <Card id="bot-habilidades" className="scroll-mt-4">
       <CardHeader>
         <CardTitle>Habilidades</CardTitle>
         <CardDescription>Elegí qué puede hacer el bot en tu negocio. Todo arranca apagado.</CardDescription>

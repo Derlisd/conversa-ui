@@ -9,6 +9,8 @@ import { cambiosPorDecidir, leerMiBot, leerPagosDelBot, leerPlantillasDelBot } f
 import { FormularioBot } from "@/componentes/formulario-bot";
 import { leerPersona } from "@/lib/persona-del-panel";
 import { PantallaDeLaPersona } from "../pantalla-de-la-persona";
+import { esDiagnostico } from "@/lib/diagnostico-bot";
+import { DiagnosticoDelBot } from "./diagnostico";
 import { guardarBotAction, probarBotAction } from "./acciones";
 
 export const metadata = { title: "Bot — Novasis Conecta" };
@@ -27,7 +29,7 @@ async function leerPlantillasOpcionales(): Promise<Awaited<ReturnType<typeof lee
 export default async function Bot() {
   await connection();
   const persona = await leerPersona();
-  const [bot, plantillas, pagos, cambios, canales, crm] = await Promise.all([
+  const [bot, plantillas, pagos, cambios, canales, crm, diagnostico] = await Promise.all([
     leerMiBot(),
     leerPlantillasOpcionales(),
     leerPagosOpcionales(leerPagosDelBot),
@@ -35,11 +37,13 @@ export default async function Bot() {
     // Estas dos son solo para avisar qué opción hoy no tiene efecto.
     leerCanalesSiSePuede(),
     leerSiSePuede<{ captura_leads?: boolean }>("/panel/integracion-crm"),
+    leerSiSePuede<unknown>("/panel/bot/diagnostico"),
   ]);
   return (
     <PantallaDeLaPersona>
         <div className="flex flex-col gap-6">
         <PageHeader eyebrow="Configuración" titulo="Bot" descripcion="Un asistente que responde las consultas de tus clientes y te pasa la conversación cuando hace falta una persona." />
+        <DiagnosticoDelBot datos={esDiagnostico(diagnostico) ? diagnostico : null} />
         <div className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-card p-4">
           <BookOpenCheck aria-hidden className="size-5 shrink-0 text-primary" />
           <div className="min-w-0 flex-1 basis-56 text-sm">

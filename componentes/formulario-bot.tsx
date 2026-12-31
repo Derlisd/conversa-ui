@@ -184,7 +184,7 @@ export function FormularioBot({ bot, plantillas, pagos, avisoSinErp, guardar, ca
         </div>
       ) : null}
 
-      <Card>
+      <Card id="bot-estado" className="scroll-mt-4">
         <CardHeader>
           <CardTitle>Estado y horario</CardTitle>
           <CardDescription>Si el bot responde y a qué horas hay alguien de tu equipo.</CardDescription>
@@ -236,7 +236,7 @@ export function FormularioBot({ bot, plantillas, pagos, avisoSinErp, guardar, ca
         </CardContent>
       </Card>
 
-      <Card>
+      <Card id="bot-sabe" className="scroll-mt-4">
         <CardHeader>
           <CardTitle>Qué sabe el bot</CardTitle>
           <CardDescription>El rubro, la información de tu negocio y cómo tiene que responder.</CardDescription>
@@ -286,7 +286,7 @@ export function FormularioBot({ bot, plantillas, pagos, avisoSinErp, guardar, ca
 
       {bot.reglas ? <ReglasBot iniciales={bot.reglas} sugeridas={plantilla?.reglas ?? []} equipos={bot.reglas_equipos ?? { ruteo: false, equipos: [] }} rubro={NOMBRE_DEL_RUBRO[rubro]} {...(probar ? { alProbar: () => setProbando(true) } : {})} /> : null}
 
-      <Card>
+      <Card id="bot-herramientas" className="scroll-mt-4">
         <CardHeader>
           <CardTitle>Herramientas</CardTitle>
           <CardDescription>Lo que el bot puede hacer por su cuenta, además de conversar.</CardDescription>
@@ -339,7 +339,7 @@ export function FormularioBot({ bot, plantillas, pagos, avisoSinErp, guardar, ca
       </Card>
 
       {traeFotos ? (
-        <Card>
+        <Card id="bot-fotos" className="scroll-mt-4">
           <CardHeader>
             <CardTitle>Fotos de productos</CardTitle>
             <CardDescription>Cuántas fotos de productos puede mandar el bot en cada respuesta.</CardDescription>
