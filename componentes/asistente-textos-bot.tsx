@@ -76,7 +76,7 @@ export function AsistenteTextosBot({ plantilla, horario, pagos, entregas, instru
         <Button type="button" onClick={armar} disabled={elegidas.length === 0}>
           Escribir los textos
         </Button>
-        <p className="min-w-0 flex-1 basis-56 text-xs text-muted-foreground">Reemplaza las instrucciones, actualiza la información y prende las herramientas necesarias. No se guarda hasta que toques «Guardar cambios».</p>
+        <p className="min-w-0 flex-1 basis-56 text-xs text-muted-foreground">Reemplaza las instrucciones, actualiza la información y deja prendidas solo las herramientas que hacen falta. No se guarda hasta que toques «Guardar cambios».</p>
       </div>
     </div>
   );
