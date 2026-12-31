@@ -97,6 +97,8 @@ describe("fallaDeAlta", () => {
     expect(fallaDeAlta(api(422, { codigo: "PIN_REQUERIDO" }))).toMatchObject({ pide: "pin" });
     expect(fallaDeAlta(api(422, { codigo: "TOKEN_SIN_PERMISOS", faltan: ["whatsapp_business_messaging", "<b>"] })).error).toContain("falta el permiso whatsapp_business_messaging.");
     expect(fallaDeAlta(api(422, { codigo: "toString", message: "texto crudo" })).error).not.toContain("crudo");
+    expect(fallaDeAlta(api(422, { codigo: "NUMERO_NO_DISPONIBLE", estado: "BANNED" })).error).toContain("bloqueó");
+    expect(fallaDeAlta(api(422, { codigo: "NUMERO_NO_DISPONIBLE", estado: "PENDING" })).error).toContain("Esperá");
     expect(fallaDeAlta(new Error("x")).error).toContain("No pudimos hablar con Meta");
   });
 });

@@ -121,7 +121,7 @@ describe("completarSinDato", () => {
   });
   it("si quedan costos sin tarifa lo dice con la cantidad, también cuando completó otros", async () => {
     mocks.apiFetch.mockResolvedValue({ completados: 0, pendientes: 3 });
-    expect((await completarSinDato("", {}, form({ mes: "2026-11" }))).aviso).toContain("Quedan 3 costos sin dato porque no tienen una tarifa vigente");
+    expect((await completarSinDato("", {}, form({ mes: "2026-11" }))).aviso).toContain("Quedan 3 costos sin dato. Casi siempre falta la tarifa vigente");
     mocks.apiFetch.mockResolvedValue({ completados: 2, pendientes: 1 });
     const { aviso } = await completarSinDato("", {}, form({ mes: "2026-11" }));
     expect(aviso).toContain("Completamos 2 costos");

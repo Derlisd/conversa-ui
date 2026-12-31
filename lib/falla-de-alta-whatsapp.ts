@@ -20,13 +20,17 @@ const TEXTOS: Record<string, Omit<FallaAlta, "recargar">> = {
   SUSCRIPCION_FALLIDA: { error: "Meta no dejó que tu aplicación reciba los mensajes del número. Revisá que el usuario del sistema tenga acceso total a las dos cuentas y volvé a probar.", paso: "acceso" },
   META_NO_RESPONDE: { error: "Meta no respondió. Probá de nuevo en un momento." },
   NUMERO_DE_OTRA_EMPRESA: { error: "Ese número ya está conectado a otra empresa en Novasis Conecta. Escribinos y lo vemos." },
+  NUMERO_YA_CONECTADO: { error: "Ese número ya está conectado y funcionando. Si solo querés cambiar el identificador de acceso, usá «Renovar credenciales» en Canales." },
+  CANAL_DE_BAJA: { error: "Ese número lo dimos de baja en tu empresa. Escribinos y lo volvemos a activar." },
   NUMERO_EN_EMPRESA_DE_BAJA: { error: "Ese número figura en una empresa dada de baja. Escribinos y lo liberamos." },
 };
 
 /** Texto propio según el código de la API; nunca se muestra lo que mandó Meta. */
 export function fallaDeAlta(error: unknown): FallaAlta {
   if (error instanceof ErrorApi) {
-    const { codigo, faltan } = (error.cuerpo ?? {}) as { codigo?: unknown; faltan?: unknown };
+    const { codigo, faltan, estado } = (error.cuerpo ?? {}) as { codigo?: unknown; faltan?: unknown; estado?: unknown };
+    if (codigo === "NUMERO_NO_DISPONIBLE" && estado === "BANNED") return { error: "Meta bloqueó este número. Podés pedir la revisión en el administrador de WhatsApp, o conectar otro." };
+    if (codigo === "NUMERO_NO_DISPONIBLE" && estado !== "PENDING") return { error: "Meta tiene este número fuera de servicio. Mirá qué dice en el administrador de WhatsApp, o conectá otro.", paso: "numero" };
     if (codigo === "TOKEN_SIN_PERMISOS" && Array.isArray(faltan)) {
       const conocidos = PERMISOS_WHATSAPP.filter((p) => faltan.includes(p));
       if (conocidos.length > 0) return { error: `Al identificador le ${conocidos.length === 1 ? "falta el permiso" : "faltan los permisos"} ${conocidos.join(" y ")}. Generá otro marcando los dos.`, paso: "acceso" };

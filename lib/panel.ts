@@ -93,6 +93,9 @@ export type CanalDelPanel = CanalTablero & {
 /** `GET /mi-empresa/canales`: los canales de la empresa de la sesión, con lo que midió la sonda. */
 export const leerMisCanales = () => leerSeccionDelPanel<CanalDelPanel[]>("/mi-empresa/canales");
 
+/** Lo que hay que pegar en Meta para que un número propio reciba mensajes. */
+export const leerAvisosDeMiCanal = (canalId: string) => leerSeccionDelPanel<{ url: string | null; token: string }>(`/mi-empresa/canales/${canalId}/avisos`);
+
 /**
  * Lo que la API manda de una llave (`ApiKeyPublica`): `key_prefix` es lo único que identifica la llave en pantalla; el
  * hash y el secreto en claro NO viajan nunca. Las revocadas siguen en la lista, con `revocada_en`.

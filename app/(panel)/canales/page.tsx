@@ -37,6 +37,9 @@ function Dato({ etiqueta, children }: { etiqueta: string; children: React.ReactN
   );
 }
 
+/** Meta nunca confirmó la dirección de avisos y nunca llegó un mensaje. Los de la plataforma se marcan confirmados al conectarlos. */
+const faltaRecibir = (c: CanalDelPanel) => c.proveedor === "META_CLOUD" && !c.webhook_verificado_en && !c.ultimo_entrante_en;
+
 const ConectarWhatsapp = () => (
   <Button asChild>
     <Link href="/canales/conectar-whatsapp">Conectar WhatsApp</Link>
@@ -76,6 +79,12 @@ export default async function Canales() {
                   </CardHeader>
                   <CardContent className="flex flex-col gap-4">
                     {c.fallando ? <Nota tono="warn">Este canal tiene mensajes fallidos en las últimas 24 horas.</Nota> : null}
+                    {faltaRecibir(c) ? (
+                      <Nota tono="warn">
+                        Meta todavía no nos avisa los mensajes de este número.{" "}
+                        <Link className="font-semibold underline underline-offset-2" href={`/canales/${c.id}/recibir`}>Terminar de configurarlo</Link>
+                      </Nota>
+                    ) : null}
                     <dl className="m-0 grid grid-cols-[repeat(auto-fill,minmax(min(100%,11rem),1fr))] gap-x-6 gap-y-3">
                       <Dato etiqueta="Identificador">{c.identificador}</Dato>
                       <Dato etiqueta="Medido">{c.chequeo.en ? formatearFecha(c.chequeo.en) : "nunca"}</Dato>

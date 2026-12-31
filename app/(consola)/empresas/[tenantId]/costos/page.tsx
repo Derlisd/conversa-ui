@@ -35,8 +35,8 @@ export default async function CostosDeEmpresa({ params, searchParams }: { params
   const empresa = await leerEmpresa(tenantId);
   const [detalle, condiciones, canales, avisos] = await Promise.all([leerDetalleCostos(empresa.id, mes), leerCondiciones(empresa.id), leerCanales(empresa.id), leerAvisosDeEmpresa(empresa.id)]);
   const canalesMeta = canales.filter((c) => c.proveedor === "META_CLOUD");
-  // Sin costos en espera no se ofrece completar: el botón solo podía contestar que no había nada.
-  const haySinDato = detalle.costo.some((i) => i.sin_dato > 0);
+  // Sin costos en espera (los pague quien los pague) no se ofrece completar: el botón solo podía contestar que no había nada.
+  const haySinDato = condiciones.libro_habilitado && [...detalle.costo, ...detalle.por_pagador.flatMap((p) => p.costo)].some((i) => i.sin_dato > 0);
   return (
     <div className="flex flex-col gap-4">
       <PageHeader

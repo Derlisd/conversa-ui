@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { useRef, useState, useSyncExternalStore, useTransition } from "react";
-import { ArrowLeft, ArrowRight, Check, Copy } from "lucide-react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import { Button, Campo, Input, Nota } from "@/components/ui";
 import { PASOS, type Conectado, type FallaAlta, type NumeroEncontrado, type Paso } from "@/lib/alta-whatsapp-propia";
 import { usePersona } from "../../persona";
 import { buscarNumerosAction, conectarNumeroAction } from "./acciones";
 import { CONTENIDO, CuerpoDePaso } from "./contenido";
+import { RecibirMensajes } from "./recibir-mensajes";
 
 type Avance = { paso: Paso; enWhatsapp: boolean };
 const INICIO: Avance = { paso: "antes", enWhatsapp: false };
@@ -206,7 +207,7 @@ function Conectar({ persona, token, secreto, irA, alConectar }: { persona: strin
       {numeros === null ? (
         <>
           <p className="text-[14.5px]">Ya tenemos lo necesario. Buscamos en tu cuenta de Meta y vos elegís el número.</p>
-          {falla?.pide === "cuenta" ? (
+          {falla?.pide === "cuenta" || cuenta ? (
             <Campo etiqueta="Identificador de la cuenta de WhatsApp" ayuda="En Meta Business: Configuración → Cuentas → Cuentas de WhatsApp. Tocá tu cuenta y copiá el número que dice «Identificador».">
               <Input inputMode="numeric" autoComplete="off" className="font-mono" value={cuenta} onChange={(e) => setCuenta(e.target.value)} />
             </Campo>
@@ -243,22 +244,6 @@ function Conectar({ persona, token, secreto, irA, alConectar }: { persona: strin
   );
 }
 
-function Copiable({ etiqueta, valor }: { etiqueta: string; valor: string }) {
-  const [copiado, setCopiado] = useState(false);
-  return (
-    <div className="flex flex-col gap-1">
-      <span className="text-[13px] font-medium">{etiqueta}</span>
-      <div className="flex items-start gap-2">
-        <code className="min-w-0 flex-1 rounded-lg border border-line bg-muted px-3 py-2 font-mono text-[12.5px] break-all select-all">{valor}</code>
-        <Button type="button" variant="outline" aria-label={`Copiar ${etiqueta.toLowerCase()}`} onClick={() => navigator.clipboard.writeText(valor).then(() => setCopiado(true), () => setCopiado(false))}>
-          {copiado ? <Check aria-hidden /> : <Copy aria-hidden />}
-          {copiado ? "Copiado" : "Copiar"}
-        </Button>
-      </div>
-    </div>
-  );
-}
-
 function Listo({ c }: { c: Conectado }) {
   const manual = !c.avisos_listos;
   return (
@@ -272,15 +257,8 @@ function Listo({ c }: { c: Conectado }) {
       {c.avisos.map((a) => <Nota tono="warn" key={a}>{a}</Nota>)}
       {manual && c.configurar?.url ? (
         <div className="flex flex-col gap-4 text-[14.5px]">
-          <h2 className="font-display text-lg font-semibold">Decile a Meta dónde avisarnos</h2>
-          <p className="text-muted-foreground">No pudimos hacerlo solos: Meta no lo permitió o esa aplicación ya le avisa a otro sistema. Si ya la usa otro sistema, al cambiarla ese deja de recibir.</p>
-          <ol className="flex list-decimal flex-col gap-2 pl-5">
-            <li>En tu aplicación de Meta abrí WhatsApp → <b>Configuración</b>.</li>
-            <li>En «Webhook», pegá estos dos datos y tocá <b>Verificar y guardar</b>.</li>
-            <li>En la lista de campos, activá <b>messages</b>.</li>
-          </ol>
-          <Copiable etiqueta="URL de devolución de llamada" valor={c.configurar.url} />
-          <Copiable etiqueta="Token de verificación" valor={c.configurar.token} />
+          <RecibirMensajes url={c.configurar.url} token={c.configurar.token} />
+          <p className="text-muted-foreground">Si lo dejás para después, lo encontrás en Canales.</p>
         </div>
       ) : null}
       {manual && !c.configurar?.url ? <Nota tono="bad">Falta un dato de nuestro lado para recibir los mensajes. Escribinos y lo completamos: no tenés que repetir nada.</Nota> : null}

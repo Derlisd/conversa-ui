@@ -182,7 +182,7 @@ export async function completarSinDato(tenantId: string, _previo: EstadoAccion, 
   const n = cuantos(r?.completados);
   const quedan = cuantos(r?.pendientes);
   const costos = (x: number) => `${x} ${x === 1 ? "costo" : "costos"}`;
-  const sinTarifa = `${quedan === 1 ? "Queda" : "Quedan"} ${costos(quedan)} sin dato porque no tienen una tarifa vigente: cargala en Costos → Tarifas y volvé a probar.`;
+  const sinTarifa = `${quedan === 1 ? "Queda" : "Quedan"} ${costos(quedan)} sin dato. Casi siempre falta la tarifa vigente: cargala en Costos → Tarifas y volvé a probar.`;
   if (n === 0 && quedan === 0) return { ok: true, aviso: `No hay nada para completar: en ${nombreDeMes(mes)} no quedan costos sin dato.` };
   return { ok: true, aviso: [n > 0 ? `Completamos ${costos(n)} con la tarifa vigente.` : "", quedan > 0 ? sinTarifa : ""].filter(Boolean).join(" ") };
 }
