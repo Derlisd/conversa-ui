@@ -116,7 +116,16 @@ describe("completarSinDato", () => {
   it("si no había nada, no dice que completó algo", async () => {
     mocks.apiFetch.mockResolvedValue({ completados: 0 });
     const r = await completarSinDato("", {}, form({ mes: "2026-11" }));
-    expect(r.aviso).toContain("No había nada para completar");
+    expect(r.aviso).toContain("No hay nada para completar");
+    expect(r.aviso).not.toContain("tarifa");
+  });
+  it("si quedan costos sin tarifa lo dice con la cantidad, también cuando completó otros", async () => {
+    mocks.apiFetch.mockResolvedValue({ completados: 0, pendientes: 3 });
+    expect((await completarSinDato("", {}, form({ mes: "2026-11" }))).aviso).toContain("Quedan 3 costos sin dato porque no tienen una tarifa vigente");
+    mocks.apiFetch.mockResolvedValue({ completados: 2, pendientes: 1 });
+    const { aviso } = await completarSinDato("", {}, form({ mes: "2026-11" }));
+    expect(aviso).toContain("Completamos 2 costos");
+    expect(aviso).toContain("Queda 1 costo sin dato");
   });
   it("un mes inválido no llega a la API", async () => {
     await expect(completarSinDato("", {}, form({ mes: "2026-13" }))).resolves.toMatchObject({ error: expect.any(String) });

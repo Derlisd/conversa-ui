@@ -212,7 +212,7 @@ describe("alta guiada de WhatsApp", () => {
     [403, { codigo: "TOKEN_SIN_PERMISOS" }, "access_token", "El token no tiene permiso sobre esa cuenta de WhatsApp. Revisá que el usuario de sistema tenga la cuenta asignada y los permisos whatsapp_business_management y whatsapp_business_messaging."],
     [404, { codigo: "NUMERO_NO_ENCONTRADO" }, "phone_number_id", "Meta no encuentra ese número con este token. Revisá el id del número."],
     [400, { codigo: "NUMERO_DE_OTRA_WABA" }, "phone_number_id", "Ese número no pertenece a esa cuenta de WhatsApp."],
-    [400, { codigo: "NUMERO_SIN_REGISTRAR" }, "phone_number_id", "El número todavía no está registrado. Registralo con el MCP (whatsapp_biz_register_phone_number) y volvé a intentar."],
+    [400, { codigo: "NUMERO_SIN_REGISTRAR" }, "phone_number_id", "El número todavía no está activado en la API de WhatsApp. La empresa lo puede activar sola desde su panel: Canales → Conectar WhatsApp."],
     [400, { codigo: "NUMERO_NO_DISPONIBLE", estado: "BANNED" }, "phone_number_id", "Meta muestra el número como BANNED; no se puede conectar así."],
     [502, { codigo: "SUSCRIPCION_FALLIDA" }, undefined, "No se pudo suscribir nuestra app a la cuenta de WhatsApp. Probá de nuevo; si sigue, revisá los permisos del token."],
     [502, { codigo: "META_NO_RESPONDE" }, undefined, "Meta no respondió. Probá de nuevo en un momento."],

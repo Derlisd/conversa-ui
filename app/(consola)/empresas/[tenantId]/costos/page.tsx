@@ -35,6 +35,8 @@ export default async function CostosDeEmpresa({ params, searchParams }: { params
   const empresa = await leerEmpresa(tenantId);
   const [detalle, condiciones, canales, avisos] = await Promise.all([leerDetalleCostos(empresa.id, mes), leerCondiciones(empresa.id), leerCanales(empresa.id), leerAvisosDeEmpresa(empresa.id)]);
   const canalesMeta = canales.filter((c) => c.proveedor === "META_CLOUD");
+  // Sin costos en espera no se ofrece completar: el botón solo podía contestar que no había nada.
+  const haySinDato = detalle.costo.some((i) => i.sin_dato > 0);
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
@@ -51,19 +53,21 @@ export default async function CostosDeEmpresa({ params, searchParams }: { params
       <PestanasEmpresa tenantId={empresa.id} actual="costos" />
       <AvisosDeLaEmpresa avisos={avisos} />
       <DetalleCostos d={detalle} />
-      <div>
-        <AccionConDialogo
-          accion={completarSinDato.bind(null, empresa.id)}
-          boton="Completar lo que está sin dato de esta empresa"
-          contexto={nombreDeMes(mes)}
-          titulo="¿Completar lo que está sin dato?"
-          mensaje={`Vamos a calcular, con la tarifa vigente, los costos de ${nombreDeMes(mes)} de ${empresa.nombre} que hoy no tienen importe. Quedan registrados como un ajuste calculado con tarifa; nunca se cambia un importe que ya se conoce, y lo que no tenga tarifa sigue sin dato.`}
-          confirmar="Sí, completar"
-          enCurso="Completando…"
-        >
-          <input type="hidden" name="mes" value={mes} />
-        </AccionConDialogo>
-      </div>
+      {haySinDato ? (
+        <div>
+          <AccionConDialogo
+            accion={completarSinDato.bind(null, empresa.id)}
+            boton="Completar lo que está sin dato de esta empresa"
+            contexto={nombreDeMes(mes)}
+            titulo="¿Completar lo que está sin dato?"
+            mensaje={`Vamos a calcular, con la tarifa vigente, los costos de ${nombreDeMes(mes)} de ${empresa.nombre} que hoy no tienen importe. Quedan registrados como un ajuste calculado con tarifa; nunca se cambia un importe que ya se conoce, y lo que no tenga tarifa sigue sin dato.`}
+            confirmar="Sí, completar"
+            enCurso="Completando…"
+          >
+            <input type="hidden" name="mes" value={mes} />
+          </AccionConDialogo>
+        </div>
+      ) : null}
       <Seccion id="condiciones" titulo="Condiciones" ayuda="Qué incluye su plan, cómo se controla el gasto y qué pasa si falla su clave propia de IA.">
         <Condiciones tenantId={empresa.id} condiciones={condiciones} />
       </Seccion>

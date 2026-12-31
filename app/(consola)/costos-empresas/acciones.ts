@@ -3,6 +3,7 @@
 
 import { revalidatePath } from "next/cache";
 import { ErrorApi, apiFetch } from "@/lib/api";
+import { nombreDeMes } from "@/lib/costos";
 import { MES } from "@/lib/costos-operador";
 import { mensajeDeApi } from "@/lib/mensaje-api";
 import { MEDIANOCHE_ASUNCION } from "@/lib/ruteo-fechas";
@@ -170,20 +171,23 @@ export async function completarSinDato(tenantId: string, _previo: EstadoAccion, 
   const mes = textoDe(formData, "mes");
   if (!MES.test(mes)) return { error: "Elegí un mes válido." };
   if (tenantId !== "" && !UUID.test(tenantId)) return { error: "Esa empresa ya no existe. Recargá la pantalla." };
-  let r: { completados?: unknown } | null;
+  let r: { completados?: unknown; pendientes?: unknown } | null;
   try {
-    r = await apiFetch<{ completados?: unknown } | null>("/operador/costos/completar", { method: "POST", body: JSON.stringify({ mes, ...(tenantId ? { tenant_id: tenantId } : {}) }) });
+    r = await apiFetch<{ completados?: unknown; pendientes?: unknown } | null>("/operador/costos/completar", { method: "POST", body: JSON.stringify({ mes, ...(tenantId ? { tenant_id: tenantId } : {}) }) });
   } catch (error) {
     return { error: mensajeDeApi(error, "No pudimos completar lo que está sin dato ahora. Probá de nuevo en un momento.", { 404: "Esa empresa ya no existe. Recargá la pantalla." }) };
   }
   refrescar();
   if (tenantId) revalidatePath(`/empresas/${tenantId}/costos`);
-  const n = typeof r?.completados === "number" ? r.completados : 0;
-  return {
-    ok: true,
-    aviso: n > 0 ? `Completamos ${n} ${n === 1 ? "costo" : "costos"} con la tarifa vigente.` : "No había nada para completar: lo que sigue sin dato no tiene una tarifa vigente. Cargala y volvé a probar.",
-  };
+  const n = cuantos(r?.completados);
+  const quedan = cuantos(r?.pendientes);
+  const costos = (x: number) => `${x} ${x === 1 ? "costo" : "costos"}`;
+  const sinTarifa = `${quedan === 1 ? "Queda" : "Quedan"} ${costos(quedan)} sin dato porque no tienen una tarifa vigente: cargala en Costos → Tarifas y volvé a probar.`;
+  if (n === 0 && quedan === 0) return { ok: true, aviso: `No hay nada para completar: en ${nombreDeMes(mes)} no quedan costos sin dato.` };
+  return { ok: true, aviso: [n > 0 ? `Completamos ${costos(n)} con la tarifa vigente.` : "", quedan > 0 ? sinTarifa : ""].filter(Boolean).join(" ") };
 }
+
+const cuantos = (v: unknown) => (typeof v === "number" ? v : 0);
 
 // ---- borrar la clave propia de IA ---------------------------------------------------------------------------------------
 

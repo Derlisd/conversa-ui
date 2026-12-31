@@ -1,7 +1,8 @@
+import Link from "next/link";
 import { connection } from "next/server";
 import { Radio } from "lucide-react";
 import { ChipCanal } from "@/componentes/chip-canal";
-import { Card, CardContent, CardHeader, CardTitle, EmptyState, Nota, PageHeader } from "@/components/ui";
+import { Button, Card, CardContent, CardHeader, CardTitle, EmptyState, Nota, PageHeader } from "@/components/ui";
 import { nombreDeCanal } from "@/lib/alertas";
 import { formatearFecha } from "@/lib/formato";
 import { etiquetaDeClave } from "@/lib/credenciales";
@@ -36,6 +37,12 @@ function Dato({ etiqueta, children }: { etiqueta: string; children: React.ReactN
   );
 }
 
+const ConectarWhatsapp = () => (
+  <Button asChild>
+    <Link href="/canales/conectar-whatsapp">Conectar WhatsApp</Link>
+  </Button>
+);
+
 /**
  * Los canales de MI empresa, con el estado que midió la sonda (el mismo chip que ve el operador). Una sola lectura
  * (`GET /mi-empresa/canales`): ninguna credencial viaja en ella, y la empresa la pone la sesión, no la URL.
@@ -48,10 +55,13 @@ export default async function Canales() {
   return (
     <PantallaDeLaPersona>
       <div className="flex flex-col gap-5">
-        <PageHeader titulo="Canales" descripcion="Por dónde habla tu empresa, y cómo está cada uno según lo último que medimos." />
+        <PageHeader titulo="Canales" descripcion="Por dónde habla tu empresa, y cómo está cada uno según lo último que medimos." acciones={canales.length > 0 ? <ConectarWhatsapp /> : null} />
         {canales.length === 0 ? (
           <Card className="py-2">
-            <EmptyState icono={<Radio className="size-5" aria-hidden />} titulo="Tu empresa todavía no tiene ningún canal." descripcion="Cuando el equipo de Novasis Conecta dé de alta uno, lo vas a ver acá con su estado." />
+            <EmptyState icono={<Radio className="size-5" aria-hidden />} titulo="Tu empresa todavía no tiene ningún canal." descripcion="Conectá el número de tu empresa y empezá a recibir los mensajes de tus clientes acá. Te guiamos de a un paso." />
+            <div className="flex justify-center pb-6">
+              <ConectarWhatsapp />
+            </div>
           </Card>
         ) : (
           <ul className="grid gap-4" aria-label="Canales">

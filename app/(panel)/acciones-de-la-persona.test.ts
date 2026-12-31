@@ -122,6 +122,8 @@ const VALIDOS: Record<string, [args: unknown[], metodo: string | undefined, ruta
   "bot/guia › aceptarSugerenciaAction": [["general"], "POST", "/panel/bot/guia/general/aceptar"],
   "bot/guia › descartarSugerenciaAction": [["general"], "DELETE", "/panel/bot/guia/general/sugerida"],
   "bot/guia › sugerirGuiaAction": [[], "POST", "/panel/bot/guia/sugerir"],
+  "canales/conectar-whatsapp › buscarNumerosAction": [[{ access_token: "x", app_secret: "y" }], "POST", "/mi-empresa/canales/whatsapp/numeros"],
+  "canales/conectar-whatsapp › conectarNumeroAction": [[{ access_token: "x", app_secret: "y", waba_id: "1", phone_number_id: "2" }], "POST", "/mi-empresa/canales/whatsapp"],
   "canales › renovarCredencialesAction": [[ID, {}, form({ cred_access_token: "x" })], "PATCH", `/mi-empresa/canales/${ID}/credenciales`],
   "costos › guardarTopesAction": [[{}, form({ al_agotar: "DERIVAR" })], "PUT", "/panel/costos/topes"],
   "costos › guardarClaveAction": [[{}, form({ clave: "sk-x" })], "PUT", "/panel/costos/clave-ia"],

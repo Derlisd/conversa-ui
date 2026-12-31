@@ -53,6 +53,9 @@ export function AltaWhatsapp({ tenantId, onCancelar }: { tenantId: string; onCan
         <Nota tono="bad">{estado.error}</Nota>
       ) : null}
       <input type="hidden" name="tenant_id" value={tenantId} />
+      <Nota tono="info">
+        La empresa puede conectar su número sola, con la guía paso a paso de su panel (Canales → Conectar WhatsApp). Usá este formulario solo si ya tenés los tres datos, generados con la app de Novasis.
+      </Nota>
       <SeccionFormulario titulo="Número de WhatsApp (Meta)">
         <Campo etiqueta="Identificador de la cuenta de mensajes (WABA)" requerido>
           <Input name="waba_id" inputMode="numeric" required autoComplete="off" spellCheck={false} defaultValue={estado.valores?.waba_id ?? ""} aria-invalid={invalido("waba_id")} className="font-mono" />

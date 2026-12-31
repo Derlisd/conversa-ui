@@ -227,7 +227,7 @@ const ERRORES_ALTA_WHATSAPP: Record<string, { campo?: CampoAltaWhatsapp; texto: 
   NUMERO_DE_OTRA_WABA: { campo: "phone_number_id", texto: () => "Ese número no pertenece a esa cuenta de WhatsApp." },
   NUMERO_SIN_REGISTRAR: {
     campo: "phone_number_id",
-    texto: () => "El número todavía no está registrado. Registralo con el MCP (whatsapp_biz_register_phone_number) y volvé a intentar.",
+    texto: () => "El número todavía no está activado en la API de WhatsApp. La empresa lo puede activar sola desde su panel: Canales → Conectar WhatsApp.",
   },
   NUMERO_NO_DISPONIBLE: { campo: "phone_number_id", texto: (estado) => `Meta muestra el número como ${estado}; no se puede conectar así.` },
   SUSCRIPCION_FALLIDA: { texto: () => "No se pudo suscribir nuestra app a la cuenta de WhatsApp. Probá de nuevo; si sigue, revisá los permisos del token." },
